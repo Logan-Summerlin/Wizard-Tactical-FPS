@@ -97,8 +97,8 @@ void bar(f32 x, f32 y, f32 w, f32 h, f32 frac, Rgba8 fill) {
     if (f > 0.0f) grim::draw2d_rect(x + 1.0f, y + 1.0f, (w - 2.0f) * f, h - 2.0f, fill);
 }
 
-void draw_crosshair(f32 cx, f32 cy, bool alive) {
-    if (!alive) return;
+void draw_crosshair(f32 cx, f32 cy, bool shown) {
+    if (!shown) return;
     crosshair_draw(crosshair_from_cvars(), cx, cy);
     HudState& s = hs();
     if (s.hit_alpha > 0.0f) {
@@ -399,7 +399,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
     if (frame.has_player) {
         const PlayerState& p = frame.player;
         draw_damage(frame, cw, ch);
-        draw_crosshair(cx, cy, p.alive != 0);
+        draw_crosshair(cx, cy, p.alive || frame.spectated);
         draw_vitals(frame, ch);
         draw_statuses(frame, ch);
         draw_item(frame, cw, ch);

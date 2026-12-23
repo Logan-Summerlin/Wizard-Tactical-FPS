@@ -29,6 +29,7 @@
 #include "game/client/cl_local.h"
 #include "game/client/cl_roster.h"
 #include "game/client/cl_team_colors.h"
+#include "game/client/cl_viewed.h"
 #include "game/client/cl_viewmodel_anim.h"
 #include "game/client/cl_voice.h"
 #include "game/shared/effect_events.h"
@@ -123,6 +124,7 @@ struct ViewState {
     u32 viewmodel_count = 0;
     // Viewmodel animation (cl_viewmodel_anim.h).
     grim::ModelHandle vm_model;
+    u32 vm_entity = 0;        // whose item it is: ViewedCharacter::entity
     ViewmodelClips vm_clips;  // of vm_model
     ViewmodelAnim vm_anim;
     grim::Pose vm_pose;     // the pose drawn last: where a clip that interrupts another starts from
@@ -294,21 +296,10 @@ void viewmodel_play(ViewmodelClip clip, f32 real_seconds = 0.0f) {
     if (grim::model_data(s.vm_model)) viewmodel_anim_play(s.vm_anim, s.vm_clips, clip, real_seconds);
 }
 
-// The spell definition of an item (id + 1; nullptr: none or not a spell item).
-const ItemSpellDef* spell_def_of(const ClientFrame& f, u32 item_plus_one) {
-    if (!f.items || !item_plus_one || item_plus_one - 1u >= f.items->count()) return nullptr;
-    return cl_spells(*f.items).item(item_plus_one - 1u);
-}
-
-// The viewed player's held item (id + 1; 0 none).
-u16 held_item_of(const ClientFrame& f) {
-    const PlayerState& ps = f.player;
-    return ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory ? ps.inventory[ps.held_index] : u16{0};
-}
-
-bool held_item_has_channel(const ClientFrame& f) {
-    const ItemSpellDef* def = spell_def_of(f, held_item_of(f));
-    return def && spell_item_has_channel(*def);
+// The entity whose hands the first-person view shows: the own player or the spectated teammate.
+bool is_viewed(const ClientFrame& f, EntityHandle h) {
+    if (!f.first_person) return false;
+    return f.spectated ? h.index() == f.spectated : is_own(f, h);
 }
 
 void spell_event(const ClientFrame& f, const GameEvent& e) {
@@ -319,7 +310,7 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
         case kSpellEvCast:
             spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
             flash_light(flash_origin(e.position, e.normal, 24.0f), e.iparam, e.fparam);
-            if (is_own(f, e.entity) && f.first_person) {
+            if (is_viewed(f, e.entity)) {
                 viewmodel_play((e.flags & kSpellEvAltFlag) ? ViewmodelClip::CastAlt : ViewmodelClip::Cast);
             }
             break;
@@ -363,7 +354,7 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
         case kSpellEvRechargeStart:
             // iparam: the recharge's length in ticks (an archetype can shorten it). Fuel (an item
             // with a channel) refills without a clip.
-            if (is_own(f, e.entity) && f.first_person && !held_item_has_channel(f)) {
+            if (is_viewed(f, e.entity) && !channel_cast_of(spell_def_of(f, viewed_character(f).item))) {
                 viewmodel_play(ViewmodelClip::Recharge, static_cast<f32>(e.iparam) / static_cast<f32>(grim::kTickRate));
             }
             break;
@@ -375,7 +366,7 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
         case kSpellEvChannelStart:
             // One cast clip per channel: the viewmodel holds its pose while the channel lasts.
             spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
-            if (is_own(f, e.entity) && f.first_person) {
+            if (is_viewed(f, e.entity)) {
                 viewmodel_play((e.flags & kSpellEvAltFlag) ? ViewmodelClip::CastAlt : ViewmodelClip::Cast);
             }
             break;
@@ -786,15 +777,6 @@ void stop_channel(ChannelPresentation& c) {
     c = ChannelPresentation{};
 }
 
-// The first channelled cast of an item (nullptr: none).
-const CastDef* channel_cast_of(const ItemSpellDef* def) {
-    if (!def) return nullptr;
-    for (const CastDef& c : def->cast) {
-        if (c.defined && c.channel) return &c;
-    }
-    return nullptr;
-}
-
 // A running channel of `item` (id + 1) cast from `from` (the focus) with the caster's eye and view
 // direction: its effect follows the view (a beam to the first solid point the view meets: the
 // client traces its own collision), its loop plays at the focus. nullptr `cd`: no channel. `own`:
@@ -855,19 +837,16 @@ void update_character_channel(EntityPresentation& p, const ClientFrame& f, const
                    false);
 }
 
-// The viewed player's own channel, from the viewmodel's focus (the replicated spell state says
-// whether a channel runs: spell_channel_cast).
-void update_own_channel(const ClientFrame& f, const grim::RenderView& view) {
+// The viewed character's channel, from the viewmodel's focus.
+void update_viewed_channel(const ClientFrame& f, const ViewedCharacter& viewed, const grim::RenderView& view) {
     ViewState& s = vw();
-    const ItemSpellDef* def = f.has_player && f.player.alive ? spell_def_of(f, held_item_of(f)) : nullptr;
-    const i32 k = def ? spell_channel_cast(*def, f.player.spell, f.server_tick * kSubTicks) : -1;
-    const CastDef* cd = k >= 0 && f.first_person && !f.spectated ? &def->cast[k] : nullptr;
+    const CastDef* cd = viewed.channel;
     Vec3 fwd, right, up;
     grim::angle_vectors(view.angles, &fwd, &right, &up);
     Vec3 from = s.vm_focus_valid ? s.vm_focus : view.origin + fwd * 20.0f + right * 6.0f - up * 8.0f;
     // Seen along the view, a beam's first units would cover the screen: it starts a little ahead.
     if (cd && cd->delivery == CastDelivery::Beam) from += fwd * kOwnBeamLead;
-    update_channel(s.own_channel, f, cd, held_item_of(f), from, view.origin, fwd, f.own_entity, true);
+    update_channel(s.own_channel, f, cd, viewed.item, from, view.origin, fwd, viewed.entity, true);
 }
 
 void drop_presentation(EntityPresentation& p) {
@@ -887,13 +866,6 @@ ViewmodelClips viewmodel_clips_of(const grim::Model& m) {
         if (c.index[i] >= 0) c.seconds[i] = m.anim_duration(static_cast<u32>(c.index[i]));
     }
     return c;
-}
-
-// Seconds until the held item's running recharge completes (0: none).
-f32 recharge_seconds_left(const ClientFrame& f) {
-    const u32 end = f.player.spell.recharge_end_tick;
-    if (end <= f.server_tick) return 0.0f;
-    return static_cast<f32>(end - f.server_tick) / static_cast<f32>(grim::kTickRate);
 }
 
 // The pose of the playing clip in `pose`. A clip that has just interrupted another keeps, fading
@@ -924,19 +896,19 @@ void viewmodel_pose(ViewState& s, const grim::Model& m, grim::Pose& pose) {
     s.vm_pose_valid = true;
 }
 
-// The model of the held item; a newly held one starts its draw clip.
-grim::ModelHandle held_viewmodel(const ClientFrame& f) {
+// The model of the viewed character's item; a newly held one, and the item of a character the view
+// has just changed to, starts its draw clip.
+grim::ModelHandle held_viewmodel(const ClientFrame& f, const ViewedCharacter& viewed) {
     ViewState& s = vw();
-    const PlayerState& ps = f.player;
     std::string_view name;
-    if (ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory && f.items) {
-        const u16 item = ps.inventory[ps.held_index];
-        if (item && item - 1u < f.items->count()) name = f.items->at(item - 1u).viewmodel.view();
+    if (viewed.item && f.items && viewed.item - 1u < f.items->count()) {
+        name = f.items->at(viewed.item - 1u).viewmodel.view();
     }
     const grim::ModelHandle h = viewmodel_for(name);
-    if (h == s.vm_model) return h;
+    if (h == s.vm_model && viewed.entity == s.vm_entity) return h;
     const grim::Model* m = grim::model_data(h);
     s.vm_model = h;
+    s.vm_entity = viewed.entity;
     s.vm_clips = m ? viewmodel_clips_of(*m) : ViewmodelClips{};
     s.vm_anim = ViewmodelAnim{};
     s.vm_fades_seen = 0;
@@ -945,35 +917,28 @@ grim::ModelHandle held_viewmodel(const ClientFrame& f) {
     return h;
 }
 
-void draw_viewmodel(const ClientFrame& f, const grim::RenderView& view, f32 dt) {
+void draw_viewmodel(const ClientFrame& f, const ViewedCharacter& viewed, const grim::RenderView& view, f32 dt) {
     ViewState& s = vw();
-    const PlayerState& ps = f.player;
     const bool inspect_down = cl_button_down(kClInspect);
-    const bool inspect = inspect_down && !s.inspect_was_down;
+    const bool inspect = inspect_down && !s.inspect_was_down && !f.spectated;
     s.inspect_was_down = inspect_down;
-    if (f.has_player && !ps.alive) s.vm_model = {};  // the next life draws the item again
+    // Nobody's hands: the next life, or the next teammate, draws the item again.
+    if (f.first_person && !viewed.entity) s.vm_model = {};
     s.vm_focus_valid = false;
-    if (!f.first_person || !f.has_player || !ps.alive || !r_drawviewmodel.b()) return;
-    const grim::ModelHandle h = held_viewmodel(f);
+    if (!viewed.entity || !r_drawviewmodel.b()) return;
+    const grim::ModelHandle h = held_viewmodel(f, viewed);
     const grim::Model* m = grim::model_data(h);
     if (!m) return;
     ViewmodelFrame step;
     step.dt = dt;
-    step.recharge_seconds = recharge_seconds_left(f);
-    step.recharge_due = step.recharge_seconds <= 0.0f && ps.held_index < kMaxInventory &&
-                        ps.spell.charges[ps.held_index] == 0 && ps.spell.reserve[ps.held_index] > 0;
+    step.recharge_seconds = viewed.recharge_seconds;
+    step.recharge_due = viewed.recharge_due;
     step.inspect = inspect;
-    // A channel holds the cast pose; fuel refills without the recharge clip.
-    const ItemSpellDef* held = spell_def_of(f, held_item_of(f));
-    step.channeling = held && spell_channel_cast(*held, ps.spell, f.server_tick * kSubTicks) >= 0;
-    if (held && spell_item_has_channel(*held)) {
-        step.recharge_seconds = 0.0f;
-        step.recharge_due = false;
-    }
+    step.channeling = viewed.channel != nullptr;  // holds the cast pose
     viewmodel_anim_advance(s.vm_anim, s.vm_clips, step);
     // Bob: a small figure-eight while running on the ground.
-    const f32 speed = grim::length2d(f.player_velocity);
-    const bool ground = ps.pm.ground_model != -1;
+    const f32 speed = grim::length2d(viewed.velocity);
+    const bool ground = viewed.on_ground;
     const f32 amount = ground ? grim::clamp(speed / 250.0f, 0.0f, 1.2f) * cl_bob.f() : 0.0f;
     s.bob_time += dt * (ground ? 1.0f : 0.0f) * (0.5f + speed / 320.0f) * 6.0f;
     const Vec3 bob(0.0f, std::sin(s.bob_time) * 0.6f * amount, -std::fabs(std::cos(s.bob_time)) * 0.8f * amount);
@@ -1183,8 +1148,9 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
     }
     voice_frame(frame, dt);
     draw_barrier_ghost(frame, view);
-    draw_viewmodel(frame, view, dt);
-    update_own_channel(frame, view);
+    const ViewedCharacter viewed = viewed_character(frame);
+    draw_viewmodel(frame, viewed, view, dt);
+    update_viewed_channel(frame, viewed, view);
     freecam_add_lights();
     grim::fx_update(dt, view);
     if (grim::audio_initialized()) grim::audio_update(grim::audio_listener_from_angles(view.origin, view.angles));

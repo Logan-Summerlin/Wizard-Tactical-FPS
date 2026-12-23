@@ -40,8 +40,10 @@ grim::Cvar sv_cmd_maxbuffer("sv_cmd_maxbuffer", "16", grim::CVAR_SERVER,
                             "User commands buffered per client; older ones are dropped beyond this", 2.0f, 60.0f);
 grim::Cvar sv_cmd_prebuffer("sv_cmd_prebuffer", "2", grim::CVAR_SERVER,
                             "Commands a client must have buffered before its first one runs", 0.0f, 8.0f);
-grim::Cvar sv_pvs("sv_pvs", "1", grim::CVAR_SERVER,
-                  "Send only entities in the PVS of a client's eye (plus teammates and movers)", 0.0f, 1.0f);
+grim::Cvar sv_pvs(
+    "sv_pvs", "1", grim::CVAR_SERVER,
+    "Send only entities in the PVS of a client's eye (dead: of its living teammates' eyes too), teammates and movers",
+    0.0f, 1.0f);
 
 NetServer* g_current = nullptr;
 
@@ -821,10 +823,63 @@ grim::Bounds entity_bounds(const EntityState& e) {
     return grim::Bounds(e.origin + mins, e.origin + maxs);
 }
 
+// The places a client looks from, with their PVS clusters: its own eye and, for a dead player of
+// a team, the eye of every living teammate (it may spectate any of them, and changes between
+// them without asking the server).
+struct ClientEyes {
+    Vec3 eye[kMaxPlayers + 1];
+    i32 cluster[kMaxPlayers + 1] = {};
+    u32 count = 0;
+    bool pvs = false;  // cull by the PVS (off with sv_pvs 0 and when an eye is outside the world)
+
+    void add(const GameWorld& w, Vec3 position) {
+        eye[count] = position;
+        cluster[count] = w.bsp().cluster_for_point(position);
+        pvs = (count == 0 || pvs) && cluster[count] >= 0;
+        ++count;
+    }
+    bool bounds_visible(const GameWorld& w, const grim::Bounds& bounds) const {
+        for (u32 i = 0; pvs && i < count; ++i) {
+            if (w.bsp().bounds_visible_from(cluster[i], bounds)) return true;
+        }
+        return !pvs;
+    }
+    bool point_visible(const GameWorld& w, Vec3 point) const {
+        const i32 target = pvs ? w.bsp().cluster_for_point(point) : -1;
+        for (u32 i = 0; pvs && i < count; ++i) {
+            if (w.bsp().cluster_visible(cluster[i], target)) return true;
+        }
+        return !pvs;
+    }
+    bool within(Vec3 point, f32 radius) const {
+        for (u32 i = 0; i < count; ++i) {
+            if (grim::length_sq(point - eye[i]) <= radius * radius) return true;
+        }
+        return false;
+    }
+};
+
+ClientEyes client_eyes(const NetServerState& s, const GameWorld& w, const PlayerState* ps) {
+    ClientEyes eyes;
+    if (!ps) return eyes;
+    eyes.add(w, ps->pm.origin + Vec3(0.0f, 0.0f, pmove_hull_eye_offset(ps->pm)));
+    if (!ps->alive && ps->team != kTeamNone) {
+        for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+            const u32 i = GameWorld::player_entity_index(slot);
+            if (i >= s.state_high || !s.state_valid[i] || slot == ps->slot) continue;
+            const EntityState& e = s.states[i];
+            if (e.team != ps->team || (e.effect_bits & (kEfDead | kEfHidden))) continue;
+            eyes.add(w, e.origin + Vec3(0.0f, 0.0f, e.duck_frac > 127 ? kEyeOffsetDuck : kEyeOffsetStand));
+        }
+    }
+    eyes.pvs = eyes.pvs && s.pvs();
+    return eyes;
+}
+
 // Builds the relevant entity set of a client (sorted by number) into s.relevant.
-u32 select_entities(NetServerState& s, const GameWorld& w, const SvClient& c, const PlayerState* ps, i32 cluster) {
+u32 select_entities(NetServerState& s, const GameWorld& w, const SvClient& c, const PlayerState* ps,
+                    const ClientEyes& eyes) {
     std::memset(s.relevant_bits, 0, sizeof(s.relevant_bits));
-    const bool pvs = s.pvs() && cluster >= 0;
     const u32 own = c.slot >= 0 ? GameWorld::player_entity_index(static_cast<u32>(c.slot)) : 0;
     const u8 team = ps ? ps->team : static_cast<u8>(kTeamNone);
     u32 n = 0;
@@ -839,7 +894,7 @@ u32 select_entities(NetServerState& s, const GameWorld& w, const SvClient& c, co
             (static_cast<EntityType>(e.type) == EntityType::Player && team != kTeamNone && e.team == team) ||
             // a Hex Mark of the client's team shows its target through walls; Barriers are walls to predict
             (e.mode_bits & mode_bit_marked_by(team)) != 0 || static_cast<EntityType>(e.type) == EntityType::Barrier ||
-            !pvs || w.bsp().bounds_visible_from(cluster, entity_bounds(e));
+            eyes.bounds_visible(w, entity_bounds(e));
         if (!relevant) continue;
         s.relevant[n].number = static_cast<u16>(i);
         s.relevant[n].state = e;
@@ -849,7 +904,7 @@ u32 select_entities(NetServerState& s, const GameWorld& w, const SvClient& c, co
     return n;
 }
 
-bool event_relevant(const NetServerState& s, const GameWorld& w, const GameEvent& e, u32 own, Vec3 eye, i32 cluster) {
+bool event_relevant(const NetServerState& s, const GameWorld& w, const GameEvent& e, u32 own, const ClientEyes& eyes) {
     const u32 index = e.entity.index();
     if (own != 0 && index == own) return true;
     if (global_event(e.type)) return true;
@@ -858,9 +913,7 @@ bool event_relevant(const NetServerState& s, const GameWorld& w, const GameEvent
     // client does not see, at no place, for nobody.
     const bool placeless = e.position.x == 0.0f && e.position.y == 0.0f && e.position.z == 0.0f;
     if (placeless) return !e.entity.valid();
-    if (grim::length_sq(e.position - eye) <= kEventAudibleRadius * kEventAudibleRadius) return true;
-    if (!s.pvs() || cluster < 0) return true;
-    return w.bsp().cluster_visible(cluster, w.bsp().cluster_for_point(e.position));
+    return eyes.within(e.position, kEventAudibleRadius) || eyes.point_visible(w, e.position);
 }
 
 const SvFrame* choose_base(const SvClient& c, u32 tick, u64 new_pos) {
@@ -888,9 +941,8 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     PlayerState ps;
     const bool has_player = c.slot >= 0 && w.fill_player_state(static_cast<u32>(c.slot), ps);
     const u32 own = has_player ? GameWorld::player_entity_index(static_cast<u32>(c.slot)) : 0;
-    Vec3 eye = has_player ? ps.pm.origin + Vec3(0.0f, 0.0f, pmove_hull_eye_offset(ps.pm)) : Vec3();
-    const i32 cluster = has_player ? w.bsp().cluster_for_point(eye) : -1;
-    const u32 count = select_entities(s, w, c, has_player ? &ps : nullptr, cluster);
+    const ClientEyes eyes = client_eyes(s, w, has_player ? &ps : nullptr);
+    const u32 count = select_entities(s, w, c, has_player ? &ps : nullptr, eyes);
 
     // Ring position of the new frame (contiguous).
     u64 pos = c.ring_head;
@@ -907,7 +959,7 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
         const EventTickSlot& slot = s.event_history[t % kEventHistoryTicks];
         if (!slot.valid || slot.tick != t) continue;
         for (u32 k = 0; k < slot.count && ncand < kMaxEventCandidates; ++k) {
-            if (event_relevant(s, w, slot.events[k], own, eye, cluster)) s.candidates[ncand++] = slot.events[k];
+            if (event_relevant(s, w, slot.events[k], own, eyes)) s.candidates[ncand++] = slot.events[k];
         }
     }
 

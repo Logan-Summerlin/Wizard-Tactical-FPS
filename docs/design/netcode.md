@@ -252,10 +252,15 @@ After each tick, for every active client whose snapshot interval has passed:
    solid brush-model entity (movers, doors, breakables: needed for
    prediction), teammates (team ≠ none), and every other entity whose bounds
    are potentially visible from the cluster of the player's eye
-   (`BspMap::bounds_visible_from`; `sv_pvs 0` sends everything). Info,
+   (`BspMap::bounds_visible_from`; `sv_pvs 0` sends everything). A dead
+   player spectates teammates and changes between them without asking the
+   server, so its snapshots also hold what every living teammate's eye can
+   see (`client_eyes` in `sv_net.cpp`; until 2026-12-23 they followed the
+   dead body, and the enemies vanished from a spectator's view). Info,
    trigger and light entities are sent only when they have a model.
 2. **Events**: global events, events of relevant entities or of the own
-   player, and positional events within 2048 u or in a visible cluster.
+   player, and positional events within 2048 u or in a visible cluster of
+   one of those eyes.
 3. **Rate**: a token bucket per client fills at `rate` bytes per second (at
    most 0.25 s of burst); a snapshot is skipped when the bucket is empty
    (choke, counted and reported in the next header), and the encoder budget
@@ -278,7 +283,7 @@ sv_password gates joining. Five failures in a rolling minute block that IP for o
 | `sv_maxrate` | 0 | 0–1000000 | Server cap of a client's `rate` (0 = none; values below 4000 count as 4000) |
 | `sv_cmd_maxbuffer` | 16 | 2–60 | Commands kept per client |
 | `sv_cmd_prebuffer` | 2 | 0–8 | Commands to wait for before the first one runs |
-| `sv_pvs` | 1 | 0–1 | PVS relevancy |
+| `sv_pvs` | 1 | 0–1 | PVS relevancy: the player's eye, and for a dead player the eyes of its living teammates |
 
 Console commands: `net_clients` (one line per client: number, name, state,
 player slot, RTT, loss in/out, KB/s in/out, choke, commands executed /

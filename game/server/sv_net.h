@@ -16,7 +16,8 @@
 //     (counted as "starved"); commands that never arrived are counted as
 //     "lost";
 //   * after each tick builds a snapshot per client: relevant entities (PVS of
-//     the eye cluster, plus the own player, teammates and brush movers),
+//     the eye cluster, for a dead player also of its living teammates' eyes,
+//     plus the own player, teammates and brush movers),
 //     the full local PlayerState, events of the unacknowledged ticks and
 //     config string / MoveVars changes, delta-encoded against the newest
 //     snapshot the client acknowledged (NetConnection delivery callbacks; ring
