@@ -182,13 +182,17 @@ must be finite, and plane normals unit length within the loader's tolerance
 * Leaf contents: −1 empty → 0, −2 solid → `kContentsSolid`, −3/−4/−5 →
   water/slime/lava, −6 sky → `kContentsSky | kContentsSolid`, anything else →
   solid.
-* Clusters: `cluster = leaf − 1` for leafs `1 .. visleafs` that are not
-  solid; −1 otherwise. `num_clusters = visleafs`.
-* Rows: the Quake row of leaf `c + 1` (bit i = leaf i + 1 = cluster i) is
-  decompressed (leniently), the own bit is set, bits past `num_clusters`
-  cleared, then recompressed in the gbsp RLE (same scheme). A leaf without
-  a row gets an all-visible row. Without vis data the Visibility lump is
-  empty and `kHeaderHasVis` is clear.
+* Clusters: leafs `1 .. visleafs` whose row in the BSP is the same one (the
+  same `visofs`) share a cluster, numbered in leaf order; solid leafs get −1.
+  The vis tool works on the portals of the structural walls, so all the leafs
+  that detail brushes cut out of one open space share a row: the shipped maps
+  have 10,000–18,000 leafs and 230–560 clusters. A cluster per leaf would
+  need up to 39 MB for the same visibility.
+* Rows: the Quake row (one bit per leaf) is decompressed (leniently); a
+  cluster sees every cluster with a leaf in it, and itself. The rows are
+  recompressed in the gbsp RLE (same scheme). A leaf without a row gets an
+  all-visible row. Without vis data the Visibility lump is empty and
+  `kHeaderHasVis` is clear.
 
 ### 3.5 Collision brushes and model pairing
 

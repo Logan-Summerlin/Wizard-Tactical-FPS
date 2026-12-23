@@ -192,6 +192,31 @@ TEST_CASE("fixture: leafs, PVS and contents") {
     CHECK(m.leafs()[static_cast<size_t>(spawn_leaf)].num_leaf_faces > 0);
 }
 
+TEST_CASE("fixture: leafs that share a row of the BSP's visibility share a cluster and see what they saw") {
+    const Bsp2File& bsp = fixture().bsp;
+    const grim::BspMap& m = fixture().gbsp;
+    const u32 visleafs = static_cast<u32>(bsp.models[0].visleafs);
+    std::vector<i32> rows;
+    std::vector<u8> row((visleafs + 7) / 8);
+    u32 wrong = 0;
+    for (u32 a = 1; a <= visleafs; ++a) {
+        rows.push_back(bsp.leafs[a].visofs);
+        REQUIRE(bsp.leafs[a].visofs >= 0);
+        REQUIRE(q1_decompress_vis(bsp.visibility, static_cast<size_t>(bsp.leafs[a].visofs), row.data(),
+                                  (visleafs + 7) / 8));
+        for (u32 b = 1; b <= visleafs; ++b) {
+            const i32 ca = m.leafs()[a].cluster;
+            const i32 cb = m.leafs()[b].cluster;
+            const bool seen = (row[(b - 1) >> 3] & (1u << ((b - 1) & 7))) != 0;
+            wrong += ca >= 0 && cb >= 0 && m.cluster_visible(ca, cb) != (seen || ca == cb);
+        }
+    }
+    CHECK(wrong == 0);
+    std::sort(rows.begin(), rows.end());
+    CHECK(m.num_clusters() == static_cast<u32>(std::unique(rows.begin(), rows.end()) - rows.begin()));
+    CHECK(m.num_clusters() < visleafs);  // the fixture has leafs that share a row
+}
+
 TEST_CASE("fixture: geometry, winding and UVs") {
     const grim::BspMap& m = fixture().gbsp;
     const auto verts = m.vertices();
