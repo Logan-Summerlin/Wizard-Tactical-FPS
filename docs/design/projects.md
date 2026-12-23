@@ -42,7 +42,7 @@ project spellstrike {
 }
 
 budget min_spec_720p {
-    map_memory_mb       48
+    map_memory_mb       26
     lightmap_pages      8
     entities            512
     max_dark_percent    1

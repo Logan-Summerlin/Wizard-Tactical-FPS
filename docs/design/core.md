@@ -75,7 +75,7 @@ categories the plan does not list were carved from its "driver and misc"
 |---|---|---:|---|
 | `Core` | core | 28 MB | engine core 32 MB minus the console share |
 | `Console` | console | 4 MB | scrollback, history, command buffers |
-| `Map` | map | 48 MB | BSP, PVS, collision, light grid (level arena) |
+| `Map` | map | 64 MB | BSP, PVS, collision, light grid (level arena) |
 | `RenderTextures` | render.textures | 64 MB | GPU estimate via `mem_track_external` |
 | `RenderLightmaps` | render.lightmaps | 32 MB | GPU estimate |
 | `RenderBuffers` | render.buffers | 32 MB | vertex/index/uniform buffers (not in plan table) |

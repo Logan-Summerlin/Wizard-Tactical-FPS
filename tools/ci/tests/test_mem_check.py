@@ -45,7 +45,7 @@ class CategoryTest(unittest.TestCase):
         self.assertEqual(by_name["audio"], (2.0, 64.0))      # sfx + stream
         self.assertEqual(by_name["network"], (2.0, 8.0))     # network + demo
         self.assertEqual(by_name["engine core"], (2.0, 32.0))
-        self.assertEqual(by_name["map data"], (1.0, 48.0))
+        self.assertEqual(by_name["map data"], (1.0, 64.0))
         self.assertEqual(sum(used for _, used, _ in rows), 14.0)  # temp and tools are not counted
 
     def test_unknown_tag_is_reported(self):
@@ -60,7 +60,7 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(rep.ok, rep.findings)
         self.assertEqual(e["rss_peak_mb"], 189.0)
         self.assertEqual(e["tracked_mb"], 100.5)  # the larger of current and peak
-        self.assertEqual(e["categories"]["map data"], {"mb": 36.54, "budget_mb": 48.0})
+        self.assertEqual(e["categories"]["map data"], {"mb": 36.54, "budget_mb": 64.0})
 
     def test_rss_from_json_when_no_rusage(self):
         rep = Report("mem_check")
@@ -69,7 +69,7 @@ class CheckTest(unittest.TestCase):
 
     def test_over_budget(self):
         doc = json.loads(json.dumps(BASELINE))
-        doc["mem_tags_mb"]["map"] = 48.5
+        doc["mem_tags_mb"]["map"] = 64.5
         doc["mem_tags_mb"]["network"] = 5.0
         doc["mem_tags_mb"]["demo"] = 3.5
         doc["peak_mem_mb"] = 481.0
@@ -77,7 +77,7 @@ class CheckTest(unittest.TestCase):
         mem_check.check_result(rep, "m", doc, 641.0)
         self.assertEqual(checks(rep), ["mem-category", "mem-category", "mem-rss", "mem-tracked"])
         msgs = " ".join(f["message"] for f in rep.findings)
-        self.assertIn("map data 48.50 MB over its 48 MB budget", msgs)
+        self.assertIn("map data 64.50 MB over its 64 MB budget", msgs)
         self.assertIn("network 8.50 MB over its 8 MB budget", msgs)
 
     def test_missing_rss_is_an_error(self):

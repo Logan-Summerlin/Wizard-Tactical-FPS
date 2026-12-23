@@ -88,7 +88,7 @@ TRACKED_TARGET_MB = 480.0  # PROJECT_PLAN §3.3 typical match target
 # transient load buffers (drained after a load) and offline tools.
 CATEGORIES: tuple[tuple[str, float, tuple[str, ...]], ...] = (
     ("engine core", 32.0, ("core", "console")),
-    ("map data", 48.0, ("map",)),
+    ("map data", 64.0, ("map",)),  # a listen server holds the map twice
     ("world textures", 64.0, ("render.textures",)),
     ("lightmaps", 32.0, ("render.lightmaps",)),
     ("models", 64.0, ("models",)),

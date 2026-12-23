@@ -34,7 +34,7 @@ struct TagInfo {
 constexpr TagInfo kTagInfo[kMemTagCount] = {
     {"core", 28 * kMiB},  // engine core 32 MB, minus the console's share
     {"console", 4 * kMiB},
-    {"map", 48 * kMiB},
+    {"map", 64 * kMiB},
     {"render.textures", 64 * kMiB},
     {"render.lightmaps", 32 * kMiB},
     {"render.buffers", 32 * kMiB},  // not in the plan table: from driver/misc 96 MB

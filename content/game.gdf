@@ -46,7 +46,7 @@ project spellstrike {
 // light_floor_percent of full brightness): 22% for the shipped maps
 // (PREALPHA_PLAN §6).
 budget min_spec_720p {
-    map_memory_mb       48
+    map_memory_mb       26      // a client with a listen server holds the map twice (PROJECT_PLAN 3.3: 64 MB)
     lightmap_pages      8
     entities            512
     max_dark_percent    1

@@ -241,7 +241,7 @@ numbers still decide the Phase 3 gate above:
 | §3.3 category | Budget | Engine memory tags |
 |---|---:|---|
 | Engine core | 32 MB | `core`, `console` |
-| Map data | 48 MB | `map` |
+| Map data | 64 MB | `map` (a listen server and its client each hold the map) |
 | World textures (the sky included) | 64 MB | `render.textures` |
 | Lightmaps | 32 MB | `render.lightmaps` |
 | Characters, viewmodels, props | 64 MB | `models` |
