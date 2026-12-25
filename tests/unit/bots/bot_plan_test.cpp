@@ -443,7 +443,7 @@ TEST_CASE("bot plays: a fake shows two bots at the other site, who come over; a 
     CHECK(lurk.plan.play.approach[1].site != lurk.plan.play.site);
 }
 
-TEST_CASE("bot routes: ashford_mvp has three routes to each site, and 15 plays or more (needs the compiled map)") {
+TEST_CASE("bot routes: the test keep's lanes are routes, and give 15 plays or more (needs the compiled map)") {
     const auto w = btest::compiled_world("ashford_mvp");
     if (!w) return;
     BotAnnotations a;
@@ -453,16 +453,20 @@ TEST_CASE("bot routes: ashford_mvp has three routes to each site, and 15 plays o
         const BotSite& s = a.site_at(i);
         CAPTURE(s.letter);
         REQUIRE(s.route_count >= 3);
+        // One way in the site's own lane, over the rampart (z 128) or through the catacombs (z -160); the others through
+        // the bailey: from the gatehouse in the west and from the postern in the east.
+        u32 own_lane = 0, gatehouse = 0, postern = 0;
         for (u32 k = 0; k < s.route_count; ++k) {
-            CHECK(s.route[k].length <= s.route[0].length * 1.5f);
-            for (u32 j = 0; j < k; ++j) CHECK(grim::length(s.route[k].via - s.route[j].via) > 400.0f);
+            const BotRoute& r = s.route[k];
+            CHECK(r.length <= s.route[0].length * 1.5f);
+            const bool level = std::fabs(r.via.z) < 16.0f;
+            own_lane += !level && (r.stage.z > 100.0f) == (s.letter == 'A') && std::fabs(r.stage.z) > 100.0f ? 1u : 0u;
+            gatehouse += level && r.via.x < 0.0f ? 1u : 0u;
+            postern += level && r.via.x > 0.0f ? 1u : 0u;
         }
+        CHECK(own_lane == 1);
+        CHECK(gatehouse >= 1);
+        CHECK(postern >= 1);
     }
-    // Long A runs over the rampart; one way to B through the catacombs.
-    f32 highest_a = -1000.0f, lowest_b = 1000.0f;
-    for (const BotRoute& r : a.site('A')->route) highest_a = std::fmax(highest_a, r.via.z);
-    for (const BotRoute& r : a.site('B')->route) lowest_b = std::fmin(lowest_b, r.stage.z);
-    CHECK(highest_a > 100.0f);
-    CHECK(lowest_b < -100.0f);
     CHECK(draw(a, BotEconomy::Full, 5, 600).plays.size() >= 15);
 }

@@ -94,8 +94,7 @@ void add_site_checks(MapRulesReport& r, const MapRouteContext& rc, const BotAnno
     if (a.site_count() != 2) return;
     r.add("rotation_s", map_fastest_seconds(rc, a.site_at(0).center, a.site_at(1).center, lim.run_speed), lim.rotation);
     r.add("mid_lead_s", mid_lead(rc, a, lim.run_speed), lim.mid_lead);
-    if (lim.bhop_rule)
-        r.add("mid_lead_bhop_s", mid_lead(rc, a, lim.run_speed * lim.bhop_cap), lim.bhop_lead_min, kMapRuleNoLimit);
+    r.add("mid_lead_bhop_s", mid_lead(rc, a, lim.run_speed * lim.bhop_cap), lim.bhop_lead_min, kMapRuleNoLimit);
 }
 
 void add_hint_checks(MapRulesReport& r, const GameWorld& w, const BotAnnotations& a) {
@@ -130,39 +129,6 @@ void format_number(char* out, usize size, f32 v) {
 }
 
 }  // namespace
-
-MapRuleLimits map_rule_limits(MapRuleSet set) {
-    MapRuleLimits lim;
-    if (set == MapRuleSet::Mvp) {
-        // The MVP map's bands; the rules the pre-alpha added are off.
-        lim.covenant = {18.0f, 24.0f};
-        lim.warden = {7.0f, 12.0f};
-        lim.rotation = {12.0f, 18.0f};
-        lim.mid_lead = {2.0f, 4.0f};
-        lim.max_sightline = 4000.0f;
-        lim.sightline_from = 2400.0f;
-        lim.contact_rule = false;
-        lim.bhop_rule = false;
-        lim.lanes_rule = false;
-        lim.envelope_rule = false;
-        lim.spawn_sight_rule = false;
-    }
-    return lim;
-}
-
-const char* map_rule_set_name(MapRuleSet set) { return set == MapRuleSet::Mvp ? "mvp" : "prealpha"; }
-
-bool map_rule_set_parse(std::string_view name, MapRuleSet* out) {
-    for (const MapRuleSet s : {MapRuleSet::Prealpha, MapRuleSet::Mvp}) {
-        if (name == map_rule_set_name(s)) {
-            *out = s;
-            return true;
-        }
-    }
-    if (!name.empty()) return false;
-    *out = MapRuleSet::Prealpha;
-    return true;
-}
 
 MapRuleCheck* MapRulesReport::add(const char* key, f32 value, f32 lo, f32 hi) {
     if (count >= kMaxMapRuleChecks) return nullptr;
@@ -289,18 +255,16 @@ MapRulesReport map_rules_check(const GameWorld& w, const MapRuleLimits& lim) {
     rc.gate_count = map_rule_gates(w, lim, rc.gates, kMaxMapGates);
     add_site_checks(r, rc, a, lim);
     add_hint_checks(r, w, a);
-    if (lim.contact_rule) add_contact_checks(r, rc, lim);
+    add_contact_checks(r, rc, lim);
     add_sightline_checks(r, w, lim);
-    if (lim.envelope_rule) add_envelope_checks(r, w, lim);
-    if (lim.spawn_sight_rule) add_spawn_sight_checks(r, rc, lim);
+    add_envelope_checks(r, w, lim);
+    add_spawn_sight_checks(r, rc, lim);
     return r;
 }
 
-void map_rules_write(const MapRulesReport& r, std::string_view map, const char* set_name, MapRulesLineFn emit,
-                     void* user) {
+void map_rules_write(const MapRulesReport& r, std::string_view map, MapRulesLineFn emit, void* user) {
     char line[512];
-    grim::str_format(line, sizeof(line), "map_rules: map %.*s limits %s", static_cast<int>(map.size()), map.data(),
-                     set_name);
+    grim::str_format(line, sizeof(line), "map_rules: map %.*s", static_cast<int>(map.size()), map.data());
     emit(line, user);
     for (u32 i = 0; i < r.count; ++i) {
         const MapRuleCheck& c = r.checks[i];

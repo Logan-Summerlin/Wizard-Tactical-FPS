@@ -64,8 +64,8 @@ private:
     bool gold_reported_[kMaxPlayers] = {};
 };
 
-// How strongly the Wardens' rotation reacts on a map whose sites lie `rotate_seconds` apart: 1 up to the MVP map's 12.5
-// s, growing to 1.8 on the largest maps. Exposed for tests.
+// How strongly the Wardens' rotation reacts on a map whose sites lie `rotate_seconds` apart: 1 up to 12.5 s,
+// growing to 1.8 on the largest maps. Exposed for tests.
 f32 bot_rotation_scale(f32 rotate_seconds);
 // The number of enemies the Wardens must know of near a site (seen, or heard) before they rotate
 // there, on a map of `scale` (bot_rotation_scale). Exposed for tests.

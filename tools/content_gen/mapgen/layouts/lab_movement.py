@@ -30,7 +30,7 @@ def lane_interior(i: int) -> tuple[float, float]:
 
 def build() -> MapFile:
     m = MapFile(TITLE)
-    m.worldspawn.set("_minlight", 32)      # 12% floor, see gb_box
+    m.worldspawn.set("_minlight", 64)      # the 22% light floor, see gb_box
     m.worldspawn.set("_bouncescale", 0.5)  # bridge WAD has no pixels, see gb_box
     # Shell and lane walls (walls reach into the sub-floor so pits stay closed).
     m.world(hollow_room((X0, Y0, Z_SUB), (X1, Y1, Z_TOP), 32, floor="gb_floor", walls="gb_wall", ceiling="gb_ceil"))

@@ -51,6 +51,7 @@ the same commit.
 | Compact maps: rushing teams meet after 7 to 10 s, sites within 12 to 18 s | Playtest: larger maps were empty |
 | Maps have no props: only cover, piers, architecture and light, each with a job; `map_report.py` fails on small solid things | Playtest: furniture that blocks movement is neither fun nor competitive |
 | All cover of a map is one plain block, 40 or 96 high, with a bright line along its edge | Read at a glance, the same in every fight |
+| The test maps follow the design of the shipped ones and pass the same rules; there is one set of map rules | A test on a kind of map the game no longer has proves nothing about the game |
 | Fire hangs on walls: amber torches lead to A, blue ones to B | Light that is out of the way and tells players where they are |
 | Teams differ by value (light against dark), characters have a light floor | Readable for everyone, in every room |
 | One hit box table for all characters | Looks never change what can be hit |

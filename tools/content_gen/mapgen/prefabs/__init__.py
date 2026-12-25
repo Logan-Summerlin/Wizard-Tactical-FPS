@@ -3,7 +3,7 @@
 
 from .arch import arch, arch_rise, beams, door_frame, doorway, parapet, railing, stair_flight, vault_ribs
 from .base import FACINGS, OPPOSITE, Frame, Prefab, block, frustum, merge, segment_frame, slab, solid_between
-from .cover import Skin, cover, pier
+from .cover import GRAY_SKIN, Skin, cover, pier
 from .decor import cornice, gable_roof, ivy, pilaster, statue
 from .gameplay import (AVOID, BOTH, CHOKE, COVENANT, COVER, CROUCH_JUMP_LINK, JUMP_LINK, PLANT, RETAKE, SKILL_TRIM,
                        SNIPER, WARDENS, barricade, buy_zone, crouch_ledge, hints, jump_pad, lava_pool, nexus,

@@ -181,24 +181,8 @@ material "rune_glow1" {
     lightmap_scale  16
 }
 
-// Ashford Keep set: cobbles, the keep's walls, ledge trim, the site floor markers (8-unit luxels: hero
-// areas), the team banners at the spawns and the A / B plaques at the site entrances.
-
-material "ak_cobble" {
-    albedo          "textures/ak_cobble"
-    surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    4
-    lightmap_scale  16
-}
-
-material "ak_wall" {
-    albedo          "textures/ak_wall"
-    surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    4
-    lightmap_scale  16
-}
+// Shared by every map: ledge trim, the site floor markers (8-unit luxels: hero areas) and the A / B plaques
+// at the site entrances.
 
 material "ak_trim" {
     albedo          "textures/ak_trim"
@@ -218,18 +202,6 @@ material "ak_nexus_b" {
     lightmap_scale  8
 }
 
-material "ak_banner_cov" {
-    albedo          "textures/ak_banner_cov"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "ak_banner_war" {
-    albedo          "textures/ak_banner_war"
-    surface         wood
-    lightmap_scale  16
-}
-
 material "ak_sign_a" {
     albedo          "textures/ak_sign_a"
     surface         wood
@@ -247,7 +219,7 @@ material "ak_sign_b" {
 // on floors. textures/hd holds twins with two texels per unit; the plain files give the size.
 
 // Ashford Keep (golden hour): sandstone, plaster, timber, flagstones, yard cobbles, planks,
-// roof tiles, the heavy door. The MVP ak_ textures above stay as they are (render goldens).
+// roof tiles, the heavy door.
 
 material "ak_sandstone" {
     albedo          "textures/hd/ak_sandstone"

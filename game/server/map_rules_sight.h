@@ -27,7 +27,7 @@ Vec3 map_contested_choke(const BotAnnotations& a);
 
 // first_contact_s, early_engagement_areas, engagement_areas, mid_detour_a_s, mid_detour_b_s.
 void add_contact_checks(MapRulesReport& r, const MapRouteContext& rc, const MapRuleLimits& lim);
-// longest_sightline_u, and long_sightline_lanes when lim.lanes_rule.
+// longest_sightline_u, long_sightline_lanes.
 void add_sightline_checks(MapRulesReport& r, const GameWorld& w, const MapRuleLimits& lim);
 // envelope_long_u, envelope_short_u.
 void add_envelope_checks(MapRulesReport& r, const GameWorld& w, const MapRuleLimits& lim);

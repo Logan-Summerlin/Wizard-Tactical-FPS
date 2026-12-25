@@ -123,9 +123,9 @@ logs or allocates: the main thread sends it commands through a lock-free queue.
 ## 7. Projects: manifest and entity schema
 
 `content/game.gdf` is the **manifest**: id, name, version, engine API generation, user directory, tick rate, the
-navigation agent, and the map budgets `grimc validate` applies (`min_spec_720p` for shipped maps, `test_maps` with a
-lower light floor for the maps it lists). A host refuses a manifest of another project, another engine API or another
-tick rate. Parsing is strict: unknown or repeated keys are errors.
+navigation agent, and the map budgets `grimc validate` applies (`min_spec_720p` for every map one plays on, `test_maps`
+with a lower light floor for the small test rooms it lists). A host refuses a manifest of another project, another
+engine API or another tick rate. Parsing is strict: unknown or repeated keys are errors.
 
 `content/defs/entities.gdf` declares every map entity class once: keys, types, defaults, ranges, spawnflags, editor
 presentation, and `role spawn_point` / `role nav_blocker` for the tools. From it `defc` generates

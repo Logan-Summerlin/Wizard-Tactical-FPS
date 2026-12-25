@@ -1,6 +1,6 @@
-// SPELLSTRIKE's map rules (game/server/map_rules.h): the limit sets, the report lines, route timing with a timed
-// portcullis, each rule on small baked maps, and the MVP map with the MVP limits and the shipped maps with the
-// pre-alpha limits when their compiled .gbsp are available.
+// SPELLSTRIKE's map rules (game/server/map_rules.h): the limits, the report lines, route timing with a timed
+// portcullis, each rule on small baked maps, and every Sunder map, shipped or for tests, when its compiled .gbsp is
+// available.
 #include <doctest.h>
 
 #include <cmath>
@@ -20,11 +20,11 @@ namespace gb = grim::gbsp;
 
 namespace {
 
-std::vector<std::string> report_lines(const MapRulesReport& r, const char* set, const char* map = "test") {
+std::vector<std::string> report_lines(const MapRulesReport& r, const char* map = "test") {
     std::vector<std::string> lines;
     map_rules_write(
-        r, map, set,
-        [](const char* line, void* user) { static_cast<std::vector<std::string>*>(user)->emplace_back(line); }, &lines);
+        r, map, [](const char* line, void* user) { static_cast<std::vector<std::string>*>(user)->emplace_back(line); },
+        &lines);
     return lines;
 }
 
@@ -163,60 +163,44 @@ std::vector<u8> halves_map(std::initializer_list<f32> doors, bool screens) {
 
 }  // namespace
 
-TEST_CASE("map rules: the limit sets") {
-    const MapRuleLimits pre = map_rule_limits(MapRuleSet::Prealpha);
-    const MapRuleLimits mvp = map_rule_limits(MapRuleSet::Mvp);
+TEST_CASE("map rules: the limits") {
+    const MapRuleLimits lim;
     struct Band {
         MapRuleBand band;
         f32 lo, hi;
     };
-    for (const Band& b : {Band{pre.covenant, 12, 18}, Band{pre.contact, 7, 10}, Band{pre.engagement_areas, 3, 5}}) {
+    for (const Band& b : {Band{lim.covenant, 12, 18}, Band{lim.contact, 7, 10}, Band{lim.engagement_areas, 3, 5}}) {
         CHECK(b.band.lo == b.lo);
         CHECK(b.band.hi == b.hi);
     }
-    CHECK(pre.warden.lo == 5.0f);
-    CHECK(pre.rotation.hi == 14.0f);
-    CHECK(pre.mid_lead.lo == 0.0f);
-    CHECK(pre.min_early_areas == 2);
-    CHECK(pre.contact_window_seconds == 15.0f);
-    CHECK(pre.max_sightline == 2800.0f);
-    CHECK(pre.run_speed * pre.bhop_cap == Approx(288.0f));
-    CHECK(pre.envelope_long.lo == 2800.0f);
-    CHECK(pre.envelope_short.hi == 3500.0f);
-    CHECK((pre.contact_rule && pre.spawn_sight_rule && pre.envelope_rule && pre.bhop_rule && pre.lanes_rule));
-    // The MVP's bands, without the pre-alpha's rules; the measurement is the same.
-    CHECK(mvp.covenant.lo == 18.0f);
-    CHECK(mvp.warden.hi == 12.0f);
-    CHECK(mvp.mid_lead.hi == 4.0f);
-    CHECK(mvp.max_sightline == 4000.0f);
-    CHECK(mvp.run_speed == pre.run_speed);
-    CHECK_FALSE((mvp.contact_rule || mvp.spawn_sight_rule || mvp.envelope_rule || mvp.bhop_rule || mvp.lanes_rule));
-    MapRuleSet s = MapRuleSet::Mvp;
-    CHECK(map_rule_set_parse("", &s));
-    CHECK(s == MapRuleSet::Prealpha);
-    CHECK(map_rule_set_parse("mvp", &s));
-    CHECK(s == MapRuleSet::Mvp);
-    CHECK_FALSE(map_rule_set_parse("bogus", &s));
-    CHECK(std::string(map_rule_set_name(MapRuleSet::Prealpha)) == "prealpha");
+    CHECK(lim.warden.lo == 5.0f);
+    CHECK(lim.rotation.hi == 14.0f);
+    CHECK(lim.mid_lead.lo == 0.0f);
+    CHECK(lim.min_early_areas == 2);
+    CHECK(lim.contact_window_seconds == 15.0f);
+    CHECK(lim.max_sightline == 2800.0f);
+    CHECK(lim.run_speed * lim.bhop_cap == Approx(288.0f));
+    CHECK(lim.envelope_long.lo == 2800.0f);
+    CHECK(lim.envelope_short.hi == 3500.0f);
 }
 
 TEST_CASE("map rules: the report lines") {
     MapRulesReport r;
     r.add("navmesh", 1.0f, 1.0f, 1.0f);
-    CHECK(report_lines(r, "mvp").back() == "map_rules: PASS");
+    CHECK(report_lines(r).back() == "map_rules: PASS");
     MapRuleCheck* bhop = r.add("mid_lead_bhop_s", 1.25f, 1.5f, kMapRuleNoLimit);
     REQUIRE(bhop);
     bhop->detail.assign("from (1 2 3) to (4 5 6)");
     r.add("covenant_to_a_s", 14.5f, MapRuleBand{12.0f, 18.0f});
     const std::vector<std::string> expected = {
-        "map_rules: map gb_box limits prealpha",
+        "map_rules: map gb_box",
         "map_rules: navmesh = 1 [1..1] PASS",
         "map_rules: mid_lead_bhop_s = 1.25 [1.5..inf] FAIL",
         "map_rules: mid_lead_bhop_s detail: from (1 2 3) to (4 5 6)",
         "map_rules: covenant_to_a_s = 14.5 [12..18] PASS",
         "map_rules: FAIL (1 rule(s))",
     };
-    CHECK(report_lines(r, "prealpha", "gb_box") == expected);
+    CHECK(report_lines(r, "gb_box") == expected);
 }
 
 TEST_CASE("map rules: a route waits at a timed gate until it lets a standing player through") {
@@ -235,7 +219,7 @@ TEST_CASE("map rules: a route waits at a timed gate until it lets a standing pla
 
 TEST_CASE("map rules: the checks of a small map, with the portcullis in the spawn door") {
     const auto w = stest::make_world(btest::gated_map());
-    const MapRuleLimits lim = map_rule_limits(MapRuleSet::Mvp);
+    const MapRuleLimits lim;
     MapGate gates[kMaxMapGates];
     REQUIRE(map_rule_gates(*w, lim, gates, kMaxMapGates) == 1);
     CHECK(gates[0].open_seconds == Approx(btest::kGateDelay + lim.pass_height / btest::kGateSpeed));
@@ -245,11 +229,6 @@ TEST_CASE("map rules: the checks of a small map, with the portcullis in the spaw
           "b_plant_spot_hints", "a_plant_spots_outside_nexus", "a_warden_hold_hints", "b_covenant_post_plant_hints",
           "choke_hints", "sniper_spot_hints", "hints_off_navmesh", "hints_unreachable"}) {
         CHECK_MESSAGE(check(r, key).ok, key << " = " << check(r, key).value);
-    }
-    // The MVP set has none of the pre-alpha's rules.
-    for (const char* key : {"mid_lead_bhop_s", "first_contact_s", "engagement_areas", "long_sightline_lanes",
-                            "envelope_long_u", "spawn_sight_buy_zones", "spawn_sight_early_reach"}) {
-        CHECK_MESSAGE(r.find(key) == nullptr, key);
     }
     // Every Covenant route goes through the gate, no Warden route.
     const f32 to_a = check(r, "covenant_to_a_s").value;
@@ -427,15 +406,14 @@ TEST_CASE("map rules: long sightlines count once per lane") {
     CHECK(check(one, "long_sightline_lanes").ok);
 }
 
-TEST_CASE("map rules: the shipped maps pass every pre-alpha rule, the MVP map the MVP's (needs the compiled maps)") {
-    for (const char* name : {"ashford_mvp", "ashford_keep", "mirewood_abbey", "velthar_spire", "emberforge",
-                             "frostmere_harbor"}) {  // content/defs/maps.gdf
+TEST_CASE("map rules: the shipped maps and both test keeps pass every rule (needs the compiled maps)") {
+    for (const char* name : {"ashford_keep", "mirewood_abbey", "velthar_spire", "emberforge", "frostmere_harbor",
+                             "ashford_mvp", "ashford_gb"}) {
         const auto w = btest::compiled_world(name);
         if (!w) continue;
         REQUIRE(w->nav().loaded());
-        const MapRuleSet set = std::string(name) == "ashford_mvp" ? MapRuleSet::Mvp : MapRuleSet::Prealpha;
-        const MapRulesReport r = map_rules_check(*w, map_rule_limits(set));
-        for (const std::string& line : report_lines(r, map_rule_set_name(set), name)) MESSAGE(line);
+        const MapRulesReport r = map_rules_check(*w);
+        for (const std::string& line : report_lines(r, name)) MESSAGE(line);
         for (u32 i = 0; i < r.count; ++i) {
             CHECK_MESSAGE(r.checks[i].ok, std::string(r.checks[i].key.view()) << " = " << r.checks[i].value);
         }

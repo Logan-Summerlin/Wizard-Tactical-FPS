@@ -13,10 +13,16 @@ How maps are made, compiled and judged. Generated maps come from Python layouts;
 | Map | What it is |
 |---|---|
 | `ashford_keep`, `mirewood_abbey`, `velthar_spire`, `emberforge`, `frostmere_harbor` | the five shipped maps, listed in `content/defs/maps.gdf`. The docstring of each layout holds its plan, callouts, skill routes and light plan |
-| `ashford_mvp` | an older, larger layout, kept for bot tests, the bunny-hop demo and render cases |
-| `ashford_gb`, `gb_box`, `lab_movement` | gray boxes: a full Sunder map, a room with one of each obstacle, lanes for every movement skill |
+| `ashford_gb` | the test keep: a small, complete Sunder map in gray, in the design of the shipped ones. It stays still while they are improved, so tests can rely on it |
+| `ashford_mvp` | the same plan in Ashford's art, for the render cases, the bot tests and the bunny-hop demo |
+| `gb_box`, `lab_movement` | gray boxes: a room with one of each obstacle and mover, lanes for every movement skill |
 | `spike_d` | a firing range with 15 dummies (`+spike_d_range`) |
-| `tests/data/maps/` | small maps for the render and tool tests |
+| `tests/data/maps/`, `rt_*` | small rooms for the tool and render tests; only these may be darker than the light floor |
+
+**When the design changes, so does the test keep.** It passes the same rules as the shipped maps, so the tests
+never prove something about a kind of map the game no longer has. Change the plan in `ashford_gb.py` (the art follows),
+then its `.route.gdf` files, the coordinates in `tests/render/cases.json` and the goldens
+([testing.md](testing.md#2-goldens)).
 
 ## 2. The work loop
 
@@ -109,14 +115,15 @@ too. One face holds at most four light styles: leave the `style` off some fixtur
   for jumps or drops.
 * A light with a `targetname` gets a switchable style from 32 up, by first appearance.
 * `grimc validate` checks the budgets of `content/game.gdf`: 26 MB in memory, 8 lightmap pages, 512 entities, at most 1%
-  of the luxels below the light floor (22%; 12% for the maps in `test_maps`), spawns in the open and connected on the
-  navmesh.
+  of the luxels below the light floor (22%; 12% for the test rooms in `test_maps`), spawns in the open and connected on
+  the navmesh.
 * `grimc info <file.gbsp>` prints what a map consists of.
 
 ## 5. The rules a map must pass
 
 `spellstrike_ds -nonet +map <name> +map_rules +quit` measures a compiled map; `map_report.py` and `dev.py validate` run
-it for the shipped maps. Times are at 240 u/s along the navmesh. The limits live in `game/server/map_rules.h`.
+it for the shipped maps and the test keep. Times are at 240 u/s along the navmesh. The limits live in
+`game/server/map_rules.h`.
 
 | Rule | Limit |
 |---|---|
@@ -130,11 +137,16 @@ it for the shipped maps. Times are at 240 u/s along the navmesh. The limits live
 | Views between the buy zones, or from a spawn to where the enemy can be within 7 s | none; gratings and windows count as open |
 
 `map_report.py` adds: mean light 85–150, no room over 1,152 u long and no yard over 1,408 u, at least 28 different
-textures, allowed cover and ledge heights. Bots should give each side 35–65% of the rounds over 20 matches.
+textures (not in a gray box), allowed cover and ledge heights. Bots should give each side 35–65% of the rounds over 20
+matches.
 
 It also fails on **clutter**: anything solid between 18 and 104 u above a floor must be at least 48 u long, enough to
 hide behind, and a solid thing against a wall must stand at least 24 u out from it. What is smaller hides nobody and
 only stops people: remove it, make it cover, or make it a ghost. The report prints how many solid things a map has.
+And it fails on a **fire within reach**: a flame burns over 104 u up on a wall, or in the recess of a hearth.
+
+What needs no compile (spawns, sites, doorways, rooms, clutter, fires) is checked for the shipped maps
+and the test keep by the tool tests, so by `dev.py lint` and on every push.
 
 Contact comes too early: put a bend or a solid mass between the first two places that see each other (the report names
 them). Too late: shorten the lane; 1 s of running is 240 u, and spawn to spawn through the middle is about 3,600 to

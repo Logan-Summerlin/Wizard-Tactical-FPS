@@ -22,7 +22,7 @@ def _round(v: float) -> float:
 
 def build() -> MapFile:
     m = MapFile(TITLE)
-    m.worldspawn.set("_minlight", 48)
+    m.worldspawn.set("_minlight", 64)  # the 22% light floor, see gb_box
     m.worldspawn.set("_bouncescale", 0.5)
     m.world(hollow_room((-1700, -2200, 0), (1600, 2200, 640), 32, floor="gb_floor", walls="gb_wall",
                         ceiling="gb_ceil"))

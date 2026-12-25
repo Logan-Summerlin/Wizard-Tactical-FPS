@@ -1,313 +1,295 @@
-"""Ashford Keep's gray box: the lit rooms, connections and gameplay entities that ashford_mvp and the tests build on."""
+"""The test keep in gray: a small, complete Sunder map in the design of the shipped ones, kept still so that tests can
+rely on it. ashford_mvp is the same plan in Ashford's art.
 
-from ..brushes import box, prism, ramp, ramp_run, stairs
+Two teams on one axis, a bailey between them and a site on either hand. The A lane climbs from the yard onto the
+rampart and comes down into the great hall; the B lane dives through the catacombs and comes up in the courtyard; mid
+is the bailey round its donjon, with a timed gate on the Covenant's west way in and an open postern in the east. It
+holds what the shipped maps do not need and the game still knows: a portcullis, a grate one sees through, a ramp.
+
+Whatever stands on a floor is in COVER or PIERS, with the reason it stands there."""
+
+import dataclasses
+from typing import NamedTuple
+
+from .. import dressing as D, lighting as L, prefabs as P
+from ..brushes import box, ramp, ramp_run
 from ..mapfile import MapFile, brush_entity, point_entity
-from ..negspace import NegativeSpace
+from ..negspace import NegativeSpace, Walls
 
 NAME = "ashford_gb"
-TITLE = "Ashford Keep (gray-box v0)"
+TITLE = "Ashford Keep (gray box)"
 
-SKY_Z = 512
-SPAWN_Z = 40
-ENV_MINS = (-2080, -1792, -224)
-ENV_MAXS = (1984, 1792, 576)
+SKY_Z = 384
+WALK_Z = 128     # the rampart
+CRYPT_Z = -160   # the catacombs
+ENV_MINS, ENV_MAXS = (-1792, -1824, -224), (1728, 1824, SKY_Z + 32)
 
-# Texture themes: (floor, wall, ceiling). Hero areas use castle textures, connective tissue uses the gray-box set.
-GB = ("gb_floor", "gb_wall", "gb_ceil")
-TRIM = ("gb_floor", "gb_trim", "gb_trim")
-HALL = ("stone_floor1", "stone_brick1", "wood_plank1")
-GATE = ("stone_floor1", "stone_block1", "wood_plank1")
-ARCH = ("stone_floor1", "stone_block1", "stone_block1")
-CRYPT = ("stone_floor1", "rock1", "rock1")
-COURT = ("dirt1", "stone_brick1", "sky_dusk")
-CHAPEL = ("stone_floor1", "plaster1", "wood_plank1")
-RAMPART = ("stone_floor1", "stone_brick1", "sky_dusk")
+RAMP_ANGLE = 20.0
+GATE_DELAY = 8   # seconds after the freeze time; the postern is open from the start
+GATE_SPEED = 96  # units/s: a player fits under it 0.75 s later
 
-# name, mins, maxs, theme, open sky. Order matters where boxes nest: the first box listed owns the overlap (site
-# markers before their rooms).
+
+class Look(NamedTuple):
+    """What the plan is built of."""
+
+    themes: dict[str, tuple[str, str | Walls, str]]  # kind of room: floor, wall, ceiling
+    skin: P.Skin                                     # cover and piers
+    crypt_skin: P.Skin                               # ... in the catacombs
+    frame: tuple[str, str]                           # doorways: wall, trim
+    steps: str
+    sky: str
+    outdoors: L.Recipe
+
+
+INDOORS = dataclasses.replace(L.INDOOR, fill=L.Fixture(205, 0.45))
+GRAY = Look(
+    themes={"yard": ("gb_floor", "gb_wall", "gb_ceil"), "room": ("gb_floor", "gb_wall", "gb_ceil"),
+            "door": ("gb_floor", "gb_trim", "gb_trim"), "hall": ("gb_floor", "gb_wall", "gb_ceil"),
+            "chapel": ("gb_floor", "gb_wall", "gb_ceil"), "crypt": ("gb_floor", "gb_trim", "gb_trim"),
+            "stair": ("gb_floor", "gb_trim", "gb_trim"), "hearth": ("gb_orange", "gb_trim", "gb_trim")},
+    skin=P.GRAY_SKIN, crypt_skin=P.GRAY_SKIN, frame=("gb_trim", "gb_trim"), steps="gb_floor", sky="sky_dusk",
+    outdoors=dataclasses.replace(L.OVERCAST, minlight=84, fixtures={
+        "torch": L.Fixture(150, 0.8), "great_torch": L.Fixture(150, 0.75), "site": L.Fixture(130, 0.7)}))
+
+# The air: name, mins, maxs, kind, open sky. The first box listed owns an overlap.
 AIR = [
-    # Covenant side ---------------------------------------------------------
-    ("cs_yard", (-448, -1728, 0), (448, -1280, SKY_Z), GB, True),
-    ("a_approach", (-1600, -1600, 0), (-448, -1440, 160), GB, False),
-    ("b_approach", (448, -1600, 0), (704, -1440, 160), GB, False),
-    # A lane: yard, long rampart, stair tower --------------------------------
-    ("a_yard", (-2016, -1728, 0), (-1600, -1216, SKY_Z), GB, True),
-    ("rampart", (-2016, -1216, 128), (-1760, 960, SKY_Z), RAMPART, True),
-    ("a_tower", (-2016, 960, 0), (-1440, 1344, 384), HALL, False),
-    ("a_door_w", (-1440, 1088, 0), (-1376, 1216, 128), ARCH, False),
-    # Nexus A: the great hall / throne room ---------------------------------
-    ("a_site", (-1184, 1216, 0), (-864, 1536, 384), ("gb_nexus_a",) + HALL[1:], False),
-    ("a_hall", (-1376, 896, 0), (-576, 1728, 384), HALL, False),
-    ("a_link", (-1152, 256, 0), (-640, 416, 160), GB, False),
-    ("a_link_n", (-1152, 416, 0), (-992, 896, 160), GB, False),
-    # Mid: gatehouse and inner bailey ----------------------------------------
-    ("gate_door", (-96, -1280, 0), (96, -1216, 160), ARCH, False),
-    ("gatehouse", (-256, -1216, 0), (256, -640, 256), GATE, False),
-    ("gate_north", (-96, -640, 0), (96, -512, 160), ARCH, False),
-    ("bailey", (-640, -512, 0), (640, 576, SKY_Z), GB, True),
-    ("mid_north", (-80, 576, 0), (80, 896, 160), GB, False),
-    # Warden spawn and rotations ---------------------------------------------
-    ("ws_south", (-192, 896, 0), (192, 1280, 192), GB, False),
-    ("ws", (-320, 1280, 0), (320, 1728, 256), GB, False),
-    ("ws_a", (-576, 960, 0), (-192, 1120, 160), GB, False),
-    ("ws_b", (320, 1408, 0), (1152, 1536, 160), GB, False),
-    # Nexus B: courtyard and chapel -------------------------------------------
-    ("b_link", (640, 400, 0), (960, 560, 160), GB, False),
-    ("b_site", (1216, 704, 0), (1600, 1088, SKY_Z), ("gb_nexus_b",) + COURT[1:], True),
-    ("b_court", (960, 384, 0), (1856, 1216, SKY_Z), COURT, True),
-    ("b_chapel_door", (1280, 1216, 0), (1536, 1280, 192), ARCH, False),
-    ("chapel_window", (1568, 1216, 64), (1632, 1280, 160), ARCH, False),
-    ("b_chapel", (1152, 1280, 0), (1664, 1664, 320), CHAPEL, False),
-    # B lane: yard and catacombs ---------------------------------------------
-    ("b_yard", (704, -1728, 0), (1600, -1216, SKY_Z), GB, True),
-    ("cata_door", (1600, -1600, 0), (1664, -1440, 128), CRYPT, False),
-    ("cata_entry", (1664, -1600, -160), (1920, -1088, 160), CRYPT, False),
-    ("cata_tunnel", (1728, -1088, -160), (1888, -128, -16), CRYPT, False),
-    ("cata_crypt", (1408, -128, -160), (1888, 128, 0), CRYPT, False),
-    ("cata_exit", (1408, 128, -160), (1600, 384, 160), CRYPT, False),
+    # The Covenant's side: the spawn yard, a yard to either lane, a room from each to mid ------
+    ("cov_yard", (-352, -1760, 0), (352, -1312, SKY_Z), "yard", True),
+    ("cov_w", (-448, -1744, 0), (-352, -1552, 160), "door", False),
+    ("cov_e", (352, -1744, 0), (448, -1552, 160), "door", False),
+    ("a_yard", (-1088, -1760, 0), (-448, -1152, SKY_Z), "yard", True),
+    ("b_yard", (448, -1760, 0), (1088, -1152, SKY_Z), "yard", True),
+    ("gate_door", (-832, -1152, 0), (-672, -1088, 160), "door", False),
+    ("gatehouse", (-896, -1088, 0), (-480, -512, 224), "room", False),
+    ("gate_north", (-640, -512, 0), (-480, -448, 160), "door", False),
+    ("postern_door", (672, -1152, 0), (832, -1088, 160), "door", False),
+    ("postern", (480, -1088, 0), (896, -512, 224), "room", False),
+    ("postern_north", (480, -512, 0), (640, -448, 160), "door", False),
+    # The A lane: the rampart, its stair, the great hall (Nexus A) -----------------------------
+    ("a_corner", (-1472, -1408, 0), (-1088, -1152, SKY_Z), "yard", True),
+    ("a_ramp", (-1472, -1152, 0), (-1216, -928, SKY_Z), "yard", True),
+    ("rampart", (-1472, -928, WALK_Z), (-1216, -192, SKY_Z), "yard", True),
+    ("a_stair", (-1472, -192, 0), (-1216, 0, 304), "stair", False),
+    ("a_south", (-1440, 0, 0), (-1248, 64, 176), "door", False),
+    ("a_hall", (-1664, 64, 0), (-896, 832, 304), "hall", False),
+    ("hall_fire", (-1720, 400, 40), (-1664, 560, 168), "hearth", False),
+    ("a_north", (-1104, 832, 0), (-912, 1216, 176), "door", False),
+    # The B lane: the catacombs, the courtyard (Nexus B), the chapel ---------------------------
+    ("b_corner", (1088, -1408, 0), (1472, -1152, SKY_Z), "yard", True),
+    ("cata_stair", (1216, -1152, CRYPT_Z), (1472, -848, 176), "crypt", False),
+    ("cata_tunnel", (1248, -848, CRYPT_Z), (1440, -448, -16), "crypt", False),
+    ("cata_crypt", (1056, -448, CRYPT_Z), (1536, -192, 0), "crypt", False),
+    ("cata_exit", (1088, -192, CRYPT_Z), (1280, 64, 176), "crypt", False),
+    ("b_court", (896, 64, 0), (1664, 832, SKY_Z), "yard", True),
+    ("b_north", (1312, 832, 0), (1504, 896, 176), "door", False),
+    ("chapel_window", (1568, 832, 64), (1632, 896, 160), "door", False),
+    ("chapel", (1120, 896, 0), (1664, 1408, 272), "chapel", False),
+    ("chapel_west", (1056, 1232, 0), (1120, 1392, 160), "door", False),
+    # Mid: the bailey, its ways to the sites ----------------------------------------------------
+    ("bailey", (-640, -448, 0), (640, 448, SKY_Z), "yard", True),
+    ("a_link", (-896, 224, 0), (-640, 384, 176), "door", False),
+    ("b_link", (640, 96, 0), (896, 256, 176), "door", False),
+    # The Wardens' side: the spawn hall, a room behind either site, a room from each to mid ----
+    ("war_hall", (-352, 1312, 0), (352, 1760, 256), "hall", False),
+    ("war_w", (-448, 1344, 0), (-352, 1536, 160), "door", False),
+    ("war_e", (352, 1344, 0), (448, 1536, 160), "door", False),
+    ("a_rear", (-1152, 1216, 0), (-448, 1760, 224), "room", False),
+    ("b_rear", (448, 1216, 0), (1056, 1760, 224), "room", False),
+    ("stores_north", (-800, 1152, 0), (-640, 1216, 160), "door", False),
+    ("stores", (-832, 512, 0), (-480, 1152, 208), "room", False),
+    ("stores_south", (-640, 448, 0), (-480, 512, 160), "door", False),
+    ("armoury_north", (640, 1152, 0), (800, 1216, 160), "door", False),
+    ("armoury", (480, 512, 0), (832, 1152, 208), "room", False),
+    ("armoury_south", (480, 448, 0), (640, 512, 160), "door", False),
 ]
 
 # Every opening between air boxes, as planned. Anything else is a bug.
 CONNECTIONS = [
-    ("cs_yard", "a_approach"), ("cs_yard", "b_approach"), ("cs_yard", "gate_door"),
-    ("a_approach", "a_yard"), ("a_yard", "rampart"), ("rampart", "a_tower"),
-    ("a_tower", "a_door_w"), ("a_door_w", "a_hall"), ("a_site", "a_hall"),
-    ("a_hall", "a_link_n"), ("a_hall", "ws_a"), ("a_link", "a_link_n"), ("a_link", "bailey"),
-    ("gate_door", "gatehouse"), ("gatehouse", "gate_north"), ("gate_north", "bailey"),
-    ("bailey", "mid_north"), ("bailey", "b_link"), ("mid_north", "ws_south"),
-    ("ws_south", "ws"), ("ws_south", "ws_a"), ("ws", "ws_b"), ("ws_b", "b_chapel"),
-    ("b_link", "b_court"), ("b_site", "b_court"), ("b_court", "b_chapel_door"),
-    ("b_court", "chapel_window"), ("b_chapel_door", "b_chapel"), ("chapel_window", "b_chapel"),
-    ("b_court", "cata_exit"), ("b_approach", "b_yard"), ("b_yard", "cata_door"),
-    ("cata_door", "cata_entry"), ("cata_entry", "cata_tunnel"), ("cata_tunnel", "cata_crypt"),
-    ("cata_crypt", "cata_exit"),
+    ("cov_yard", "cov_w"), ("cov_yard", "cov_e"), ("cov_w", "a_yard"), ("cov_e", "b_yard"),
+    ("a_yard", "gate_door"), ("gate_door", "gatehouse"), ("gatehouse", "gate_north"), ("gate_north", "bailey"),
+    ("b_yard", "postern_door"), ("postern_door", "postern"), ("postern", "postern_north"), ("postern_north", "bailey"),
+    ("a_yard", "a_corner"), ("a_corner", "a_ramp"), ("a_ramp", "rampart"), ("rampart", "a_stair"),
+    ("a_stair", "a_south"), ("a_south", "a_hall"),
+    ("a_hall", "hall_fire"), ("a_hall", "a_north"), ("a_north", "a_rear"),
+    ("b_yard", "b_corner"), ("b_corner", "cata_stair"), ("cata_stair", "cata_tunnel"), ("cata_tunnel", "cata_crypt"),
+    ("cata_crypt", "cata_exit"), ("cata_exit", "b_court"), ("b_court", "b_north"), ("b_court", "chapel_window"),
+    ("b_north", "chapel"), ("chapel_window", "chapel"), ("chapel", "chapel_west"), ("chapel_west", "b_rear"),
+    ("bailey", "a_link"), ("a_link", "a_hall"), ("bailey", "b_link"), ("b_link", "b_court"),
+    ("war_hall", "war_w"), ("war_hall", "war_e"), ("war_w", "a_rear"), ("war_e", "b_rear"),
+    ("a_rear", "stores_north"), ("stores_north", "stores"), ("stores", "stores_south"), ("stores_south", "bailey"),
+    ("b_rear", "armoury_north"), ("armoury_north", "armoury"), ("armoury", "armoury_south"),
+    ("armoury_south", "bailey"),
 ]
 
-# Light colours (0-255) and styles (content/defs/lightstyles.gdf).
-TORCH = (255, 150, 60)
-LANTERN = (170, 110, 255)
-CANDLE = (255, 190, 120)
-NEUTRAL = (255, 240, 220)
-STYLE_TORCH = 1      # torch flicker
-STYLE_PULSE = 2      # slow pulse (arcane lanterns)
-STYLE_CANDLE = 4     # candle
+SITE_A = ((-1472, 256, 0), (-1024, 704, 128))
+SITE_B = ((1088, 256, 0), (1536, 704, 128))
+CENTRES = {"A": (-1248, 480), "B": (1312, 480)}
+SPAWN_ROW = (-160, -80, 0, 80, 160)
+COV_Y, WAR_Y = -1600, 1440
+COV_EXITS, WAR_EXITS = ((-400, -1648), (400, -1648)), ((-400, 1440), (400, 1440))
 
-DETAIL_STONE = {"top": "stone_floor1", "all": "stone_block1"}
-CRATE = "crate1"
-WOOD = "wood_plank1"
-BEAM = "wood_beam1"
+# Everything that stands on a floor: corner, opposite corner, height, floor.
+LOW, HIGH = P.COVER_CROUCH, P.COVER_STAND
+COVER = [
+    # The Covenant's yards: one block in each, from which the way to mid is held against a push.
+    ((-832, -1424), (-736, -1376), HIGH, 0), ((736, -1424), (832, -1376), HIGH, 0),
+    # The rampart: a low wall to shoot over, then a place to stand, before the stair into the hall.
+    ((-1408, -752), (-1280, -720), LOW, WALK_Z), ((-1312, -480), (-1216, -416), HIGH, WALK_Z),
+    # Nexus A: a block against the south door, one against the link, low walls for the post-plant and for the hold.
+    ((-1408, 208), (-1280, 256), HIGH, 0), ((-1104, 416), (-1040, 512), HIGH, 0),
+    ((-1312, 592), (-1184, 624), LOW, 0), ((-1504, 384), (-1472, 512), LOW, 0),
+    # Nexus B: the same for the catacombs' stair, the link and the chapel's door.
+    ((1136, 208), (1232, 256), HIGH, 0), ((1040, 400), (1104, 496), HIGH, 0),
+    ((1248, 592), (1376, 624), LOW, 0), ((1504, 368), (1536, 496), LOW, 0),
+    # The bailey: on either flank a block between the doors of the two teams, one across the line from link to link,
+    # and a low wall that faces each team's doors.
+    ((-640, -48), (-464, 16), HIGH, 0), ((464, -48), (640, 16), HIGH, 0), ((-352, 176), (-288, 352), HIGH, 0),
+    ((-64, -352), (64, -320), LOW, 0), ((64, 320), (192, 352), LOW, 0),
+    # The crypt: a low wall between the tunnel and the stair up.
+    ((1168, -336), (1296, -304), LOW, CRYPT_Z),
+    # The Wardens' rooms: a block in each that hides the way to mid from the way to the site.
+    ((-848, 1424), (-752, 1472), HIGH, 0), ((736, 1424), (832, 1472), HIGH, 0),
+    # The chapel: the altar, a low hold on the courtyard's door.
+    ((1344, 1088), (1472, 1120), LOW, 0),
+]
+# Piers: middle, size, room. The screens hide one door of a small room from the other.
+PIERS = [
+    ((0, 0), (256, 256), "bailey"),  # the donjon
+    ((-656, -800), (176, 32), "gatehouse"), ((656, -800), (176, 32), "postern"),
+    ((-640, 832), (176, 32), "stores"), ((640, 832), (176, 32), "armoury"),
+    *(((x, y), (56, 56), "a_hall") for x in (-1536, -1024) for y in (192, 704)),
+]
+
+# Bot hints: (kind, team, x, y[, floor z]).
+HINTS = [
+    (P.PLANT, P.BOTH, -1248, 480), (P.PLANT, P.BOTH, -1360, 330), (P.PLANT, P.BOTH, -1140, 460),
+    (P.COVER, P.WARDENS, -1600, 768), (P.COVER, P.WARDENS, -960, 700), (P.COVER, P.WARDENS, -1536, 450),
+    (P.COVER, P.COVENANT, -1344, 160), (P.COVER, P.COVENANT, -960, 200),
+    (P.RETAKE, P.WARDENS, -1008, 1000), (P.RETAKE, P.WARDENS, -768, 304),
+    (P.PLANT, P.BOTH, 1312, 480), (P.PLANT, P.BOTH, 1420, 340), (P.PLANT, P.BOTH, 1170, 440),
+    (P.COVER, P.WARDENS, 1408, 1160), (P.COVER, P.WARDENS, 960, 760), (P.COVER, P.WARDENS, 1600, 432),
+    (P.COVER, P.COVENANT, 1184, 150), (P.COVER, P.COVENANT, 960, 300),
+    (P.RETAKE, P.WARDENS, 1408, 1000), (P.RETAKE, P.WARDENS, 768, 176),
+    (P.CHOKE, P.BOTH, 240, -60), (P.CHOKE, P.BOTH, -240, 60), (P.CHOKE, P.BOTH, -1344, 32), (P.CHOKE, P.BOTH, 1184, 40),
+    (P.SNIPER, P.BOTH, -1344, -860, WALK_Z), (P.SNIPER, P.BOTH, 1344, -800, CRYPT_Z),
+]
+
+# The fires: point on the wall, direction it faces, a great one or not. Amber leads to A, blue to B.
+AMBER_YARDS = [
+    ((-960, -1152, 144), "-y", True), ((-1088, -1600, 144), "+x", True), ((-448, -1350, 144), "-x", True),
+    ((-1216, -820, WALK_Z + 128), "-x", True), ((-1216, -400, WALK_Z + 128), "-x", True),
+    ((-352, -1420, 144), "+x", True), ((-640, 100, 144), "+x", True), ((-640, -220, 144), "+x", True),
+]
+AMBER_ROOMS = [
+    ((-896, -800, 136), "+x", True), ((-480, -640, 136), "-x", False), ((-1472, -96, 224), "+x", False),
+    ((-1100, 64, 144), "+y", True), ((-896, 640, 144), "-x", True), ((-1344, 832, 144), "-y", True),
+    ((-1664, 240, 144), "+x", True), ((-832, 900, 136), "+x", False), ((-480, 740, 136), "-x", False),
+    ((-1000, 1760, 136), "-y", True), ((-640, 1760, 136), "-y", True), ((-352, 1640, 144), "+x", True),
+]
+BLUE_YARDS = [
+    ((960, -1152, 144), "-y", True), ((1088, -1600, 144), "-x", True), ((448, -1350, 144), "+x", True),
+    ((352, -1420, 144), "-x", True), ((640, 340, 144), "-x", True), ((640, -220, 144), "-x", True),
+    ((896, 440, 144), "+x", True), ((1664, 300, 144), "-x", True), ((1664, 640, 144), "-x", True),
+    ((1100, 832, 144), "-y", True), ((1440, 64, 144), "+y", True),
+]
+BLUE_ROOMS = [
+    ((896, -800, 136), "-x", True), ((480, -640, 136), "+x", False), ((1216, -960, 48), "+x", False),
+    ((1440, -680, CRYPT_Z + 120), "-x", False), ((1536, -320, CRYPT_Z + 120), "-x", False),
+    ((1056, -320, CRYPT_Z + 120), "+x", False), ((832, 900, 136), "-x", False), ((480, 740, 136), "+x", False),
+    ((600, 1760, 136), "-y", True), ((900, 1760, 136), "-y", True), ((352, 1640, 144), "-x", True),
+    ((1420, 1408, 144), "-y", True), ((1120, 1060, 144), "+x", True),
+]
 
 
-def negative_space() -> NegativeSpace:
-    ns = NegativeSpace(ENV_MINS, ENV_MAXS, sky_texture="sky_dusk", filler="gb_wall")
-    for name, mins, maxs, (floor, wall, ceil), sky in AIR:
+def negative_space(look: Look = GRAY) -> NegativeSpace:
+    """The air players move through, every opening checked against the plan."""
+    ns = NegativeSpace(ENV_MINS, ENV_MAXS, sky_texture=look.sky, filler=look.frame[0])
+    for name, mins, maxs, kind, sky in AIR:
+        floor, wall, ceil = look.themes[kind]
         ns.add(name, mins, maxs, floor=floor, wall=wall, ceil=ceil, sky=sky)
     ns.check_connections(CONNECTIONS)
     return ns
 
 
-def build() -> MapFile:
-    m = MapFile(TITLE)
-    m.worldspawn.set("_minlight", 32)       # 12% light floor, see gb_box
-    m.worldspawn.set("_bouncescale", 0.5)   # bridge WAD has no pixels, see gb_box
-    ns = negative_space()
+def build(title: str = TITLE, look: Look = GRAY) -> MapFile:
+    """The whole map: solid shell, gameplay entities, stairs, cover, doorways, fire and light."""
+    m = MapFile(title)
+    ns = negative_space(look)
     m.world(ns.build())
-    _covenant_side(m)
-    _a_lane(m)
-    _great_hall(m)
-    _mid(m)
-    _warden_side(m)
-    _courtyard_and_chapel(m)
-    _catacombs(m)
-    _corridor_lights(m)
-    # Moonlit dusk: cool sun from the north-east plus a dim sky dome.
-    m.add(point_entity("light_environment", (0, 0, 448), angle=225, pitch=-65, _light=180,
-                       _color=(165, 175, 255), _ambient=110, _ambient_color=(120, 130, 200)))
-    m.add(point_entity("info_map_params", (0, 0, 128), roundtime=115, palette="ashford_dusk",
-                       fog_color=(48, 52, 72), fog_start=1536, fog_end=6000, skyname="sky_dusk"))
+    for parts in (_gameplay(), _ways_up(look), _cover(ns, look), _doorways(ns, look), _fires(look)):
+        parts.place(m)
+    _gate_and_grate(m)
+    _lights(m, ns, look)
     return m
 
 
-def detail(m: MapFile, brushes) -> None:
-    m.add(brush_entity("func_detail", brushes))
+def _gameplay() -> P.Prefab:
+    """Spawns, buy zones, the two Nexus sites with their markers, the bots' hints."""
+    return P.merge([
+        P.spawns("covenant", [(x, COV_Y) for x in SPAWN_ROW], COV_EXITS),
+        P.spawns("wardens", [(x, WAR_Y) for x in SPAWN_ROW], WAR_EXITS),
+        P.buy_zone((-352, -1760, 0), (352, -1312, 128), "covenant"),
+        P.buy_zone((-352, 1312, 0), (352, 1760, 128), "wardens"),
+        P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"),
+        *(P.floor_marker((x, y, 0), site, 128) for site, (x, y) in CENTRES.items()),
+        P.sandbox_start((300, -360, 0), 90), P.hints(HINTS)])
 
 
-def crate(x: float, y: float, size: float = 64, height: float | None = None, z: float = 0):
-    h = size if height is None else height
-    return box((x - size / 2, y - size / 2, z), (x + size / 2, y + size / 2, z + h), CRATE)
+def _ways_up(look: Look) -> P.Prefab:
+    """The ramp onto the rampart and the three stairs (world brushes: the navmesh stands on them)."""
+    slope, _ = ramp((-1344, -928 - ramp_run(WALK_Z, RAMP_ANGLE), 0), "+y", 256, WALK_Z, RAMP_ANGLE,
+                    {"slope": look.steps, "all": look.frame[0]})
+    return P.merge([
+        P.Prefab(world=[slope]),
+        P.stair_flight((-1344, 0, 0), "-y", 256, WALK_Z, look.steps),
+        P.stair_flight((1344, -848, CRYPT_Z), "-y", 256, -CRYPT_Z, look.steps, landing=64),
+        P.stair_flight((1184, -192, CRYPT_Z), "+y", 192, -CRYPT_Z, look.steps, landing=16)])
 
 
-def light(m: MapFile, pos, value: float, color, style: int = 0, wait: float | None = None) -> None:
-    keys: dict[str, object] = {"light": value, "_color": color}
-    if style:
-        keys["style"] = style
-    if wait is not None:
-        keys["wait"] = wait
-    m.add(point_entity("light", pos, **keys))
+def _cover(ns: NegativeSpace, look: Look) -> P.Prefab:
+    parts = [P.cover(a, b, h, look.crypt_skin if z == CRYPT_Z else look.skin, z) for a, b, h, z in COVER]
+    return P.merge(parts + [P.pier(at, size, ns.get(room).mins[2], ns.get(room).maxs[2], look.skin)
+                            for at, size, room in PIERS])
 
 
-def torch(m: MapFile, wall_pos, normal: str, z: float = 160) -> None:
-    """Wall torch: a wooden sconce on the wall, a flickering orange light in front of it and a looping crackle."""
-    x, y = wall_pos
-    dx, dy = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}[normal]
-    # Sconce: 16 deep from the wall, 16 wide, 32 tall.
-    sx0, sx1 = (x, x + 16 * dx) if dx else (x - 8, x + 8)
-    sy0, sy1 = (y, y + 16 * dy) if dy else (y - 8, y + 8)
-    m.add(brush_entity("func_detail", box((min(sx0, sx1), min(sy0, sy1), z - 32),
-                                         (max(sx0, sx1), max(sy0, sy1), z), BEAM)))
-    pos = (x + 32 * dx, y + 32 * dy, z + 16)
-    light(m, pos, 230, TORCH, STYLE_TORCH, wait=0.6)
-    m.add(point_entity("ambient_sound", pos, noise="world/torch_loop", volume=0.6, radius=400))
+def _doorways(ns: NegativeSpace, look: Look) -> P.Prefab:
+    """Every doorway is a shallow arch in a frame."""
+    out = P.Prefab()
+    for name, mins, maxs, kind, _ in AIR:
+        if kind != "door" or name == "chapel_window":
+            continue
+        walls = {side for a, b in CONNECTIONS if name in (a, b)
+                 for side in _sides(ns.get(name), ns.get(b if a == name else a))}
+        out += D.passage(ns, name, walls.pop(), *look.frame)
+    return out
 
 
-def lantern(m: MapFile, wall_pos, normal: str, z: float = 176, value: float = 220) -> None:
-    """Arcane lantern: a glowing rune block on the wall with a violet, slowly pulsing light."""
-    x, y = wall_pos
-    dx, dy = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}[normal]
-    sx0, sx1 = (x, x + 16 * dx) if dx else (x - 8, x + 8)
-    sy0, sy1 = (y, y + 16 * dy) if dy else (y - 8, y + 8)
-    m.add(brush_entity("func_detail", box((min(sx0, sx1), min(sy0, sy1), z - 24),
-                                         (max(sx0, sx1), max(sy0, sy1), z), "rune_glow1")))
-    pos = (x + 32 * dx, y + 32 * dy, z - 8)
-    light(m, pos, value, LANTERN, STYLE_PULSE, wait=0.5)
-    m.add(point_entity("env_glow", (x + 20 * dx, y + 20 * dy, z - 12), model="sprites/glow_soft",
-                       rendercolor=LANTERN, scale=0.5, renderamt=180))
+def _sides(door, room) -> set[str]:
+    """The axis along which one walks from a doorway into the room beside it."""
+    return {"xy"[k] for k in (0, 1) if door.maxs[k] == room.mins[k] or door.mins[k] == room.maxs[k]}
 
 
-def _covenant_side(m: MapFile) -> None:
-    # Spawn yard: 5 spawns facing north, buy zone over the whole yard.
-    for x in (-256, -128, 0, 128, 256):
-        m.add(point_entity("info_player_covenant", (x, -1600, SPAWN_Z), angle=90))
-    m.add(brush_entity("func_buyzone", box((-448, -1728, 0), (448, -1280, 128), "trigger"), team=1))
-    m.world([crate(-352, -1376), crate(-352, -1440, 48), crate(352, -1376, 64, 40)])
-    # B yard cover.
-    m.world([crate(960, -1344), crate(1024, -1344, 48), crate(1344, -1600, 64, 40),
-             box((1152, -1504, 0), (1280, -1472, 40), {"top": "gb_trim", "all": "gb_wall"})])
+def _gate_and_grate(m: MapFile) -> None:
+    """The portcullis in the Covenant's west way to mid, and the iron grate in the chapel's window: it stops players,
+    not eyes, so a Warden in the chapel sees the seed being planted."""
+    m.add(brush_entity("func_portcullis", box((-832, -1128, 0), (-672, -1112, 160), "metal_plate1"),
+                       open_delay=GATE_DELAY, speed=GATE_SPEED, lip=8, sounds=2))
+    m.add(brush_entity("func_wall", box((1568, 860, 64), (1632, 868, 160), "{grate1")))
 
 
-def _a_lane(m: MapFile) -> None:
-    # A yard: a 20 degree ramp up to the rampart (z=128) along the west wall.
-    run = ramp_run(128, 20.0)
-    brush, _ = ramp((-1888, -1216 - run, 0), "+y", 256, 128, 20.0, {"slope": "stone_floor1", "all": "stone_block1"})
-    m.world(brush)
-    m.world([crate(-1696, -1312), crate(-1696, -1376, 48), crate(-1888, -1664, 64, 40)])
-    # Rampart cover: low crates and one standing block, keeping the long north-south sightline (~2700 units from the
-    # yard to the tower) open.
-    m.world([
-        crate(-1824, -640, 64, 40, z=128),
-        box((-2016, -160, 128), (-1952, -64, 224), DETAIL_STONE),
-        crate(-1824, 448, 64, 40, z=128),
-        box((-2016, 640, 128), (-1984, 704, 184), DETAIL_STONE),  # 56 crouch-jump step
-    ])
-    # Stair tower: landing at rampart height, 8 steps of 16 down to the floor.
-    m.world(box((-2016, 960, 0), (-1760, 1344, 128), DETAIL_STONE))
-    m.world(stairs((-1504, 1152, 0), "-x", 384, 16, 32, 8, DETAIL_STONE))
-    light(m, (-1632, 1152, 320), 260, TORCH, STYLE_TORCH, wait=0.45)
-    light(m, (-1888, 1152, 320), 220, NEUTRAL, wait=0.5)
-    m.add(point_entity("ambient_sound", (-1632, 1152, 320), noise="world/torch_loop", volume=0.5, radius=400))
+def _fires(look: Look) -> P.Prefab:
+    return D.fires(AMBER_YARDS, look.outdoors, L.TORCH) + D.fires(BLUE_YARDS, look.outdoors, L.WITCH_FIRE) + \
+        D.fires(AMBER_ROOMS, INDOORS, L.TORCH) + D.fires(BLUE_ROOMS, INDOORS, L.WITCH_FIRE)
 
 
-def _great_hall(m: MapFile) -> None:
-    # Nexus A volume (plant zone) over the gb_nexus_a floor marker.
-    m.add(brush_entity("func_nexus", box((-1184, 1216, 0), (-864, 1536, 128), "trigger"), site="A"))
-    # Throne dais and throne against the north wall.
-    m.world(box((-1120, 1632, 0), (-928, 1728, 24), {"top": "wood_plank1", "all": "stone_block1"}))
-    m.world(box((-1056, 1680, 24), (-992, 1728, 120), "stone_block1"))
-    # Six octagonal stone pillars (func_detail: they do not split vis).
-    detail(m, [prism((x, y), 32, 8, 0, 384, "stone_block1") for x in (-1264, -688) for y in (1040, 1312, 1584)])
-    # Site cover: a low crate pair and a standing stone block.
-    m.world([crate(-1088, 1312, 64, 40), crate(-1088, 1376, 48), box((-944, 1424, 0), (-880, 1520, 96), DETAIL_STONE)])
-    # Warm identity: eight flickering wall torches plus a dim warm fill.
-    for pos, normal in (((-1376, 1000), "+x"), ((-1376, 1560), "+x"), ((-576, 1300), "-x"), ((-576, 1600), "-x"),
-                        ((-1280, 1728), "-y"), ((-736, 1728), "-y"), ((-1296, 896), "+y"), ((-800, 896), "+y")):
-        torch(m, pos, normal)
-    for y in (1120, 1504):   # two warm chandeliers (static)
-        light(m, (-976, y, 320), 260, (255, 190, 130), wait=0.4)
-
-
-def _mid(m: MapFile) -> None:
-    # Portcullis: a vertical func_door in the gate doorway; opens upward on first touch and stays open.
-    m.add(brush_entity("func_door", box((-96, -1256, 0), (96, -1240, 160), "metal_plate1"),
-                       angle=-1, speed=64, lip=8, wait=-1, sounds=2))
-    # Gatehouse pillars and lights.
-    detail(m, [prism((x, y), 24, 8, 0, 256, "stone_block1") for x in (-176, 176) for y in (-1056, -800)])
-    light(m, (0, -1056, 208), 220, NEUTRAL, wait=0.5)
-    light(m, (0, -800, 208), 220, NEUTRAL, wait=0.5)
-    # Inner bailey: battlement (z=192) along the south wall, reached by a func_plat lift (drawn raised; it starts
-    # lowered with its top at z=8).
-    m.world(box((-640, -512, 0), (-256, -384, 192), DETAIL_STONE))
-    m.world(box((-640, -400, 192), (-272, -384, 232), "stone_block1"))  # 40-unit parapet
-    m.add(brush_entity("func_plat", box((-256, -512, 8), (-128, -384, 192),
-                                         {"top": "metal_plate1", "all": "wood_plank1"}),
-                       height=184, speed=150, sounds=1))
-    # Well (40-unit ledge / crouch cover), crates and a low wall.
-    m.world(prism((384, -224), 56, 8, 0, 40, "stone_block1"))
-    m.world([crate(-480, -96), crate(-480, -32, 48), crate(480, 256, 64, 40),
-             box((-384, 336, 0), (-256, 368, 40), "stone_block1"),
-             box((256, 448, 0), (384, 512, 56), DETAIL_STONE)])  # 56-unit crouch-jump ledge
-    # Sandbox start and three training dummies near mid.
-    m.add(point_entity("info_player_start", (0, -256, SPAWN_Z), angle=90))
-    for x, y in ((-256, 192), (0, 320), (256, 192)):
-        m.add(point_entity("info_target_dummy", (x, y, SPAWN_Z), angle=270, health=100, respawn=3))
-    light(m, (-608, 64, 256), 200, NEUTRAL, wait=0.5)
-    light(m, (608, 64, 256), 200, NEUTRAL, wait=0.5)
-
-
-def _warden_side(m: MapFile) -> None:
-    for x in (-192, -96, 0, 96, 192):
-        m.add(point_entity("info_player_warden", (x, 1600, SPAWN_Z), angle=270))
-    m.add(brush_entity("func_buyzone", box((-320, 1280, 0), (320, 1728, 128), "trigger"), team=2))
-    light(m, (-160, 1504, 224), 220, NEUTRAL, wait=0.5)
-    light(m, (160, 1504, 224), 220, NEUTRAL, wait=0.5)
-
-
-def _courtyard_and_chapel(m: MapFile) -> None:
-    m.add(brush_entity("func_nexus", box((1216, 704, 0), (1600, 1088, 128), "trigger"), site="B"))
-    # Site cover.
-    m.world([box((1280, 896, 0), (1344, 1024, 96), DETAIL_STONE), crate(1472, 800, 64, 40),
-             box((1088, 640, 0), (1216, 672, 40), "stone_block1")])
-    # Wooden walkway along the east wall (func_detail) on four posts, with a ladder at its south end.
-    detail(m, [box((1728, 512, 128), (1856, 1088, 144), {"top": WOOD, "all": BEAM})]
-           + [box((1736, y - 8, 0), (1752, y + 8, 128), BEAM) for y in (528, 720, 912, 1072)])
-    m.add(brush_entity("func_ladder", box((1760, 496, 0), (1824, 512, 160), "ladder1")))
-    # Alpha-tested grate in the chapel window (func_wall: blocks movement, not sight).
-    m.add(brush_entity("func_wall", box((1568, 1244, 64), (1632, 1252, 160), "{grate1")))
-    # Cool identity: violet arcane lanterns with a slow pulse.
-    for pos, normal in (((960, 704), "+x"), ((960, 1152), "+x"), ((1856, 448), "-x"),
-                        ((1856, 1152), "-x"), ((1152, 1600), "+x"), ((1664, 1600), "-x")):
-        lantern(m, pos, normal)
-    # Chapel: a pew either side of the aisle, altar, soft fill light.
-    m.world([box((x0, 1328, 0), (x0 + 160, 1360, 40), {"top": WOOD, "all": BEAM}) for x0 in (1200, 1456)])
-    m.world(box((1344, 1600, 0), (1472, 1648, 48), "stone_block1"))
-    light(m, (1408, 1472, 272), 240, (220, 215, 255), wait=0.45)
-    m.add(point_entity("ambient_sound", (1408, 800, 256), noise="world/wind_loop", volume=0.5, radius=1536))
-
-
-def _catacombs(m: MapFile) -> None:
-    # Entry: landing at yard level, 10 steps of 16 down to z=-160.
-    m.world(box((1664, -1600, -160), (1920, -1440, 0), DETAIL_STONE))
-    m.world(stairs((1792, -1200, -160), "-y", 256, 16, 24, 10, DETAIL_STONE))
-    # Exit into the courtyard: 10 steps up plus a 16-unit landing.
-    m.world(stairs((1504, 128, -160), "+y", 192, 16, 24, 10, DETAIL_STONE))
-    m.world(box((1408, 368, -160), (1600, 384, 0), DETAIL_STONE))
-    # Crypt sarcophagi (crouch cover).
-    m.world([box((1488, -80, -160), (1584, -32, -120), "stone_block1"),
-             box((1680, 32, -160), (1776, 80, -120), "stone_block1")])
-    # Candles: dim, warm, flickering.
-    for y in (-960, -640, -320):
-        light(m, (1744, y, -64), 190, CANDLE, STYLE_CANDLE, wait=0.7)
-    light(m, (1792, -1344, 64), 180, CANDLE, STYLE_CANDLE, wait=0.6)
-    light(m, (1648, 0, -48), 190, CANDLE, STYLE_CANDLE, wait=0.7)
-    light(m, (1504, 256, 64), 160, CANDLE, STYLE_CANDLE, wait=0.8)
-    m.add(point_entity("ambient_sound", (1808, -640, -96), noise="world/wind_loop", volume=0.25, radius=768))
-
-
-def _corridor_lights(m: MapFile) -> None:
-    for pos in ((-1408, -1520, 128), (-1024, -1520, 128), (-640, -1520, 128),   # a_approach
-                (576, -1520, 128),                                              # b_approach
-                (-896, 336, 128), (-1072, 656, 128),                            # a_link
-                (0, 736, 128), (0, 1088, 160),                                  # mid_north, ws_south
-                (-384, 1040, 128),                                              # ws_a
-                (544, 1472, 128), (928, 1472, 128),                             # ws_b
-                (800, 480, 128)):                                               # b_link
-        light(m, pos, 190, NEUTRAL, wait=0.6)
+def _lights(m: MapFile, ns: NegativeSpace, look: Look) -> None:
+    """Sun and sky for the yards, an even fill in every roofed room, the hearth, the sites' warm and cool lights."""
+    L.apply(m, look.outdoors, (0, 300, SKY_Z - 32))
+    L.map_params(m, look.outdoors, (0, 300, 128), look.sky)
+    for a in ns.air:
+        if not a.sky and a.name not in ("hall_fire", "chapel_window"):
+            L.fill_lights(m, a.mins, a.maxs, INDOORS)
+    P.hearth(ns.get("hall_fire"), "+x", 170, *look.frame).place(m)
+    for site, (x, y) in CENTRES.items():
+        L.site_light(m, (x, y, 0), site, look.outdoors if site == "B" else INDOORS)
+    m.add(point_entity("ambient_sound", (1312, 480, 256), noise="world/wind_loop", volume=0.5, radius=1200))

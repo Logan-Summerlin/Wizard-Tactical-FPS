@@ -213,7 +213,7 @@ SightlineScan scan_sightlines(const GameWorld& w, const MapRuleLimits& lim, cons
         for (u32 j = i + 1; j < count; ++j) {
             const f32 d = grim::length(eyes[j] - eyes[i]);
             if (d <= lim.sightline_from) continue;
-            const bool lane = lim.lanes_rule && d > lim.lane_from && !same_lane(s, eyes[i], eyes[j], lim.lane_radius);
+            const bool lane = d > lim.lane_from && !same_lane(s, eyes[i], eyes[j], lim.lane_radius);
             if (d <= s.longest && !lane) continue;
             if (w.collision().trace(eyes[i], eyes[j], Vec3(), Vec3(), gb::kMaskShot).hit()) continue;
             if (d > s.longest) {
@@ -269,7 +269,6 @@ void add_sightline_checks(MapRulesReport& r, const GameWorld& w, const MapRuleLi
         c->detail.append_format(" to ");
         append_xyz(c->detail, s.to);
     }
-    if (!lim.lanes_rule) return;
     MapRuleCheck* c =
         r.add("long_sightline_lanes", static_cast<f32>(s.lane_count), 0.0f, static_cast<f32>(lim.max_lanes));
     for (u32 i = 0; c && i < s.lane_count; ++i) {

@@ -648,43 +648,8 @@ def detail_grain(rng, W, H):
 
 # ---- Ashford Keep set ----
 
-# Readable placeholders: cobbled yards and lanes, the keep's darker rubble walls, trim on ledge tops, the two site
-# floor markers (warm A, cool B), team banners at the spawns and A / B plaques at the site entrances.
-
-def ak_cobble(rng, W, H, S=2):
-    w, h = W * S, H * S
-    f1, f2, cid = N.worley(rng, h, w, 6, 6, jitter=0.7)
-    edge = (f2 - f1) / S + N.spectral(rng, h, w, beta=2.0) * 0.8
-    stone_m = C.smoothstep(1.4, 2.6, edge)
-    tones = [(104, 98, 90), (92, 88, 84), (112, 104, 94), (86, 82, 78), (98, 92, 86)]
-    base = pick(rng, cid, tones)
-    bright = per_id(rng, cid, 0.88, 1.1)[..., None]
-    dome = np.clip(1.0 - (f1 / S) / 12.0, 0.0, 1.0)
-    surf = N.fbm(rng, h, w, 8, 4)
-    stone = base * bright * (0.80 + 0.20 * dome[..., None] + 0.16 * surf[..., None])
-    stone += speckle(rng, h, w, 0.01, -0.08, -0.03)[..., None]
-    mud = C.rgb((58, 50, 40)) * (0.7 + 0.5 * N.fbm(rng, h, w, 10, 3)[..., None])
-    return C.lerp(mud, stone, stone_m[..., None]), S
-
-
-def ak_wall(rng, W, H, S=2):
-    w, h = W * S, H * S
-    ids, dist = running_bond(rng, w, h, 16 * S, [24, 32, 40, 48], S)
-    d = dist / S + N.spectral(rng, h, w, beta=2.2) * 1.0
-    stone_m = C.smoothstep(0.9, 1.7, d)
-    greys = [(84, 80, 76), (74, 72, 70), (92, 86, 80), (68, 66, 64), (80, 76, 70)]
-    base = pick(rng, ids, greys)
-    bright = per_id(rng, ids, 0.86, 1.08)[..., None]
-    surf = N.fbm(rng, h, w, 5, 5)
-    stone = base * bright * (0.82 + 0.34 * surf[..., None])
-    grime = np.exp(-np.clip(d - 1.2, 0, None) / 3.0)
-    stone *= (1.0 - 0.28 * grime)[..., None]
-    # soot streaks running down from the top (a besieged keep)
-    soot = C.smoothstep(0.55, 0.85, N.fbm(rng, h, w, 3, 4))
-    stone *= (1.0 - 0.25 * soot)[..., None]
-    mortar = C.rgb((52, 48, 44)) * (0.8 + 0.4 * N.fbm(rng, h, w, 8, 3)[..., None])
-    return C.lerp(mortar, stone, stone_m[..., None]), S
-
+# What every map shares: trim on ledge tops, the two site floor markers (warm A, cool B) and the A / B plaques at the
+# site entrances.
 
 def ak_trim(rng, W, H, S=2):
     w, h, yy, xx = sheet(W, H, S)
@@ -713,34 +678,6 @@ def _ak_marker(rng, W, H, *, accent, letter, S=2):
     img = img * (1 - 0.15 * (r < 40)[..., None]) + acc * 0.15 * (r < 40)[..., None]
     font.draw_text_centered(img, letter, w // 2 + S, h // 2 + S, (0.0, 0.0, 0.0), scale=8 * S, alpha=0.5)
     font.draw_text_centered(img, letter, w // 2, h // 2, acc, scale=8 * S)
-    return img, S
-
-
-def _ak_banner(rng, W, H, *, cloth, dark, emblem, S=2):
-    """A hanging cloth banner in a team colour (team first)."""
-    w, h, yy, xx = sheet(W, H, S)
-    folds = 0.5 + 0.5 * np.sin(xx * (2 * np.pi / (16.0 * S)) + N.spectral(rng, h, w, beta=2.5) * 0.6)
-    weave = N.fbm(rng, h, w, 16, 3)
-    img = C.rgb(cloth) * (0.78 + 0.18 * folds[..., None] + 0.10 * weave[..., None])
-    # dark border and a pole sleeve at the top
-    border = (xx < 4 * S) | (xx >= w - 4 * S) | (yy < 10 * S)
-    img[border] = C.rgb(dark) * (0.85 + 0.2 * weave[border][..., None])
-    # a simple original emblem in the middle
-    im = Image.new("L", (w, h), 0)
-    dr = ImageDraw.Draw(im)
-    cx, cy = w / 2, h * 0.45
-    if emblem == "flame":
-        dr.polygon([(cx, cy - 22 * S), (cx + 12 * S, cy + 4 * S), (cx + 4 * S, cy + 16 * S),
-                    (cx - 4 * S, cy + 16 * S), (cx - 12 * S, cy + 4 * S)], fill=255)
-    else:  # lantern
-        dr.rectangle([cx - 9 * S, cy - 12 * S, cx + 9 * S, cy + 14 * S], outline=255, width=3 * S)
-        dr.ellipse([cx - 5 * S, cy - 4 * S, cx + 5 * S, cy + 8 * S], fill=255)
-        dr.line([(cx, cy - 22 * S), (cx, cy - 12 * S)], fill=255, width=2 * S)
-    m = np.asarray(im, np.float32) / 255.0
-    img = C.lerp(img, C.rgb(dark), m[..., None] * 0.85)
-    # swallowtail cut at the bottom is drawn as a darker notch (brush art keeps the shape square)
-    notch = (yy > h - 18 * S) & (np.abs(xx - w / 2) < (yy - (h - 18 * S)))
-    img[notch] = C.rgb((28, 24, 22))
     return img, S
 
 
@@ -784,13 +721,9 @@ WORLD_TEXTURES = [
     T("rune_glow1", 64, 64, rune_glow1),
     T("ladder1", 64, 128, ladder1),
     T("*water1", 128, 128, water1),
-    T("ak_cobble", 128, 128, ak_cobble),
-    T("ak_wall", 128, 128, ak_wall),
     T("ak_trim", 64, 64, ak_trim),
     T("ak_nexus_a", 128, 128, _ak_marker, accent=(236, 150, 52), letter="A"),
     T("ak_nexus_b", 128, 128, _ak_marker, accent=(80, 166, 240), letter="B"),
-    T("ak_banner_cov", 64, 128, _ak_banner, cloth=(214, 104, 34), dark=(70, 30, 16), emblem="flame"),
-    T("ak_banner_war", 64, 128, _ak_banner, cloth=(54, 120, 214), dark=(18, 34, 70), emblem="lantern"),
     T("ak_sign_a", 64, 64, _ak_sign, accent=(240, 160, 64), letter="A"),
     T("ak_sign_b", 64, 64, _ak_sign, accent=(96, 176, 244), letter="B"),
     T("sky_dusk", 128, 128, SKY.sky_dusk_flat),

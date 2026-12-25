@@ -18,11 +18,11 @@ constexpr u32 kSightTicks = 6;          // ~10 Hz per bot
 constexpr u32 kClaimFlightTicks = 192;  // a claimed throw's flight and bloom (3 s)
 constexpr u32 kYieldTicks = 64;         // a bot asked to step aside does so for a second
 constexpr f32 kFootstepRange = 1100.0f;
-constexpr f32 kCastHearRange = 2000.0f;   // a cast whose item gives no audible distance
-constexpr f32 kHearError = 0.15f;         // a heard position is off by up to this share of the distance
-constexpr f32 kRotateRadius = 1000.0f;    // enemies this close to a site make Wardens rotate
-constexpr u32 kRotateMemory = 64 * 4;     // ... when seen within 4 s (times the map's rotation scale)
-constexpr f32 kMvpRotateSeconds = 12.5f;  // the MVP map's site-to-site run: the rotation scale is 1 up to it
+constexpr f32 kCastHearRange = 2000.0f;     // a cast whose item gives no audible distance
+constexpr f32 kHearError = 0.15f;           // a heard position is off by up to this share of the distance
+constexpr f32 kRotateRadius = 1000.0f;      // enemies this close to a site make Wardens rotate
+constexpr u32 kRotateMemory = 64 * 4;       // ... when seen within 4 s (times the map's rotation scale)
+constexpr f32 kShortRotateSeconds = 12.5f;  // a site-to-site run up to this keeps the rotation scale at 1
 constexpr f32 kMaxRotateScale = 1.8f;
 constexpr f32 kEarlyScale = 1.2f;           // from this scale one enemy seen near a site makes them rotate
 constexpr f32 kChokeContact = 160.0f;       // an enemy seen this close to a choke hint is contact there
@@ -86,7 +86,7 @@ const BotSite* planting_site(const GameWorld& w, const BotAnnotations& ann) {
 }  // namespace
 
 f32 bot_rotation_scale(f32 rotate_seconds) {
-    return grim::clamp(rotate_seconds / kMvpRotateSeconds, 1.0f, kMaxRotateScale);
+    return grim::clamp(rotate_seconds / kShortRotateSeconds, 1.0f, kMaxRotateScale);
 }
 
 u32 bot_rotation_need(f32 scale, bool seen) { return seen && scale >= kEarlyScale ? 1u : 2u; }

@@ -23,6 +23,9 @@ class Skin(NamedTuple):
     shaft: str  # a pier above its foot
 
 
+GRAY_SKIN = Skin("gb_trim", "gb_trim", "gb_orange", "gb_trim")  # the gray boxes' cover: orange edges
+
+
 def cover(corner: Sequence[float], opposite: Sequence[float], height: float, skin: Skin, z: float = 0) -> Prefab:
     """A box of cover between two corners (x, y) on the floor ``z``."""
     check_cover_height(height)

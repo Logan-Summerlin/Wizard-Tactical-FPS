@@ -3,7 +3,8 @@
 
 The map is a layout (a module of tools/content_gen/mapgen/layouts or a .py file with build() and NAME) or a .map file.
   source    5 spawns per team, two sites, one info_map_params and sky light, gates, breakables, doorways, room and yard
-            sizes, cover heights, clutter (solid things that neither hide a player nor belong to a wall), textures
+            sizes, cover heights, clutter (solid things that neither hide a player nor belong to a wall), fires within
+            reach, textures
   compile   grimc entities, bridge (ericw-tools; steps whose input did not change are reused) and validate
   light     from the compiled BSP: dark floor with positions, glare, contrast and mean per room, warm site A and cool B
   spawns    no spawn point looks at a wall close by
@@ -46,6 +47,7 @@ ROOM_JOIN = 448  # air boxes joined by an opening wider than this are one room
 ODD_HEIGHTS = ((41, 55), (57, 79))  # cover tops at which only a head shows
 KNEE, HEAD = 18, 104  # what is lower is a step, what is higher over the heads
 COVER_WIDTH, SNAG = 48, 24  # the least width that hides a player, the least a solid thing stands out from a wall
+HEARTH = 64  # an air box this shallow is the recess of a hearth
 EYE = 64.0
 MIN_SPAWN_VIEW = 320.0
 # Luxel bytes: 128 is full bright.
@@ -170,12 +172,14 @@ def check_source(src: Source, rep: MapReport) -> None:
     rep.prefer(len(ents["func_breakable"]) <= 2, "more than two breakables")
     textures = {t for group in ents.values() for e in group for b in e.brushes for t in b.textures}
     drawn = {t for t in textures if t not in TOOL_TEXTURES and not t.startswith("sky")}
-    rep.expect(len(drawn) >= MIN_TEXTURES, f"{len(drawn)} different textures, at least {MIN_TEXTURES} expected")
+    gray = any(t.startswith("gb_") for t in drawn)  # a gray box has no art to count
+    rep.expect(gray or len(drawn) >= MIN_TEXTURES, f"{len(drawn)} different textures, at least {MIN_TEXTURES} expected")
     rep.say(f"source: {sum(map(len, ents.values()))} entities, {len(drawn)} textures, skill routes "
             f"{'marked' if 'kit_skill' in textures else 'not marked'} (kit_skill)")
     check_doorways(src.air, rep)
     check_rooms(src.air, rep)
     check_clutter(src, rep)
+    check_fires(src, rep)
 
 
 def overlap(a: Any, b: Any) -> list[float]:
@@ -247,6 +251,16 @@ def check_clutter(src: Source, rep: MapReport) -> None:
             inner = max(min(maxs[i], a.maxs[i]) - max(mins[i], a.mins[i]) for _, a in thing)
             rep.expect(not at_wall or inner >= SNAG or maxs[1 - i] - mins[1 - i] < SNAG,
                        f"{what} stands {inner:g} out from its wall and only catches players: make it a ghost")
+
+
+def check_fires(src: Source, rep: MapReport) -> None:
+    """Fire hangs on a wall over everybody's head, or burns in the recess of a hearth: nobody runs into one."""
+    for e in src.ents["env_sprite"]:
+        rooms = [a for a in src.air if all(a.mins[i] <= e.origin[i] <= a.maxs[i] for i in range(3))]
+        if "flame" not in e.keys["model"] or any(min(a.maxs[i] - a.mins[i] for i in (0, 1)) <= HEARTH for a in rooms):
+            continue
+        low = [a.name for a in rooms if e.origin[2] - a.mins[2] < HEAD]
+        rep.expect(not low, f"a fire at {fmt(e.origin)} burns within reach in {', '.join(low)}: hang it on a wall")
 
 
 def check_heights(src: Source, floors: set[float], rep: MapReport) -> None:
