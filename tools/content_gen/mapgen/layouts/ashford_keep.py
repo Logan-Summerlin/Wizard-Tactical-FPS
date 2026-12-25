@@ -30,9 +30,9 @@ SKY_BOX = ((-1888, -1840, ROOF_Z), (1792, 1712, SKY_Z))
 # light falls steeper, or every yard floor would lie in the shadow of its own wall.
 SUN = {**L.GOLDEN_HOUR.sun, "angle": 320, "pitch": -44, "_light": 190, "_ambient": 540, "_color": (255, 208, 148)}
 # The yards' recipe: a bright sky dome and light floor keep the shaded floors readable.
-OUT = dataclasses.replace(L.GOLDEN_HOUR, minlight=104, sun=SUN, fixtures={
+OUT = dataclasses.replace(L.GOLDEN_HOUR, minlight=96, sun=SUN, fixtures={
     "torch": L.Fixture(150, 0.8), "great_torch": L.Fixture(130, 0.8), "site": L.Fixture(130, 0.7)})
-IN = L.INDOOR
+IN = dataclasses.replace(L.INDOOR, fill=L.Fixture(205, 0.45))
 # Fire in daylight is paler than the kit's torches, or it paints the sandstone red.
 FIRE = (255, 196, 132)
 # The hall and the undercroft are lit by witch fire: Nexus B is the cool site.
@@ -630,7 +630,7 @@ def _lighting(m: MapFile, ns: NegativeSpace) -> None:
         L.fill_lights(m, room.mins, room.maxs, IN, MOON if name in ("hall", "undercroft", "crypt_stair") else L.NEUTRAL)
     for _, (x0, y0, _), (x1, y1, z1), across in DOORS:
         depth = y1 - y0 if across == "x" else x1 - x0
-        fill = L.Fixture(200 if depth > 96 else 160, 0.75)  # less daylight reaches into the deep ones
+        fill = L.Fixture(180 if depth > 96 else 145, 0.75)  # less daylight reaches into the deep ones
         L.light(m, ((x0 + x1) / 2, (y0 + y1) / 2, z1 - 56), fill, L.NEUTRAL)
     # The stained windows' colours on the chapel floor.
     for x, y, colour in ((820, -1500, (120, 230, 150)), (940, -1500, (255, 96, 90)), (1060, -1500, (110, 130, 255)),

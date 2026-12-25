@@ -50,10 +50,10 @@ DAWN = (255, 214, 190)
 COSY = (255, 214, 170)
 OUTDOOR = dataclasses.replace(L.OVERCAST, name="aurora_dawn", minlight_color=(230, 232, 250),
                               sun={"angle": 294, "pitch": -40, "_light": 185, "_color": (255, 190, 150),
-                                   "_ambient": 580, "_ambient_color": (196, 214, 255), "_penumbra": 3},
+                                   "_ambient": 540, "_ambient_color": (196, 214, 255), "_penumbra": 3},
                               fixtures={"torch": L.Fixture(150, 0.8), "great_torch": L.Fixture(160, 0.7)},
-                              fog=((150, 150, 190), 2400, 9000), minlight=108)
-INDOOR = dataclasses.replace(L.INDOOR, fill=L.Fixture(245, 0.4), fixtures={
+                              fog=((150, 150, 190), 2400, 9000), minlight=98)
+INDOOR = dataclasses.replace(L.INDOOR, fill=L.Fixture(225, 0.4), fixtures={
     "lantern": L.Fixture(150, 0.6), "torch": L.Fixture(180, 0.65), "great_torch": L.Fixture(190, 0.6),
     "site": L.Fixture(120, 0.5)})
 LOW_ROOM = dataclasses.replace(L.INDOOR, fill=L.Fixture(250, 0.4), fill_spacing=320)  # up to 224 high
@@ -277,7 +277,7 @@ COVER = [
     # Nexus A: a block against the south door, one by the hearth, a low wall for the post-plant; the gallery's parapet
     # is a Warden's second angle on the south door.
     ((-1184, 240), (-1088, 304), HIGH, 0), ((-1456, 416), (-1392, 512), HIGH, 0), ((-1376, 240), (-1248, 272), LOW, 0),
-    ((-1120, 592), (-864, 616), LOW, UP), ((-1120, 616), (-1096, 704), LOW, UP),
+    ((-1040, 592), (-864, 616), LOW, UP),
     ((-656, 176), (-624, 304), LOW, 0), ((-800, 848), (-736, 912), HIGH, 0),
     # The B lane: high and low by turns along the quay; the crane's foot, a perch over the basin (skill route).
     ((1184, -1184), (1280, -1120), HIGH, 0), ((1424, -1280), (1520, -1232), HIGH, 0),
@@ -286,7 +286,7 @@ COVER = [
     # Nexus B: the ship's bulwarks and the housing of her mast on deck, a block on each walkway and two on the ice.
     ((1152, 256), (1176, 400), LOW, 0), ((1152, 528), (1176, 704), LOW, 0), ((1384, 256), (1408, 448), LOW, 0),
     ((1384, 576), (1408, 704), LOW, 0), ((1232, 392), (1328, 448), HIGH, 0), ((1600, 384), (1664, 448), HIGH, 0),
-    ((1200, 768), (1296, 832), HIGH, 0), ((928, 352), (992, 448), HIGH, ICE), ((1424, 160), (1488, 256), HIGH, ICE),
+    ((1200, 768), (1296, 800), LOW, 0), ((928, 352), (992, 448), HIGH, ICE), ((1472, 160), (1536, 256), HIGH, ICE),
     # The Wardens' half.
     ((-480, 1024), (-416, 1120), HIGH, 0), ((-832, 1184), (-704, 1216), LOW, 0), ((-64, 608), (32, 672), HIGH, 0),
     ((-336, 768), (-208, 800), LOW, 0), ((-304, 704), (-240, 800), HIGH, UP), ((96, 528), (160, 592), HIGH, UP),
@@ -312,7 +312,7 @@ HINTS = [
     (P.PLANT, P.BOTH, 1210, 470, 0), (P.PLANT, P.BOTH, 1350, 400, 0), (P.PLANT, P.BOTH, 1090, 300, ICE),
     (P.COVER, P.WARDENS, 1600, 640, 0), (P.COVER, P.WARDENS, 1110, 796, 0), (P.COVER, P.WARDENS, 924, 150, 0),
     (P.COVER, P.WARDENS, 1330, 660, 0),
-    (P.COVER, P.COVENANT, 1456, 288, ICE), (P.COVER, P.COVENANT, 960, 320, ICE),
+    (P.COVER, P.COVENANT, 1440, 216, ICE), (P.COVER, P.COVENANT, 960, 320, ICE),
     (P.RETAKE, P.WARDENS, 1072, 960), (P.RETAKE, P.WARDENS, 660, 420),
     # Chokes: the square under the bridge (contested), the market's south door, the water gate, the bridge.
     (P.CHOKE, P.BOTH, 80, -40), (P.CHOKE, P.BOTH, -1072, -40), (P.CHOKE, P.BOTH, 1360, -60, ICE),
@@ -622,7 +622,7 @@ FILL_COLOURS = {
 # Rooms that want more or less of it: dark floors and stairs up, doors next to the bright boathouse down.
 FILL_LIFT = {
     "chart": 1.4, "sailmaker": 1.3, "sail_well": 2.0, "a_north": 2.2, "bridge_s": 1.3, "bridge_n": 1.3,
-    "square_w": 1.3, "square_e": 1.4, "forecourt": 1.2, "boathouse": 1.15, "master": 0.9, "a_loft": 0.6,
+    "square_w": 1.3, "square_e": 1.4, "forecourt": 1.2, "boathouse": 1.0, "master": 0.9, "a_loft": 0.6,
     "sail_w": 0.6, "a_south": 0.8, "market_row": 1.15, "keepers_yard": 0.4,
     "net_bend": 0.75, "b_west": 0.4, "b_north": 0.4, "water_gate": 0.4, "sea_door": 0.4}
 

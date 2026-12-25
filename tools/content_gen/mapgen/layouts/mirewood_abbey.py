@@ -29,10 +29,10 @@ CHOIR_Z = 32                # the nave's choir, two steps up
 SILL_Z = 208                # the sill of the nave's great window
 
 # The overcast recipe turned to the painted sky's veiled sun (azimuth 60, elevation 38).
-MW = replace(L.OVERCAST, minlight=104, fill=L.Fixture(265, 0.5),
+MW = replace(L.OVERCAST, minlight=94, fill=L.Fixture(240, 0.5),
              fixtures={"torch": L.Fixture(200, 0.7), "great_torch": L.Fixture(200, 0.65),
                        "site": L.Fixture(150, 0.7)},
-             sun={"angle": 240, "pitch": -38, "_light": 150, "_color": (240, 234, 206), "_ambient": 590,
+             sun={"angle": 240, "pitch": -38, "_light": 150, "_color": (240, 234, 206), "_ambient": 540,
                   "_ambient_color": (212, 217, 206), "_penumbra": 8})
 SKIN = P.Skin("mw_cover_hi", "mw_cover_lo", "mw_trim", "mw_column")
 
@@ -577,10 +577,10 @@ def _fires(ns: NegativeSpace) -> list[P.Prefab]:
 def _lights(m: MapFile, ns: NegativeSpace) -> None:
     """An even fill in every roofed room (the fires only colour it), the site lights, the sounds."""
     cool, warm, green, grey = (190, 214, 218), (255, 238, 214), (186, 218, 208), (232, 236, 226)
-    tones = {"scriptorium": (cool, 1), "parlour": (cool, 1), "uc_hall": (green, 0.8), "uc_e": (green, 0.9),
+    tones = {"scriptorium": (cool, 0.8), "parlour": (cool, 0.9), "uc_hall": (green, 0.8), "uc_e": (green, 0.9),
              "uc_s": (green, 1.3), "uc_n": (cool, 1), "refectory": (warm, 0.92), "warming": (warm, 1),
-             "vestry": (warm, 1.1), "infirmary": (warm, 1), "sacristy": (warm, 1), "larder": (warm, 1.5),
-             "chapter": ((255, 246, 228), 1.32), "sac_n": (grey, 1.1), "vest_e": (warm, 1.4), "lych": (grey, 0.4),
+             "vestry": (warm, 1.1), "infirmary": (warm, 0.9), "sacristy": (warm, 1), "larder": (warm, 1.5),
+             "chapter": ((255, 246, 228), 1.0), "sac_n": (grey, 1.1), "vest_e": (warm, 1.4), "lych": (grey, 0.4),
              "boathouse": (warm, 0.8), "boat_s": (warm, 0.4), "lard_e": (warm, 0.6),
              "ch_n": (grey, 0.9), "slype_m": (grey, 1.15)}
     for a in ns.air:

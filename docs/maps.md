@@ -151,7 +151,9 @@ over the roofs; spawns are empty; and the edge of the map is a wall one can see,
 
 **One look for cover.** All cover of a map is the same plain block with a bright line under its top edge, so a player
 knows from across a yard what hides them and what they can shoot over. A room has the least that makes it work: usually
-one block between two doors, and three to six pieces on a site that serve attackers and defenders alike.
+one block between two doors, and three to six pieces on a site that serve attackers and defenders alike. A piece
+stands flush with a wall or leaves at least 64 u: players squeeze through less, bots do not, and a corner behind it
+becomes a trap for them.
 
 **Layout.** Three lanes and three to five connectors that tie the middle to both lanes on both sides. Each site has
 three or more entrances, one strong and one exposed hold, and can be retaken from two directions. No strong position has

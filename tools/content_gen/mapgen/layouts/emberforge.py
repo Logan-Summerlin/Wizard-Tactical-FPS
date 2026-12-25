@@ -17,7 +17,8 @@ from ..negspace import NegativeSpace, Walls
 NAME = "emberforge"
 TITLE = "Emberforge"
 SKY = "sky_ember"
-RECIPE = L.INDOOR
+RECIPE = replace(L.INDOOR, minlight=70, fill=L.Fixture(198, 0.45), fixtures={
+    "torch": L.Fixture(212, 0.63), "great_torch": L.Fixture(240, 0.58), "site": L.Fixture(140, 0.7)})
 
 ENV_MINS, ENV_MAXS = (-1856, -1856, -192), (1792, 1600, 640)
 SKY_Z = 576  # the one sky height: the tops of the smoke shafts

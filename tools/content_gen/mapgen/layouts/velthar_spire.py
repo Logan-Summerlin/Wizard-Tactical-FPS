@@ -20,7 +20,8 @@ from ..prefabs.signs import align_front
 NAME = "velthar_spire"
 TITLE = "Spire of Vel'Thar"
 SKY = "sky_stars"
-RECIPE = replace(L.INDOOR, minlight=84, fixtures={"torch": L.Fixture(190, 0.7), "great_torch": L.Fixture(210, 0.65)})
+RECIPE = replace(L.INDOOR, minlight=74, fixtures={"torch": L.Fixture(174, 0.73), "great_torch": L.Fixture(194, 0.68),
+                                              "chandelier": L.Fixture(194, 0.58), "site": L.Fixture(140, 0.7)})
 
 # Floor heights: labs, the students' floor, the masters' floor, gallery and observatory.
 Z_LAB, Z_MASTER, Z_OBS = -128, 96, 176
@@ -195,7 +196,7 @@ WINDOW_DEPTH = 40
 # Air boxes lit from the room below them or by lights of their own.
 UNLIT = ("oculus", "slit", "dome", "rot_dome", "hatch", "dorm", "nook_fire", "faculty_fire")
 # Colour and strength of the rooms' fill lights, and a factor for all of them.
-FILL_SCALE = 1.2
+FILL_SCALE = 1.0
 FILL = {
     "portal": (VIOLET, 220), "nook": (SUNNY, 240), "nook_w": (SUNNY, 150), "cloaks": (SUNNY, 235),
     "lecture": (SUNNY, 225), "rune_top": (VIOLET, 190), "rune_stair": (VIOLET, 220), "rune_s": (VIOLET, 215),
