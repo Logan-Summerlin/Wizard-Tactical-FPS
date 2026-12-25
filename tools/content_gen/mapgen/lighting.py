@@ -7,18 +7,17 @@ from .mapfile import MapFile, point_entity
 
 # Light colours (0-255) of the fixtures. A is warm, B is cool.
 WARM = (255, 170, 96)
-TORCH = (255, 150, 60)
+TORCH = (255, 178, 104)
+WITCH_FIRE = (140, 186, 255)  # the torches on the way to B burn blue
 CANDLE = (255, 190, 120)
 NEUTRAL = (255, 240, 220)
 COOL = (150, 180, 255)
-ARCANE = (170, 110, 255)
-EMBER = (255, 110, 40)
+EMBER = (255, 124, 56)
 SITE_COLOURS = {"A": WARM, "B": COOL}
 
 # Light styles (content/defs/lightstyles.gdf).
 STYLE_TORCH = 1
 STYLE_PULSE = 2
-STYLE_CANDLE = 4
 STYLE_LANTERN = 8
 
 
@@ -59,11 +58,8 @@ class Recipe:
 
 DEFAULT_FIXTURES: dict[str, Fixture] = {
     "torch": Fixture(230, 0.6),
-    "brazier": Fixture(220, 0.55),
+    "great_torch": Fixture(270, 0.55),
     "lantern": Fixture(200, 0.6),
-    "arcane": Fixture(220, 0.5),
-    "candles": Fixture(160, 0.8),
-    "forge": Fixture(240, 0.5),
     "lava": Fixture(200, 0.6),
     "pad": Fixture(160, 0.8),
     "chandelier": Fixture(220, 0.55),

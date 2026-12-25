@@ -9,8 +9,6 @@ COVER_HEIGHTS = (COVER_CROUCH, COVER_STAND)
 
 # The crouch-jump ledge of the skill routes.
 LEDGE_CROUCH_JUMP = 56
-# A fireball-jump step (only a fireball or wind-leap reaches it).
-LEDGE_FIREBALL = (96, 160)
 GAP_SKILL = (216, 224)
 
 # Stairs: the navmesh agent climbs 18 units; steps are 16 high.

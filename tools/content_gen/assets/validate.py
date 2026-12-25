@@ -64,18 +64,19 @@ def _seam_ratio(img: np.ndarray, axes=(0, 1)) -> float:
 def check_textures(r: Report):
     root = C.content_dir() / "textures"
     lo, hi = THEME.VALUE_RANGE
-    for spec in TEX.WORLD_TEXTURES:
-        img = r.image(root / f"{spec.file}.png", (spec.width, spec.height), spec.mode)
+    for spec, density in [(s, 1) for s in TEX.WORLD_TEXTURES] + [(s, THEME.HD_DENSITY) for s in THEME.HD]:
+        path = root / ("hd" if density > 1 else "") / f"{spec.file}.png"
+        img = r.image(path, (spec.width * density, spec.height * density), spec.mode)
         if img is None:
             continue
-        name, role = spec.name, spec.role
+        name, role = spec.name + (" (hd)" if density > 1 else ""), spec.role
         r.check(_colours(img) <= C.TEXTURE_COLOURS, f"{name}: more than {C.TEXTURE_COLOURS} colours")
         if spec.mode == "RGBA":
             r.check(set(np.unique(img[..., 3])) == {0, 255}, f"{name}: a cut-out has holes and solid texels only")
-        if name in TILING or role in TILING_ROLES or role == "band":
+        if spec.name in TILING or role in TILING_ROLES or role == "band":
             ratio = _seam_ratio(img[..., :3], (1,) if role == "band" else (0, 1))
             r.check(ratio <= 1.05, f"{name}: does not tile (seam ratio {ratio:.2f})")
-        if role in ("wall", "floor"):    # mid-tone and calm, so light Wardens and dark Covenant both read against it
+        if role in ("wall", "floor", "cover"):    # mid-tone and calm, so light Wardens and dark Covenant both read against it
             value, contrast, busy = THEME.visibility_metrics(img[..., :3])
             r.check(lo <= value <= hi, f"{name}: mean value {value:.2f} outside {lo:.2f}-{hi:.2f}")
             r.check(contrast <= THEME.MAX_CONTRAST, f"{name}: contrast {contrast:.3f} > {THEME.MAX_CONTRAST}")

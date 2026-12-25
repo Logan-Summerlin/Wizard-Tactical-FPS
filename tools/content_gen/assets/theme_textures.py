@@ -311,26 +311,6 @@ def book_spines(rng, W, H, S=2):
     return img * (0.9 + 0.15 * N.fbm(rng, h, w, 8, 3)[..., None]), S
 
 
-def crate_face(rng, W, H, *, stops, frame=(70, 52, 36), S=2):
-    w, h, yy, xx = sheet(W, H, S)
-    img, _ = planks(rng, W, H, stops=stops, plank=16, nails=False, S=S, quiet=False)
-    f = 8 * S
-    border = (xx < f) | (xx > w - f) | (yy < f) | (yy > h - f)
-    diag = np.abs((xx - f) - (yy - f) * (w - 2 * f) / (h - 2 * f)) < 4 * S
-    img[border | (diag & ~border)] = C.rgb(frame) * (0.9 + 0.2 * N.fbm(rng, h, w, 8, 3)[border | (diag & ~border)])[
-        ..., None]
-    return img, S
-
-
-def barrel_face(rng, W, H, *, stops, hoop=(64, 62, 60), S=2):
-    w, h, yy, _ = sheet(W, H, S)
-    img, _ = planks(rng, W, H, stops=stops, plank=12, vertical=True, nails=False, S=S, quiet=False)
-    for y in (0.18, 0.82):
-        m = np.abs(yy - y * h) < 3 * S
-        img[m] = C.rgb(hoop) * 1.1
-    return img, S
-
-
 def shingles(rng, W, H, *, palette, row=16, value=0.42, contrast=0.08, S=2):
     """Overlapping roof shingles / tiles."""
     w, h = W * S, H * S
@@ -443,9 +423,9 @@ def door(rng, W, H, *, stops, iron_col=(58, 58, 62), S=2):
 
 # ---- The sets ----
 
-# Each entry: name, width, height, role, painter and its options. Roles: wall and floor are checked for
-# visibility; band (a wall band: tiles sideways only), trim, prop, accent (emissive), liquid, marker, grate are not.
-
+# Each entry: name, width, height, role, painter and its options. Roles: wall, floor and cover (one side of a piece of
+# cover, shown whole) are checked for visibility; band (a wall band: tiles sideways only), trim, prop, accent (emissive),
+# liquid, marker, grate are not.
 def _w(name, W, H, role, fn, /, **options) -> TexSpec:
     return texture(name, W, H, fn, mode="RGBA" if role == "grate" else "RGB", role=role, **options)
 
@@ -463,15 +443,15 @@ FM_STONE = [(122, 128, 134), (110, 116, 124), (130, 134, 138), (104, 110, 118)]
 FM_DECK = [(0.0, (82, 70, 58)), (0.5, (114, 100, 82)), (1.0, (138, 122, 100))]
 
 
-def _mw_slab(rng, W, H):
+def _mw_slab(rng, W, H, S=2):
     """A grave slab in the floor: the robed figure worn flat."""
-    img, S = HANG.relief(rng, W, H, base=(142, 146, 130), figure="robed", moss=(86, 106, 60))
+    img, S = HANG.relief(rng, W, H, base=(142, 146, 130), figure="robed", moss=(86, 106, 60), S=S)
     return img * 0.45 + 0.55 * C.rgb((118, 122, 106)), S
 
 
-def _ef_ore(rng, W, H):
+def _ef_ore(rng, W, H, S=2):
     """Rough rock with veins of bronze-bright ore."""
-    img, S = rock(rng, W, H, stops=EF_ROCK, value=0.40)
+    img, S = rock(rng, W, H, stops=EF_ROCK, value=0.40, S=S)
     w, h = W * S, H * S
     vein = 1.0 - np.abs(N.spectral(rng, h, w, beta=2.8))
     m = C.smoothstep(0.90, 0.99, C.normalize01(vein)) * C.smoothstep(0.42, 0.62, N.fbm(rng, h, w, 3, 4))
@@ -489,8 +469,6 @@ THEMES: list[TexSpec] = [
     _w("ak_yard", 128, 128, "floor", cobbles, palette=[(168, 150, 124), (150, 136, 116), (176, 160, 132)], cells=6,
        gap=(110, 96, 76), value=0.58),
     _w("ak_planks", 128, 128, "floor", planks, stops=AK_WOOD, value=0.5),
-    _w("ak_grass", 128, 128, "floor", ground,
-       stops=[(0.0, (70, 90, 40)), (0.5, (104, 124, 54)), (1.0, (138, 148, 70))], blades=(150, 160, 80), value=0.5),
     _w("ak_rooftile", 128, 128, "prop", shingles, palette=[(168, 84, 54), (150, 74, 48), (180, 96, 62)], value=0.55),
     _w("ak_door", 128, 128, "prop", door, stops=AK_WOOD),
     # Ashford Keep, second set: bands, panels, ceilings, floors, hangings
@@ -507,21 +485,16 @@ THEMES: list[TexSpec] = [
     _w("ak_column", 64, 128, "trim", ORN.fluted, base=(200, 172, 130), flutes=4, value=0.62),
     _w("ak_coffer", 128, 128, "trim", ORN.coffers, timber=AK_WOOD, field=(120, 48, 40), boss=(206, 164, 78),
        value=0.42),
-    _w("ak_tile", 256, 256, "floor", ORN.tiles, a=(168, 98, 66), b=(206, 170, 112), motif="quarter",
-       grout=(120, 96, 70), value=0.54),
     _w("ak_herring", 128, 128, "floor", ORN.herringbone, palette=[(170, 112, 78), (156, 98, 68), (182, 126, 90)],
        joint=(120, 98, 74), value=0.54),
     _w("ak_medal", 256, 256, "prop", HANG.medallion, ground=(190, 160, 116), ring=(214, 188, 142), inlay=(150, 66, 48),
        accent=(98, 66, 44), emblem="tower"),
-    _w("ak_rug", 128, 256, "prop", HANG.rug, field=(134, 40, 42), border=(40, 48, 84), figure=(214, 176, 98),
-       emblem="tower"),
     _w("ak_tapestry", 128, 256, "prop", HANG.tapestry, field=(120, 38, 42), border=(44, 58, 92),
        figure=(226, 190, 112), second=(86, 116, 70), emblem="tower"),
-    _w("{ak_shield", 64, 64, "grate", HANG.shield, field=(158, 44, 40), second=(224, 204, 160), rim=(176, 140, 72),
-       emblem="tower"),
-    _w("ak_rack", 128, 128, "prop", HANG.weapon_rack, wood=AK_WOOD),
     _w("ak_window", 64, 128, "accent", HANG.lit_window),
     _w("{ak_ivy", 128, 128, "grate", HANG.ivy, leaf=(112, 134, 62), dark=(52, 66, 34)),
+    _w("ak_cover_hi", 64, 128, "cover", ORN.cover_block, high=96, base=(188, 156, 112), edge=(222, 184, 96), value=0.56),
+    _w("ak_cover_lo", 64, 64, "cover", ORN.cover_block, high=40, base=(188, 156, 112), edge=(222, 184, 96), value=0.56),
     # Mirewood Abbey: ruined monastery in a marsh
     _w("mw_stone", 128, 128, "wall", ashlar, palette=MW_STONE, row=32, widths=[40, 56, 72], mortar=(78, 82, 70),
        moss=((84, 104, 60), 0.55), value=0.5),
@@ -532,8 +505,6 @@ THEMES: list[TexSpec] = [
     _w("mw_board", 128, 128, "floor", planks, stops=MW_WOOD, plank=16, value=0.46),
     _w("mw_mud", 128, 128, "floor", ground, stops=[(0.0, (66, 58, 42)), (0.5, (96, 84, 60)), (1.0, (118, 104, 76))],
        pebbles=(120, 116, 104), value=0.42),
-    _w("mw_reeds", 128, 128, "floor", ground,
-       stops=[(0.0, (84, 92, 56)), (0.5, (116, 120, 72)), (1.0, (146, 140, 88))], blades=(160, 150, 96), value=0.52),
     _w("mw_slate", 128, 128, "prop", shingles, palette=[(92, 98, 104), (82, 88, 94), (100, 104, 108)], value=0.42),
     _w("mw_glass", 64, 128, "accent", stained_glass,
        palette=[(70, 110, 160), (150, 60, 60), (180, 150, 70), (70, 130, 90), (110, 80, 150)]),
@@ -558,11 +529,11 @@ THEMES: list[TexSpec] = [
     _w("mw_slab", 64, 128, "prop", _mw_slab),
     _w("mw_medal", 256, 256, "prop", HANG.medallion, ground=(118, 122, 106), ring=(150, 150, 132), inlay=(86, 98, 86),
        accent=(54, 66, 52), emblem="tree", rays=12),
-    _w("mw_tapestry", 128, 256, "prop", HANG.tapestry, field=(52, 74, 66), border=(84, 54, 62), figure=(196, 180, 128),
-       second=(120, 132, 84), emblem="tree"),
-    _w("mw_relief", 64, 128, "prop", HANG.relief, base=(158, 160, 146), figure="robed", moss=(88, 108, 62)),
     _w("mw_candle", 64, 128, "accent", HANG.lit_window, glass=(236, 196, 120), deep=(150, 104, 62), lead=(40, 42, 36)),
     _w("{mw_vine", 128, 128, "grate", HANG.ivy, leaf=(96, 122, 62), dark=(44, 58, 34), bare=0.6),
+    _w("mw_cover_hi", 64, 128, "cover", ORN.cover_block, high=96, base=(150, 154, 138), edge=(196, 190, 132),
+       value=0.52),
+    _w("mw_cover_lo", 64, 64, "cover", ORN.cover_block, high=40, base=(150, 154, 138), edge=(196, 190, 132), value=0.52),
     # Spire of Vel'Thar: mage academy at night
     _w("vt_marble", 128, 128, "wall", marble, base=(196, 192, 184), vein=(140, 136, 140), value=0.62),
     _w("vt_panel", 128, 128, "wall", panelling, stops=VT_WOOD, value=0.45),
@@ -594,13 +565,11 @@ THEMES: list[TexSpec] = [
        joint=(80, 52, 38), value=0.48, contrast=0.06),
     _w("vt_medal", 256, 256, "prop", HANG.medallion, ground=(150, 146, 156), ring=(196, 190, 186), inlay=(62, 72, 122),
        accent=(208, 168, 88), emblem="star", rays=24),
-    _w("vt_rug", 128, 256, "prop", HANG.rug, field=(46, 56, 110), border=(98, 36, 56), figure=(212, 174, 96),
-       emblem="star"),
     _w("vt_tapestry", 128, 256, "prop", HANG.tapestry, field=(40, 50, 104), border=(92, 38, 62),
        figure=(224, 190, 112), second=(104, 128, 176), emblem="star"),
-    _w("vt_relief", 64, 128, "prop", HANG.relief, base=(196, 192, 190), figure="robed", gild=(204, 164, 84)),
     _w("vt_crystal", 64, 64, "accent", HANG.crystal, deep=(36, 60, 160), glow=(96, 150, 255), core=(220, 236, 255)),
-    _w("{vt_rail", 64, 64, "grate", HANG.wrought_iron, metal=(168, 132, 70), gild=(220, 182, 100)),
+    _w("vt_cover_hi", 64, 128, "cover", ORN.cover_block, high=96, timber=VT_WOOD, edge=(222, 184, 104), value=0.44),
+    _w("vt_cover_lo", 64, 64, "cover", ORN.cover_block, high=40, timber=VT_WOOD, edge=(222, 184, 104), value=0.44),
     # Emberforge: dwarven forge under a mountain
     _w("ef_basalt", 128, 128, "wall", ashlar, palette=EF_BASALT, row=32, widths=[64, 96], mortar=(56, 52, 52),
        soot=0.15, value=0.42),
@@ -611,7 +580,6 @@ THEMES: list[TexSpec] = [
     _w("ef_iron", 128, 128, "floor", iron, value=0.42),
     _w("ef_timber", 128, 128, "floor", planks, stops=EF_WOOD, plank=16, value=0.38),
     _w("ef_bronze", 64, 64, "trim", trim, base=(150, 104, 58), inlay=(90, 60, 34), value=0.58),
-    _w("{ef_grate", 64, 64, "grate", grate, base=(70, 66, 62), rust=(120, 70, 40)),
     _w("ef_ember", 128, 128, "accent", glow_cracks, rock_stops=EF_ROCK, hot=(255, 96, 24), core=(255, 214, 120)),
     _w("*ef_lava", 128, 128, "liquid", liquid,
        stops=[(0.0, (150, 30, 8)), (0.5, (220, 80, 16)), (1.0, (255, 150, 40))], crest=(255, 220, 120), web=0.7),
@@ -634,11 +602,9 @@ THEMES: list[TexSpec] = [
     _w("ef_banner", 128, 256, "prop", HANG.tapestry, field=(108, 46, 32), border=(48, 42, 44), figure=(214, 148, 72),
        second=(150, 92, 50), emblem="anvil"),
     _w("ef_king", 64, 128, "prop", HANG.relief, base=(128, 116, 108), figure="king", gild=(200, 136, 68)),
-    _w("{ef_shield", 64, 64, "grate", HANG.shield, field=(70, 62, 62), second=(140, 56, 34), rim=(190, 130, 68),
-       emblem="anvil"),
-    _w("ef_rack", 128, 128, "prop", HANG.weapon_rack, wood=EF_WOOD),
     _w("ef_rune", 128, 32, "accent", runes, stone=(52, 44, 42), glow=(255, 110, 32), core=(255, 220, 150)),
-    _w("ef_crystal", 64, 64, "accent", HANG.crystal, deep=(20, 76, 104), glow=(70, 180, 214), core=(210, 246, 255)),
+    _w("ef_cover_hi", 64, 128, "cover", ORN.cover_block, high=96, base=(92, 86, 88), edge=(226, 140, 62), value=0.42),
+    _w("ef_cover_lo", 64, 64, "cover", ORN.cover_block, high=40, base=(92, 86, 88), edge=(226, 140, 62), value=0.42),
     # Frostmere Harbor: frozen port at dawn
     _w("fm_timber", 128, 128, "wall", planks, stops=FM_TAR, plank=16, vertical=True, value=0.38),
     _w("fm_stone", 128, 128, "wall", ashlar, palette=FM_STONE, row=32, widths=[48, 64, 96], mortar=(88, 94, 104),
@@ -652,8 +618,6 @@ THEMES: list[TexSpec] = [
                                                     (1.0, (170, 180, 196))], cells=3, value=0.64, contrast=0.04),
     _w("fm_deck", 128, 128, "floor", planks, stops=FM_DECK, plank=16, value=0.48),
     _w("fm_canvas", 128, 128, "prop", canvas, base=(170, 158, 132), value=0.6),
-    _w("fm_crate", 64, 64, "prop", crate_face, stops=FM_DECK),
-    _w("fm_barrel", 64, 64, "prop", barrel_face, stops=FM_DECK),
     _w("fm_shingle", 128, 128, "prop", shingles, palette=[(70, 64, 60), (80, 72, 66), (62, 58, 56)], value=0.36),
     # Frostmere Harbor, second set
     _w("fm_bigstone", 256, 256, "wall", ORN.masonry, palette=FM_STONE, rows=[48, 64, 32, 64, 48], widths=[48, 72, 104],
@@ -672,15 +636,12 @@ THEMES: list[TexSpec] = [
        joint=(64, 56, 48), value=0.46, contrast=0.06),
     _w("fm_medal", 256, 256, "prop", HANG.medallion, ground=(124, 132, 142), ring=(164, 170, 178), inlay=(58, 88, 122),
        accent=(206, 178, 116), emblem="ship", rays=32),
-    _w("fm_rug", 128, 256, "prop", HANG.rug, field=(52, 78, 110), border=(130, 52, 44), figure=(222, 212, 186),
-       emblem="ship"),
     _w("fm_sail", 128, 256, "prop", HANG.tapestry, field=(186, 178, 156), border=(56, 82, 114), figure=(140, 50, 44),
        second=(120, 140, 156), emblem="ship"),
-    _w("fm_relief", 64, 128, "prop", HANG.relief, base=(148, 156, 166), figure="mermaid"),
-    _w("fm_chart", 128, 128, "prop", HANG.chart),
     _w("fm_window", 64, 128, "accent", HANG.lit_window, lead=(58, 52, 50), arched=False),
     _w("{fm_icicle", 128, 64, "grate", HANG.icicles),
-    _w("{fm_net", 128, 128, "grate", HANG.net),
+    _w("fm_cover_hi", 64, 128, "cover", ORN.cover_block, high=96, timber=FM_DECK, edge=(206, 216, 226), value=0.46),
+    _w("fm_cover_lo", 64, 64, "cover", ORN.cover_block, high=40, timber=FM_DECK, edge=(206, 216, 226), value=0.46),
     # Kit: shared by every map
     _w("kit_ban_cov", 64, 128, "prop", banner, cloth=CRIMSON, dark=(40, 10, 14), trim_col=(28, 26, 30), emblem="flame"),
     _w("kit_ban_war", 64, 128, "prop", banner, cloth=SKY_BLUE, dark=(236, 236, 228), trim_col=(196, 160, 70),
@@ -689,11 +650,11 @@ THEMES: list[TexSpec] = [
     _w("kit_jumppad", 128, 128, "accent", pad_marker, base=(70, 72, 76), glow=(80, 230, 180), core=(220, 255, 240)),
     _w("kit_tele", 128, 128, "accent", pad_marker, base=(56, 50, 70), glow=(170, 90, 255), core=(240, 220, 255)),
     _w("kit_lamp", 64, 64, "accent", lamp_light),
-    _w("{kit_chain", 16, 128, "grate", HANG.chain),
-    _w("{kit_web", 64, 64, "grate", HANG.web),
-    _w("{kit_iron", 64, 64, "grate", HANG.wrought_iron),
 ]
 
+# The theme textures drawn from a twin in textures/hd with this many texels per unit. Liquids move and stay plain.
+HD_DENSITY = 2
+HD = [spec for spec in THEMES if spec.role != "liquid"]
 
 
 def visibility_metrics(rgb_u8: np.ndarray) -> tuple[float, float, float]:

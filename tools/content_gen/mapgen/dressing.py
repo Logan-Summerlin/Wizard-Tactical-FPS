@@ -1,9 +1,9 @@
 """Dressing whole rooms: where a room's walls are free, and what goes there."""
 
 from dataclasses import dataclass
-from typing import Iterator
+from typing import Iterable
 
-from . import prefabs as P
+from . import lighting as L, prefabs as P
 from .negspace import AirBox, NegativeSpace
 
 # (side of the room the wall is on, direction the wall faces, axis it runs along).
@@ -64,24 +64,6 @@ def _opens(a: AirBox, k: int, plane: float, low_side: bool, z0: float, z1: float
     return behind and a.mins[2] < z1 and a.maxs[2] > z0
 
 
-def spots(ns: NegativeSpace, room: str, width: float, z: float, height: float = 128, spacing: float = 256,
-          sides: str = "", margin: float = 24, skip: tuple[int, ...] = ()) -> Iterator[tuple]:
-    """Evenly spaced places for things ``width`` wide and ``height`` tall whose bottom is ``z`` above the room's
-    floor: ``(x, y, z, facing)``, one or more per free wall stretch."""
-    r = ns.get(room)
-    bottom = r.mins[2] + z
-    n = 0
-    for run in wall_runs(ns, room, bottom, min(bottom + height, r.maxs[2]), width + 2 * margin):
-        if sides and run.side not in sides:
-            continue
-        count = max(1, int((run.length - width - 2 * margin) // spacing) + 1)
-        for i in range(count):
-            along = round(run.lo + run.length * (i + 0.5) / count)
-            if n not in skip:
-                yield (*run.point(along, bottom), run.facing)
-            n += 1
-
-
 @dataclass(frozen=True)
 class Style:
     """What `dress` adds to a room. A texture of None leaves the part out."""
@@ -89,43 +71,54 @@ class Style:
     # Moulding under the ceiling (its texture) and its size.
     cornice: str | None = None
     cornice_size: float = 16
-    # Half pillars on corbels (shaft texture, corbel and capital texture), one per ``shaft_every``.
-    shaft: str | None = None
+    # Pilasters (shaft texture, foot and capital texture), one per ``bay``, up to the ceiling or ``top`` (a yard whose
+    # walls end below its sky).
+    pilaster: str | None = None
     ends: str | None = None
-    shaft_every: float = 256
-    shaft_width: float = 32
+    bay: float = 256
+    pilaster_width: float = 32
+    top: float | None = None
     # Ceiling beams across the room's short side.
     beams: str | None = None
     beam_every: float = 192
     beam_size: float = 24
+    # A strip of another floor along the walls.
+    border: str | None = None
+    border_width: float = 24
 
 
-def shaft_places(ns: NegativeSpace, room: str, style: Style) -> list[tuple[Run, float]]:
-    """The wall shafts of a room: (run, position along it)."""
+def bays(ns: NegativeSpace, room: str, style: Style) -> list[tuple[Run, float]]:
+    """The pilasters of a room: (run, position along it). They part its longer stretches of wall into bays; corners and
+    door frames need none."""
     r = ns.get(room)
     out = []
-    for run in wall_runs(ns, room, r.mins[2] + P.CLEAR_HEIGHT, r.maxs[2], 160):
-        inset = style.shaft_width / 2 + 16
-        n = max(1, round((run.length - 2 * inset) / style.shaft_every))
-        step = (run.length - 2 * inset) / n
-        out += [(run, round(run.lo + inset + i * step)) for i in range(n + 1)]
+    for run in wall_runs(ns, room, r.mins[2], r.maxs[2], style.bay * 1.25):
+        n = max(2, round(run.length / style.bay))
+        out += [(run, round(run.lo + run.length * i / n)) for i in range(1, n)]
     return out
 
 
 def dress(ns: NegativeSpace, room: str, style: Style) -> P.Prefab:
-    """The architecture of one room: cornice, wall shafts and ceiling beams."""
+    """The architecture of one room: pilasters, cornice, ceiling beams and a border in the floor. Only the beams are
+    solid, and they lie under the ceiling."""
     r = ns.get(room)
     (x0, y0, z0), (x1, y1, z1) = r.mins, r.maxs
     out = P.Prefab()
-    if style.shaft and not r.sky and z1 - z0 >= 176:
+    if style.pilaster:
         drop = style.cornice_size if style.cornice else 0
-        for run, along in shaft_places(ns, room, style):
-            out += P.wall_shaft(run.point(along, z0), run.facing, z1 - z0 - drop, style.shaft_width,
-                                texture=style.shaft, ends=style.ends)
+        high = (style.top or z1) - z0 - drop
+        for run, along in bays(ns, room, style):
+            out += P.pilaster(run.point(along, z0), run.facing, high, style.pilaster_width, style.pilaster,
+                              style.ends)
     if style.cornice:
         for run in wall_runs(ns, room, z1 - style.cornice_size, z1):
             out += P.cornice(run.point(run.lo, z1), run.point(run.hi, z1), run.facing, style.cornice,
                              style.cornice_size)
+    if style.border:
+        for run in wall_runs(ns, room, z0, z0 + 8):
+            f, sign = P.Frame(run.point((run.lo + run.hi) / 2, z0), run.facing), run.length / 2
+            out.ghost.append(f.box(0, style.border_width, -sign, sign, 0, 0.5 if run.side[1] == "x" else 0.75,
+                                   style.border))
     if style.beams and not r.sky:
         across = "x" if x1 - x0 <= y1 - y0 else "y"
         out += P.beams(r.mins, r.maxs, across, style.beam_every, style.beam_size, style.beam_size,
@@ -133,4 +126,28 @@ def dress(ns: NegativeSpace, room: str, style: Style) -> P.Prefab:
     return out
 
 
-__all__ = ["Run", "Style", "dress", "shaft_places", "spots", "wall_runs"]
+# A row of a map's table of fires: the point on the wall under the coals, the way it faces, a great one or not.
+Fire = tuple[tuple[float, float, float], str, bool]
+
+
+def fires(table: Iterable[Fire], recipe: L.Recipe, colour: tuple[int, int, int]) -> P.Prefab:
+    """The wall torches of one colour: amber leads to Nexus A, blue (witch fire) to Nexus B."""
+    return P.merge(P.wall_torch(at, facing, recipe, colour, great) for at, facing, great in table)
+
+
+def passage(ns: NegativeSpace, name: str, axis: str, wall: str, trim: str, kind: str = "flat") -> P.Prefab:
+    """Arches and frames at both mouths of the passage ``name`` one walks through along ``axis``; one through a wall up
+    to 96 thick is a single doorway."""
+    a = ns.get(name)
+    k = "xy".index(axis)
+    middle, depth = [(a.mins[i] + a.maxs[i]) / 2 for i in (0, 1)], a.maxs[k] - a.mins[k]
+    size = a.maxs[1 - k] - a.mins[1 - k], a.maxs[2] - a.mins[2]
+    ends = [(middle[k], depth)] if depth <= 96 else [(a.mins[k] + 12, 24), (a.maxs[k] - 12, 24)]
+    out = P.Prefab()
+    for at, thick in ends:
+        middle[k] = at
+        out += P.doorway((*middle, a.mins[2]), "yx"[k], *size, thick, wall, trim, kind)
+    return out
+
+
+__all__ = ["Fire", "Run", "Style", "bays", "dress", "fires", "passage", "wall_runs"]

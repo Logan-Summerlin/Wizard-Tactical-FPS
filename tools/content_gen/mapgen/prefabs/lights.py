@@ -1,13 +1,15 @@
-"""Light fixtures: each places its brushes, its `light` entity and an `env_glow` halo or `ambient_sound` loop. `wall`
-positions are on the wall face at the fixture's height; `facing` points away from the wall."""
+"""Light fixtures: each places its brushes, its `light` entity and an `env_glow` halo or `ambient_sound` loop. They hang
+on walls and ceilings above head height, never stand on a floor. `wall` positions are on the wall face at the fixture's
+height; `facing` points away from the wall."""
 
 import math
 from typing import Sequence
 
-from ..brushes import box, prism
+from ..brushes import box
 from ..mapfile import Entity, point_entity
+from ..negspace import AirBox
 from .. import lighting as L
-from .base import Frame, Prefab, solid_between
+from .base import Frame, Prefab, frustum, solid_between
 
 
 def _light(pos, fixture: L.Fixture, colour, style: int = 0):
@@ -31,29 +33,49 @@ def flame(foot: Sequence[float], height: float = 32, colour: Sequence[int] = L.T
                         scale=round(height / 64, 3), framerate=12)
 
 
-def wall_torch(wall: Sequence[float], facing: str, recipe: L.Recipe = L.INDOOR, colour=L.TORCH,
-               sound: bool = True, texture: str = "wood_beam1") -> Prefab:
-    """A wooden sconce with a flickering torch light 32 in front of it and a crackle loop."""
+def wall_torch(wall: Sequence[float], facing: str, recipe: L.Recipe = L.INDOOR, colour=L.TORCH, great: bool = False,
+               metal: str = "metal_plate1") -> Prefab:
+    """A fire basket on an iron arm: the way fire is shown on every map, out of everyone's way on a wall. ``wall`` is a
+    point on the wall under the coals, about 128 above the floor: the arm hangs over the heads of players. A ``great``
+    one burns high and can be heard."""
     f = Frame(wall, facing)
-    det = [f.box(0, 16, -8, 8, -32, 0, texture), f.box(8, 20, -6, 6, 0, 10, "metal_plate1")]
-    pos = f.pt(32, 0, 16)
-    ents = [_light(pos, recipe.fixture("torch"), colour, L.STYLE_TORCH),
-            flame(f.pt(14, 0, 9), 32, colour), _glow(f.pt(16, 0, 22), colour, 0.5, 110)]
-    if sound:
-        ents.append(point_entity("ambient_sound", pos, noise="world/torch_loop", volume=0.5, radius=384))
-    return Prefab(detail=det, entities=ents)
+    k = 1.6 if great else 1.0
+    reach, r = 20 * k, 11 * k
+    x, y, z = f.pt(reach, 0, 0)
+    ghost = [f.box(0, 3, -6 * k, 6 * k, -34 * k, 10 * k, metal),
+             f.prism_t([(3, -30 * k), (3, -22 * k), (reach + 3, -8 * k), (reach + 3, -14 * k)], -2, 2, metal),
+             frustum(x, y, z - 12 * k, z, r * 0.5, r, metal), frustum(x, y, z, z + 3 * k, r + 2, r + 2, metal),
+             frustum(x, y, z + 3 * k, z + 6 * k, r * 0.9, r * 0.5, "ef_ember")]
+    tongues = [(0, 0, 60), (-9, -5, 38), (8, 6, 44)] if great else [(0, 0, 40)]
+    fixture = recipe.fixture("great_torch" if great else "torch")
+    ents = [flame((x + dx, y + dy, z + 2), high, colour) for dx, dy, high in tongues]
+    ents += [_light(f.pt(reach + 20, 0, 24), fixture, colour, L.STYLE_TORCH),
+             _glow((x, y, z + 18 * k), colour, 0.5 * k, 110)]
+    if great:
+        ents.append(point_entity("ambient_sound", f.pt(reach + 20, 0, 24), noise="world/torch_loop", volume=0.6,
+                                 radius=448))
+    return Prefab(ghost=ghost, entities=ents)
 
 
-def brazier(floor: Sequence[float], recipe: L.Recipe = L.INDOOR, colour=L.TORCH, metal: str = "metal_plate1",
-            sound: bool = True) -> Prefab:
-    """An iron brazier on a stand (40 tall: crouch cover) with a fire light 48 above it, a glow and a crackle loop."""
-    x, y, z = floor
-    det = [prism((x, y), 10, 8, z, z + 28, metal), prism((x, y), 20, 8, z + 28, z + 40, metal)]
-    ents = [_light((x, y, z + 88), recipe.fixture("brazier"), colour, L.STYLE_TORCH), flame((x, y, z + 38), 56, colour),
-            _glow((x, y, z + 60), colour, 0.6, 200)]
-    if sound:
-        ents.append(point_entity("ambient_sound", (x, y, z + 64), noise="world/torch_loop", volume=0.6, radius=448))
-    return Prefab(detail=det, entities=ents)
+def hearth(recess: AirBox, facing: str, value: int, stone: str, frame: str, metal: str = "metal_plate1") -> Prefab:
+    """A fire behind a grate in a recess of the wall: light and a landmark, and the wall stays flush. ``facing``
+    points into the room, ``value`` is the light the fire throws there."""
+    mins, maxs = recess.mins, recess.maxs
+    k = "xy".index(facing[1])
+    middle = [(mins[i] + maxs[i]) / 2 for i in (0, 1)]
+    middle[k] = maxs[k] if facing[0] == "+" else mins[k]
+    f = Frame((*middle, mins[2]), facing)
+    half, high, deep = (maxs[1 - k] - mins[1 - k]) / 2, maxs[2] - mins[2], maxs[k] - mins[k]
+    ghost = [f.box(0, 6, -half - 16, -half, -24, high + 20, frame), f.box(0, 6, half, half + 16, -24, high + 20, frame),
+             f.box(0, 8, -half - 24, half + 24, high, high + 24, stone), f.box(0, 6, -half, half, -24, 0, frame)]
+    across = range(int(-half) + 16, int(half), 32)
+    ghost += [f.box(-3, 0, t - 2, t + 2, 0, high, metal) for t in across]
+    fire = f.pt(56, 0, 40)
+    ents = [flame(f.pt(-deep / 2, t + 8, 0), 56 + 18 * (i % 3)) for i, t in enumerate(across)]
+    ents += [_light(f.pt(-8, 0, 60), L.Fixture(260, 1.2), L.EMBER),
+             _light(fire, L.Fixture(value, 0.5), L.EMBER, L.STYLE_TORCH),
+             point_entity("ambient_sound", fire, noise="world/fire_loop", volume=0.6, radius=448)]
+    return Prefab(world=[f.box(-4, 0, -half, half, 0, high, "clip")], ghost=ghost, entities=ents)
 
 
 def _lit(colour) -> str:
@@ -72,28 +94,7 @@ def hanging_lantern(ceiling: Sequence[float], drop: float = 64, recipe: L.Recipe
            box((x - 8, y - 8, zl - 4), (x + 8, y + 8, zl), frame)]
     ents = [_light((x, y, zl - 16), recipe.fixture("lantern"), colour, L.STYLE_LANTERN),
             _glow((x, y, zl + 7), colour, 0.35, 160)]
-    return Prefab(detail=det, entities=ents)
-
-
-def arcane_lantern(wall: Sequence[float], facing: str, recipe: L.Recipe = L.INDOOR, colour=L.ARCANE,
-                   texture: str = "rune_glow1") -> Prefab:
-    """A glowing rune block on a wall with a slowly pulsing light (style 2) and a halo: the cool site identity of
-    the MVP map."""
-    f = Frame(wall, facing)
-    det = [f.box(0, 16, -8, 8, -24, 0, texture)]
-    ents = [_light(f.pt(32, 0, -8), recipe.fixture("arcane"), colour, L.STYLE_PULSE),
-            _glow(f.pt(20, 0, -12), colour, 0.5, 180)]
-    return Prefab(detail=det, entities=ents)
-
-
-def candles(floor: Sequence[float], recipe: L.Recipe = L.INDOOR, colour=L.CANDLE, wax: str = "plaster1") -> Prefab:
-    """A cluster of three candles on a surface (``floor`` is its top) with a flickering candle light (style 4)."""
-    x, y, z = floor
-    det = [box((x - 2, y - 2, z), (x + 2, y + 2, z + 12), wax), box((x + 4, y - 6, z), (x + 8, y - 2, z + 8), wax),
-           box((x - 8, y + 2, z), (x - 4, y + 6, z + 6), wax)]
-    ents = [_light((x, y, z + 32), recipe.fixture("candles"), colour, L.STYLE_CANDLE),
-            _glow((x, y, z + 14), colour, 0.2, 140)]
-    return Prefab(detail=det, entities=ents)
+    return Prefab(ghost=det, entities=ents)
 
 
 def chandelier(ceiling: Sequence[float], drop: float = 96, radius: float = 40, recipe: L.Recipe = L.INDOOR,

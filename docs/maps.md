@@ -59,11 +59,18 @@ P.spawns("covenant", points, exits).place(m)       # from mapgen import prefabs 
   face are connected; a doorway is a small box between two rooms. `check_connections` turns an accidental hole into an
   error.
 * All sky-topped boxes have the same top height.
-* Structure (walls, stairs, ledges, big cover) is world geometry; everything small is `func_detail`, which the prefabs
-  do.
-* Use the **prefabs** in `mapgen/prefabs/` (`arch props decor lights signs gameplay`; `metrics` holds the allowed
+* Structure (walls, stairs, ledges, piers) is world geometry, cover is `func_detail`, and trim is a **ghost**
+  (`func_detail_illusionary`: drawn, never solid), so that a player who runs along a wall never catches on it. The
+  prefabs do this.
+* **What stands on a floor is in one table.** `COVER` lists every loose piece as (corner, opposite corner, height,
+  floor), `PIERS` everything that carries a ceiling, each group under a comment that says what it is for. `P.cover` and
+  `P.pier` build them in the map's `SKIN`. What has no line in these tables does not stand there.
+* Use the **prefabs** in `mapgen/prefabs/` (`arch cover decor lights signs gameplay`; `metrics` holds the allowed
   heights): they have the right cover heights, clip brushes, lights and sounds. `P.merge([...]).place(m)` puts many into
-  one `func_detail`. `dressing.dress` adds cornices, wall shafts and beams that avoid the doors.
+  one `func_detail`. `dressing.dress` gives a room its cornice, pilasters, beams and floor border, `dressing.passage` a
+  doorway its arch and frame; both keep clear of openings and heads.
+* **Fire hangs on walls.** `dressing.fires` builds a table of (point on the wall, facing, great or not) into
+  `P.wall_torch`; `P.hearth` is a fire behind a grate in a recess of the wall, listed in `AIR` like a room.
 * `kit_skill` marks jumpable ledges and gap edges of skill routes and nothing else.
 
 **Light** (`mapgen/lighting.py`): pick `GOLDEN_HOUR`, `OVERCAST` or `INDOOR`, call `L.apply` and `L.map_params`,
@@ -125,11 +132,26 @@ it for the shipped maps. Times are at 240 u/s along the navmesh. The limits live
 `map_report.py` adds: mean light 85–150, no room over 1,152 u long and no yard over 1,408 u, at least 28 different
 textures, allowed cover and ledge heights. Bots should give each side 35–65% of the rounds over 20 matches.
 
+It also fails on **clutter**: anything solid between 18 and 104 u above a floor must be at least 48 u long, enough to
+hide behind, and a solid thing against a wall must stand at least 24 u out from it. What is smaller hides nobody and
+only stops people: remove it, make it cover, or make it a ghost. The report prints how many solid things a map has.
+
 Contact comes too early: put a bend or a solid mass between the first two places that see each other (the report names
 them). Too late: shorten the lane; 1 s of running is 240 u, and spawn to spawn through the middle is about 3,600 to
 4,200 u.
 
 ## 6. Design rules the tools do not check
+
+**Form follows function.** A map is a place to fight in, not a place to furnish. Every wall, step, block and light has
+a job in the round, and whoever adds one can name it: it is cover for a hold or a post-plant, it cuts a view, it splits
+a way in two, it opens a route, or it shows where one is. What has no job is left out, however nice it looks. Beauty
+comes from the shape of the rooms, the architecture that carries them, the textures and the light. So there are no
+crates, barrels, tables, carts, trees or rubble; a landmark is part of the building, stands on a piece of cover or rises
+over the roofs; spawns are empty; and the edge of the map is a wall one can see, never a railing with a clip brush.
+
+**One look for cover.** All cover of a map is the same plain block with a bright line under its top edge, so a player
+knows from across a yard what hides them and what they can shoot over. A room has the least that makes it work: usually
+one block between two doors, and three to six pieces on a site that serve attackers and defenders alike.
 
 **Layout.** Three lanes and three to five connectors that tie the middle to both lanes on both sides. Each site has
 three or more entrances, one strong and one exposed hold, and can be retaken from two directions. No strong position has
@@ -146,9 +168,10 @@ the aim, and the compact maps miss it.
 works without a jump.
 
 **Fair fights.** Cover works from both directions. Long views have a covered way round. No bright light behind a
-doorway. Walls at player height are plain and mid-tone; decoration hangs above 104 u or is solid cover. Each lane has
-its own floor near the site, so steps tell where an attack comes from.
+doorway. Walls at player height are plain and mid-tone; decoration is flat or hangs above 104 u. Each lane has its own
+floor near the site, so steps tell where an attack comes from.
 
-**Orientation.** One landmark per area, A warm and B cool, plaques at the forks.
+**Orientation.** One landmark per area, plaques at the forks, and the colour of the fire: amber torches lead to A, blue
+ones (witch fire) to B. The round medallion in the floor marks a Nexus and nothing else.
 
 **Speed.** Every lane bends at least once, outdoor walls are 288 u or higher, small geometry is detail.

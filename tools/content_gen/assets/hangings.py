@@ -8,7 +8,7 @@ import numpy as np
 
 from . import common as C, noise as N
 from .ornament import carve, mask, stone
-from .paint import grid, planks, sheet
+from .paint import sheet
 
 
 def _paint(img, m, colour, rng, amount=0.95):
@@ -110,34 +110,6 @@ def medallion(rng, W, H, *, ground, ring, inlay, accent, emblem, rays=16, S=2):
     scuff = C.smoothstep(0.5, 0.9, N.fbm(rng, h, w, 5, 5))
     img *= (1.0 - 0.16 * scuff)[..., None]
     return carve(img, np.maximum(bands, em) * 0.7, S, depth=1.0, light=0.35), S
-
-
-def rug(rng, W, H, *, field, border, figure, emblem=None, S=2):
-    """A woven rug: two borders with a tooth pattern, a lattice of lozenges and the emblem in the middle."""
-    w, h, yy, xx = sheet(W, H, S)
-    img = np.broadcast_to(C.rgb(field), (h, w, 3)).copy()
-    e = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy)) / S
-    along = np.where(np.minimum(xx, w - xx) < np.minimum(yy, h - yy), yy, xx) / S
-    lattice = np.abs(((xx + yy) / S) % 32 - 16) + np.abs(((xx - yy) / S) % 32 - 16)
-    img[(np.abs(((xx + yy) / S) % 32 - 16) < 1.1) | (np.abs(((xx - yy) / S) % 32 - 16) < 1.1)] *= 0.72
-    img[lattice > 29.5] = C.rgb(figure)
-    outer = e < 14
-    img[outer] = C.rgb(border)
-    img[outer & (np.abs(along % 12 - 6) < (e - 3) * 0.55) & (e > 3) & (e < 12)] = C.rgb(figure)
-    img[(e > 14) & (e < 16)] = C.rgb(figure)
-    img[(e > 18) & (e < 19.5)] = C.rgb(border)
-    if emblem:
-        r = min(w, h) * 0.24
-        disc = C.smoothstep(r * 1.32, r * 1.28, np.hypot(xx - w / 2, yy - h / 2))
-        img = _paint(img, disc, border, rng, 1.0)
-        em = mask(w, h, lambda dr, ox, oy: EMBLEMS[emblem](dr, w / 2, h / 2, r), wrap=False)
-        img = _paint(img, em, figure, rng)
-    weave = 0.93 + 0.07 * np.sin(xx * np.pi / S) * np.sin(yy * np.pi / S)
-    wear = C.smoothstep(0.55, 0.9, N.fbm(rng, h, w, 4, 5))
-    img = C.lerp(img * weave[..., None], C.rgb((120, 108, 92)), (0.3 * wear)[..., None])
-    fringe = (np.minimum(yy, h - yy) / S < 4) & ((xx // (1.5 * S)) % 2 == 0)
-    img[fringe] = C.rgb((186, 172, 140)) * 0.9
-    return img, S
 
 
 def tapestry(rng, W, H, *, field, border, figure, second, emblem, S=2):
@@ -247,85 +219,6 @@ def relief(rng, W, H, *, base, figure, moss=None, gild=None, S=2):
     return np.clip(img, 0, 1), S
 
 
-def shield(rng, W, H, *, field, second, rim, emblem, S=4):
-    """A round shield painted per pale with the emblem (a cut-out disc)."""
-    w, h, yy, xx = sheet(W, H, S)
-    r = np.hypot(xx - w / 2, yy - h / 2) / (w / 2)
-    img = np.empty((h, w, 3), np.float32)
-    img[xx < w / 2] = C.rgb(field)
-    img[xx >= w / 2] = C.rgb(second)
-    em = mask(w, h, lambda dr, ox, oy: EMBLEMS[emblem](dr, w / 2, h / 2, w * 0.3), wrap=False)
-    img = _paint(img, em, rim, rng)
-    band = (r > 0.80).astype(np.float32)
-    img = _paint(img, band, rim, rng, 1.0)
-    ang = np.arctan2(yy - h / 2, xx - w / 2)
-    stud = (np.abs(r - 0.87) < 0.04) & (np.abs(((ang * 12 / (2 * math.pi)) % 1.0) - 0.5) < 0.09)
-    img[stud] = C.rgb(rim) * 1.35
-    dome = np.sqrt(np.clip(1.0 - r * r, 0.0, 1.0))
-    img *= (0.72 + 0.4 * dome)[..., None]
-    img = np.clip(carve(img, np.maximum(band, 0.6 * em), S, depth=1.6, light=0.5), 0, 1)
-    return img, S, (r < 0.96).astype(np.float32)
-
-
-def weapon_rack(rng, W, H, *, wood, steel=(150, 154, 160), grip=(96, 62, 40), S=2):
-    """Boards with staves, swords and axes held by two rails (a prop face)."""
-    w, h = W * S, H * S
-    img, _ = planks(rng, W, H, stops=wood, plank=W // 4, vertical=True, nails=False, S=S, quiet=False)
-    img = img * 0.62
-    n = max(4, W // 18)
-
-    def arms(dr, kind):
-        for i in range(n):
-            x = w * (i + 0.5) / n
-            k = i % 3
-            if kind == "steel":
-                if k == 0:
-                    dr.polygon([(x - 3 * S, h * 0.30), (x, h * 0.08), (x + 3 * S, h * 0.30), (x + 2.4 * S, h * 0.72),
-                                (x - 2.4 * S, h * 0.72)], fill=255)
-                elif k == 1:
-                    dr.pieslice([x - 9 * S, h * 0.10, x + 9 * S, h * 0.34], 290, 430, fill=255)
-                    dr.pieslice([x - 9 * S, h * 0.10, x + 9 * S, h * 0.34], 110, 250, fill=255)
-                else:
-                    dr.polygon([(x - 4 * S, h * 0.24), (x, h * 0.06), (x + 4 * S, h * 0.24)], fill=255)
-            else:
-                if k == 0:
-                    dr.rectangle([x - 6 * S, h * 0.71, x + 6 * S, h * 0.735], fill=255)
-                    dr.rectangle([x - 1.6 * S, h * 0.735, x + 1.6 * S, h * 0.88], fill=255)
-                else:
-                    dr.rectangle([x - 1.6 * S, h * (0.12 if k == 1 else 0.22), x + 1.6 * S, h * 0.92], fill=255)
-
-    shafts = mask(w, h, lambda dr, ox, oy: arms(dr, "grip"), wrap=False)
-    blades = mask(w, h, lambda dr, ox, oy: arms(dr, "steel"), wrap=False)
-    img = _paint(img, shafts, grip, rng, 1.0)
-    img = _paint(img, blades, steel, rng, 1.0)
-    yy, xx = grid(h, w)
-    rail = ((np.abs(yy / h - 0.45) < 0.028) | (np.abs(yy / h - 0.80) < 0.028)
-            | (np.minimum(yy, h - yy) < 4 * S) | (np.minimum(xx, w - xx) < 4 * S)).astype(np.float32)
-    img = C.lerp(img, planks(rng, W, H, stops=wood, plank=16, nails=False, S=S, quiet=False)[0], rail[..., None])
-    return carve(img, np.maximum(np.maximum(shafts, blades) * 0.7, rail), S, depth=3.0, light=0.5, occlusion=0.8), S
-
-
-def chart(rng, W, H, *, paper=(204, 184, 140), ink=(84, 62, 44), sea=(150, 160, 146), S=2):
-    """A sea chart pinned to a board: coasts, soundings, a compass rose."""
-    w, h, yy, xx = sheet(W, H, S)
-    land = N.fbm(rng, h, w, 2, 6)
-    img = C.lerp(np.broadcast_to(C.rgb(paper), (h, w, 3)), C.rgb(sea), (0.65 * (land < 0.52))[..., None])
-    img = img * (0.92 + 0.12 * N.fbm(rng, h, w, 6, 4))[..., None]
-    img[np.abs(land - 0.52) < 0.006] = C.rgb(ink)
-    img[(np.abs(land - 0.47) < 0.002)] = C.rgb(ink) * 1.7
-    rose = mask(w, h, lambda dr, ox, oy: [
-        dr.polygon(_star(w * 0.72, h * 0.72, w * 0.16, w * 0.03, 4), fill=255),
-        dr.polygon(_star(w * 0.72, h * 0.72, w * 0.10, w * 0.03, 4, math.pi / 4), fill=180),
-        dr.ellipse([w * 0.60, h * 0.60, w * 0.84, h * 0.84], outline=220, width=max(1, S)),
-        dr.line([(w * 0.1, h * 0.85), (w * 0.35, h * 0.55), (w * 0.5, h * 0.5), (w * 0.62, h * 0.2)], fill=200,
-                width=S)], wrap=False)
-    img = C.lerp(img, C.rgb((130, 42, 34)), (0.85 * rose)[..., None])
-    e = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy)) / S
-    img[(e > 7) & (e < 8.5)] = C.rgb(ink)
-    img[e < 3] = C.rgb((78, 56, 36))
-    return img, S
-
-
 def lit_window(rng, W, H, *, glass=(255, 196, 110), deep=(196, 110, 44), lead=(44, 36, 30), arched=True, S=2):
     """A window with lamplight behind lozenge panes (fullbright accent)."""
     w, h, yy, xx = sheet(W, H, S)
@@ -382,64 +275,6 @@ def ivy(rng, W, H, *, leaf, dark, bare=0.45, S=4):
     return img * (0.7 + 0.4 * edge)[..., None], S, (alpha > 0.5).astype(np.float32)
 
 
-def chain(rng, W, H, *, metal=(98, 94, 90), S=8):
-    """A hanging chain of alternating round and edge-on links."""
-    w, h = W * S, H * S
-    pitch = h / max(2, 2 * round(H / 24))
-
-    def links(dr, ox, oy):
-        if ox:
-            return
-        for i in range(int(h / pitch)):
-            y = oy + (i + 0.5) * pitch
-            if i % 2 == 0:
-                dr.ellipse([w * 0.18, y - pitch * 0.72, w * 0.82, y + pitch * 0.72], outline=255, width=int(w * 0.18))
-            else:
-                dr.rectangle([w * 0.40, y - pitch * 0.72, w * 0.60, y + pitch * 0.72], fill=235)
-    m = mask(w, h, links)
-    img = stone(rng, w, h, metal, 0.4)
-    return carve(img, m, S, depth=1.4, light=0.7), S, (m > 0.4).astype(np.float32)
-
-
-def web(rng, W, H, *, silk=(176, 176, 172), S=4):
-    """A cobweb filling the upper left corner."""
-    w, h, yy, xx = sheet(W, H, S)
-    r = np.hypot(xx, yy) / S
-    ang = np.arctan2(yy, xx) / (math.pi / 2)
-    sag = 0.86 + 0.14 * np.abs(np.cos(ang * math.pi * 6))
-    rings = np.abs((r / sag) % 9.0 - 4.5) < 0.55
-    spokes = np.abs((ang * 6) % 1.0 - 0.5) > 0.5 - 0.62 / np.maximum(r * math.pi / 12, 0.62)
-    m = (rings | spokes) & (r < W * (0.80 + 0.18 * np.cos(ang * math.pi * 12)))
-    img = np.broadcast_to(C.rgb(silk), (h, w, 3)) * 0.95
-    return img, S, m.astype(np.float32)
-
-
-def wrought_iron(rng, W, H, *, metal=(74, 72, 74), gild=None, scroll=True, S=4):
-    """A wrought-iron grille: bars, two rails, C scrolls and spear heads."""
-    w, h = W * S, H * S
-    pitch = w / 4
-
-    def bars(dr, ox, oy):
-        if oy:
-            return
-        lw = int(2.2 * S)
-        for i in range(4):
-            x = ox + (i + 0.5) * pitch
-            dr.line([(x, h * 0.10), (x, h)], fill=255, width=lw)
-            dr.polygon([(x, 0), (x + 3.4 * S, h * 0.08), (x, h * 0.15), (x - 3.4 * S, h * 0.08)], fill=255)
-            if scroll:
-                for s in (-1, 1):
-                    dr.arc([x + s * pitch * 0.25 - pitch * 0.25, h * 0.40, x + s * pitch * 0.25 + pitch * 0.25,
-                            h * 0.40 + pitch * 0.5], 0, 360, fill=250, width=max(1, int(1.4 * S)))
-        for y in (0.20, 0.34, 0.92):
-            dr.rectangle([ox, h * y, ox + w, h * y + 2.4 * S], fill=255)
-    m = mask(w, h, bars)
-    img = stone(rng, w, h, metal, 0.35)
-    if gild is not None:
-        img[: int(h * 0.16)] = C.rgb(gild)
-    return carve(img, m, S, depth=1.2, light=0.6), S, (m > 0.45).astype(np.float32)
-
-
 def icicles(rng, W, H, *, ice=(168, 202, 232), core=(222, 238, 250), S=4):
     """A row of icicles hanging from the top edge. Tiles sideways."""
     w, h = W * S, H * S
@@ -458,16 +293,3 @@ def icicles(rng, W, H, *, ice=(168, 202, 232), core=(222, 238, 250), S=4):
     m = mask(w, h, drops)
     t = np.clip(0.25 + 0.8 * N.spectral(rng, h, w, beta=2.0, aniso=(6.0, 1.0)) * 0.4 + 0.3 * m, 0, 1)
     return C.lerp(np.broadcast_to(C.rgb(ice), (h, w, 3)), C.rgb(core), t[..., None]), S, (m > 0.5).astype(np.float32)
-
-
-def net(rng, W, H, *, rope=(136, 120, 90), cork=(168, 118, 72), S=4):
-    """A fishing net with cork floats along the top. Tiles sideways."""
-    w, h, yy, xx = sheet(W, H, S)
-    q = 16.0 * S
-    sag = 5.0 * S * np.sin(xx * 2 * np.pi / w)
-    m = (np.abs((xx + yy + sag) % q - q / 2) < 0.85 * S) | (np.abs((xx - yy - sag) % q - q / 2) < 0.85 * S)
-    top = np.abs(yy - 4 * S) < 1.4 * S
-    fl = np.hypot((xx % (32 * S)) - 16 * S, (yy - 4 * S) * 0.9) < 4.4 * S
-    img = stone(rng, w, h, rope, 0.4)
-    img[fl] = C.rgb(cork)
-    return img, S, (m | top | fl).astype(np.float32)

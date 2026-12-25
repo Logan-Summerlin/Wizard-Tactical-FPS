@@ -1,6 +1,9 @@
 """World textures (content/textures/*.png): gray-box, tool and material textures, the detail texture and a contact
 sheet. About one texel per unit, muted palettes, no baked lighting except crevice grime."""
 
+import concurrent.futures
+import inspect
+
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -803,21 +806,30 @@ WORLD_TEXTURES = [
 ]
 
 
+def _write(job: tuple[int, int]) -> str:
+    """Paints WORLD_TEXTURES[index] with ``density`` texels per unit. The dense twins of the theme textures lie in
+    textures/hd: the game draws those, while editors and map tools take a texture's size from the plain one."""
+    index, density = job
+    spec = WORLD_TEXTURES[index]
+    options = {}
+    if density > 1:
+        options["S"] = density * inspect.signature(spec.func).parameters["S"].default
+    res = spec.func(C.rng_for("tex/" + spec.name), spec.width, spec.height, **options)
+    path = C.out_path("textures", *(["hd"] if density > 1 else []), spec.file + ".png")
+    if spec.mode == "RGBA":
+        img, S, alpha = res
+        C.finish_rgba_cutout(img, alpha, path, supersample=S // density)
+    else:
+        img, S = res if isinstance(res, tuple) else (res, 1)
+        C.finish_rgb(img, path, supersample=S // density)
+    return C.rel_content(path)
+
+
 def generate() -> list[str]:
-    written = []
-    for spec in WORLD_TEXTURES:
-        rng = C.rng_for("tex/" + spec.name)
-        path = C.out_path("textures", spec.file + ".png")
-        res = spec.func(rng, spec.width, spec.height)
-        if spec.mode == "RGBA":
-            img, S, alpha = res
-            C.finish_rgba_cutout(img, alpha, path, supersample=S)
-        elif isinstance(res, tuple):
-            img, S = res
-            C.finish_rgb(img, path, supersample=S)
-        else:
-            C.finish_rgb(res, path)
-        written.append(C.rel_content(path))
+    jobs = [(i, 1) for i in range(len(WORLD_TEXTURES))]
+    jobs += [(i, THEME.HD_DENSITY) for i, spec in enumerate(WORLD_TEXTURES) if spec in THEME.HD]
+    with concurrent.futures.ProcessPoolExecutor() as pool:
+        written = list(pool.map(_write, jobs, chunksize=4))
     rng = C.rng_for("tex/detail_grain")
     path = C.out_path("textures", "detail_grain.png")
     C.save_gray(detail_grain(rng, 128, 128), path)

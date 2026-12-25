@@ -123,6 +123,19 @@ TEST_CASE("bot routes: a map of two lanes has a route to each site through each 
     }
 }
 
+TEST_CASE("bot routes: the shortest route's via lies on the floor, also where the way leads over a hill") {
+    // The way is a straight line in plan: its middle lay inside the hill, where no bot ever got.
+    BotSim sim(on_map(btest::hill_map()));
+    for (const char letter : {'A', 'B'}) {
+        CAPTURE(letter);
+        const BotSite& s = sim.site(letter);
+        REQUIRE(s.route_count >= 1);
+        CHECK(s.route[0].via.x > -700.0f);
+        CHECK(s.route[0].via.x < -300.0f);
+        CHECK(s.route[0].via.z == Approx(btest::kHillHeight).epsilon(0.05));
+    }
+}
+
 // ---- Team decisions ----
 
 TEST_CASE("bot team: the economy follows the round, the gold and the losses") {
