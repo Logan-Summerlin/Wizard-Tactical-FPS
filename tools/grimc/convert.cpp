@@ -341,7 +341,7 @@ FaceLight find_face_light(const Bsp2File& bsp, size_t fi, u32 mflags, const std:
 
 // Guard: lightmap ranges of different faces must not overlap; an overlap means our extents disagree with the light
 // tool's (e.g. a changed luxel size), which would scramble every lightmap after it.
-void check_lightmap_ranges(const Bsp2File& bsp, const FacePlan& plan) {
+void check_lightmap_ranges(const Bsp2File& bsp, const FacePlan& plan, MaterialTable* materials) {
     struct Range {
         u64 start, end;
         size_t face;
@@ -368,9 +368,10 @@ void check_lightmap_ranges(const Bsp2File& bsp, const FacePlan& plan) {
         DBounds box;
         for (const DVec3& p : plan.polys[before.face]) box.add(p);
         const DVec3 at = box.center();
-        const Bsp2TexInfo& ti = bsp.texinfo[static_cast<size_t>(bsp.faces[before.face].texinfo)];
-        faces += format("%s%s at (%.0f %.0f %.0f)", faces.empty() ? "" : ", ",
-                        bsp.miptex[static_cast<size_t>(ti.miptex)].name.c_str(), at.x, at.y, at.z);
+        // Not bsp.miptex: a texinfo may name a texture the file does not have.
+        const u32 mat = materials->material_of(bsp.texinfo[static_cast<size_t>(bsp.faces[before.face].texinfo)]);
+        faces += format("%s%s at (%.0f %.0f %.0f)", faces.empty() ? "" : ", ", materials->materials()[mat].name, at.x,
+                        at.y, at.z);
     }
     if (overlaps == 0) return;
     fail(
@@ -408,7 +409,7 @@ FacePlan plan_faces(const Bsp2File& bsp, u32 page_size, MaterialTable* materials
         requests.push_back(AtlasRequest{fl.ext.width, fl.ext.height, dynamic});
         request_face.push_back(static_cast<i32>(fi));
     }
-    check_lightmap_ranges(bsp, plan);
+    check_lightmap_ranges(bsp, plan, materials);
     plan.placements = pack_lightmaps(requests, page_size, &plan.pages);
     plan.face_request.assign(nfaces, -1);
     for (size_t r = 0; r < request_face.size(); ++r)

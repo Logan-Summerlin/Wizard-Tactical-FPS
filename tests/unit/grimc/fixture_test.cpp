@@ -456,6 +456,40 @@ TEST_CASE("fixture: conversion is deterministic, checks the source map and falls
     CHECK(layer[1] == layer[2]);
 }
 
+TEST_CASE("fixture: overlapping lightmaps are an error that names the texture, also one the file does not have") {
+    const Fixture& f = fixture();
+    // Two lit faces; the second one's light data starts inside the first one's.
+    Bsp2File bsp = f.bsp;
+    std::vector<size_t> lit;
+    for (size_t i = 0; i < bsp.faces.size() && lit.size() < 2; ++i) {
+        const u32 flags = static_cast<u32>(bsp.texinfo[static_cast<size_t>(bsp.faces[i].texinfo)].flags);
+        if (bsp.faces[i].lightofs >= 0 && bsp.faces[i].styles[0] != 255 && !(flags & q1::kTexSpecial)) lit.push_back(i);
+    }
+    REQUIRE(lit.size() == 2);
+    bsp.faces[lit[1]].lightofs = bsp.faces[lit[0]].lightofs + 1;
+    // The first one gets a texinfo of its own.
+    const Bsp2TexInfo info = bsp.texinfo[static_cast<size_t>(bsp.faces[lit[0]].texinfo)];
+    bsp.faces[lit[0]].texinfo = static_cast<i32>(bsp.texinfo.size());
+    bsp.texinfo.push_back(info);
+    const auto error_with_miptex = [&](i32 miptex) {
+        bsp.texinfo.back().miptex = miptex;
+        try {
+            (void)convert_bsp(bsp, f.map, f.materials, convert_options(1));
+        } catch (const Error& e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+    const std::string& name = bsp.miptex[static_cast<size_t>(info.miptex)].name;
+    CHECK(error_with_miptex(info.miptex).find("overlap in the lighting lump") != std::string::npos);
+    CHECK(error_with_miptex(info.miptex).find(name + " at (") != std::string::npos);
+    // read_bsp2 accepts a number without a texture: such faces get the "unknown" material.
+    for (const i32 miptex : {-1, static_cast<i32>(bsp.miptex.size()), 0x7FFFFFF0}) {
+        CAPTURE(miptex);
+        CHECK(error_with_miptex(miptex).find("unknown at (") != std::string::npos);
+    }
+}
+
 TEST_CASE("fixture: lightmap extents round outward to 16 units") {
     const f32 vecs[2][4] = {{1, 0, 0, 0}, {0, -1, 0, 0}};
     const auto extents = [&](double x0, double x1, double y) {
