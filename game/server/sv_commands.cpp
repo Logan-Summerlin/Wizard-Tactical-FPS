@@ -331,21 +331,14 @@ void cmd_dummies(const grim::CmdArgs&) {
 }
 
 // The game's map rules on the loaded map: one line per rule and a verdict, for tools that read the log (map_report.py).
-// A bad argument logs the usage only.
-void cmd_map_rules(const grim::CmdArgs& args) {
-    MapRuleSet set = MapRuleSet::Prealpha;
-    if (!map_rule_set_parse(args.argc() > 1 ? std::string_view(args.argv(1)) : std::string_view(), &set)) {
-        grim::log_warn("usage: map_rules [mvp]");
-        return;
-    }
+void cmd_map_rules(const grim::CmdArgs&) {
     const GameWorld* w = sv_world();
     if (!w) {
         grim::log_info("map_rules: FAIL (no map running)");
         return;
     }
-    const MapRulesReport r = map_rules_check(*w, map_rule_limits(set));
-    map_rules_write(
-        r, w->map_name(), map_rule_set_name(set), [](const char* line, void*) { grim::log_info("%s", line); }, nullptr);
+    const MapRulesReport r = map_rules_check(*w);
+    map_rules_write(r, w->map_name(), [](const char* line, void*) { grim::log_info("%s", line); }, nullptr);
 }
 
 // The pace of the loaded map (map_rules.h), for the picture of map_report.py.
@@ -398,8 +391,7 @@ grim::ConCommand g_kill("kill", cmd_kill, "Kills a player: kill [player]");
 grim::ConCommand g_ent_list("ent_list", cmd_ent_list, "Lists entities: ent_list [class filter]");
 grim::ConCommand g_ent_fire("ent_fire", cmd_ent_fire, "Uses every entity with a targetname: ent_fire <name>",
                             grim::CMD_CHEAT);
-grim::ConCommand g_map_rules("map_rules", cmd_map_rules,
-                             "Checks the loaded map against the game's map rules: map_rules [mvp]");
+grim::ConCommand g_map_rules("map_rules", cmd_map_rules, "Checks the loaded map against the game's map rules.");
 grim::ConCommand g_map_pace("map_pace", cmd_map_pace,
                             "Prints when each team can reach each place of the map, and where two rushes meet");
 grim::ConCommand g_dummies("dummies", cmd_dummies, "Prints the training dummies' damage reports");

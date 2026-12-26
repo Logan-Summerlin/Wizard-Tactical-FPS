@@ -5,108 +5,266 @@ demo bhop_ashford_mvp.gdem
 map ashford_mvp
 ticks 1024
 interval 256
-final_hash 0xdb91f7bf2a674909
+final_hash 0x7ea9c75e45e84910
 recorded_by gcc 13.3.0
 spells_hash 0x369ebfa0615fc478
-map_sim_hash 0x9b2afdd65410d39b
-reason the MVP layout is the test map ashford_mvp since the rebuilt Ashford Keep took its name: the bunny-hop demo is recorded on it as bhop_ashford_mvp (same route, same geometry)
+map_sim_hash 0x3ae31acb92f68ea6
+reason the test maps follow the shipped maps' design (compact plan, no props, 22% light floor): bhop_ashford_mvp runs the new plan's route through mid, Nexus B, the catacombs, the Covenant's yards and the portcullis; the lab's walls, floors and route are unchang
 statedump 1
 tick 0
-world map=ashford_mvp map_sim=0x9b2afdd65410d39b seed=0x5350454c4c534545 sim=1 live=78 high_water=109 players=1 projectiles=0 names=0
+world map=ashford_mvp map_sim=0x3ae31acb92f68ea6 seed=0x5350454c4c534545 sim=1 live=240 high_water=271 players=1 projectiles=0 names=0
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
-cs hash=0x5dc15dd2838f443c serial=156
+cs hash=0x4f72bc775feb6238 serial=154
 spells defs_hash=0x369ebfa0615fc478 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0123 origin=0,-256,36.03125 velocity=0,0,0 angles=0,90,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=77,0
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0123 origin=300,-360,36.03125 velocity=0,0,0 angles=0,90,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=239,0
 player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,90,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,90,0 forced_seq=1
-pmove 0 origin=0,-256,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=16 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+pmove 0 origin=300,-360,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=24 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 0 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
-ent 33 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=-416,-1600,40 velocity=0,0,0 angles=0,90,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=1,0
-ent 34 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=-352,-1600,40 velocity=0,0,0 angles=0,90,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=2 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=2,0
-ent 35 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=-288,-1600,40 velocity=0,0,0 angles=0,90,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=3 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=3,0
-ent 36 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=-224,-1600,40 velocity=0,0,0 angles=0,90,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=4 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=4,0
-ent 37 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=-160,-1600,40 velocity=0,0,0 angles=0,90,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=5 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-ent 38 gen=1 type=trigger cls=func_buyzone tn= tgt= team=1 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-448,-1728,0 maxs=448,-1280,128 owner=- model=1 brush=1 mapent=6 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=6,0
-trigger 38 kind=buyzone enabled=1 fired=0 next_hurt=-
-ent 39 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1632,1152,320 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=9 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=7,0
-ent 40 gen=1 type=trigger cls=func_nexus tn= tgt= team=0 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-1184,1216,0 maxs=-864,1536,128 owner=- model=2 brush=2 mapent=10 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=8,0
-trigger 40 kind=nexus enabled=1 fired=0 next_hurt=-
-ent 41 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1344,1000,176 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=14 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=9,0
-ent 42 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1344,1560,176 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=17 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=10,0
-ent 43 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-608,1300,176 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=20 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=11,0
-ent 44 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-608,1600,176 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=23 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=12,0
-ent 45 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1280,1696,176 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=26 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=13,0
-ent 46 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-736,1696,176 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=29 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=14,0
-ent 47 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1296,928,176 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=32 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=15,0
-ent 48 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-800,928,176 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=35 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=16,0
-ent 49 gen=1 type=mover cls=func_portcullis tn= tgt= team=0 flags=0x0001 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-96,-1256,0 maxs=96,-1240,160 owner=- model=3 brush=3 mapent=38 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=17,0
-mover 49 kind=portcullis state=closed offset=0,0,0 from=0,0,0 to=0,0,0 pos1=0,0,0 pos2=0,0,152 start=0 ticks=0 speed=96 wait=-1 dmg=2 return=0 open_tick=512 health=0 blocked=0 activator=- link=49:1
-ent 50 gen=1 type=mover cls=func_plat tn= tgt= team=0 flags=0x0001 origin=0,0,-184 velocity=0,0,0 angles=0,0,0 mins=-256,-512,8 maxs=-128,-384,192 owner=- model=4 brush=4 mapent=42 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=18,0
-mover 50 kind=plat state=closed offset=0,0,-184 from=0,0,-184 to=0,0,-184 pos1=0,0,-184 pos2=0,0,0 start=0 ticks=0 speed=150 wait=3 dmg=2 return=0 open_tick=0 health=0 blocked=0 activator=- link=50:1
-ent 51 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin=0,-256,40 velocity=0,0,0 angles=0,90,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=43 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=19,0
-ent 52 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=-256,192,36.03125 velocity=0,0,0 angles=0,270,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=5 brush=-1 mapent=44 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=20,0
-dummy 52 health=100 ward=0 dead=0 ducked=0 respawn=0 hits=0 total=0 last=0 last_raw=0 group=0 last_tick=0 attacker=- yaw=270 home=-256,192,36.03125
-ent 53 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=0,320,36.03125 velocity=0,0,0 angles=0,270,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=5 brush=-1 mapent=45 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=21,0
-dummy 53 health=100 ward=0 dead=0 ducked=0 respawn=0 hits=0 total=0 last=0 last_raw=0 group=0 last_tick=0 attacker=- yaw=270 home=0,320,36.03125
-ent 54 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=256,192,36.03125 velocity=0,0,0 angles=0,270,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=5 brush=-1 mapent=46 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=22,0
-dummy 54 health=100 ward=0 dead=0 ducked=0 respawn=0 hits=0 total=0 last=0 last_raw=0 group=0 last_tick=0 attacker=- yaw=270 home=256,192,36.03125
-ent 55 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=128,1680,40 velocity=0,0,0 angles=0,270,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=49 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=23,0
-ent 56 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=208,1680,40 velocity=0,0,0 angles=0,270,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=50 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=24,0
-ent 57 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=288,1680,40 velocity=0,0,0 angles=0,270,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=51 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=25,0
-ent 58 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=168,1600,40 velocity=0,0,0 angles=0,270,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=52 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=26,0
-ent 59 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=248,1600,40 velocity=0,0,0 angles=0,270,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=53 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=27,0
-ent 60 gen=1 type=trigger cls=func_buyzone tn= tgt= team=2 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-320,1280,0 maxs=320,1728,128 owner=- model=6 brush=5 mapent=54 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=28,0
-trigger 60 kind=buyzone enabled=1 fired=0 next_hurt=-
-ent 61 gen=1 type=trigger cls=func_nexus tn= tgt= team=0 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=1216,704,0 maxs=1600,1088,128 owner=- model=7 brush=6 mapent=57 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=29,0
-trigger 61 kind=nexus enabled=1 fired=0 next_hurt=-
-ent 62 gen=1 type=brush cls=func_ladder tn= tgt= team=0 flags=0x0019 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=1760,496,0 maxs=1824,512,160 owner=- model=8 brush=7 mapent=59 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=30,0
-ent 63 gen=1 type=brush cls=func_wall tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=1568,1244,64 maxs=1632,1252,160 owner=- model=9 brush=8 mapent=60 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=31,0
-ent 64 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=980,704,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=10 brush=-1 mapent=63 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=32,0
-ent 65 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=980,1152,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=10 brush=-1 mapent=66 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=33,0
-ent 66 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1836,448,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=10 brush=-1 mapent=69 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=34,0
-ent 67 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1836,1152,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=10 brush=-1 mapent=72 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=35,0
-ent 68 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1172,1600,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=10 brush=-1 mapent=75 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=36,0
-ent 69 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1644,1600,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=10 brush=-1 mapent=78 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=37,0
-ent 70 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1408,800,256 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=80 think=0 fx=0x0000 loop=5 anim=5,0 event=0,0,0 spawn=38,0
-ent 71 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1808,-640,-96 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=87 think=0 fx=0x0000 loop=5 anim=5,0 event=0,0,0 spawn=39,0
-ent 72 gen=1 type=info cls=info_map_params tn= tgt= team=0 flags=0x0018 origin=0,0,128 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=101 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=40,0
-ent 73 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1136,1480,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=102 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=41,0
-ent 74 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-960,1272,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=103 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=42,0
-ent 75 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1000,1424,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=104 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=43,0
-ent 76 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1300,1660,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=105 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=44,0
-ent 77 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-660,1660,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=106 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=45,0
-ent 78 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1250,960,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=107 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=46,0
-ent 79 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-680,1200,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=108 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=47,0
-ent 80 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1560,1250,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=109 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=48,0
-ent 81 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1072,820,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=110 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=49,0
-ent 82 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-400,1040,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=111 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=50,0
-ent 83 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1072,640,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=112 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=51,0
-ent 84 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1300,780,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=113 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=52,0
-ent 85 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1530,1010,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=114 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=53,0
-ent 86 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1420,900,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=115 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=54,0
-ent 87 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1350,1250,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=116 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=55,0
-ent 88 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1080,1140,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=117 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=56,0
-ent 89 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1780,1160,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=118 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=57,0
-ent 90 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1150,640,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=119 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=58,0
-ent 91 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1500,440,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=120 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=59,0
-ent 92 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1000,470,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=121 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=60,0
-ent 93 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1400,1450,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=122 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=61,0
-ent 94 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=800,480,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=123 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=62,0
-ent 95 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=0,-1320,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=124 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=63,0
-ent 96 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=0,-576,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=125 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=64,0
-ent 97 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=0,736,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=126 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=65,0
-ent 98 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1408,1152,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=127 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=66,0
-ent 99 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-900,336,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=128 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=67,0
-ent 100 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=800,480,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=129 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=68,0
-ent 101 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1632,-1520,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=130 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=69,0
-ent 102 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-384,1040,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=131 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=70,0
-ent 103 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1888,-1100,136 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=132 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=71,0
-ent 104 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1888,1152,136 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=133 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=72,0
-ent 105 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=0,1300,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=134 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=73,0
-ent 106 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1780,450,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=135 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=74,0
-ent 107 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1168,1680,64 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=10 brush=-1 mapent=140 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=75,0
-ent 108 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-880,1680,64 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=10 brush=-1 mapent=143 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=76,0
+ent 33 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=-160,-1600,40 velocity=0,0,0 angles=0,191,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=2 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=1,0
+ent 34 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=-80,-1600,40 velocity=0,0,0 angles=0,189,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=3 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=2,0
+ent 35 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=0,-1600,40 velocity=0,0,0 angles=0,187,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=4 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=3,0
+ent 36 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=80,-1600,40 velocity=0,0,0 angles=0,351,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=5 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=4,0
+ent 37 gen=1 type=info cls=info_player_covenant tn= tgt= team=0 flags=0x0018 origin=160,-1600,40 velocity=0,0,0 angles=0,349,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=6 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=5,0
+ent 38 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=-160,1440,40 velocity=0,0,0 angles=0,180,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=7 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=6,0
+ent 39 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=-80,1440,40 velocity=0,0,0 angles=0,180,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=8 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=7,0
+ent 40 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=0,1440,40 velocity=0,0,0 angles=0,180,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=9 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=8,0
+ent 41 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=80,1440,40 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=10 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=9,0
+ent 42 gen=1 type=info cls=info_player_warden tn= tgt= team=0 flags=0x0018 origin=160,1440,40 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=11 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=10,0
+ent 43 gen=1 type=trigger cls=func_buyzone tn= tgt= team=1 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-352,-1760,0 maxs=352,-1312,128 owner=- model=1 brush=1 mapent=12 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=11,0
+trigger 43 kind=buyzone enabled=1 fired=0 next_hurt=-
+ent 44 gen=1 type=trigger cls=func_buyzone tn= tgt= team=2 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-352,1312,0 maxs=352,1760,128 owner=- model=2 brush=2 mapent=13 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=12,0
+trigger 44 kind=buyzone enabled=1 fired=0 next_hurt=-
+ent 45 gen=1 type=trigger cls=func_nexus tn= tgt= team=0 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-1472,256,0 maxs=-1024,704,128 owner=- model=3 brush=3 mapent=14 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=13,0
+trigger 45 kind=nexus enabled=1 fired=0 next_hurt=-
+ent 46 gen=1 type=trigger cls=func_nexus tn= tgt= team=0 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=1088,256,0 maxs=1536,704,128 owner=- model=4 brush=4 mapent=15 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=14,0
+trigger 46 kind=nexus enabled=1 fired=0 next_hurt=-
+ent 47 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin=300,-360,40 velocity=0,0,0 angles=0,90,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=16 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=15,0
+ent 48 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1248,480,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=17 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=16,0
+ent 49 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1360,330,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=18 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=17,0
+ent 50 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1140,460,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=19 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=18,0
+ent 51 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1600,768,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=20 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=19,0
+ent 52 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-960,700,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=21 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=20,0
+ent 53 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1536,450,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=22 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=21,0
+ent 54 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1344,160,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=23 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=22,0
+ent 55 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-960,200,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=24 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=23,0
+ent 56 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1008,1000,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=25 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=24,0
+ent 57 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-768,304,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=26 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=25,0
+ent 58 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1312,480,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=27 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=26,0
+ent 59 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1420,340,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=28 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=27,0
+ent 60 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1170,440,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=29 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=28,0
+ent 61 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1408,1160,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=30 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=29,0
+ent 62 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=960,760,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=31 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=30,0
+ent 63 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1600,432,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=32 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=31,0
+ent 64 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1184,150,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=33 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=32,0
+ent 65 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=960,300,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=34 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=33,0
+ent 66 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1408,1000,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=35 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=34,0
+ent 67 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=768,176,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=36 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=35,0
+ent 68 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=240,-60,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=37 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=36,0
+ent 69 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-240,60,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=38 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=37,0
+ent 70 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1344,32,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=39 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=38,0
+ent 71 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1184,40,8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=40 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=39,0
+ent 72 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=-1344,-860,136 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=41 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=40,0
+ent 73 gen=1 type=info cls=info_nav_hint tn= tgt= team=0 flags=0x0018 origin=1344,-800,-152 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=42 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=41,0
+ent 74 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-960,-1184,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=48 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=42,0
+ent 75 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-969,-1189,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=49 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=43,0
+ent 76 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-952,-1178,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=50 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=44,0
+ent 77 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-960,-1184,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=52 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=45,0
+ent 78 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-960,-1204,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=53 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=46,0
+ent 79 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1056,-1600,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=54 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=47,0
+ent 80 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1065,-1605,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=55 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=48,0
+ent 81 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1048,-1594,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=56 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=49,0
+ent 82 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1056,-1600,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=58 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=50,0
+ent 83 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1036,-1600,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=59 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=51,0
+ent 84 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-480,-1350,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=60 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=52,0
+ent 85 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-489,-1355,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=61 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=53,0
+ent 86 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-472,-1344,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=62 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=54,0
+ent 87 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-480,-1350,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=64 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=55,0
+ent 88 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-500,-1350,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=65 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=56,0
+ent 89 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1248,-820,286 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=66 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=57,0
+ent 90 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1257,-825,276 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=67 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=58,0
+ent 91 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1240,-814,279 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=68 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=59,0
+ent 92 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1248,-820,284.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=70 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=60,0
+ent 93 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1268,-820,280 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=71 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=61,0
+ent 94 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1248,-400,286 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=72 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=62,0
+ent 95 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1257,-405,276 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=73 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=63,0
+ent 96 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1240,-394,279 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=74 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=64,0
+ent 97 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1248,-400,284.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=76 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=65,0
+ent 98 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1268,-400,280 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=77 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=66,0
+ent 99 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-320,-1420,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=78 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=67,0
+ent 100 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-329,-1425,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=79 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=68,0
+ent 101 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-312,-1414,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=80 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=69,0
+ent 102 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-320,-1420,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=82 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=70,0
+ent 103 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-300,-1420,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=83 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=71,0
+ent 104 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-608,100,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=84 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=72,0
+ent 105 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-617,95,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=85 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=73,0
+ent 106 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-600,106,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=86 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=74,0
+ent 107 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-608,100,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=88 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=75,0
+ent 108 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-588,100,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=89 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=76,0
+ent 109 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-608,-220,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=90 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=77,0
+ent 110 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-617,-225,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=91 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=78,0
+ent 111 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-600,-214,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=92 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=79,0
+ent 112 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-608,-220,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=94 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=80,0
+ent 113 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-588,-220,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=95 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=81,0
+ent 114 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=960,-1184,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=96 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=82,0
+ent 115 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=951,-1189,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=97 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=83,0
+ent 116 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=968,-1178,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=98 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=84,0
+ent 117 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=960,-1184,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=100 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=85,0
+ent 118 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=960,-1204,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=101 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=86,0
+ent 119 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1056,-1600,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=102 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=87,0
+ent 120 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1047,-1605,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=103 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=88,0
+ent 121 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1064,-1594,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=104 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=89,0
+ent 122 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1056,-1600,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=106 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=90,0
+ent 123 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1036,-1600,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=107 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=91,0
+ent 124 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=480,-1350,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=108 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=92,0
+ent 125 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=471,-1355,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=109 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=93,0
+ent 126 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=488,-1344,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=110 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=94,0
+ent 127 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=480,-1350,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=112 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=95,0
+ent 128 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=500,-1350,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=113 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=96,0
+ent 129 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=320,-1420,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=114 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=97,0
+ent 130 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=311,-1425,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=115 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=98,0
+ent 131 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=328,-1414,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=116 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=99,0
+ent 132 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=320,-1420,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=118 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=100,0
+ent 133 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=300,-1420,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=119 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=101,0
+ent 134 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=608,340,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=120 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=102,0
+ent 135 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=599,335,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=121 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=103,0
+ent 136 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=616,346,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=122 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=104,0
+ent 137 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=608,340,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=124 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=105,0
+ent 138 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=588,340,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=125 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=106,0
+ent 139 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=608,-220,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=126 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=107,0
+ent 140 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=599,-225,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=127 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=108,0
+ent 141 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=616,-214,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=128 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=109,0
+ent 142 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=608,-220,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=130 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=110,0
+ent 143 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=588,-220,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=131 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=111,0
+ent 144 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=928,440,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=132 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=112,0
+ent 145 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=919,435,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=133 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=113,0
+ent 146 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=936,446,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=134 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=114,0
+ent 147 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=928,440,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=136 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=115,0
+ent 148 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=948,440,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=137 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=116,0
+ent 149 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1632,300,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=138 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=117,0
+ent 150 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1623,295,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=139 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=118,0
+ent 151 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1640,306,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=140 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=119,0
+ent 152 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1632,300,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=142 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=120,0
+ent 153 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1612,300,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=143 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=121,0
+ent 154 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1632,640,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=144 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=122,0
+ent 155 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1623,635,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=145 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=123,0
+ent 156 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1640,646,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=146 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=124,0
+ent 157 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1632,640,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=148 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=125,0
+ent 158 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1612,640,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=149 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=126,0
+ent 159 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1100,800,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=150 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=127,0
+ent 160 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1091,795,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=151 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=128,0
+ent 161 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1108,806,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=152 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=129,0
+ent 162 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1100,800,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=154 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=130,0
+ent 163 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1100,780,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=155 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=131,0
+ent 164 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1440,96,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=156 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=132,0
+ent 165 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1431,91,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=157 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=133,0
+ent 166 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1448,102,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=158 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=134,0
+ent 167 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1440,96,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=160 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=135,0
+ent 168 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1440,116,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=161 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=136,0
+ent 169 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-864,-800,166 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=162 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=137,0
+ent 170 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-873,-805,156 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=163 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=138,0
+ent 171 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-856,-794,159 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=164 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=139,0
+ent 172 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-864,-800,164.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=166 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=140,0
+ent 173 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-844,-800,160 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=167 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=141,0
+ent 174 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-500,-640,157 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=168 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=142,0
+ent 175 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-500,-640,154 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=170 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=143,0
+ent 176 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1452,-96,245 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=171 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=144,0
+ent 177 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1452,-96,242 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=173 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=145,0
+ent 178 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1100,96,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=174 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=146,0
+ent 179 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1109,91,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=175 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=147,0
+ent 180 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1092,102,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=176 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=148,0
+ent 181 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1100,96,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=178 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=149,0
+ent 182 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1100,116,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=179 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=150,0
+ent 183 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-928,640,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=180 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=151,0
+ent 184 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-937,635,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=181 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=152,0
+ent 185 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-920,646,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=182 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=153,0
+ent 186 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-928,640,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=184 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=154,0
+ent 187 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-948,640,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=185 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=155,0
+ent 188 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1344,800,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=186 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=156,0
+ent 189 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1353,795,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=187 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=157,0
+ent 190 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1336,806,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=188 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=158,0
+ent 191 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1344,800,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=190 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=159,0
+ent 192 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1344,780,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=191 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=160,0
+ent 193 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1632,240,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=192 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=161,0
+ent 194 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1641,235,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=193 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=162,0
+ent 195 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1624,246,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=194 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=163,0
+ent 196 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1632,240,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=196 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=164,0
+ent 197 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1612,240,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=197 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=165,0
+ent 198 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-812,900,157 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=198 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=166,0
+ent 199 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-812,900,154 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=200 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=167,0
+ent 200 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-500,740,157 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=201 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=168,0
+ent 201 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-500,740,154 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=203 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=169,0
+ent 202 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1000,1728,166 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=204 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=170,0
+ent 203 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1009,1723,156 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=205 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=171,0
+ent 204 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-992,1734,159 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=206 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=172,0
+ent 205 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-1000,1728,164.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=208 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=173,0
+ent 206 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1000,1708,160 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=209 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=174,0
+ent 207 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-640,1728,166 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=210 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=175,0
+ent 208 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-649,1723,156 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=211 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=176,0
+ent 209 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-632,1734,159 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=212 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=177,0
+ent 210 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-640,1728,164.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=214 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=178,0
+ent 211 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-640,1708,160 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=215 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=179,0
+ent 212 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-320,1640,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=216 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=180,0
+ent 213 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-329,1635,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=217 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=181,0
+ent 214 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-312,1646,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=218 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=182,0
+ent 215 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=-320,1640,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=220 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=183,0
+ent 216 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-300,1640,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=221 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=184,0
+ent 217 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=864,-800,166 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=222 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=185,0
+ent 218 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=855,-805,156 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=223 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=186,0
+ent 219 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=872,-794,159 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=224 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=187,0
+ent 220 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=864,-800,164.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=226 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=188,0
+ent 221 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=844,-800,160 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=227 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=189,0
+ent 222 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=500,-640,157 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=228 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=190,0
+ent 223 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=500,-640,154 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=230 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=191,0
+ent 224 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1236,-960,69 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=231 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=192,0
+ent 225 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1236,-960,66 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=233 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=193,0
+ent 226 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1420,-680,-19 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=234 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=194,0
+ent 227 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1420,-680,-22 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=236 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=195,0
+ent 228 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1516,-320,-19 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=237 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=196,0
+ent 229 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1516,-320,-22 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=239 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=197,0
+ent 230 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1076,-320,-19 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=240 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=198,0
+ent 231 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1076,-320,-22 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=242 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=199,0
+ent 232 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=812,900,157 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=243 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=200,0
+ent 233 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=812,900,154 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=245 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=201,0
+ent 234 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=500,740,157 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=246 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=202,0
+ent 235 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=500,740,154 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=248 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=203,0
+ent 236 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=600,1728,166 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=249 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=204,0
+ent 237 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=591,1723,156 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=250 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=205,0
+ent 238 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=608,1734,159 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=251 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=206,0
+ent 239 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=600,1728,164.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=253 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=207,0
+ent 240 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=600,1708,160 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=254 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=208,0
+ent 241 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=900,1728,166 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=255 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=209,0
+ent 242 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=891,1723,156 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=256 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=210,0
+ent 243 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=908,1734,159 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=257 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=211,0
+ent 244 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=900,1728,164.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=259 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=212,0
+ent 245 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=900,1708,160 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=260 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=213,0
+ent 246 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=320,1640,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=261 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=214,0
+ent 247 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=311,1635,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=262 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=215,0
+ent 248 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=328,1646,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=263 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=216,0
+ent 249 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=320,1640,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=265 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=217,0
+ent 250 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=300,1640,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=266 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=218,0
+ent 251 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1420,1376,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=267 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=219,0
+ent 252 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1411,1371,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=268 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=220,0
+ent 253 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1428,1382,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=269 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=221,0
+ent 254 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1420,1376,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=271 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=222,0
+ent 255 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1420,1356,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=272 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=223,0
+ent 256 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1152,1060,174 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=273 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=224,0
+ent 257 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1143,1055,164 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=274 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=225,0
+ent 258 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=1160,1066,167 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=7 brush=-1 mapent=275 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=226,0
+ent 259 gen=1 type=effect cls=env_glow tn= tgt= team=0 flags=0x0010 origin=1152,1060,172.8 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=6 brush=-1 mapent=277 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=227,0
+ent 260 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1172,1060,168 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=278 think=0 fx=0x0000 loop=1 anim=1,0 event=0,0,0 spawn=228,0
+ent 261 gen=1 type=mover cls=func_portcullis tn= tgt= team=0 flags=0x0001 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-832,-1128,0 maxs=-672,-1112,160 owner=- model=8 brush=5 mapent=279 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=229,0
+mover 261 kind=portcullis state=closed offset=0,0,0 from=0,0,0 to=0,0,0 pos1=0,0,0 pos2=0,0,152 start=0 ticks=0 speed=96 wait=-1 dmg=2 return=0 open_tick=512 health=0 blocked=0 activator=- link=261:1
+ent 262 gen=1 type=brush cls=func_wall tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=1568,860,64 maxs=1632,868,160 owner=- model=9 brush=6 mapent=280 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=230,0
+ent 263 gen=1 type=info cls=info_map_params tn= tgt= team=0 flags=0x0018 origin=0,300,128 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=282 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=231,0
+ent 264 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1692,424,66 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=326 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=232,0
+ent 265 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1692,456,75 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=327 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=233,0
+ent 266 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1692,488,83 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=328 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=234,0
+ent 267 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1692,520,66 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=329 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=235,0
+ent 268 gen=1 type=effect cls=env_sprite tn= tgt= team=0 flags=0x0010 origin=-1692,552,75 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=5 brush=-1 mapent=330 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=236,0
+ent 269 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=-1608,480,80 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=333 think=0 fx=0x0000 loop=4 anim=4,0 event=0,0,0 spawn=237,0
+ent 270 gen=1 type=sound cls=ambient_sound tn= tgt= team=0 flags=0x0010 origin=1312,480,256 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=336 think=0 fx=0x0000 loop=5 anim=5,0 event=0,0,0 spawn=238,0
 end
 statedump 1
 tick 256
@@ -116,9 +274,9 @@ rules =
 cs =
 spells defs_hash=0x369ebfa0615fc478 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=596.36005,373.0631,36.03125 velocity=-37.20033,247.21751,0 angles=0,98.69568,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=77,0
-player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,98.69568,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1
-pmove 0 origin=596.36005,373.0631,36.03125 velocity=-37.20033,247.21751,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=32.821873 ground_model=0 ground_brush=16 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=732.543,169.77324,36.03125 velocity=249.85216,-8.611127,0 angles=0,357.9071,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=239,0
+player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,357.9071,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1
+pmove 0 origin=732.543,169.77324,36.03125 velocity=249.85216,-8.611127,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=49.285618 ground_model=0 ground_brush=45 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 0 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x84
 ent 33 =
 ent 34 =
@@ -126,38 +284,33 @@ ent 35 =
 ent 36 =
 ent 37 =
 ent 38 =
-trigger 38 =
 ent 39 =
 ent 40 =
-trigger 40 =
 ent 41 =
 ent 42 =
 ent 43 =
+trigger 43 =
 ent 44 =
+trigger 44 =
 ent 45 =
+trigger 45 =
 ent 46 =
+trigger 46 =
 ent 47 =
 ent 48 =
 ent 49 =
-mover 49 =
 ent 50 =
-mover 50 =
 ent 51 =
 ent 52 =
-dummy 52 =
 ent 53 =
-dummy 53 =
 ent 54 =
-dummy 54 =
 ent 55 =
 ent 56 =
 ent 57 =
 ent 58 =
 ent 59 =
 ent 60 =
-trigger 60 =
 ent 61 =
-trigger 61 =
 ent 62 =
 ent 63 =
 ent 64 =
@@ -205,6 +358,169 @@ ent 105 =
 ent 106 =
 ent 107 =
 ent 108 =
+ent 109 =
+ent 110 =
+ent 111 =
+ent 112 =
+ent 113 =
+ent 114 =
+ent 115 =
+ent 116 =
+ent 117 =
+ent 118 =
+ent 119 =
+ent 120 =
+ent 121 =
+ent 122 =
+ent 123 =
+ent 124 =
+ent 125 =
+ent 126 =
+ent 127 =
+ent 128 =
+ent 129 =
+ent 130 =
+ent 131 =
+ent 132 =
+ent 133 =
+ent 134 =
+ent 135 =
+ent 136 =
+ent 137 =
+ent 138 =
+ent 139 =
+ent 140 =
+ent 141 =
+ent 142 =
+ent 143 =
+ent 144 =
+ent 145 =
+ent 146 =
+ent 147 =
+ent 148 =
+ent 149 =
+ent 150 =
+ent 151 =
+ent 152 =
+ent 153 =
+ent 154 =
+ent 155 =
+ent 156 =
+ent 157 =
+ent 158 =
+ent 159 =
+ent 160 =
+ent 161 =
+ent 162 =
+ent 163 =
+ent 164 =
+ent 165 =
+ent 166 =
+ent 167 =
+ent 168 =
+ent 169 =
+ent 170 =
+ent 171 =
+ent 172 =
+ent 173 =
+ent 174 =
+ent 175 =
+ent 176 =
+ent 177 =
+ent 178 =
+ent 179 =
+ent 180 =
+ent 181 =
+ent 182 =
+ent 183 =
+ent 184 =
+ent 185 =
+ent 186 =
+ent 187 =
+ent 188 =
+ent 189 =
+ent 190 =
+ent 191 =
+ent 192 =
+ent 193 =
+ent 194 =
+ent 195 =
+ent 196 =
+ent 197 =
+ent 198 =
+ent 199 =
+ent 200 =
+ent 201 =
+ent 202 =
+ent 203 =
+ent 204 =
+ent 205 =
+ent 206 =
+ent 207 =
+ent 208 =
+ent 209 =
+ent 210 =
+ent 211 =
+ent 212 =
+ent 213 =
+ent 214 =
+ent 215 =
+ent 216 =
+ent 217 =
+ent 218 =
+ent 219 =
+ent 220 =
+ent 221 =
+ent 222 =
+ent 223 =
+ent 224 =
+ent 225 =
+ent 226 =
+ent 227 =
+ent 228 =
+ent 229 =
+ent 230 =
+ent 231 =
+ent 232 =
+ent 233 =
+ent 234 =
+ent 235 =
+ent 236 =
+ent 237 =
+ent 238 =
+ent 239 =
+ent 240 =
+ent 241 =
+ent 242 =
+ent 243 =
+ent 244 =
+ent 245 =
+ent 246 =
+ent 247 =
+ent 248 =
+ent 249 =
+ent 250 =
+ent 251 =
+ent 252 =
+ent 253 =
+ent 254 =
+ent 255 =
+ent 256 =
+ent 257 =
+ent 258 =
+ent 259 =
+ent 260 =
+ent 261 =
+mover 261 =
+ent 262 =
+ent 263 =
+ent 264 =
+ent 265 =
+ent 266 =
+ent 267 =
+ent 268 =
+ent 269 =
+ent 270 =
 end
 statedump 1
 tick 512
@@ -214,9 +530,9 @@ rules =
 cs =
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=1494.0757,368.11948,36.03125 velocity=49.610348,-247.51338,0 angles=0,273.3673,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=77,0
-player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,273.3673,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1
-pmove 0 origin=1494.0757,368.11948,36.03125 velocity=49.610348,-247.51338,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=65.68997 ground_model=0 ground_brush=19 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=1383.8971,-306.285,-123.96875 velocity=-7.4684505,-235.89421,0 angles=0,255.73425,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=239,0
+player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,255.73425,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1
+pmove 0 origin=1383.8971,-306.285,-123.96875 velocity=-7.4684505,-235.89421,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=62.20229 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 0 =
 ent 33 =
 ent 34 =
@@ -224,38 +540,33 @@ ent 35 =
 ent 36 =
 ent 37 =
 ent 38 =
-trigger 38 =
 ent 39 =
 ent 40 =
-trigger 40 =
 ent 41 =
 ent 42 =
 ent 43 =
+trigger 43 =
 ent 44 =
+trigger 44 =
 ent 45 =
+trigger 45 =
 ent 46 =
+trigger 46 =
 ent 47 =
 ent 48 =
 ent 49 =
-mover 49 =
 ent 50 =
-mover 50 =
 ent 51 =
 ent 52 =
-dummy 52 =
 ent 53 =
-dummy 53 =
 ent 54 =
-dummy 54 =
 ent 55 =
 ent 56 =
 ent 57 =
 ent 58 =
 ent 59 =
 ent 60 =
-trigger 60 =
 ent 61 =
-trigger 61 =
 ent 62 =
 ent 63 =
 ent 64 =
@@ -303,6 +614,169 @@ ent 105 =
 ent 106 =
 ent 107 =
 ent 108 =
+ent 109 =
+ent 110 =
+ent 111 =
+ent 112 =
+ent 113 =
+ent 114 =
+ent 115 =
+ent 116 =
+ent 117 =
+ent 118 =
+ent 119 =
+ent 120 =
+ent 121 =
+ent 122 =
+ent 123 =
+ent 124 =
+ent 125 =
+ent 126 =
+ent 127 =
+ent 128 =
+ent 129 =
+ent 130 =
+ent 131 =
+ent 132 =
+ent 133 =
+ent 134 =
+ent 135 =
+ent 136 =
+ent 137 =
+ent 138 =
+ent 139 =
+ent 140 =
+ent 141 =
+ent 142 =
+ent 143 =
+ent 144 =
+ent 145 =
+ent 146 =
+ent 147 =
+ent 148 =
+ent 149 =
+ent 150 =
+ent 151 =
+ent 152 =
+ent 153 =
+ent 154 =
+ent 155 =
+ent 156 =
+ent 157 =
+ent 158 =
+ent 159 =
+ent 160 =
+ent 161 =
+ent 162 =
+ent 163 =
+ent 164 =
+ent 165 =
+ent 166 =
+ent 167 =
+ent 168 =
+ent 169 =
+ent 170 =
+ent 171 =
+ent 172 =
+ent 173 =
+ent 174 =
+ent 175 =
+ent 176 =
+ent 177 =
+ent 178 =
+ent 179 =
+ent 180 =
+ent 181 =
+ent 182 =
+ent 183 =
+ent 184 =
+ent 185 =
+ent 186 =
+ent 187 =
+ent 188 =
+ent 189 =
+ent 190 =
+ent 191 =
+ent 192 =
+ent 193 =
+ent 194 =
+ent 195 =
+ent 196 =
+ent 197 =
+ent 198 =
+ent 199 =
+ent 200 =
+ent 201 =
+ent 202 =
+ent 203 =
+ent 204 =
+ent 205 =
+ent 206 =
+ent 207 =
+ent 208 =
+ent 209 =
+ent 210 =
+ent 211 =
+ent 212 =
+ent 213 =
+ent 214 =
+ent 215 =
+ent 216 =
+ent 217 =
+ent 218 =
+ent 219 =
+ent 220 =
+ent 221 =
+ent 222 =
+ent 223 =
+ent 224 =
+ent 225 =
+ent 226 =
+ent 227 =
+ent 228 =
+ent 229 =
+ent 230 =
+ent 231 =
+ent 232 =
+ent 233 =
+ent 234 =
+ent 235 =
+ent 236 =
+ent 237 =
+ent 238 =
+ent 239 =
+ent 240 =
+ent 241 =
+ent 242 =
+ent 243 =
+ent 244 =
+ent 245 =
+ent 246 =
+ent 247 =
+ent 248 =
+ent 249 =
+ent 250 =
+ent 251 =
+ent 252 =
+ent 253 =
+ent 254 =
+ent 255 =
+ent 256 =
+ent 257 =
+ent 258 =
+ent 259 =
+ent 260 =
+ent 261 =
+mover 261 =
+ent 262 =
+ent 263 =
+ent 264 =
+ent 265 =
+ent 266 =
+ent 267 =
+ent 268 =
+ent 269 =
+ent 270 =
 end
 statedump 1
 tick 768
@@ -312,9 +786,9 @@ rules =
 cs =
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=1795.5999,-525.3141,-94.14925 velocity=-6.9429855,-256.2329,155.79999 angles=0,275.16907,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=77,0
-player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0,275.16907,0 move=0,127,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1
-pmove 0 origin=1795.5999,-525.3141,-94.14925 velocity=-6.9429855,-256.2329,155.79999 ground_normal=0,0,0 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0.359375 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=-1 ground_brush=-1 ground_contents=0x00000000 flags=0x00000000 water=0 water_contents=0x00000000 air_ticks=9
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=1242.5305,-1263.5239,75.58124 velocity=-239.78761,-30.574837,93.29999 angles=0,180.13733,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=239,0
+player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0,180.13733,0 move=0,-127,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1
+pmove 0 origin=1242.5305,-1263.5239,75.58124 velocity=-239.78761,-30.574837,93.29999 ground_normal=0,0,0 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0.54460144 ground_model=-1 ground_brush=-1 ground_contents=0x00000000 flags=0x00000000 water=0 water_contents=0x00000000 air_ticks=14
 spell 0 =
 ent 33 =
 ent 34 =
@@ -322,38 +796,33 @@ ent 35 =
 ent 36 =
 ent 37 =
 ent 38 =
-trigger 38 =
 ent 39 =
 ent 40 =
-trigger 40 =
 ent 41 =
 ent 42 =
 ent 43 =
+trigger 43 =
 ent 44 =
+trigger 44 =
 ent 45 =
+trigger 45 =
 ent 46 =
+trigger 46 =
 ent 47 =
 ent 48 =
-ent 49 gen=1 type=mover cls=func_portcullis tn= tgt= team=0 flags=0x0001 origin=0,0,152 velocity=0,0,0 angles=0,0,0 mins=-96,-1256,0 maxs=96,-1240,160 owner=- model=3 brush=3 mapent=38 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=17,0
-mover 49 kind=portcullis state=open offset=0,0,152 from=0,0,0 to=0,0,152 pos1=0,0,0 pos2=0,0,152 start=512 ticks=102 speed=96 wait=-1 dmg=2 return=0 open_tick=0 health=0 blocked=0 activator=- link=49:1
+ent 49 =
 ent 50 =
-mover 50 =
 ent 51 =
 ent 52 =
-dummy 52 =
 ent 53 =
-dummy 53 =
 ent 54 =
-dummy 54 =
 ent 55 =
 ent 56 =
 ent 57 =
 ent 58 =
 ent 59 =
 ent 60 =
-trigger 60 =
 ent 61 =
-trigger 61 =
 ent 62 =
 ent 63 =
 ent 64 =
@@ -401,6 +870,169 @@ ent 105 =
 ent 106 =
 ent 107 =
 ent 108 =
+ent 109 =
+ent 110 =
+ent 111 =
+ent 112 =
+ent 113 =
+ent 114 =
+ent 115 =
+ent 116 =
+ent 117 =
+ent 118 =
+ent 119 =
+ent 120 =
+ent 121 =
+ent 122 =
+ent 123 =
+ent 124 =
+ent 125 =
+ent 126 =
+ent 127 =
+ent 128 =
+ent 129 =
+ent 130 =
+ent 131 =
+ent 132 =
+ent 133 =
+ent 134 =
+ent 135 =
+ent 136 =
+ent 137 =
+ent 138 =
+ent 139 =
+ent 140 =
+ent 141 =
+ent 142 =
+ent 143 =
+ent 144 =
+ent 145 =
+ent 146 =
+ent 147 =
+ent 148 =
+ent 149 =
+ent 150 =
+ent 151 =
+ent 152 =
+ent 153 =
+ent 154 =
+ent 155 =
+ent 156 =
+ent 157 =
+ent 158 =
+ent 159 =
+ent 160 =
+ent 161 =
+ent 162 =
+ent 163 =
+ent 164 =
+ent 165 =
+ent 166 =
+ent 167 =
+ent 168 =
+ent 169 =
+ent 170 =
+ent 171 =
+ent 172 =
+ent 173 =
+ent 174 =
+ent 175 =
+ent 176 =
+ent 177 =
+ent 178 =
+ent 179 =
+ent 180 =
+ent 181 =
+ent 182 =
+ent 183 =
+ent 184 =
+ent 185 =
+ent 186 =
+ent 187 =
+ent 188 =
+ent 189 =
+ent 190 =
+ent 191 =
+ent 192 =
+ent 193 =
+ent 194 =
+ent 195 =
+ent 196 =
+ent 197 =
+ent 198 =
+ent 199 =
+ent 200 =
+ent 201 =
+ent 202 =
+ent 203 =
+ent 204 =
+ent 205 =
+ent 206 =
+ent 207 =
+ent 208 =
+ent 209 =
+ent 210 =
+ent 211 =
+ent 212 =
+ent 213 =
+ent 214 =
+ent 215 =
+ent 216 =
+ent 217 =
+ent 218 =
+ent 219 =
+ent 220 =
+ent 221 =
+ent 222 =
+ent 223 =
+ent 224 =
+ent 225 =
+ent 226 =
+ent 227 =
+ent 228 =
+ent 229 =
+ent 230 =
+ent 231 =
+ent 232 =
+ent 233 =
+ent 234 =
+ent 235 =
+ent 236 =
+ent 237 =
+ent 238 =
+ent 239 =
+ent 240 =
+ent 241 =
+ent 242 =
+ent 243 =
+ent 244 =
+ent 245 =
+ent 246 =
+ent 247 =
+ent 248 =
+ent 249 =
+ent 250 =
+ent 251 =
+ent 252 =
+ent 253 =
+ent 254 =
+ent 255 =
+ent 256 =
+ent 257 =
+ent 258 =
+ent 259 =
+ent 260 =
+ent 261 gen=1 type=mover cls=func_portcullis tn= tgt= team=0 flags=0x0001 origin=0,0,152 velocity=0,0,0 angles=0,0,0 mins=-832,-1128,0 maxs=-672,-1112,160 owner=- model=8 brush=5 mapent=279 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=229,0
+mover 261 kind=portcullis state=open offset=0,0,152 from=0,0,0 to=0,0,152 pos1=0,0,0 pos2=0,0,152 start=512 ticks=102 speed=96 wait=-1 dmg=2 return=0 open_tick=0 health=0 blocked=0 activator=- link=261:1
+ent 262 =
+ent 263 =
+ent 264 =
+ent 265 =
+ent 266 =
+ent 267 =
+ent 268 =
+ent 269 =
+ent 270 =
 end
 statedump 1
 tick 1024
@@ -410,9 +1042,9 @@ rules =
 cs =
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=1683.8052,-1503.8075,36.03125 velocity=-234.89503,-71.51429,0 angles=0,160.33997,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=77,0
-player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=1024 cmd=1024 view=0,160.33997,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1
-pmove 0 origin=1683.8052,-1503.8075,36.03125 velocity=-234.89503,-71.51429,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=37.307426 ground_model=0 ground_brush=162 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=423.796,-1649.0099,57.668755 velocity=-260.25797,-5.184458,193.29999 angles=0,174.52332,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=239,0
+player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=1024 cmd=1024 view=0,174.52332,0 move=0,-127,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1
+pmove 0 origin=423.796,-1649.0099,57.668755 velocity=-260.25797,-5.184458,193.29999 ground_normal=0,0,0 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=35.342407 ground_model=-1 ground_brush=-1 ground_contents=0x00000000 flags=0x00000000 water=0 water_contents=0x00000000 air_ticks=6
 spell 0 =
 ent 33 =
 ent 34 =
@@ -420,38 +1052,33 @@ ent 35 =
 ent 36 =
 ent 37 =
 ent 38 =
-trigger 38 =
 ent 39 =
 ent 40 =
-trigger 40 =
 ent 41 =
 ent 42 =
 ent 43 =
+trigger 43 =
 ent 44 =
+trigger 44 =
 ent 45 =
+trigger 45 =
 ent 46 =
+trigger 46 =
 ent 47 =
 ent 48 =
 ent 49 =
-mover 49 =
 ent 50 =
-mover 50 =
 ent 51 =
 ent 52 =
-dummy 52 =
 ent 53 =
-dummy 53 =
 ent 54 =
-dummy 54 =
 ent 55 =
 ent 56 =
 ent 57 =
 ent 58 =
 ent 59 =
 ent 60 =
-trigger 60 =
 ent 61 =
-trigger 61 =
 ent 62 =
 ent 63 =
 ent 64 =
@@ -499,4 +1126,167 @@ ent 105 =
 ent 106 =
 ent 107 =
 ent 108 =
+ent 109 =
+ent 110 =
+ent 111 =
+ent 112 =
+ent 113 =
+ent 114 =
+ent 115 =
+ent 116 =
+ent 117 =
+ent 118 =
+ent 119 =
+ent 120 =
+ent 121 =
+ent 122 =
+ent 123 =
+ent 124 =
+ent 125 =
+ent 126 =
+ent 127 =
+ent 128 =
+ent 129 =
+ent 130 =
+ent 131 =
+ent 132 =
+ent 133 =
+ent 134 =
+ent 135 =
+ent 136 =
+ent 137 =
+ent 138 =
+ent 139 =
+ent 140 =
+ent 141 =
+ent 142 =
+ent 143 =
+ent 144 =
+ent 145 =
+ent 146 =
+ent 147 =
+ent 148 =
+ent 149 =
+ent 150 =
+ent 151 =
+ent 152 =
+ent 153 =
+ent 154 =
+ent 155 =
+ent 156 =
+ent 157 =
+ent 158 =
+ent 159 =
+ent 160 =
+ent 161 =
+ent 162 =
+ent 163 =
+ent 164 =
+ent 165 =
+ent 166 =
+ent 167 =
+ent 168 =
+ent 169 =
+ent 170 =
+ent 171 =
+ent 172 =
+ent 173 =
+ent 174 =
+ent 175 =
+ent 176 =
+ent 177 =
+ent 178 =
+ent 179 =
+ent 180 =
+ent 181 =
+ent 182 =
+ent 183 =
+ent 184 =
+ent 185 =
+ent 186 =
+ent 187 =
+ent 188 =
+ent 189 =
+ent 190 =
+ent 191 =
+ent 192 =
+ent 193 =
+ent 194 =
+ent 195 =
+ent 196 =
+ent 197 =
+ent 198 =
+ent 199 =
+ent 200 =
+ent 201 =
+ent 202 =
+ent 203 =
+ent 204 =
+ent 205 =
+ent 206 =
+ent 207 =
+ent 208 =
+ent 209 =
+ent 210 =
+ent 211 =
+ent 212 =
+ent 213 =
+ent 214 =
+ent 215 =
+ent 216 =
+ent 217 =
+ent 218 =
+ent 219 =
+ent 220 =
+ent 221 =
+ent 222 =
+ent 223 =
+ent 224 =
+ent 225 =
+ent 226 =
+ent 227 =
+ent 228 =
+ent 229 =
+ent 230 =
+ent 231 =
+ent 232 =
+ent 233 =
+ent 234 =
+ent 235 =
+ent 236 =
+ent 237 =
+ent 238 =
+ent 239 =
+ent 240 =
+ent 241 =
+ent 242 =
+ent 243 =
+ent 244 =
+ent 245 =
+ent 246 =
+ent 247 =
+ent 248 =
+ent 249 =
+ent 250 =
+ent 251 =
+ent 252 =
+ent 253 =
+ent 254 =
+ent 255 =
+ent 256 =
+ent 257 =
+ent 258 =
+ent 259 =
+ent 260 =
+ent 261 =
+mover 261 =
+ent 262 =
+ent 263 =
+ent 264 =
+ent 265 =
+ent 266 =
+ent 267 =
+ent 268 =
+ent 269 =
+ent 270 =
 end

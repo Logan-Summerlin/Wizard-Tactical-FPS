@@ -95,11 +95,9 @@ def _courses(rng, w, h, rows, widths, S):
 
 
 def flaked(rng, W, H, *, coat, under, cover=0.62, value=0.58, contrast=0.075, S=2):
-    """Plaster fallen off in patches: ``coat(rng, W, H)`` over ``under(rng, W, H)``."""
-    top, s_top = coat(rng, W, H)
-    low, s_low = under(rng, W, H)
-    if s_top != S or s_low != S:
-        raise ValueError("both layers must be painted at the same scale")
+    """Plaster fallen off in patches: the painter ``coat`` over the painter ``under``."""
+    top, _ = coat(rng, W, H, S=S)
+    low, _ = under(rng, W, H, S=S)
     w, h = W * S, H * S
     f = N.warp(N.fbm(rng, h, w, 3, 6), N.spectral(rng, h, w, beta=2.4) * 5 * S, N.spectral(rng, h, w, beta=2.4) * 5 * S)
     f = (np.argsort(np.argsort(f.ravel())) / f.size).reshape(f.shape).astype(np.float32)   # rank: exact coverage
@@ -296,6 +294,25 @@ def fluted(rng, W, H, *, base, flutes=8, gild=None, value=0.56, contrast=0.1, S=
     if gild is not None:
         img[ring] = C.rgb(gild) * (0.85 + 0.25 * N.fbm(rng, h, w, 8, 3)[ring][..., None])
     return calm(carve(img, height, S, depth=3.0, light=0.5), value, contrast), S
+
+
+def cover_block(rng, W, H, *, high, base=None, timber=None, edge=(206, 168, 92), value=0.46, contrast=0.062, S=2):
+    """One 64 wide side of a piece of cover ``high`` units tall (``H`` texels stand for them): a plinth, two corner
+    posts, one recessed panel and, on every map, a bright inlaid line under the cap that shows where the cover ends."""
+    w, h, yy, xx = sheet(W, H, S)
+    x, y = xx / S * (64 / W), yy / h * high  # units from the left and from the top
+    side = np.minimum(x, 64 - x)
+    foot = high - y
+    img = stone(rng, w, h, base) if timber is None else wood(rng, w, h, timber)
+    inner = np.minimum(np.minimum(side - 7, y - 13), foot - 12)
+    height = np.where(inner > 0, 0.45 * C.smoothstep(2.0, 0.0, inner), 1.0)
+    height = np.where((np.abs(y - 9) < 0.7) | (np.abs(foot - 8) < 0.7) | (side < 0.6), 0.25, height)
+    line = np.abs(inner - 5) < 0.5
+    height = np.where(line, 0.35, height).astype(np.float32)
+    inlay = (y > 4.5) & (y < 7.5)
+    img[inlay] = C.rgb(edge) * (0.88 + 0.2 * N.fbm(rng, h, w, 9, 3)[inlay][..., None])
+    img[foot < 8] *= 0.8
+    return calm(carve(img, height, S, depth=3.0, light=0.42, occlusion=0.4), value, contrast), S
 
 
 def coffers(rng, W, H, *, cell=64, base=None, timber=None, field=None, boss=None, value=0.42, contrast=0.1, S=2):

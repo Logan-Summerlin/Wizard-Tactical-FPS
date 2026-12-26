@@ -105,16 +105,16 @@ TEST_CASE("bot sunder: a bot pressed against a wall beside a doorway walks throu
         if (!w) return;
         REQUIRE(w->add_player("p", kTeamWardens, false) == 0);
         PlayerComponent& p = *w->player(0);
-        p.pm = pmove_spawn_state(Vec3(1266.89f, 1296.031f, 36.031f));  // where the bot stood stuck
+        p.pm = pmove_spawn_state(Vec3(1298.89f, 912.031f, 36.031f));  // beside the door of the chapel
         w->entity(w->player_handle(0))->origin = p.pm.origin;
         for (u32 t = 0; t < 64; ++t) {
-            Vec3 dir = Vec3(1376.0f, 1024.0f, 36.0f) - p.pm.origin;  // the next path corner
+            Vec3 dir = Vec3(1408.0f, 640.0f, 36.0f) - p.pm.origin;  // the next path corner
             if (slide) dir = bot_slide_along_walls(*w, p, dir);
             stest::run(*w, 0, stest::cmd(grim::rad_to_deg(grim::det_atan2(dir.y, dir.x)), 0.0f, 127), 1);
         }
         CAPTURE(slide);
         CAPTURE(p.pm.origin.y);
-        CHECK((p.pm.origin.y < 1200.0f) == slide);
+        CHECK((p.pm.origin.y < 816.0f) == slide);
     }
 }
 

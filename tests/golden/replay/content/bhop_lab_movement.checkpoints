@@ -5,14 +5,14 @@ demo bhop_lab_movement.gdem
 map lab_movement
 ticks 1280
 interval 256
-final_hash 0x03a3f8cbc4bac0e2
+final_hash 0x85d42802dab499e0
 recorded_by gcc 13.3.0
 spells_hash 0x369ebfa0615fc478
-map_sim_hash 0x33cf9f3cfa8484fb
-reason the MVP layout is the test map ashford_mvp since the rebuilt Ashford Keep took its name: the bunny-hop demo is recorded on it as bhop_ashford_mvp (same route, same geometry)
+map_sim_hash 0x686842d9560c394f
+reason the test maps follow the shipped maps' design (compact plan, no props, 22% light floor): bhop_ashford_mvp runs the new plan's route through mid, Nexus B, the catacombs, the Covenant's yards and the portcullis; the lab's walls, floors and route are unchang
 statedump 1
 tick 0
-world map=lab_movement map_sim=0x33cf9f3cfa8484fb seed=0x5350454c4c534545 sim=1 live=7 high_water=38 players=1 projectiles=0 names=1
+world map=lab_movement map_sim=0x686842d9560c394f seed=0x5350454c4c534545 sim=1 live=7 high_water=38 players=1 projectiles=0 names=1
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xb7aa5b25161daf6b serial=140

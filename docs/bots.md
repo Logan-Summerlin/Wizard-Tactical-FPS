@@ -72,4 +72,4 @@ matches move by several points between seeds; do not tune against one run.
 
 Bots do not zoom, never use the Wind Leap, and never take a drop or jump link (the navmesh has none). They play their
 plan wherever a human teammate goes, and do not tell the human what it is. On `ashford_keep` Hard beats Easy less
-clearly than on the gray box, so the skill check runs on `ashford_gb`.
+clearly than on the test keep, so the skill check runs on `ashford_gb`.

@@ -115,9 +115,9 @@ def teleporter(source: Sequence[float], facing: str, dest: Sequence[float], dest
     f = Frame(source, facing)
     hw = width / 2
     inner = {f.left: rune, f.right: rune, "bottom": rune, "all": frame}
-    det = [f.box(-8, 24, -hw - 16, -hw, 0, height + 16, inner), f.box(-8, 24, hw, hw + 16, 0, height + 16, inner),
-           f.box(-8, 24, -hw - 16, hw + 16, height, height + 16, inner),
-           f.box(-8, 24, -hw, hw, 0, 2, {"top": rune, "all": frame})]
+    ghost = [f.box(-8, 24, -hw - 16, -hw, 0, height + 16, inner), f.box(-8, 24, hw, hw + 16, 0, height + 16, inner),
+             f.box(-8, 24, -hw - 16, hw + 16, height, height + 16, inner),
+             f.box(-8, 24, -hw, hw, 0, 2, {"top": rune, "all": frame})]
     trig = brush_entity("trigger_teleport", f.box(0, 16, -hw, hw, 2, height, "trigger"), target=name)
     dx, dy, dz = dest
     ents = [trig,
@@ -128,8 +128,8 @@ def teleporter(source: Sequence[float], facing: str, dest: Sequence[float], dest
                          scale=1.0, renderamt=140),
             point_entity("light", (dx, dy, dz + 96), light=recipe.fixture("pad").value, _color=tuple(colour),
                          wait=recipe.fixture("pad").wait)]
-    det.append(box((dx - 32, dy - 32, dz), (dx + 32, dy + 32, dz + 2), {"top": rune, "all": frame}))
-    return Prefab(detail=det, entities=ents)
+    ghost.append(box((dx - 32, dy - 32, dz), (dx + 32, dy + 32, dz + 2), {"top": rune, "all": frame}))
+    return Prefab(ghost=ghost, entities=ents)
 
 
 def barricade(center: Sequence[float], across: str, width: float, height: float = 96, health: int = 150,

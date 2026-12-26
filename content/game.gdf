@@ -48,13 +48,12 @@ budget min_spec_720p {
     light_floor_percent 22
 }
 
-// The gray-box, movement-lab, range and render-test maps, and the MVP layout
-// (ashford_mvp, kept as a test map): the
-// MVP's 12% light floor, every other limit as above. A map not listed here is
-// checked against min_spec_720p.
+// The small maps of the render and tool tests: rooms with one lamp and dark
+// corners on purpose, so a 12% light floor; every other limit as above. A map
+// not listed here, a test map one plays on included, is checked against
+// min_spec_720p.
 budget test_maps {
     base                min_spec_720p
     light_floor_percent 12
-    maps [ "gb_box" "lab_movement" "ashford_gb" "spike_d" "ashford_mvp" "test_room"
-           "rt_depth" "rt_hall" "rt_light" "rt_sky" "rt_trans" "rt_vis" ]
+    maps [ "test_room" "rt_depth" "rt_hall" "rt_light" "rt_sky" "rt_trans" "rt_vis" ]
 }

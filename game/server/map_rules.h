@@ -18,12 +18,7 @@ struct MapRuleBand {
     f32 hi = 0.0f;
 };
 
-// The named sets of limits. Prealpha: the five pre-alpha maps, the default. Mvp: the MVP's numbers without the rules
-// the pre-alpha added, for the MVP layout that stays in the tree as a test map.
-enum class MapRuleSet : u8 { Prealpha, Mvp };
-
-// What the rules measure and the bands they accept. The member defaults are the pre-alpha set;
-// map_rule_limits() derives the others from it, so every value is written once.
+// What the rules measure and the bands they accept, the same for every Sunder map.
 struct MapRuleLimits {
     // How routes and sight are measured.
     f32 run_speed = 240.0f;        // u/s: the plan's timings are at a rifle's run
@@ -39,32 +34,23 @@ struct MapRuleLimits {
     MapRuleBand mid_lead{0.0f, 2.5f};    // the Wardens reach the contested mid choke this much earlier
     // Sightlines (u).
     f32 max_sightline = 2800.0f;  // longest clear line between two standing eyes
-    // Rules the MVP set leaves out.
-    bool contact_rule = true;                  // where and when two rushing teams meet (map_rules_contact.cpp)
+    // Where and when two rushing teams meet (map_rules_contact.cpp).
     MapRuleBand contact{7.0f, 10.0f};          // s: the first contact, and that of an early engagement area
     u32 min_early_areas = 2;                   // engagement areas whose contact lies in `contact`
     f32 contact_window_seconds = 15.0f;        // areas with a contact this early count ...
     MapRuleBand engagement_areas{3.0f, 5.0f};  // ... and this many of them there are
     f32 max_mid_detour = 4.0f;                 // s: a way to a site through the mid choke costs at most this much more
-    bool bhop_rule = true;                     // the mid lead at run_speed x bhop_cap
-    f32 bhop_lead_min = 0.0f;                  // s
-    bool lanes_rule = true;                    // long sightlines that are distinct lanes
+    f32 bhop_lead_min = 0.0f;                  // s: the mid lead at run_speed x bhop_cap
     f32 lane_from = 2200.0f;                   // u: a sightline this long is a long lane
     u32 max_lanes = 2;                         // distinct long lanes allowed
     f32 lane_radius = 512.0f;                  // u: both ends this close to a counted lane: the same lane
-    bool envelope_rule = true;                 // the bounds of the playable navmesh
-    MapRuleBand envelope_long{2800.0f, 4200.0f};   // u
-    MapRuleBand envelope_short{2200.0f, 3500.0f};  // u
-    bool spawn_sight_rule = true;                  // no sight between the spawns
-    f32 early_reach_seconds = 7.0f;                // what the other team reaches this early is guarded
-    f32 buy_zone_grid = 128.0f;                    // u: sample spacing inside a buy zone (at least)
+    // The bounds of the playable navmesh (u).
+    MapRuleBand envelope_long{2800.0f, 4200.0f};
+    MapRuleBand envelope_short{2200.0f, 3500.0f};
+    // No sight between the spawns.
+    f32 early_reach_seconds = 7.0f;  // what the other team reaches this early is guarded
+    f32 buy_zone_grid = 128.0f;      // u: sample spacing inside a buy zone (at least)
 };
-
-MapRuleLimits map_rule_limits(MapRuleSet set);
-// "prealpha" / "mvp".
-const char* map_rule_set_name(MapRuleSet set);
-// Parses a set name ("" is the default set); false when unknown.
-bool map_rule_set_parse(std::string_view name, MapRuleSet* out);
 
 inline constexpr u32 kMaxMapRuleChecks = 56;
 inline constexpr f32 kMapRuleNoLimit = 1e9f;  // an upper bound that is no limit ("inf" in the report)
@@ -124,8 +110,7 @@ MapRulesReport map_rules_check(const GameWorld& w, const MapRuleLimits& lim = Ma
 
 // The report as lines (no trailing newline), the format documents.
 using MapRulesLineFn = void (*)(const char* line, void* user);
-void map_rules_write(const MapRulesReport& r, std::string_view map, const char* set_name, MapRulesLineFn emit,
-                     void* user);
+void map_rules_write(const MapRulesReport& r, std::string_view map, MapRulesLineFn emit, void* user);
 
 // The pace of two rushes, for a picture (tools/ci/map_report.py): when each team can stand at each sampled place, and
 // the engagement areas with the places from which the teams first see each other.

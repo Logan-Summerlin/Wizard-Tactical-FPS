@@ -112,8 +112,10 @@ TEST_CASE("project: the shipped content/game.gdf is valid for the SPELLSTRIKE ho
     host.expected_id = "spellstrike";
     CHECK(project_manifest_check_host(m, host).ok());
     CHECK(m.nav.agent_height == 72);
-    CHECK(project_budget_for_map(m, "gb_box").light_floor_percent == 12);  // gray-box maps keep the lower floor
-    CHECK(project_budget_for_map(m, "mirewood_abbey").light_floor_percent == 22);
+    CHECK(project_budget_for_map(m, "rt_light").light_floor_percent == 12);  // the render tests' rooms are dark
+    for (const char* played : {"mirewood_abbey", "ashford_mvp", "gb_box"}) {
+        CHECK(project_budget_for_map(m, played).light_floor_percent == 22);
+    }
 }
 
 TEST_CASE("project: structural and value errors name the line") {

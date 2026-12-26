@@ -3,7 +3,8 @@
 
 The map is a layout (a module of tools/content_gen/mapgen/layouts or a .py file with build() and NAME) or a .map file.
   source    5 spawns per team, two sites, one info_map_params and sky light, gates, breakables, doorways, room and yard
-            sizes, cover heights, number of textures
+            sizes, cover heights, clutter (solid things that neither hide a player nor belong to a wall), fires within
+            reach, textures
   compile   grimc entities, bridge (ericw-tools; steps whose input did not change are reused) and validate
   light     from the compiled BSP: dark floor with positions, glare, contrast and mean per room, warm site A and cool B
   spawns    no spawn point looks at a wall close by
@@ -44,6 +45,9 @@ SITE_SIDE = (384, 640)
 MAX_ROOM, MAX_YARD = (1152, 1.0e6), (1408, 1.5e6)  # longest side, floor area
 ROOM_JOIN = 448  # air boxes joined by an opening wider than this are one room
 ODD_HEIGHTS = ((41, 55), (57, 79))  # cover tops at which only a head shows
+KNEE, HEAD = 18, 104  # what is lower is a step, what is higher over the heads
+COVER_WIDTH, SNAG = 48, 24  # the least width that hides a player, the least a solid thing stands out from a wall
+HEARTH = 64  # an air box this shallow is the recess of a hearth
 EYE = 64.0
 MIN_SPAWN_VIEW = 320.0
 # Luxel bytes: 128 is full bright.
@@ -168,11 +172,14 @@ def check_source(src: Source, rep: MapReport) -> None:
     rep.prefer(len(ents["func_breakable"]) <= 2, "more than two breakables")
     textures = {t for group in ents.values() for e in group for b in e.brushes for t in b.textures}
     drawn = {t for t in textures if t not in TOOL_TEXTURES and not t.startswith("sky")}
-    rep.expect(len(drawn) >= MIN_TEXTURES, f"{len(drawn)} different textures, at least {MIN_TEXTURES} expected")
+    gray = any(t.startswith("gb_") for t in drawn)  # a gray box has no art to count
+    rep.expect(gray or len(drawn) >= MIN_TEXTURES, f"{len(drawn)} different textures, at least {MIN_TEXTURES} expected")
     rep.say(f"source: {sum(map(len, ents.values()))} entities, {len(drawn)} textures, skill routes "
             f"{'marked' if 'kit_skill' in textures else 'not marked'} (kit_skill)")
     check_doorways(src.air, rep)
     check_rooms(src.air, rep)
+    check_clutter(src, rep)
+    check_fires(src, rep)
 
 
 def overlap(a: Any, b: Any) -> list[float]:
@@ -214,6 +221,48 @@ def check_rooms(air: list[Any], rep: MapReport) -> None:
         rep.expect(floor <= area, f"{name} has {floor / 1e3:.0f}k of floor, at most {area / 1e3:g}k")
 
 
+def check_clutter(src: Source, rep: MapReport) -> None:
+    """Whatever a player can bump into must be worth it: big enough to hide behind, or part of a wall. Finds the solid
+    things between knee and head height that are neither: props, posts, trim that catches a player who runs along a
+    wall."""
+    solid = [b for name in ("worldspawn", "func_detail", "func_wall", "func_breakable") for e in src.ents[name]
+             for b in e.brushes if not b.textures <= TOOL_TEXTURES and not any(t.startswith("sky") for t in b.textures)]
+    found: dict[int, tuple[Brush, Any]] = {}
+    for a in src.air:
+        low, high = a.mins[2] + KNEE, min(a.mins[2] + HEAD, a.maxs[2])
+        for b in solid:
+            if all(b.mins[i] < a.maxs[i] - 1 and b.maxs[i] > a.mins[i] + 1 for i in (0, 1)) and \
+                    b.mins[2] < high and b.maxs[2] > low:
+                found.setdefault(id(b), (b, a))
+    things: list[list[tuple[Brush, Any]]] = []  # brushes that touch are one thing
+    for item in found.values():
+        touching = [t for t in things if any(all(item[0].mins[i] <= o.maxs[i] and o.mins[i] <= item[0].maxs[i]
+                                                 for i in range(3)) for o, _ in t)]
+        things = [t for t in things if t not in touching] + [[item, *(o for t in touching for o in t)]]
+    rep.say(f"clutter: {len(things)} solid things stand in {len(src.air)} rooms, yards and passages")
+    for thing in things:
+        mins = [min(b.mins[i] for b, _ in thing) for i in range(3)]
+        maxs = [max(b.maxs[i] for b, _ in thing) for i in range(3)]
+        across, along = sorted(maxs[i] - mins[i] for i in (0, 1))
+        what = f"a solid thing {across:g} x {along:g} at {fmt(mins)} in {thing[0][1].name}"
+        rep.expect(along >= COVER_WIDTH, f"{what} is too small to hide behind: remove it or make it cover")
+        for i in (0, 1):
+            at_wall = all(mins[i] <= a.mins[i] or maxs[i] >= a.maxs[i] for _, a in thing)
+            inner = max(min(maxs[i], a.maxs[i]) - max(mins[i], a.mins[i]) for _, a in thing)
+            rep.expect(not at_wall or inner >= SNAG or maxs[1 - i] - mins[1 - i] < SNAG,
+                       f"{what} stands {inner:g} out from its wall and only catches players: make it a ghost")
+
+
+def check_fires(src: Source, rep: MapReport) -> None:
+    """Fire hangs on a wall over everybody's head, or burns in the recess of a hearth: nobody runs into one."""
+    for e in src.ents["env_sprite"]:
+        rooms = [a for a in src.air if all(a.mins[i] <= e.origin[i] <= a.maxs[i] for i in range(3))]
+        if "flame" not in e.keys["model"] or any(min(a.maxs[i] - a.mins[i] for i in (0, 1)) <= HEARTH for a in rooms):
+            continue
+        low = [a.name for a in rooms if e.origin[2] - a.mins[2] < HEAD]
+        rep.expect(not low, f"a fire at {fmt(e.origin)} burns within reach in {', '.join(low)}: hang it on a wall")
+
+
 def check_heights(src: Source, floors: set[float], rep: MapReport) -> None:
     """Cover that stands on a floor and ends at a height where only a head shows. Without air boxes to tell the
     structure from the cover, only the brush entities on the floors of the compiled map are checked."""
@@ -227,10 +276,15 @@ def check_heights(src: Source, floors: set[float], rep: MapReport) -> None:
         return any(o.mins[2] == b.mins[2] and 0 < abs(o.maxs[2] - b.maxs[2]) <= 18 and
                    all(o.mins[i] <= b.maxs[i] and b.mins[i] <= o.maxs[i] for i in (0, 1)) for o in others)
 
+    def carries(b: Brush, others: list[Brush]) -> bool:
+        return any(o.mins[2] == b.maxs[2] and all(o.mins[i] < b.maxs[i] and b.mins[i] < o.maxs[i] for i in (0, 1))
+                   for o in others)
+
     odd = [b for name in (*(["worldspawn"] if src.air else []), "func_detail", "func_wall", "func_breakable")
            for e in src.ents[name] for b in e.brushes
            if any(lo <= b.maxs[2] - b.mins[2] <= hi for lo, hi in ODD_HEIGHTS) and not b.textures & TOOL_TEXTURES
-           and min(b.maxs[0] - b.mins[0], b.maxs[1] - b.mins[1]) >= 24 and stands(b) and not is_step(b, e.brushes)]
+           and min(b.maxs[0] - b.mins[0], b.maxs[1] - b.mins[1]) >= 24 and stands(b) and not is_step(b, e.brushes)
+           and not carries(b, e.brushes)]
     for b in odd[:10]:
         rep.prefer(False, f"cover {b.maxs[2] - b.mins[2]:g} tall at {fmt(b.mins)}: use 40, 56 or 96")
     rep.prefer(len(odd) <= 10, f"... and {len(odd) - 10} more")

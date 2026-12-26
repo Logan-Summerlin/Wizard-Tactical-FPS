@@ -57,6 +57,11 @@ blocks over several lines.
 * Names have **at most 15 characters**, lower case, letters, digits and `_`, unique without their folder. They are
   stored in the map format.
 * One texel is one unit: a 128 × 128 texture covers a wall of 128 × 128 u.
+* The theme sets are drawn at **two texels per unit**: `textures/hd/<name>.png` is a twin of twice the size that the
+  material names as its `albedo`. Editor, layouts and compiler read the size from `textures/<name>.png`, so a dense
+  texture still covers the same wall. The generator writes both files from one painter.
+* `<theme>_cover_hi` and `<theme>_cover_lo` are one 64 wide side of standing (96) and crouch cover (40); `P.cover`
+  stretches whole pictures over a block.
 * A prefix sets the behaviour:
 
   | Prefix | Meaning |
@@ -71,8 +76,9 @@ blocks over several lines.
 * `materials.gdf` gives a texture its surface, detail texture, scrolling, warp, fog colour or transparency. A texture
   without an entry works; an entry with a wrong surface makes wrong footsteps.
 * `texc` compresses to BC1 (opaque), BC4 (single channel) or BC3 (alpha) and builds mips in linear light.
-* **Visibility:** the mean value of a wall or floor texture lies between 0.35 and 0.65 with little contrast. Bright,
-  saturated or emissive textures (role *accent*) go above head height or on floors. The validator checks this by role.
+* **Visibility:** the mean value of a wall, floor or cover texture lies between 0.35 and 0.65 with little contrast.
+  Bright, saturated or emissive textures (role *accent*) go above head height or on floors. The validator checks this by
+  role.
 
 ## 4. Models
 
@@ -132,7 +138,8 @@ and an entry in the bots' buy lists in `bots.gdf`. Run `dev.py validate` and rec
 as the tool prints. A new *kind* of behaviour is a C++ primitive in `game/shared` first ([gameplay.md](gameplay.md)).
 
 **A new texture.** Add a painter to `tools/content_gen/assets/theme_textures.py` (or drop a PNG into
-`content/textures`), an entry in `materials.gdf` if it needs a surface, and use its name in a layout.
+`content/textures`), an entry in `materials.gdf` (surface, and `textures/hd/<name>` as albedo for a theme texture), and
+use its name in a layout.
 
 **A new sky.** Add a `SkyDef` to `tools/content_gen/assets/sky.py`, the name to `mapgen/textures.py` and
 `materials.gdf`.

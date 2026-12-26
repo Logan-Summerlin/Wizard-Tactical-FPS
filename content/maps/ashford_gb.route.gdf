@@ -1,4 +1,4 @@
-// ashford_gb.route.gdf -- bot routes for Ashford Keep gray-box v0
+// ashford_gb.route.gdf -- bot routes for the test keep (gray box).
 //
 // point x y z [radius] [flags...]
 //   z is the FEET height (the floor under the point), radius the horizontal
@@ -6,62 +6,63 @@
 //   doorways, stairs, tight turns), walk, jump, crouch, precise.
 // Room coordinates: tools/content_gen/mapgen/layouts/ashford_gb.py.
 
-// The bunny-hop route: a lit loop through mid, the Nexus B courtyard, the
-// catacombs, the B yard, the Covenant spawn and the gatehouse (the
-// portcullis opens on the first touch and stays open), bunny-hopping on the
-// open stretches. The sandbox spawn (info_player_start) is in the bailey.
+// The bunny-hop route: from mid through Nexus B down into the catacombs, along
+// the Covenant's yards and through the portcullis back to mid (it opens 8 s
+// after the map starts, long before the route gets there), bunny-hopping on
+// the open stretches. The sandbox spawn (info_player_start) is in the bailey.
 route bhop {
-    description "Mid -> B courtyard -> catacombs -> B yard -> Covenant spawn -> gatehouse -> mid"
+    description "Bailey -> Nexus B -> catacombs -> B yard -> Covenant spawn -> A yard -> gatehouse -> bailey"
     loop        true
     item        dagger
-    // Inner bailey (lit, open sky), east of the training dummies.
-    point   580   100    0   96
-    point   580   480    0   80 run
-    // b_link corridor into the Nexus B courtyard (lanterns, moonlight).
-    point  1000   480    0   96
-    point  1300   470    0   96
-    point  1504   440    0   64 run
-    // Stairs down into the crypt, then the candle-lit tunnel south.
-    point  1504   190 -160   64 run
-    point  1640   -20 -160   64 run
-    point  1808  -170 -160   64 run
-    point  1808 -1050 -160   96
-    // Up the catacomb entry stairs and out through the door to the B yard.
-    point  1792 -1190 -160   64 run
-    point  1792 -1470    0   64 run
-    point  1630 -1520    0   64 run
-    point  1400 -1400    0   96
-    // B approach corridor into the Covenant spawn yard.
-    point   760 -1520    0   96
-    point   300 -1500    0   96
-    point     0 -1400    0   64 run
-    // Through the gatehouse (portcullis) back to the bailey.
-    point     0 -1150    0   64 run
-    point     0  -700    0   96
-    point     0  -560    0   64 run
-    point     0  -350    0   96
+    // Round the donjon and through the link into the courtyard.
+    point   300  -200    0   80
+    point   300   150    0   64 run
+    point   560   176    0   64 run
+    point  1000   160    0   64 run
+    // Down the stair, past the crypt's low wall, along the tunnel.
+    point  1184   100    0   48 run
+    point  1184  -210 -160   64 run
+    point  1400  -250 -160   48 run
+    point  1344  -460 -160   48 run
+    point  1344  -800 -160   64
+    // Up into the B yard and out through the Covenant's spawn.
+    point  1344 -1110    0   64 run
+    point  1300 -1290    0   64 run
+    point   700 -1290    0   96
+    point   560 -1640    0   64 run
+    point   400 -1650    0   48 run
+    point  -400 -1650    0   64
+    point  -560 -1640    0   64 run
+    // The portcullis, round the gatehouse's screen, the bailey.
+    point  -640 -1300    0   64
+    point  -752 -1190    0   48 run
+    point  -752  -990    0   48 run
+    point  -820  -800    0   48 run
+    point  -560  -600    0   48 run
+    point  -560  -430    0   48 run
+    point  -300  -250    0   80
 }
 
-// Warden-side loop: mid -> Warden spawn -> rotation corridor to the chapel
-// -> Nexus B courtyard -> b_link -> mid (the "rotate" route).
+// The Wardens' rotation from B to A behind both sites, and back through mid.
 route rotate {
-    description "Bailey -> mid_north -> Warden spawn -> ws_b -> chapel -> courtyard -> b_link -> bailey"
+    description "Bailey -> armoury -> Warden spawn -> A rear -> Nexus A -> link -> bailey"
     loop        true
     item        dagger
-    point  -120   100    0   80
-    point  -120   460    0   64 run
-    point     0   640    0   64 run
-    point     0  1050    0   96
-    point     0  1300    0   64 run
-    point   250  1470    0   64 run
-    point  1050  1470    0   96
-    point  1408  1450    0   64 run
-    point  1408  1250    0   64 run
-    point  1408  1150    0   64 run
-    point  1150  1100    0   64 run
-    point  1050   700    0   96
-    point  1000   480    0   64 run
-    point   580   480    0   64 run
-    point   300     0    0   96
-    point     0  -350    0   96
+    point   300  -200    0   80
+    point   300   200    0   64 run
+    point   560   400    0   48 run
+    point   560   600    0   48 run
+    point   780   832    0   48 run
+    point   720  1180    0   48 run
+    point   600  1400    0   64 run
+    point   400  1440    0   48 run
+    point  -400  1440    0   64
+    point  -640  1340    0   64 run
+    point -1008  1280    0   64 run
+    point  -960   870    0   48 run
+    point  -950   560    0   64 run
+    point  -940   304    0   48 run
+    point  -560   304    0   48 run
+    point  -420   100    0   48 run
+    point  -300  -250    0   80 run
 }

@@ -86,6 +86,18 @@ inline std::vector<u8> lanes_map() {
     return with_navmesh(b.build());
 }
 
+// A hill across the whole room (x -900..-100, six steps of 16 up and down again) on the way to both sites.
+inline constexpr f32 kHillHeight = 96.0f;
+inline std::vector<u8> hill_map() {
+    MapBuilder b = sunder_room();
+    for (int i = 0; i < 6; ++i) {
+        const f32 in = 32.0f * static_cast<f32>(i);
+        b.world_box(Vec3(-900 + in, -1024, 0), Vec3(-100 - in, 1024, 16.0f * static_cast<f32>(i + 1)));
+    }
+    add_sunder_entities(b);
+    return with_navmesh(b.build());
+}
+
 // The spawn door with a timed portcullis (up 72 units in 0.5 s, 5 s into the round), no middle wall, and hints: a plant
 // spot, two holds, a Covenant post-plant spot and a retake a site, a choke, a sniper spot.
 inline constexpr f32 kGateDelay = 5.0f;

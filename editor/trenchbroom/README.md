@@ -13,7 +13,7 @@ The game configuration for [TrenchBroom](https://trenchbroom.github.io/) 2024.1 
 2. In *Preferences → Spellstrike* set the **game path** to the repository root and **grimc** to `<build>/bin/grimc`.
 3. Build the content once, then open a map from `content/maps/` or make a new one.
 
-**Generated maps:** everything in `content/maps/` except `spike_d.map` is written by a script. Your edits there are lost
+**Generated maps:** every `.map` in `content/maps/` is written by a script. Your edits there are lost
 at the next change of the generator; change the layout instead ([docs/maps.md](../../docs/maps.md)), or save your map
 under a new name and allow it in `.gitignore`.
 

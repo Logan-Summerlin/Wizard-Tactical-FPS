@@ -138,10 +138,13 @@ f32 seconds_to(const Polyline& line, f32 along, const Gates& gates) {
     return map_route_seconds(head, count, gates.gate, gates.count, gates.run_speed);
 }
 
-BotRoute make_route(const Polyline& line, f32 via_along, const Gates& gates) {
+BotRoute make_route(const grim::NavMesh& nav, const Polyline& line, f32 via_along, const Gates& gates) {
     BotRoute r;
     const f32 stage_along = grim::max(line.length - kStageBack, 0.0f);
     r.via = point_at(line, via_along);
+    // Between two corners the line runs straight, over or under the stairs on the way: a bot reaches the point on the
+    // floor. Without one the route starts passed, which is the shortest way.
+    if (!nav.find_nearest(r.via, &r.via)) r.via = line.corners[0];
     r.stage = point_at(line, stage_along);
     r.stage_past_via = stage_along > via_along;
     r.length = line.length;
@@ -204,7 +207,7 @@ void bot_derive_routes(const GameWorld& w, Vec3 spawn, BotSite* site) {
         site->route[0] = BotRoute{spawn, spawn};
         return;
     }
-    site->route[0] = make_route(kept[0], kept[0].length * 0.5f, gates);
+    site->route[0] = make_route(nav, kept[0], kept[0].length * 0.5f, gates);
     Candidates candidates;
     rate_candidates(nav, spawn, *site, kept[0].length * kRouteStretch, &candidates);
     for (i32 c = take_shortest(&candidates); c >= 0 && site->route_count < kMaxSiteRoutes;
@@ -217,7 +220,7 @@ void bot_derive_routes(const GameWorld& w, Vec3 spawn, BotSite* site) {
         for (u32 k = 0; k < site->route_count && another_lane; ++k) {
             another_lane = length_apart(nav, line, kept[k]) >= kLaneLength;
         }
-        if (another_lane) site->route[site->route_count++] = make_route(line, via_along, gates);
+        if (another_lane) site->route[site->route_count++] = make_route(nav, line, via_along, gates);
     }
 }
 
