@@ -5,11 +5,11 @@ demo bhop_lab_movement.gdem
 map lab_movement
 ticks 1280
 interval 256
-final_hash 0x095ad1166ec38559
+final_hash 0x6bef1130a912c235
 recorded_by gcc 13.3.0
 spells_hash 0x369ebfa0615fc478
 map_sim_hash 0x686842d9560c394f
-reason the character clips were redrawn: the hit boxes follow the new stance and run (limbs up to 13 u, head and torso under 3 u), so damage from hits on limbs and splash distances differ slightly
+reason the character clips were redrawn: the hit boxes follow the new stance and run (limbs up to 13 u, head and torso under 3 u), so damage from hits on limbs and splash distances differ slightly; the maps were repainted and compiled again
 statedump 1
 tick 0
 world map=lab_movement map_sim=0x686842d9560c394f seed=0x5350454c4c534545 sim=1 live=7 high_water=38 players=1 projectiles=0 names=1
