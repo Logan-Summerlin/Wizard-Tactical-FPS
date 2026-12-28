@@ -26,11 +26,11 @@ struct PresetRow {
 // Cvars owned by modules that do not exist yet are only set when registered.
 constexpr PresetRow kRows[] = {
     {"r_texture_filter", {"nearest", "bilinear", "trilinear", "trilinear"}},
-    {"r_anisotropy", {"1", "1", "1", "16"}},
+    {"r_anisotropy", {"1", "1", "8", "16"}},
     {"r_lightmap_filter", {"0", "1", "1", "1"}},
     {"r_detail", {"0", "0", "1", "1"}},
     {"r_dlights_max", {"2", "4", "6", "8"}},
-    {"r_msaa", {"0", "0", "2", "4"}},
+    {"r_msaa", {"0", "0", "4", "4"}},
     {"r_max_texture_size", {"128", "256", "1024", "0"}},
     {"r_sky_size", {"256", "256", "0", "0"}},
     {"r_model_lod_bias", {"1", "1", "0", "0"}},

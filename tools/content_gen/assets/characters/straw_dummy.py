@@ -95,7 +95,7 @@ def _stalk(fig: kit.Figure, path, width: float, skin, up, rect: str = "sleeve", 
     pts = kit.spline([np.asarray(p, np.float64) for p in path], fig.pick(2, 1, 1))
     s = np.linspace(0.0, 1.0, len(pts))
     wide = width * 0.5 * (0.7 + 0.5 * np.sin(math.pi * np.minimum(1.0, 1.5 * s))) * (1.0 - s ** 2.6)
-    fig._swept(pts, np.stack([wide, 0.42 * wide], axis=1), rect, skin, 3, up, v, (0.0, 1.0), (False, False), 60.0,
+    fig.swept(pts, np.stack([wide, 0.42 * wide], axis=1), rect, skin, 3, up, v, (0.0, 1.0), (False, False), 60.0,
                lambda t: 0.8 - 0.4 * t)
 
 
@@ -128,7 +128,7 @@ def _rope(fig: kit.Figure, path, r: float, skin, closed: bool = False, upto: int
     pts = [np.asarray(p, np.float64) for p in path]
     pts = np.array(pts + pts[:2]) if closed else kit.spline(pts, fig.pick(2, 1, 1))
     length = float(np.linalg.norm(np.diff(pts, axis=0), axis=1).sum())
-    fig._swept(pts, np.full((len(pts), 2), r), "brim", skin, fig.pick(sides, 4, 3), (0.0, 1.0, 0.3),
+    fig.swept(pts, np.full((len(pts), 2), r), "brim", skin, fig.pick(sides, 4, 3), (0.0, 1.0, 0.3),
                (0.0, min(1.0, length / 42.0 / r)), (0.0, 1.0), (not closed, not closed), 75.0, None)
 
 
@@ -300,7 +300,7 @@ def _arms(fig: kit.Figure) -> None:
             return fig.skin(upper, clav, float(np.clip(0.35 + (abs(p[0]) - 5.0) / 5.5, 0.0, 1.0)))
         table = SLEEVE if fig.lod < 2 else SLEEVE[1::3] + SLEEVE[-1:]
         pts = kit.spline([(sgn * x, 58.0, 0.0, r, 0.95 * r) for x, r in table], fig.pick(2, 1, 1))
-        fig._swept(pts[:, :3], np.maximum(pts[:, 3:], 0.0), "arm", shoulder, fig.pick(12, 8, 5), (0.0, 0.0, 1.0),
+        fig.swept(pts[:, :3], np.maximum(pts[:, 3:], 0.0), "arm", shoulder, fig.pick(12, 8, 5), (0.0, 0.0, 1.0),
                    (0.0, 1.0), (0.0, 1.0), (False, False), 60.0, None)
         fig.sweep([(sgn * 14.9, 58.0, 0.0), (sgn * 14.2, 58.0, 0.0)], [2.42, 1.0], "sack_dark", upper, sides=8,
                   cap_start=False, cap_end=False, upto=1)
@@ -495,7 +495,7 @@ def _scarf(fig: kit.Figure) -> None:
             a = 2.0 * math.pi * k / n + 0.8
             path.append((r * 1.12 * math.sin(a), y + tilt * math.sin(a) - 0.35 * math.cos(a), r * math.cos(a) + 0.1))
         pts = kit.spline(path, fig.pick(2, 1, 1))
-        fig._swept(pts, np.tile((0.95 * thick, 0.85 * thick), (len(pts), 1)), "cloak", ("chest", "neck", 0.55),
+        fig.swept(pts, np.tile((0.95 * thick, 0.85 * thick), (len(pts), 1)), "cloak", ("chest", "neck", 0.55),
                    fig.pick(8, 5, 4), (0.0, 1.0, 0.0), (0.0, 0.62), (0.0, 0.5), (False, False), 60.0, None)
     knot = np.array(SCARF[0])
     fig.ball(knot + (0.0, 0.2, 0.1), 1.35, "cloak", "chest", sides=6, squash=(1.0, 0.95, 0.75), upto=1)

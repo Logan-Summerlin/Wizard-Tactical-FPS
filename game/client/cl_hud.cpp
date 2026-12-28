@@ -189,8 +189,8 @@ void draw_item(const ClientFrame& frame, f32 cw, f32 ch) {
     const u32 i = p.held_index;
     grim::str_format(text, sizeof(text), "%u / %u", p.spell.charges[i], p.spell.reserve[i]);
     // A soft dark panel: the hands and the item in them are as colourful as the text.
-    const f32 w = grim::max(70.0f, grim::max(grim::font_text_width(s.ui, name, 1.0f, 0),
-                                             grim::font_text_width(s.big, text, 1.0f, 0)));
+    const f32 w = grim::max(
+        70.0f, grim::max(grim::font_text_width(s.ui, name, 1.0f, 0), grim::font_text_width(s.big, text, 1.0f, 0)));
     grim::draw2d_rect(cw - w - 17.0f, y - 21.0f, w + 10.0f, 44.0f, rgba8(12, 12, 16, 130));
     text_right(s.ui, cw - 12.0f, y - 17.0f, name, rgba8(230, 220, 190));
     text_right(s.big, cw - 12.0f, y, text, rgba8(250, 240, 210));

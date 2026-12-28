@@ -102,7 +102,7 @@ def _long_bone(fig: kit.Figure, a, b, knobs, shaft: float, skin, rect: str = "ar
     table = _LONG[fig.lod]
     pts = np.array([a + (b - a) * t + bow * math.sin(math.pi * t) for t, _, _ in table])
     radii = np.array([k * knobs[0 if t < 0.5 else 1] + s * shaft for t, k, s in table])
-    fig._swept(pts, np.stack([radii, radii], axis=1), rect, skin, fig._sides(sides), up, (0.0, 1.0), (0.0, 1.0),
+    fig.swept(pts, np.stack([radii, radii], axis=1), rect, skin, fig._sides(sides), up, (0.0, 1.0), (0.0, 1.0),
                (True, True), 60.0, None)
 
 
@@ -124,7 +124,7 @@ def _spine(fig: kit.Figure) -> None:
     if fig.lod:
         ys = np.linspace(39.6, 64.4, fig.pick(0, 19, 5))
         radii = [[(0.7, 1.15)[k % 2]] * 2 for k in range(len(ys))] if fig.lod == 1 else np.full((len(ys), 2), 0.95)
-        fig._swept(np.array([_spine_at(y) for y in ys]), np.asarray(radii), "torso", skin, fig.pick(0, 5, 3),
+        fig.swept(np.array([_spine_at(y) for y in ys]), np.asarray(radii), "torso", skin, fig.pick(0, 5, 3),
                    (0.0, 0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (False, False), 60.0, None)
         return
     for k, (y, r) in enumerate(VERTEBRAE):
@@ -172,7 +172,7 @@ def _ribcage(fig: kit.Figure) -> None:
                 table = kit.spline(np.concatenate([pts, np.array(radii)], axis=1), 2)
                 pts, radii = table[:, :3], table[:, 3:]
             thick = fig.pick(1.0, 1.15, 1.6)
-            fig._swept(pts, np.asarray(radii) * thick, "torso", "chest", fig.pick(5, 4, 3), _radial(174.0 * sgn),
+            fig.swept(pts, np.asarray(radii) * thick, "torso", "chest", fig.pick(5, 4, 3), _radial(174.0 * sgn),
                        (0.35, 1.0), (0.0, 1.0), (True, True), 60.0, lambda t: 0.8)
     plate = ((58.4, 1.35, 1.9), (57.3, 1.5, 2.45), (56.3, 0.95, 2.85), (54.4, 0.98, 3.35), (52.4, 1.05, 3.75),
              (51.0, 0.7, 3.95), (49.8, 0.0, 4.0))

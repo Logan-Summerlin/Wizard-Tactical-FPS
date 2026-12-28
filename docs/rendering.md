@@ -85,7 +85,8 @@ The header comment of the file and `engine/render/fx_defs.h` list the keys.
 
 `r_preset classic|low|medium|high` sets a table of cvars (`presets.cpp`); single cvars can be changed afterwards.
 Classic aims at the look of 1998 (nearest filtering, chunky luxels, palette), Low at the weakest machines; both skip LOD
-0. A new quality option gets a row in that table.
+0. Medium, which a first start sets, multisamples 4 times and filters 8 times anisotropically: ink lines and floors seen
+at a shallow angle need both. A new quality option gets a row in that table.
 
 ## 7. The look
 

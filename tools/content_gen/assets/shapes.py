@@ -132,11 +132,12 @@ class Shapes:
         if smooth_angle >= 45.0:
             table = spline(table, SMOOTH[self.lod])
         table = np.asarray(table, np.float64)
-        self._swept(table[:, :3], np.maximum(table[:, 3:], 0.0), rect, skin, self._sides(sides), up, v, u,
+        self.swept(table[:, :3], np.maximum(table[:, 3:], 0.0), rect, skin, self._sides(sides), up, v, u,
                     (cap_start, cap_end), smooth_angle, line)
 
-    def _swept(self, pts, rad, rect, skin, n, up, v, u, caps, smooth_angle, line) -> None:
-        """The tube of `sweep` through points with (across, thick) radii."""
+    def swept(self, pts, rad, rect, skin, n, up, v, u, caps, smooth_angle, line) -> None:
+        """The tube of `sweep` through exactly these points with their (across, thick) radii, at every level of
+        detail: for what `sweep` would thin too much, such as a knobbed bone or a closed ring."""
         skins = [self._skin_of(skin, p) for p in pts]
         length = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
         share = length / max(length[-1], 1e-9)
@@ -180,7 +181,7 @@ class Shapes:
                      ({3: 4, 4: 3}.get(len(pts), 2), 2, 1)[self.lod])
         s = np.linspace(0.0, 1.0, len(pts))
         w = (root + (1.0 - root) * np.sin(math.pi * np.minimum(1.0, s * 2.2) / 2.0)) * (1.0 - s ** 2.2)
-        self._swept(pts, np.stack([width * 0.5 * w, thick * 0.5 * w], axis=1), rect, skin, self._sides(sides), up, v,
+        self.swept(pts, np.stack([width * 0.5 * w, thick * 0.5 * w], axis=1), rect, skin, self._sides(sides), up, v,
                     (0.0, 1.0), (True, False), 50.0, lambda t: min(1.0, 0.25 + 2.2 * t) * (1.0 - 0.45 * t * t))
 
     def grid(self, rows, rect: str, skin, outward=None, back_rect: str | None = None, closed: bool = False,

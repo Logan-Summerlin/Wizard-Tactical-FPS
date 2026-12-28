@@ -136,8 +136,8 @@ it for the shipped maps and the test keep. Times are at 240 u/s along the navmes
 | Walkable area | 2,800–4,200 × 2,200–3,500 u |
 | Views between the buy zones, or from a spawn to where the enemy can be within 7 s | none; gratings and windows count as open |
 
-`map_report.py` adds: mean light 85–150, no room over 1,152 u long and no yard over 1,408 u, at least 28 different
-textures (not in a gray box), allowed cover and ledge heights. Bots should give each side 35–65% of the rounds over 20
+`map_report.py` adds: mean light 85–150, no room over 1,152 u long and no yard over 1,408 u, at least 90 different
+textures (a warning until the map is in `maps.gdf`), allowed cover and ledge heights. Bots should give each side 35–65% of the rounds over 20
 matches.
 
 It also fails on **clutter**: anything solid between 18 and 104 u above a floor must be at least 48 u long, enough to
