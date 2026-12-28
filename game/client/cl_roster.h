@@ -16,8 +16,15 @@ inline constexpr u32 kRosterPerTeam = 5;
 // team the Covenant or the Wardens. Anything else gets kPlainCharacterModel.
 const char* roster_model_at(u8 team, u32 index);
 
-// The model the player in `slot` shows. Team-mates in slots that follow each other, or in every
-// second slot, all differ.
+// The character the player in `slot` shows. Team-mates in slots that follow each other, or in every second slot, all
+// differ. A player without a team shows a character of either team.
+struct RosterPick {
+    u8 team = 0;
+    u32 index = 0;
+};
+RosterPick roster_pick(u8 team, u32 slot);
+
+// The model of roster_pick().
 const char* roster_model(u8 team, u32 slot);
 
 // The training dummies of the practice range.

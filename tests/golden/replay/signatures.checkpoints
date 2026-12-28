@@ -9,7 +9,7 @@ final_hash 0x057bd9c7c3773805
 recorded_by gcc 13.3.0
 spells_hash 0x369ebfa0615fc478
 map_sim_hash 0x38205f941bcfa7d3
-reason arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)
+reason the character clips were redrawn: the hit boxes follow the new stance and run (limbs up to 13 u, head and torso under 3 u), so damage from hits on limbs and splash distances differ slightly
 statedump 1
 tick 0
 world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=7 high_water=36 players=3 projectiles=0 names=0
@@ -107,12 +107,12 @@ archetype 0 =
 pmove 0 =
 spell 0 =
 ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=0.8843994,346.08032,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0.8843994,346.08032,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.1657 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0.8843994,346.08032,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.20152 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
 spell 1 charges=8,10,10,0,0,0,0,0 reserve=24,30,60,0,0,0,0,0 next_cast=203264 recharge_end=0 charge_start=0 cast_seq=8 heat=0 drift=0.8,0.05 drift_index=2 burst=0 flags=0x81
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0004 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,3,1 spawn=6,0
-player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,768,0,0,0,0,0 cheats=0x0000 cmds=762 cmd=768 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=762 respawn_tick=954 kills=0 deaths=1 dealt=0 taken=118.1657 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,768,0,0,0,0,0 cheats=0x0000 cmds=762 cmd=768 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=762 respawn_tick=954 kills=0 deaths=1 dealt=0 taken=118.20152 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1.1 marked_from=-600,250,64.03125
 pmove 2 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.4 wj_timer=0 ladder_cd=0 fall_speed=0 step=45.160736 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
@@ -134,12 +134,12 @@ archetype 0 =
 pmove 0 =
 spell 0 =
 ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=0.8898926,345.96497,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=960 cmd=960 view=0.8898926,345.96497,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.1657 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=960 cmd=960 view=0.8898926,345.96497,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.20152 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
 spell 1 charges=8,10,10,0,0,0,0,0 reserve=24,30,60,0,0,0,0,0 next_cast=203264 recharge_end=0 charge_start=0 cast_seq=8 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=400,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=5,3,1 spawn=6,0
-player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=954 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=767 cmd=960 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=954 death_tick=762 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=118.1657 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=2
+player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=954 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=767 cmd=960 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=954 death_tick=762 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=118.20152 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=2
 archetype 2 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1 marked_from=-600,250,64.03125
 pmove 2 origin=400,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =

@@ -26,6 +26,14 @@ const char* roster_model_at(u8 team, u32 index) {
     return kPlainCharacterModel;
 }
 
-const char* roster_model(u8 team, u32 slot) { return roster_model_at(team, slot % kRosterPerTeam); }
+RosterPick roster_pick(u8 team, u32 slot) {
+    if (team != kTeamNone) return {team, slot % kRosterPerTeam};
+    return {slot % 2 ? u8{kTeamWardens} : u8{kTeamCovenant}, slot / 2 % kRosterPerTeam};
+}
+
+const char* roster_model(u8 team, u32 slot) {
+    const RosterPick pick = roster_pick(team, slot);
+    return roster_model_at(pick.team, pick.index);
+}
 
 }  // namespace game

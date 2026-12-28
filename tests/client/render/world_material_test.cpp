@@ -114,6 +114,6 @@ TEST_CASE("materials: the committed materials.gdf") {
     CHECK((water.from_gdf && (water.flags & gbsp::kMatLiquid) != 0 && water.has_fog_color));
     CHECK((resolve(&lib, "{grate1").flags & gbsp::kMatAlphaTest) != 0);
     CHECK((resolve(&lib, "rune_glow1").flags & gbsp::kMatFullbright) != 0);
-    CHECK(resolve(&lib, "stone_brick1").detail.view() == "textures/detail_grain");
+    CHECK(resolve(&lib, "rock1").detail.view() == "textures/detail_grain");
     CHECK(resolve(&lib, "sky_dusk").skybox.view() == "textures/sky/sky_dusk");
 }

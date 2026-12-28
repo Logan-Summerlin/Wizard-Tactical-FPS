@@ -198,7 +198,8 @@ grim::ModelHandle character_model(const ClientFrame& f, const EntityState& es) {
     } else if (es.type == static_cast<u8>(EntityType::Dummy)) {
         own = s.dummy_model;
     } else if (es.team < kTeamCount && es.number > 0) {
-        own = s.roster[es.team][(es.number - 1u) % kRosterPerTeam];
+        const RosterPick pick = roster_pick(es.team, es.number - 1u);
+        own = s.roster[pick.team][pick.index];
     }
     return model_usable(own) ? own : s.plain_model;
 }

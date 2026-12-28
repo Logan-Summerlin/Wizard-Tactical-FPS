@@ -553,5 +553,5 @@ TEST_CASE("modelc: the content's models compile without warnings, and the charac
         const gmdl::Event& e = m.event(i);
         if (std::string_view(m.anim_name(e.anim)) == "walk") steps.emplace_back(e.frame, e.name);
     }
-    CHECK((steps == std::vector<std::pair<u32, std::string>>{{0, "footstep"}, {15, "footstep"}}));
+    CHECK((steps == std::vector<std::pair<u32, std::string>>{{0, "footstep"}, {12, "footstep"}}));
 }

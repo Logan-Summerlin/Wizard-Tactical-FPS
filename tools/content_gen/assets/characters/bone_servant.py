@@ -32,10 +32,8 @@ SWATCHES = {
     "claw": (96, 80, 84),
     "line": BONE_LINE,
     "socket": SOCKET,
-    "cloth": CLOTH,
     "lining": CLOTH_DARK,
     "linen": LINEN,
-    "rust": P.Swatch(RUST, spec=0.15),
     "rust_dark": RUST_DARK,
     "leather": LEATHER,
     "bronze": P.Swatch(BRONZE, spec=0.4),
@@ -44,7 +42,7 @@ SWATCHES = {
     "core": P.Swatch(GLOW_CORE, illum=1.0),
 }
 
-CAPE = ((1.0, 58.0, -4.0), (1.6, 48.0, -6.2), (2.4, 36.0, -7.0), (3.6, 15.0, -8.0))
+CAPE = ((1.0, 58.0, -4.8), (1.6, 48.0, -7.1), (2.4, 36.0, -7.7), (3.6, 15.0, -8.6))
 RAG = ((-0.3, 40.6, 4.6), (-0.3, 33.0, 5.7), (-0.3, 24.0, 6.0))
 BELL, BELL_TIP = (-6.3, 39.6, 2.4), (-6.7, 32.4, 2.6)
 FLAME = ((1.9, 70.9, 1.5), (2.2, 76.0, 0.4), (2.4, 81.6, -3.2))
@@ -88,8 +86,9 @@ def _bump(x: float, at: float, width: float) -> float:
 # ---- bones ----
 
 # How thick a long bone is along its length: (share of the length, share of the end's knob, share of the shaft).
-_LONG = (((0.0, 0.62, 0.0), (0.035, 0.96, 0.0), (0.085, 0.98, 0.0), (0.15, 0.55, 0.5), (0.26, 0.0, 1.06), (0.5, 0.0, 0.94),
-          (0.74, 0.0, 1.06), (0.85, 0.55, 0.5), (0.915, 0.98, 0.0), (0.965, 0.96, 0.0), (1.0, 0.62, 0.0)),
+_LONG = (((0.0, 0.62, 0.0), (0.035, 0.96, 0.0), (0.085, 0.98, 0.0), (0.15, 0.55, 0.5), (0.26, 0.0, 1.06),
+          (0.5, 0.0, 0.94), (0.74, 0.0, 1.06), (0.85, 0.55, 0.5), (0.915, 0.98, 0.0), (0.965, 0.96, 0.0),
+          (1.0, 0.62, 0.0)),
          ((0.0, 0.9, 0.0), (0.16, 0.2, 0.85), (0.84, 0.2, 0.85), (1.0, 0.9, 0.0)),
          ((0.0, 0.85, 0.0), (0.5, 0.0, 1.35), (1.0, 0.85, 0.0)))
 
@@ -114,8 +113,9 @@ def _spine_at(y: float) -> np.ndarray:
     return np.array([0.0, y, float(np.interp(y, ys, zs))])
 
 
-VERTEBRAE = tuple((41.2 + 1.62 * k, 1.12 - 0.02 * k) for k in range(11)) + ((59.1, 0.84), (60.5, 0.78), (61.8, 0.74),
-                                                                            (63.0, 0.72))
+# The vertebrae: (height, radius), eleven thick ones and the neck.
+VERTEBRAE = (*((41.2 + 1.62 * k, 1.12 - 0.02 * k) for k in range(11)), (59.1, 0.84), (60.5, 0.78), (61.8, 0.74),
+             (63.0, 0.72))
 
 
 def _spine(fig: kit.Figure) -> None:
@@ -139,14 +139,15 @@ def _spine(fig: kit.Figure) -> None:
                   [(0.34, 0.5), (0.26, 0.4), 0.0], "bone", skin(c), sides=4, smooth_angle=44.0)
         if 1 <= k < 11:  # the stubs at its sides
             for sgn in (1.0, -1.0):
-                fig.sweep([c + (sgn * 0.5 * r, 0.0, -0.2), c + (sgn * 1.75 * r, 0.12, -0.75)], [(0.34, 0.3), (0.2, 0.2)],
-                          "bone", skin(c), sides=4, smooth_angle=44.0)
+                fig.sweep([c + (sgn * 0.5 * r, 0.0, -0.2), c + (sgn * 1.75 * r, 0.12, -0.75)],
+                          [(0.34, 0.3), (0.2, 0.2)], "bone", skin(c), sides=4, smooth_angle=44.0)
 
 
 # The ribs from the collar down: (height at the spine, half-width, depth to the front, how far the front end hangs
 # below the spine's, azimuth where it ends: 14 = at the breastbone, 60 = a floating rib).
-RIBS = ((58.4, 3.7, 2.5, 1.2, 15.0), (56.8, 4.9, 3.1, 1.7, 14.0), (55.1, 5.7, 3.6, 2.1, 13.0), (53.4, 6.1, 3.9, 2.5, 13.0),
-        (51.7, 6.1, 4.0, 2.6, 18.0), (50.0, 5.8, 3.9, 2.9, 30.0), (48.4, 5.2, 3.6, 3.1, 62.0))
+RIBS = ((58.4, 3.7, 2.5, 1.2, 15.0), (56.8, 4.9, 3.1, 1.7, 14.0), (55.1, 5.7, 3.6, 2.1, 13.0),
+        (53.4, 6.1, 3.9, 2.5, 13.0), (51.7, 6.1, 4.0, 2.6, 18.0), (50.0, 5.8, 3.9, 2.9, 30.0),
+        (48.4, 5.2, 3.6, 3.1, 62.0))
 RIB_LODS = (2, 0, 2, 1, 2, 1, 2)      # highest LOD that keeps the rib
 
 
@@ -175,7 +176,8 @@ def _ribcage(fig: kit.Figure) -> None:
                        (0.35, 1.0), (0.0, 1.0), (True, True), 60.0, lambda t: 0.8)
     plate = ((58.4, 1.35, 1.9), (57.3, 1.5, 2.45), (56.3, 0.95, 2.85), (54.4, 0.98, 3.35), (52.4, 1.05, 3.75),
              (51.0, 0.7, 3.95), (49.8, 0.0, 4.0))
-    fig.sweep([(0.0, y, z + 0.1) for y, _, z in plate], [(w, 0.42) if w else 0.0 for _, w, _ in plate], "torso", "chest",
+    fig.sweep([(0.0, y, z + 0.1) for y, _, z in plate], [(w, 0.42) if w else 0.0 for _, w, _ in plate], "torso",
+              "chest",
               sides=6, v=(0.0, 0.3))
 
 
@@ -302,9 +304,11 @@ def _foot_bones(fig: kit.Figure, side: str, sgn: float, x: float) -> None:
         return
     for inside, reach, r in TOES if fig.lod == 0 else TOES[::2]:
         r = r * fig.pick(1.0, 1.35, 1.0)
-        at = lambda t: x - sgn * inside * (0.62 + 0.48 * t)
-        path = [(at(0.0), 2.3, 0.8), (at(0.15), 2.25, 1.5), (at(0.5), 1.15, 4.0), (at(0.6), 0.85, 4.6), (at(0.7), 0.95, 5.2),
-                (at(0.85), 0.8, reach - 0.9), (at(0.9), 0.45, reach - 0.3)]
+
+        def at(t, inside=inside):
+            return x - sgn * inside * (0.62 + 0.48 * t)
+        path = [(at(0.0), 2.3, 0.8), (at(0.15), 2.25, 1.5), (at(0.5), 1.15, 4.0), (at(0.6), 0.85, 4.6),
+                (at(0.7), 0.95, 5.2), (at(0.85), 0.8, reach - 0.9), (at(0.9), 0.45, reach - 0.3)]
         fig.sweep(path, [1.15 * r, 0.8 * r, 0.8 * r, 1.25 * r, 0.8 * r, 0.95 * r, 0.7 * r], "bone", foot, sides=4,
                   up=(0, 1, 0), smooth_angle=44.0)
         fig.sweep([(at(0.88), 0.6, reach - 0.5), (at(0.98), 0.45, reach + 0.25), (at(1.05), 0.08, reach + 0.85)],
@@ -412,10 +416,11 @@ def _jaw(fig: kit.Figure) -> None:
     size = list(JAW_SIZE[:-1]) + list(JAW_SIZE[::-1])
     fig.sweep(path, size, "torso", "jaw", sides=7, up=(1.0, 0.0, 0.0), v=(0.0, 0.3))
     near = path[1:-1]  # the dark of the mouth, from the jaw up to the cheekbones
-    dark = [(0.0, [p * (0.78, 1.0, 0.9) + (0.0, 65.0 - p[1], 0.0) for p in near]), (1.0, [p * (0.93, 1.0, 0.95) for p in near])]
+    dark = [(0.0, [p * (0.78, 1.0, 0.9) + (0.0, 65.0 - p[1], 0.0) for p in near]),
+            (1.0, [p * (0.93, 1.0, 0.95) for p in near])]
     with fig.no_outline():
-        fig.grid(dark, "socket", lambda p: "head" if p[1] > 64.6 else "jaw", outward=(0.0, 63.0, 0.0), back_rect="socket",
-                 smooth_angle=44.0, upto=1)
+        fig.grid(dark, "socket", lambda p: "head" if p[1] > 64.6 else "jaw", outward=(0.0, 63.0, 0.0),
+                 back_rect="socket", smooth_angle=44.0, upto=1)
     rows, n = [], fig.pick(9, 5, 3)
     for v, y, out in ((LOWER_TEETH_V + 0.003, 62.92, 0.0), (0.997, 62.3, 0.06)):
         turns = np.linspace(-46.0, 46.0, n)
@@ -428,8 +433,8 @@ def _ember(fig: kit.Figure, centre, side, out, size: float, tail: float, rect: s
     """A flat drop of fire: round below, drawn out to a point that licks up and to its `side`."""
     if fig.lod > upto:
         return
-    turns = fig.pick((0.0, 0.2, 0.5, 0.95, 1.5, 2.1, 2.7, 3.6, 4.2, 4.8, 5.33, 5.78, 6.08), (0.0, 0.5, 1.5, 2.6, 3.7, 4.8, 5.78),
-                     (0.0, 0.9, 2.3, 4.0, 5.4))
+    turns = fig.pick((0.0, 0.2, 0.5, 0.95, 1.5, 2.1, 2.7, 3.6, 4.2, 4.8, 5.33, 5.78, 6.08),
+                     (0.0, 0.5, 1.5, 2.6, 3.7, 4.8, 5.78), (0.0, 0.9, 2.3, 4.0, 5.4))
     pts = [np.asarray(centre)]
     for t in turns:
         away = min(t, 2.0 * math.pi - t)
@@ -438,8 +443,7 @@ def _ember(fig: kit.Figure, centre, side, out, size: float, tail: float, rect: s
         pts.append(centre + side * (r * math.sin(a)) + np.array([0.0, r * math.cos(a), 0.0]))
     n = len(turns)
     tris = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)]
-    normal = np.cross(pts[2] - pts[1], pts[3] - pts[1])
-    if fig._faces(pts, tris, np.asarray(centre) - out) < 0.0 or normal @ normal == 0.0:
+    if fig._faces(pts, tris, np.asarray(centre) - out) < 0.0:
         tris = [(a, c, b) for a, b, c in tris]
     start = len(fig.mb.parts)
     fig.mb.triangles(pts, [fig.mb._uv(rect, 0.5, 0.5)] * len(pts), tris, [fig.skin("head")] * len(pts))
@@ -450,7 +454,7 @@ def _eyes(fig: kit.Figure) -> None:
     """Soul fire deep in the sockets: an ember with a white heart in each, the left one larger."""
     for sgn, size in ((1.0, 0.84), (-1.0, 0.68)):
         out = _unit(_radial(sgn * 14.0))
-        side = sgn * np.array([out[2], 0.0, -sgn * abs(out[0]) * sgn])
+        side = sgn * np.array([out[2], 0.0, -out[0]])
         c = _skull_point(sgn * EYE_AZ, EYE_Y - 0.15) + out * 0.5 - side * 0.12
         _ember(fig, c, side, out, size * 1.2, 1.15, "glow_deep", 1)
         _ember(fig, c + out * 0.14, side, out, size * 0.95, 1.05, "glow", 2)
@@ -467,7 +471,8 @@ def _head_fire(fig: kit.Figure) -> None:
     root = np.array(FLAME[0])
     with fig.no_outline():
         if fig.lod == 2:
-            fig.sweep([root, root + (0.3, 3.2, -0.6), FLAME_LOCKS[0][0]], [0.5, (1.7, 1.3), 0.0], "sleeve", skin, sides=4)
+            fig.sweep([root, root + (0.3, 3.2, -0.6), FLAME_LOCKS[0][0]], [0.5, (1.7, 1.3), 0.0], "sleeve", skin,
+                      sides=4)
             return
         for (x, y, z), width, upto, bow in FLAME_LOCKS:
             end = np.array([x, y, z])
@@ -484,15 +489,16 @@ def _soul(fig: kit.Figure) -> None:
         body = ((49.4, 0.0), (49.9, 1.1), (51.0, 1.95), (52.4, 1.9), (54.0, 1.25), (55.6, 0.65), (57.6, 0.0))
         fig.sweep([(0.35 * math.sin(1.1 * (y - 49.0)), y, 0.5) for y, _ in body], [(r, 0.8 * r) for _, r in body],
                   "sleeve", skin, sides=6)
-        for x, y, z, width in ((2.5, 55.4, 0.2, 1.4), (-2.5, 54.2, 0.8, 1.4), (1.4, 53.4, 2.4, 1.1), (-0.9, 56.2, -0.9, 1.2)):
+        for x, y, z, width in ((2.5, 55.4, 0.2, 1.4), (-2.5, 54.2, 0.8, 1.4), (1.4, 53.4, 2.4, 1.1),
+                               (-0.9, 56.2, -0.9, 1.2)):
             path = [(0.25 * x, 50.4, 0.5), (0.95 * x, 0.5 * (y + 50.4), 0.5 + 0.6 * z), (x, y, z)]
             fig.lock(path, width, 0.8 * width, skin, rect="sleeve", root=0.8, v=(0.1, 1.0), upto=0)
 
 
 # ---- what is left of its order's gear ----
 
-COWL = ((62.1, 2.5, 2.4, 2.4, 0.0), (62.9, 3.5, 3.2, 3.3, 0.0), (62.0, 4.6, 4.0, 4.3, -0.1), (60.4, 6.0, 4.6, 5.0, -0.2),
-        (58.9, 7.8, 4.9, 5.4, -0.2), (57.6, 8.8, 5.2, 5.7, -0.2))
+COWL = ((62.1, 2.5, 2.4, 2.4, 0.0), (62.9, 3.5, 3.2, 3.3, 0.0), (62.0, 4.6, 4.0, 4.3, -0.1),
+        (60.4, 6.0, 4.6, 5.0, -0.2), (58.9, 7.8, 4.9, 5.4, -0.2), (57.6, 8.8, 5.2, 5.7, -0.2))
 TATTERS = (0.0, 2.0, 0.5, 2.8, 0.9, 1.6, 0.2, 3.3, 1.2, 2.2, 0.0, 1.5, 0.6, 2.9, 1.0, 1.9)   # lengths of a torn hem
 
 
@@ -517,7 +523,8 @@ def _cowl(fig: kit.Figure) -> None:
             wave = 0.22 * math.sin(3.0 * a + i) if 0 < i < len(COWL) - 1 else 0.0
             drop = TATTERS[(5 * k) % len(TATTERS)] * fig.pick(1.0, 0.8, 0.0) if i == len(COWL) - 1 else 0.0
             sag = (1.1 if math.cos(a) > 0.0 else 1.9) * abs(math.cos(a)) ** 3 * min(1.0, i / 3.0)
-            points.append((rs * math.sin(a), y + wave - drop - sag, z + (rf if math.cos(a) > 0.0 else rb) * math.cos(a)))
+            points.append((rs * math.sin(a), y + wave - drop - sag, z + (rf if math.cos(a) > 0.0 else rb) *
+                           math.cos(a)))
         rows.append((i / (len(COWL) - 1), points))
     fig.grid(rows, "headgear", _cowl_skin(fig), outward=(0.0, 58.0, 0.0), back_rect="lining", closed=True)
     c, out = np.array([0.0, 58.2, 4.75]), _unit((0.0, 0.25, 1.0))  # the clasp: a bronze boss with a green stone
@@ -529,8 +536,10 @@ def _cowl(fig: kit.Figure) -> None:
 
 # The strips of the torn cape, her left one first: (x of its edges at the top, x of its edges at the end, height of
 # the end, jags of the end).
-STRIPS = ((7.8, 3.4, 11.6, 6.4, 17.5, (0.0, 3.4, 0.8, 4.4, 1.0)), (3.5, 0.2, 5.9, 2.2, 22.5, (1.0, 4.6, 0.0, 2.4, 3.6)),
-          (0.3, -3.3, 1.5, -3.0, 30.5, (2.6, 0.0, 3.6, 0.6, 2.8)), (-3.2, -7.4, -3.4, -7.2, 42.0, (0.6, 3.2, 0.0, 2.6, 0.4)))
+STRIPS = ((7.8, 3.4, 11.6, 6.4, 17.5, (0.0, 3.4, 0.8, 4.4, 1.0)),
+          (3.5, 0.2, 5.9, 2.2, 22.5, (1.0, 4.6, 0.0, 2.4, 3.6)),
+          (0.3, -3.3, 1.5, -3.0, 30.5, (2.6, 0.0, 3.6, 0.6, 2.8)),
+          (-3.2, -7.4, -3.4, -7.2, 42.0, (0.6, 3.2, 0.0, 2.6, 0.4)))
 
 
 def _cape(fig: kit.Figure) -> None:
@@ -547,7 +556,7 @@ def _cape(fig: kit.Figure) -> None:
                 q = k / (ncol - 1)
                 y = 58.6 + (low - 58.6) * t - (jags[k * 4 // (ncol - 1)] if i == nrow - 1 else 0.0)
                 x = (x0 + (x1 - x0) * q) * (1.0 - t) + (e0 + (e1 - e0) * q) * t
-                z = float(np.interp(-y, ys, zs)) + 0.03 * (x - 1.0) ** 2 * (1.0 - 0.5 * t)
+                z = float(np.interp(-y, ys, zs)) + 0.012 * (x - 1.0) ** 2 * (1.0 - 0.5 * t)
                 fold = 0.45 * t * math.sin(2.4 * x + 1.7 * s) + 0.35 * t * (s % 2)
                 points.append((x, y, z - fold))
             rows.append(((58.6 - (58.6 + (low - 58.6) * t)) / 47.0, points))
@@ -580,7 +589,8 @@ def _shoulder_plate(fig: kit.Figure) -> None:
                  smooth_angle=44.0)
     strap = [(6.0, 60.2, 2.2), (4.2, 57.4, 4.2), (1.6, 54.2, 4.75), (-1.8, 51.2, 4.75), (-4.6, 49.0, 3.3),
              (-6.2, 48.2, 0.4), (-4.8, 49.6, -3.6), (-1.0, 53.0, -4.7), (3.0, 57.4, -4.6), (5.8, 60.0, -2.6)]
-    fig.sweep(strap, (0.62, 0.16), "leather", "chest", sides=4, up=(1.0, 0.6, 1.0), cap_start=False, cap_end=False, upto=1)
+    fig.sweep(strap, (0.62, 0.16), "leather", "chest", sides=4, up=(1.0, 0.6, 1.0), cap_start=False, cap_end=False,
+              upto=1)
 
 
 def _belt(fig: kit.Figure) -> None:
@@ -594,8 +604,8 @@ def _belt(fig: kit.Figure) -> None:
               smooth_angle=60.0 if fig.lod == 0 else 44.0)
     _buckle(fig)
     end = [np.array(p) for p in ((3.6, 40.6, 4.3), (4.7, 38.6, 5.3), (5.0, 35.8, 5.5), (4.7, 33.4, 5.3))]
-    fig.sweep(end, [(0.9, 0.26), (0.9, 0.24), (0.8, 0.22), (0.25, 0.14)], "leather", ("pelvis", "thigh_l", 0.6), sides=4,
-              up=(0.3, 0.0, 1.0), upto=0)
+    fig.sweep(end, [(0.9, 0.26), (0.9, 0.24), (0.8, 0.22), (0.25, 0.14)], "leather", ("pelvis", "thigh_l", 0.6),
+              sides=4, up=(0.3, 0.0, 1.0), upto=0)
     skin = fig.chain_skin("pelvis", "rag", "rag2")
     rows, ncol = [], fig.pick(7, 5, 3)
     for i, (y, z, wide) in enumerate(((41.0, 5.0, 2.2), (37.6, 5.5, 2.5), (34.0, 5.8, 2.6), (30.6, 6.0, 2.7),
@@ -635,14 +645,13 @@ def _bell(fig: kit.Figure) -> None:
 
 
 def _wraps(fig: kit.Figure) -> None:
-    """Rags of the grave cloth it was buried in: round its right wrist and its left shin, their ends loose."""
+    """Rags of the grave cloth it was buried in: round its right wrist and its left shin."""
     def swell(s):
         return 0.2 + 0.22 * abs(math.sin(2.0 * math.pi * s)) + 0.1 * s
     fig.shell("arm_r", 24.4, 27.2, "hand", offset=swell, sides=9, upto=1)
     fig.shell("leg_l", 7.4, 12.2, "hand", offset=swell, sides=9, upto=1)
-    for path, skin in ((((-25.4, 56.6, 0.4), (-25.6, 54.6, 0.7), (-25.2, 52.6, 0.4)), "forearm_r"),
-                       (((5.6, 9.0, 0.6), (6.7, 7.6, 1.0), (6.9, 5.4, 0.7)), "shin_l")):
-        fig.lock(path, 0.95, 0.25, skin, rect="linen", root=0.9, v=(0.5, 0.5), sides=4, upto=0)
+    fig.lock([(5.6, 9.0, 0.6), (6.7, 7.6, 1.0), (6.9, 5.4, 0.7)], 0.95, 0.25, "shin_l", rect="linen", root=0.9,
+             v=(0.5, 0.5), sides=4, upto=0)
 
 
 def build(fig: kit.Figure) -> None:
@@ -673,7 +682,8 @@ def _paint_skull(canvas: P.Canvas) -> None:
     hollow = P.edge(1.0 - np.hypot((ax - 4.7) / 1.8, (Y + 2.2) / 0.85), 0.0, 0.02)
     temple = P.stroke(ax, Y, [(4.3, 3.6), (4.75, 2.6), (4.6, 1.5), (4.95, 0.5)], [0.03, 0.26, 0.34, 0.05])
     img = P.mix(P.flat(u, BONE), BONE_SHADE, np.maximum(temple, hollow))
-    img = P.mix(img, BONE_LIGHT, P.edge(1.0 - np.hypot((X + 1.7) / 1.25, (Y - 3.95 + 0.12 * (X + 1.7) ** 2) / 0.5), 0.0, 0.02))
+    img = P.mix(img, BONE_LIGHT, P.edge(1.0 - np.hypot((X + 1.7) / 1.25, (Y - 3.95 + 0.12 * (X + 1.7) ** 2) / 0.5),
+                                        0.0, 0.02))
     glow = np.zeros_like(u)
     for side in (-1.0, 1.0):
         d = _socket_distance(X, Y, side) + 0.02 * np.sin(5.0 * X + 3.0 * Y)
@@ -711,7 +721,8 @@ def _paint_teeth(img, X, Y):
         for x0, half, left in table:
             end = root + (tip - root) * left
             x, along = np.abs(X - x0) / half, (root - Y) * way            # inches from the root
-            shape = np.minimum(1.0 - (x ** 4 + np.clip(along / abs(end - root) - 0.35, 0.0, 1.0) ** 4 * 4.0), along * 6.0)
+            shape = np.minimum(1.0 - (x ** 4 + np.clip(along / abs(end - root) - 0.35, 0.0, 1.0) ** 4 * 4.0),
+                               along * 6.0)
             img = P.mix(img, white, P.edge(shape, 0.0, 0.05))
             img = P.mix(img, shade_, P.edge(shape, 0.0, 0.05) * P.edge((X - x0) / half, 0.5, 0.05))
     return img
@@ -734,7 +745,8 @@ def _skull_cracks(img, X, Y):
     img = P.mix(img, BONE_LINE, P.edge(1.13 - ragged, 0.0, 0.02))
     hole = P.edge(1.0 - ragged, 0.0, 0.02)
     img = P.mix(P.mix(img, GLOW_DEEP, hole), (18, 66, 48), P.edge(0.8 - ragged, 0.0, 0.02))
-    lines = [([(2.4, 3.9), (2.8, 3.3), (2.4, 2.9), (2.75, 2.4), (2.6, 1.95)], 0.17), ([(2.4, 2.9), (1.7, 2.6), (1.4, 2.1)], 0.1),
+    lines = [([(2.4, 3.9), (2.8, 3.3), (2.4, 2.9), (2.75, 2.4), (2.6, 1.95)], 0.17),
+             ([(2.4, 2.9), (1.7, 2.6), (1.4, 2.1)], 0.1),
              ([(4.2, 4.2), (4.9, 3.7), (4.9, 3.0), (5.6, 2.5)], 0.13), ([(1.1, 4.6), (0.2, 4.4), (-0.4, 3.8)], 0.11),
              ([(-3.4, 3.3), (-3.0, 2.5), (-3.2, 1.9)], 0.11), ([(3.6, -1.35), (4.1, -1.7), (4.0, -2.1)], 0.08)]
     for points, width in lines:
@@ -761,8 +773,8 @@ def _paint_bones(canvas: P.Canvas, rng) -> None:
 
 
 def _paint_fire(canvas: P.Canvas) -> None:
-    """Soul fire as an animator paints it: flat bands from a white heart to a deep green edge. A tongue's outline lies at
-    u = 0.25 and 0.75, its root at the top."""
+    """Soul fire as an animator paints it: flat bands from a white heart to a deep green edge. The outline of a tongue
+    lies at u = 0.25 and 0.75, its root at the top."""
     u, v = canvas.uv("sleeve")
     inside = np.abs(np.abs(u - 0.5) - 0.25) * 4.0             # 0 on the outline, 1 on the middle line of either side
     lick = 0.05 * np.sin(v * 21.0 + 3.0 * u)
@@ -796,7 +808,8 @@ def _paint_cloth(canvas: P.Canvas, rng) -> None:
         fold = at + 0.035 * np.sin(6.0 * math.pi * u + phase)
         swell = reach * (0.5 + 0.5 * np.sin(4.0 * math.pi * u + phase)) * 0.8 + 0.008
         img = P.mix(img, CLOTH_DARK, P.edge(swell - np.abs(v - fold), 0.0, 0.004))
-    img = P.mix(img, CLOTH_LIGHT, P.line(v, 0.86 + 0.01 * np.sin(20.0 * u), 0.01, 0.004) * P.line((u * 40.0) % 1.0, 0.5, 0.3, 0.08))
+    darned = P.line(v, 0.86 + 0.01 * np.sin(20.0 * u), 0.01, 0.004) * P.line((u * 40.0) % 1.0, 0.5, 0.3, 0.08)
+    img = P.mix(img, CLOTH_LIGHT, darned)
     canvas.put("headgear", img)
     u, v = canvas.uv("cloak")  # the cape: a field in its owner's colour with the order's sign between two lines
     img = P.mix(P.flat(u, CLOTH), CLOTH_DARK, P.folds(rng, u, v, 9, depth=0.95))
@@ -811,13 +824,12 @@ def _paint_cloth(canvas: P.Canvas, rng) -> None:
     sign = _bell_mark((u - 0.5) * 16.0 + 1.6, (v - 0.36) * 47.0, 5.2)
     canvas.px("cloak")[...] = P.mix(canvas.px("cloak"), FIELD, sign)
     canvas.set_team("cloak", sign)
-    u, v = canvas.uv("extra_b")  # the rag: all in its owner's colour, the sign half worn off
+    u, v = canvas.uv("extra_b")  # the rag: all in its owner's colour, with the sign
     img = P.mix(P.flat(u, FIELD), FIELD_SHADE, P.folds(rng, u, v, 6, depth=0.95))
     canvas.put("extra_b", img)
     canvas.set_team("extra_b", np.ones_like(u))
     _own(canvas, "extra_b", P.line(np.abs(u - 0.5), 0.42, 0.018, 0.006), CLOTH_DARK)
-    worn = 1.0 - P.line(v, 0.47 + 0.05 * np.sin(u * 9.0), 0.012, 0.003) - P.line(u - 0.3 * v, 0.42, 0.02, 0.006)
-    _own(canvas, "extra_b", _bell_mark((u - 0.5) * 5.4, (v - 0.38) * 17.0, 2.5) * np.clip(worn, 0.0, 1.0), CLOTH_DARK)
+    _own(canvas, "extra_b", _bell_mark((u - 0.5) * 5.4, (v - 0.38) * 17.0, 2.5), CLOTH_DARK)
     _own(canvas, "extra_b", P.line(v, 0.72, 0.012, 0.004), CLOTH_DARK)
 
 
@@ -839,7 +851,8 @@ def _paint_metal(canvas: P.Canvas) -> None:
     img = P.mix(P.flat(u, BRONZE), BRONZE_DARK, P.edge(np.abs(u - 0.5), 0.33, 0.006))
     for at in (0.36, 0.74):
         img = P.mix(P.mix(img, BRONZE_DARK, P.line(v, at, 0.03, 0.006)), VERDIGRIS, P.line(v, at + 0.045, 0.014, 0.006))
-    img = P.mix(img, SOCKET, P.line(u, 0.56 + 0.02 * np.sign(np.sin(v * 50.0)), 0.016 * np.clip((v - 0.4) * 3.0, 0.0, 1.0), 0.004))
+    crack = 0.016 * np.clip((v - 0.4) * 3.0, 0.0, 1.0)
+    img = P.mix(img, SOCKET, P.line(u, 0.56 + 0.02 * np.sign(np.sin(v * 50.0)), crack, 0.004))
     canvas.put("foot", P.mix(img, SOCKET, P.edge(v, 0.955, 0.004)), spec=0.35)
     u, v = canvas.uv("brim")  # the belt: cracked leather, stitched along both edges
     x = np.abs((u * 2.0) % 1.0 - 0.5)
@@ -853,7 +866,8 @@ def _paint_wraps(canvas: P.Canvas) -> None:
     u, v = canvas.uv("hand")
     turn = (v * 4.0 + 0.8 * u + 0.05 * np.sin(12.0 * u)) % 1.0
     img = P.mix(P.flat(u, LINEN), LINEN_LIGHT, P.edge(turn, 0.6, 0.03))
-    img = P.mix(img, LINEN_DARK, np.maximum(P.line(turn, 0.06, 0.09, 0.03), P.line((turn - 0.35 - 0.6 * u) % 1.0, 0.5, 0.03, 0.02)))
+    crease = P.line((turn - 0.35 - 0.6 * u) % 1.0, 0.5, 0.03, 0.02)
+    img = P.mix(img, LINEN_DARK, np.maximum(P.line(turn, 0.06, 0.09, 0.03), crease))
     canvas.put("hand", img)
 
 

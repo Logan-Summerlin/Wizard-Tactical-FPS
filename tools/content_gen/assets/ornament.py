@@ -100,16 +100,18 @@ def clapboard(rng, W, H, *, paint, wood, row=16, worn=0.35, value=0.5, contrast=
 
 
 def base_course(rng, W, H, *, base, block=64, dirt=0.3, inlay=None, value=0.46, contrast=0.09, S=2):
-    """The foot of a wall: heavy chamfered blocks under a moulding, darker towards the floor."""
+    """The foot of a wall: heavy chamfered blocks under a moulding, darker towards the floor. No joint lies on the edge
+    of the texture, where two blocks of different tones would meet."""
     w, h = W * S, H * S
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32) + 0.5
-    lx = np.minimum(xx % (block * S), block * S - xx % (block * S)) / S
+    along = (xx + block * S / 2) % w
+    lx = np.minimum(along % (block * S), block * S - along % (block * S)) / S
     top = 14
     ly = np.minimum(yy / S - top, H - yy / S)
     face = (0.45 * C.smoothstep(0.6, 1.6, np.minimum(lx, ly)) + 0.55 * C.smoothstep(4.0, 5.0, np.minimum(lx, ly))) \
         * (yy / S > top)
     prof = _bands(h, S, [(0, 4, 1.0), (4, 7, 0.55), (7, 11, 0.85), (11, 14, 0.2)])[:, None]
-    ids = (xx // (block * S)).astype(int)
+    ids = (along // (block * S)).astype(int)
     img = stone(rng, w, h, base) * np.where(yy / S > top, per_id(rng, ids, 0.9, 1.06), 1.06)[..., None]
     if inlay is not None:
         img = B.over(img, inlay, 0.85 * ((yy / S > 7) & (yy / S < 11)))

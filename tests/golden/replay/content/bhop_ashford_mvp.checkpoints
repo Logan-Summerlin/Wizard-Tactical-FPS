@@ -5,11 +5,11 @@ demo bhop_ashford_mvp.gdem
 map ashford_mvp
 ticks 1024
 interval 256
-final_hash 0x7ea9c75e45e84910
+final_hash 0x1544a6284322c1ec
 recorded_by gcc 13.3.0
 spells_hash 0x369ebfa0615fc478
 map_sim_hash 0x3ae31acb92f68ea6
-reason the test maps follow the shipped maps' design (compact plan, no props, 22% light floor): bhop_ashford_mvp runs the new plan's route through mid, Nexus B, the catacombs, the Covenant's yards and the portcullis; the lab's walls, floors and route are unchang
+reason the character clips were redrawn: the hit boxes follow the new stance and run (limbs up to 13 u, head and torso under 3 u), so damage from hits on limbs and splash distances differ slightly
 statedump 1
 tick 0
 world map=ashford_mvp map_sim=0x3ae31acb92f68ea6 seed=0x5350454c4c534545 sim=1 live=240 high_water=271 players=1 projectiles=0 names=0

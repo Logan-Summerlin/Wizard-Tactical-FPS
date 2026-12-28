@@ -22,9 +22,9 @@ connected, replicated cvars such as `sv_cheats` cannot be changed locally.
 * Live play and demos build the same `ClientFrame`, so they look the same. Per-entity state lives in fixed tables by
   entity number and is dropped when the entity's handle changes.
 * A dead player watches a living teammate in first person, with their hands, spell and crosshair (`cl_viewed.h`).
-* **Characters.** Each team has five; a player shows number `slot % 5` of their team (`cl_roster.cpp`), so nothing has
-  to be sent. The choice changes nothing but looks: every character shares one skeleton, one set of clips and one hit
-  box table.
+* **Characters.** Each team has five; a player shows number `slot % 5` of their team (`cl_roster.cpp`), or anyone of
+  the ten without a team, so nothing has to be sent. The choice changes nothing but looks: every character shares one
+  skeleton, one set of clips and one hit box table.
 * **Animation** (`cl_character_anim.h`) is a base layer for the whole body and an upper-body layer from `spine` up for
   casts, recharges and flinches, then a bend of the spine toward the view pitch. There are clips for four directions;
   between them the hips and legs turn to the way the character really goes. From one gait to the next the step goes on.

@@ -5,11 +5,11 @@ demo utility_throws.gdem
 map replay_utility
 ticks 496
 interval 256
-final_hash 0xe6c0b27fd9c53d87
+final_hash 0x35966f8b3a6cd3e8
 recorded_by gcc 13.3.0
 spells_hash 0x369ebfa0615fc478
 map_sim_hash 0x46168301541eaecd
-reason arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)
+reason the character clips were redrawn: the hit boxes follow the new stance and run (limbs up to 13 u, head and torso under 3 u), so damage from hits on limbs and splash distances differ slightly
 statedump 1
 tick 0
 world map=replay_utility map_sim=0x46168301541eaecd seed=0x5350454c4c534545 sim=1 live=7 high_water=36 players=3 projectiles=0 names=0
@@ -51,14 +51,14 @@ player 1 slot=1 name=watcher team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=
 pmove 1 =
 spell 1 =
 ent 3 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=250,-200,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
-player 2 slot=2 name=victim team=0 bot=0 alive=1 health=23 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=439,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=77 attacker=1:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
-pmove 2 origin=250,-200,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.259375 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+player 2 slot=2 name=victim team=0 bot=0 alive=1 health=23 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=438,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=77 attacker=1:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+pmove 2 origin=250,-200,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.24375 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
-burn 3 end=439 next=263 attacker=1:1 item=19 pen=0
+burn 3 end=438 next=262 attacker=1:1 item=19 pen=0
 ent 33 =
 ent 34 =
 ent 35 =
-ent 37 gen=1 type=area_field cls=spell_field tn= tgt= team=0 flags=0x0000 origin=240.89938,-197.55946,0.03125 velocity=0,0,0 angles=0,0,0 mins=-150,-150,-150 maxs=150,150,150 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=22,0 event=0,0,0 spawn=8,134
+ent 37 gen=1 type=area_field cls=spell_field tn= tgt= team=0 flags=0x0000 origin=236.56169,-196.40282,0.03125 velocity=0,0,0 angles=0,0,0 mins=-150,-150,-150 maxs=150,150,150 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=22,0 event=0,0,0 spawn=8,133
 ent 38 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=195.31093,-111.26111,2.2521415 velocity=130.38232,-20.863302,-7.8064747 angles=8.432007,-9.091187,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=32,0 event=19,32,1 spawn=9,165
 projectile 38 traj=gravity,254,0 gravity=440 base=191.23648,-110.60913,2.28125 delta=130.38232,-20.863302,5.9435253 owner=1:1 item=17 spell=32 expire=678 predict=0x000014c0 flags=0x00000010 radius=2 direct=0 splash=0 splash_radius=0 pen=0 user=677,6,0,1065142463,3189886051,0,0,0
 end
@@ -79,7 +79,7 @@ player 1 slot=1 name=watcher team=0 bot=0 alive=1 health=79.819016 ward=0 hood=0
 pmove 1 =
 spell 1 =
 ent 3 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0004 origin=250,-200,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,3,1 spawn=6,0
-player 2 slot=2 name=victim team=0 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=455,0,0,0,0,0,0,0 cheats=0x0000 cmds=371 cmd=496 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=370 respawn_tick=562 kills=0 deaths=1 dealt=0 taken=107.05346 attacker=1:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+player 2 slot=2 name=victim team=0 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=454,0,0,0,0,0,0,0 cheats=0x0000 cmds=371 cmd=496 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=370 respawn_tick=562 kills=0 deaths=1 dealt=0 taken=107.05346 attacker=1:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 pmove 2 origin=250,-200,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.4 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
 ent 33 =

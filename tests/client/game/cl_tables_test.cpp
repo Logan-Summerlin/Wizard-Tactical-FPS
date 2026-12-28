@@ -179,9 +179,10 @@ TEST_CASE("roster: every team has its own characters, and neighbouring slots dif
         }
         CHECK(std::string(roster_model(team, 31)) == roster_model_at(team, 31 % kRosterPerTeam));  // it repeats
     }
-    for (const u8 team : {u8{kTeamNone}, u8{200}}) {
-        CHECK(std::string(roster_model(team, 4)) == kPlainCharacterModel);
-    }
+    std::set<std::string> ten;
+    for (u32 slot = 0; slot < 2 * kRosterPerTeam; ++slot) ten.insert(roster_model(kTeamNone, slot));
+    CHECK((ten.size() == 2 * kRosterPerTeam && !ten.contains(kPlainCharacterModel)));  // no team: anyone of either
+    CHECK(std::string(roster_model(200, 4)) == kPlainCharacterModel);
 }
 
 TEST_CASE("team colours: light against dark, legible on the HUD's panels") {

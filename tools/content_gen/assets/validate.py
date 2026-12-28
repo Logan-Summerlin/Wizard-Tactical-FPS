@@ -42,6 +42,7 @@ class Report:
 
 # ---- Textures ----
 
+INK = 2.2           # the outline doubles a mesh; strips along the edges of cloth add up to a tenth more
 SEAM_LIMIT = 1.3    # blocks that meet at the edge may differ a little more in tone than those inside
 TILING_ROLES = {"wall", "floor", "trim", "liquid", "gray"}    # texsets/__init__.py; a "band" tiles sideways only
 
@@ -310,7 +311,7 @@ BLOCKOUT_JOINTS = [
 def check_models(r: Report):
     clips = {name: (seconds, loops) for name, seconds, loops, _ in CL.ANIMS}
     # the levels in CK.OUTLINE_LODS are drawn twice: the ink is a second shell
-    inked = tuple(n * (2 if lod in CK.OUTLINE_LODS else 1) for lod, n in enumerate(CK.MAX_TRIANGLES))
+    inked = tuple(int(n * (INK if lod in CK.OUTLINE_LODS else 1)) for lod, n in enumerate(CK.MAX_TRIANGLES))
     for name, limits in {"blockout": (2200, 1430, 770), **dict.fromkeys(CH.ROSTER + CH.EXTRAS, inked)}.items():
         lods = {f"Body_LOD{i}": (100, limit) for i, limit in enumerate(limits)}
         check_model(r, f"characters/{name}", f"models/{name}", lods, BLOCKOUT_JOINTS, clips)

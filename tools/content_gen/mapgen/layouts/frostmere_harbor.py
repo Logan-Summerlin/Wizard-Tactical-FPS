@@ -3,8 +3,11 @@ in the west (Nexus A), a ship frozen into the boathouse in the east (Nexus B).
 
 The A lane goes through the ropewalk and the chart room to the market; the B lane along the quay to the basin and over
 the ice into the boathouse; mid is the square under the covered bridge, with the ice cellar as a way round. The
-streets are bare cobbles, snow lies only along the walls: whatever stands in one is in COVER, with the reason it stands
-there."""
+streets are swept, snow lies only along the walls: whatever stands in one is in COVER, with the reason it stands there.
+
+Every house has its own look from all sides (HOUSES, FRONTS). The west and the A lane wear falun red, mustard, ochre
+and brick, the east and the B lane pale blue, teal, tar and salt-stained stone, so the colour of the street says which
+way one goes."""
 
 import dataclasses
 import math
@@ -12,9 +15,11 @@ from typing import Sequence
 
 from .. import MapFile, NegativeSpace, dressing as D, lighting as L, prefabs as P
 from ..brushes import box, prism
-from ..geometry import Brush, TexSpec
+from ..geometry import Brush, TexSpec, Vec3
 from ..mapfile import point_entity
 from ..negspace import AirBox, Walls
+from ..prefabs.signs import align_front
+from ..textures import texture_size
 
 NAME = "frostmere_harbor"
 TITLE = "Frostmere Harbor"
@@ -36,18 +41,16 @@ ENV_MAXS = (2176, 1728, SKY_Z + 32)
 
 TRIM = "fm_trim"
 TIMBER = "fm_timber"
+OAK = "fm_oakpost"
+BEAM = "fm_oakbeam"
 WOOD = {"top": "fm_deck", "all": TIMBER}
-ROOF_SNOW = {"top": "fm_snow", "bottom": TIMBER, "all": "fm_shingle"}
-BASE = ("fm_base", 64)
-FRIEZE = ("fm_frieze", 64)
 FOOT = ("fm_stone", 40)
 SKIN = P.Skin("fm_cover_hi", "fm_cover_lo", TRIM, "fm_column")
 
 # Light: a low rose-gold sun from the north-north-west, where the sky glows, under a bright aurora.
-ICE_BLUE = (140, 190, 255)
 ICE_FILL = (172, 204, 255)
 DAWN = (255, 214, 190)
-COSY = (255, 214, 170)
+COSY = (255, 224, 192)
 OUTDOOR = dataclasses.replace(L.OVERCAST, name="aurora_dawn", minlight_color=(230, 232, 250),
                               sun={"angle": 294, "pitch": -40, "_light": 185, "_color": (255, 190, 150),
                                    "_ambient": 540, "_ambient_color": (196, 214, 255), "_penumbra": 3},
@@ -64,43 +67,44 @@ STREET = dataclasses.replace(L.INDOOR, fill=L.Fixture(165, 0.45))
 DOORS_NORTH_SOUTH = ("coop_n", "coop_e", "chart_n", "sq_sw", "sq_se", "sq_ne", "cy_n", "a_south", "a_north", "ch_s",
                      "ky_s", "b_north", "sea_door")
 
-# floor, wall, ceiling of a room.
+# floor, wall, ceiling of a room. The streets and yards under the sky have a floor only: their walls are HOUSES.
 SKINS: dict[str, tuple[str, str | Walls, str]] = {
-    "door": ("fm_cobble", TIMBER, TIMBER),
+    # Ways through walls.
+    "door": ("fm_deck", TIMBER, TIMBER),
     "stone_door": ("fm_cobble", "fm_stone", "fm_stone"),
-    # Streets and yards: painted boards or plaster on a stone foot.
-    "red": ("fm_cobble", Walls("fm_redboard", FOOT), SKY),
-    "blue": ("fm_cobble", Walls("fm_blueboard", FOOT), SKY),
-    "plaster": ("fm_cobble", Walls("ak_plaster", FOOT), SKY),
-    "stone_yard": ("fm_cobble", "fm_bigstone", SKY),
-    "work_yard": ("fm_cobble", Walls("ak_plaster", ("fm_bigstone", 96)), SKY),
-    "quay": ("fm_deck", Walls("fm_blueboard", ("fm_bigstone", 96)), SKY),
-    "basin": ("fm_ice", Walls("fm_blueboard", ("fm_bigstone", 64)), SKY),
-    # Rooms.
-    "cooperage": ("ak_yard", Walls(TIMBER, FOOT), "mw_board"),
-    "ropewalk": ("fm_deck", Walls("fm_blueboard", ("wood_plank1", 64)), "ef_timber"),
-    "chart": ("vt_parquet", Walls("fm_panel", BASE, FRIEZE), "fm_coffer"),
-    "ledger": ("wood_plank1", Walls("ak_plaster", ("vt_panel", 64)), "ef_timber"),
-    "customs": ("vt_checker", Walls("fm_stone", BASE), "mw_board"),
-    "customs_loft": ("ef_timber", Walls("ak_plaster", ("wood_plank1", 64)), "mw_board"),
-    "fish": ("ef_flag", Walls("vt_plaster", ("stone_brick1", 72)), "ef_timber"),
-    "market": ("fm_slate", Walls("fm_bigstone", BASE, FRIEZE), "fm_coffer"),
+    "brick_door": ("fm_brickpave", "fm_oldbrick", "fm_oldbrick"),
+    "oak_door": ("fm_honeydeck", "fm_stave", "fm_ceilboard"),
     "gallery": ("fm_deck", TIMBER, TIMBER),
-    "boathouse": ("fm_ice", Walls(TIMBER, ("fm_bigstone", 128)), "ef_timber"),
-    "net": ("fm_deck", Walls("mw_plaster", ("wood_plank1", 72)), "mw_board"),
-    "sailmaker": ("wood_plank1", Walls("ak_plaster", ("fm_redboard", 64)), "mw_board"),
-    "sail_loft": ("mw_board", Walls("ak_panel", None, FRIEZE), "ef_timber"),
-    "chandlery": ("fm_herring", Walls("fm_redboard", BASE, FRIEZE), "mw_board"),
-    "master": ("vt_herring", Walls("fm_panel", BASE, FRIEZE), "fm_coffer"),
-    "cellar": ("stone_floor1", Walls("stone_brick1", ("fm_ice", 40)), "fm_stone"),
-    "bridge": ("fm_deck", TIMBER, TIMBER),
-    "hearth": ("ef_ember", "ef_brick", "ef_brick"),
+    "bridge": ("fm_deck", "fm_stave", "fm_ceilboard"),
+    # The A lane: a log-built workshop, a whitewashed ropewalk, the chart room in blue damask.
+    "cooperage": ("fm_endgrain", Walls("fm_logs", ("fm_rubble", 40)), "fm_joists"),
+    "ropewalk": ("fm_loftdeck", Walls("fm_whiteboard", ("fm_wainred", 64), ("fm_rope", 32)), "fm_tarbeams"),
+    "chart": ("fm_starparq", Walls("fm_damask", ("fm_wainoak", 64), ("fm_leafband", 32)), "fm_coffer"),
+    "ledger": ("fm_honeydeck", Walls("fm_stencil", ("fm_wainoak", 64)), "fm_ceilboard"),
+    # The customs house: an office of marble and limewash, the warehouse with its house marks above.
+    "customs": ("fm_checker", Walls("fm_limewash", ("fm_base", 64), ("fm_eggband", 32)), "fm_bluebeams"),
+    "customs_loft": ("fm_loftdeck", Walls("fm_housemark", None, ("fm_rope", 32)), "fm_ceilboard"),
+    "fish": ("fm_wetflag", Walls("fm_limewash", ("fm_scaletile", 64)), "fm_limebeams"),
+    # The two Nexuses: a merchants' hall of brick, a boathouse of tarred timber on frosted stone.
+    "market": ("fm_slate", Walls("fm_brick", ("fm_brickbase", 64), ("fm_knotwork", 64)), "fm_tealcoffer"),
+    "boathouse": ("fm_ice", Walls(TIMBER, ("fm_bigstone", 128), ("fm_frieze", 64)), "fm_tarbeams"),
+    # The Wardens' half: net lofts, the sailmaker, the chandler's shop, the harbour master's parlour, the chapel porch.
+    "net": ("fm_deck", Walls("fm_limewash", ("fm_wainteal", 64)), "fm_ceilboard"),
+    "sailmaker": ("fm_honeydeck", Walls("fm_stencil", ("fm_wainred", 64)), "fm_joists"),
+    "sail_loft": ("fm_deck", Walls("fm_whiteboard", None, ("fm_leafband", 32)), "fm_canvas"),
+    "chandlery": ("fm_herring", Walls("fm_ochre", ("fm_wainteal", 64), ("fm_rope", 32)), "fm_joists"),
+    "master": ("fm_chevron", Walls("fm_stencil", ("fm_panel", 128), ("fm_rope", 32)), "fm_vinebeams"),
+    "porch": ("fm_wavemosaic", Walls("fm_chapelpan", None, ("fm_leafband", 32)), "fm_starvault"),
+    "cellar": ("fm_cellflag", Walls("fm_frostrub", ("fm_ice", 40)), "fm_stone"),
+    "hearth": ("ef_ember", "fm_oldbrick", "fm_oldbrick"),
 }
+PAVINGS = {"cobbles": "fm_cobble", "snowed": "fm_snowcobble", "fans": "fm_fans", "warm_fans": "fm_warmfans",
+           "bricks": "fm_brickpave", "quay": "fm_quaydeck", "ice": "fm_ice"}
 
-# name, mins, maxs, skin, open to the sky.
+# name, mins, maxs, skin (or paving), open to the sky.
 ROOMS = [
     # --- the Covenant's half ----------------------------------------------------------------
-    ("cove", (-512, -1760, 0), (384, -1312, EAVES), "stone_yard", True),
+    ("cove", (-512, -1760, 0), (384, -1312, EAVES), "snowed", True),
     ("cove_w", (-576, -1696, 0), (-512, -1504, 160), "stone_door", False),
     ("cove_e", (384, -1728, 0), (448, -1536, 160), "stone_door", False),
     ("cooperage", (-1280, -1760, 0), (-576, -1248, 224), "cooperage", False),
@@ -111,8 +115,8 @@ ROOMS = [
     ("chart", (-1632, -736, 0), (-1120, -288, 240), "chart", False),
     ("ledger", (-1120, -672, 0), (-832, -528, 144), "ledger", False),
     ("chart_n", (-1632, -288, 0), (-1440, -224, 160), "door", False),
-    ("coopers_row", (-832, -1184, 0), (-608, -448, EAVES), "blue", True),
-    ("coopers_jog", (-608, -640, 0), (-288, -448, EAVES), "red", True),
+    ("coopers_row", (-832, -1184, 0), (-608, -448, EAVES), "warm_fans", True),
+    ("coopers_jog", (-608, -640, 0), (-288, -448, EAVES), "warm_fans", True),
     ("sq_sw", (-480, -448, 0), (-288, -320, 160), "stone_door", False),
     ("customs", (-544, -1184, 0), (416, -704, 160), "customs", False),
     ("cus_w", (-608, -1024, 0), (-544, -864, 144), "stone_door", False),
@@ -120,21 +124,21 @@ ROOMS = [
     ("cus_well", (-432, -832, 160), (-216, -704, UP), "customs_loft", False),
     ("customs_loft", (-544, -1184, UP), (416, -704, 352), "customs_loft", False),
     ("loft_hatch", (-608, -816, UP), (-544, -720, 304), "door", False),
-    ("customs_yard", (448, -1760, 0), (1088, -1248, EAVES), "work_yard", True),
+    ("customs_yard", (448, -1760, 0), (1088, -1248, EAVES), "snowed", True),
     ("cy_n", (512, -1248, 0), (672, -1184, 160), "stone_door", False),
     ("cy_e", (1088, -1728, 0), (1184, -1536, 176), "stone_door", False),
-    ("customs_row", (480, -1184, 0), (704, -448, EAVES), "red", True),
-    ("customs_jog", (192, -640, 0), (480, -448, EAVES), "blue", True),
+    ("customs_row", (480, -1184, 0), (704, -448, EAVES), "fans", True),
+    ("customs_jog", (192, -640, 0), (480, -448, EAVES), "fans", True),
     ("sq_se", (224, -448, 0), (416, -320, 160), "stone_door", False),
     ("fish_house", (832, -1120, 0), (1120, -512, 208), "fish", False),
     ("fish_fire", (776, -880, 40), (832, -720, 168), "hearth", False),
-    ("fh_w", (704, -1088, 0), (832, -928, 144), "door", False),
+    ("fh_w", (704, -1088, 0), (832, -928, 144), "stone_door", False),
     ("fh_ne", (1120, -672, 0), (1184, -512, 144), "door", False),
     ("fh_se", (1120, -1088, 0), (1184, -928, 144), "door", False),
     ("quay", (1184, -1760, 0), (1632, -384, EAVES), "quay", True),
     # --- mid ---------------------------------------------------------------------------------
-    ("square_w", (-512, -320, 0), (0, 352, EAVES), "red", True),
-    ("square_e", (0, -320, 0), (448, 352, EAVES), "blue", True),
+    ("square_w", (-512, -320, 0), (0, 352, EAVES), "cobbles", True),
+    ("square_e", (0, -320, 0), (448, 352, EAVES), "cobbles", True),
     ("bridge_s", (0, -704, UP), (160, -320, 304), "bridge", False),
     ("bridge_n", (0, 352, UP), (160, 480, 304), "bridge", False),
     ("cel_stair", (544, -448, CELLAR), (704, -160, 144), "cellar", False),
@@ -142,41 +146,41 @@ ROOMS = [
     ("cel_low", (704, 240, CELLAR), (768, 384, -32), "cellar", False),
     ("cel_e", (768, 240, CELLAR), (896, 384, 96), "cellar", False),
     # --- Nexus A -------------------------------------------------------------------------------
-    ("forecourt", (-1632, -224, 0), (-896, 0, EAVES), "red", True),
-    ("a_south", (-1184, 0, 0), (-960, 64, 224), "stone_door", False),
+    ("forecourt", (-1632, -224, 0), (-896, 0, EAVES), "bricks", True),
+    ("a_south", (-1184, 0, 0), (-960, 64, 224), "brick_door", False),
     ("market", (-1632, 64, 0), (-864, 832, 352), "market", False),
     ("market_fire", (-1688, 352, 40), (-1632, 528, 184), "hearth", False),
-    ("a_east", (-864, 416, 0), (-800, 576, 160), "stone_door", False),
+    ("a_east", (-864, 416, 0), (-800, 576, 160), "brick_door", False),
     ("a_loft", (-864, 640, UP), (-800, 768, 304), "gallery", False),
-    ("a_north", (-1088, 832, 0), (-896, 1024, 160), "stone_door", False),
-    ("market_row", (-800, 128, 0), (-512, 352, EAVES), "plaster", True),
-    ("chandlers_row", (-800, 352, 0), (-576, 960, EAVES), "plaster", True),
+    ("a_north", (-1088, 832, 0), (-896, 1024, 160), "brick_door", False),
+    ("market_row", (-800, 128, 0), (-512, 352, EAVES), "bricks", True),
+    ("chandlers_row", (-800, 352, 0), (-576, 960, EAVES), "bricks", True),
     # --- Nexus B -------------------------------------------------------------------------------
-    ("basin", (1184, -384, ICE), (1632, 0, EAVES), "basin", True),
+    ("basin", (1184, -384, ICE), (1632, 0, EAVES), "ice", True),
     ("water_gate", (1216, 0, ICE), (1504, 64, 64), "boathouse", False),
     ("sea_door", (1536, 0, 0), (1632, 64, 144), "door", False),
     ("boathouse", (896, 64, ICE), (1664, 832, 352), "boathouse", False),
     ("net_passage", (448, -128, 0), (736, 32, 160), "net", False),
     ("net_bend", (576, 32, 0), (736, 480, 160), "net", False),
     ("b_west", (736, 64, 0), (896, 224, 160), "net", False),
-    ("b_north", (960, 832, 0), (1184, 1024, 160), "door", False),
+    ("b_north", (960, 832, 0), (1184, 1024, 160), "porch", False),
     # --- the Wardens' half ---------------------------------------------------------------------
     ("master", (-256, 1152, 0), (512, 1600, 240), "master", False),
     ("master_fire", (48, 1600, 40), (208, 1656, 168), "hearth", False),
-    ("master_w", (-320, 1216, 0), (-256, 1408, 160), "door", False),
-    ("master_e", (512, 1376, 0), (576, 1568, 160), "door", False),
+    ("master_w", (-320, 1216, 0), (-256, 1408, 160), "oak_door", False),
+    ("master_e", (512, 1376, 0), (576, 1568, 160), "oak_door", False),
     ("chandlery", (-1120, 1024, 0), (-320, 1472, 240), "chandlery", False),
-    ("ch_s", (-784, 960, 0), (-592, 1024, 160), "door", False),
+    ("ch_s", (-784, 960, 0), (-592, 1024, 160), "oak_door", False),
     ("sailmaker", (-512, 608, 0), (192, 992, 160), "sailmaker", False),
-    ("sm_w", (-576, 704, 0), (-512, 864, 144), "door", False),
+    ("sm_w", (-576, 704, 0), (-512, 864, 144), "oak_door", False),
     ("sm_e", (192, 768, 0), (512, 896, 144), "net", False),
     ("sail_well", (-200, 864, 160), (16, 992, UP), "sail_loft", False),
     ("sail_loft", (-512, 480, UP), (160, 992, 352), "sail_loft", False),
     ("sail_w", (-576, 640, UP), (-512, 768, 304), "gallery", False),
-    ("keepers_yard", (576, 1024, 0), (1280, 1600, EAVES), "stone_yard", True),
+    ("keepers_yard", (576, 1024, 0), (1280, 1600, EAVES), "snowed", True),
     ("ky_s", (576, 960, 0), (736, 1024, 160), "stone_door", False),
-    ("keepers_lane", (512, 480, 0), (736, 960, EAVES), "blue", True),
-    ("keepers_jog", (192, 416, 0), (512, 576, EAVES), "red", True),
+    ("keepers_lane", (512, 480, 0), (736, 960, EAVES), "fans", True),
+    ("keepers_jog", (192, 416, 0), (512, 576, EAVES), "fans", True),
     ("sq_ne", (224, 352, 0), (416, 416, 160), "stone_door", False),
 ]
 
@@ -208,38 +212,98 @@ CONNECTIONS = [
     ("master", "master_fire"),
 ]
 
-# Houses taller than EAVES: x0, y0, x1, y1 (to the edges of the yards beside them).
-TALL_HOUSES = [
-    (-608, -1312, 480, -640),  # the customs house
-    (-288, -640, 192, -320),   # its gatehouse, over the bridge's south end
-    (-576, 352, 192, 1024),    # the sailmaker's house
-    (-1664, 0, -800, 864),     # the market hall
-    (880, 0, 1696, 864),       # the boathouse
+
+
+@dataclasses.dataclass(frozen=True)
+class House:
+    """A house from outside: its walls, corner boards, windows and eaves (a carved board with icicles)."""
+
+    wall: Walls
+    post: str
+    window: str | None = "fm_sash"
+    shutters: str | None = None
+    eaves: str | None = "fm_eaves"
+
+
+WHITE, TARRED = "fm_whitepost", "fm_tarpost"
+HOUSES = {
+    # The warm houses of the west.
+    "red": House(Walls("fm_redboard", FOOT), WHITE, shutters="fm_shutteal"),
+    "mustard": House(Walls("fm_mustard", FOOT), WHITE, shutters="fm_shutteal"),
+    "ochre": House(Walls("fm_ht_ochre", ("fm_oldbrick", 128)), TARRED, "fm_window"),
+    "knee": House(Walls("fm_ht_red", ("fm_limewash", 128)), "fm_oakpost", shutters="fm_shutred", eaves="fm_eavesred"),
+    "brick": House(Walls("fm_brick", ("fm_brickbase", 64)), "fm_stone", "fm_tallwin", eaves="fm_eavesred"),
+    "log": House(Walls("fm_frostlogs", ("fm_rubble", 40)), "fm_oakpost", "fm_window", eaves="fm_eavesred"),
+    # The cool houses of the east and the harbour.
+    "blue": House(Walls("fm_blueboard", FOOT), WHITE, shutters="fm_shutred"),
+    "teal": House(Walls("fm_tealbatten", FOOT), WHITE),
+    "tar": House(Walls("fm_tarboard", ("fm_bigstone", 64)), WHITE),
+    "framed": House(Walls("fm_ht_white", ("fm_bigstone", 128)), TARRED, "fm_window", eaves="fm_eavesred"),
+    "boat": House(Walls("fm_tarboard", ("fm_saltstone", 96)), TARRED, None),
+    "stone": House(Walls("fm_bigstone"), TARRED, "fm_window"),
+    "harbour": House(Walls("fm_piles", ("fm_saltstone", 96)), TARRED, None),
+    "chapel": House(Walls("fm_stave", ("fm_rubble", 40)), "fm_twist", None, eaves=None),
+}
+
+# Which house a wall belongs to: the house of all sides, then the sides that differ. A side with more than one house
+# lists them from its low end: (where the house ends, house).
+Sides = dict[str, "str | tuple[tuple[float, str], ...]"]
+FRONTS: dict[str, tuple[str, Sides]] = {
+    "cove": ("stone", {"-x": "log", "+y": ((-245, "mustard"), (117, "framed"), (384, "blue"))}),
+    "customs_yard": ("stone", {"-y": "harbour", "+x": "framed", "+y": ((704, "stone"), (1088, "teal"))}),
+    "coopers_row": ("red", {"-y": "log", "+x": "mustard", "+y": "ochre"}),
+    "coopers_jog": ("mustard", {"+x": "framed", "+y": "ochre"}),
+    "customs_row": ("blue", {"-y": "stone", "+x": "teal", "+y": "tar"}),
+    "customs_jog": ("blue", {"-x": "framed", "+y": "tar"}),
+    "quay": ("harbour", {"-y": "stone", "-x": ((-1248, "framed"), (-448, "teal"), (-384, "tar"))}),
+    "square_w": ("ochre", {"-y": ((-288, "ochre"), (0, "framed")), "+y": ((-192, "red"), (0, "knee"))}),
+    "square_e": ("blue", {"-y": ((192, "framed"), (448, "tar")), "+x": ((-16, "tar"), (352, "blue")),
+                          "+y": ((192, "knee"), (448, "blue"))}),
+    "forecourt": ("red", {"-x": "stone", "+x": "ochre", "+y": "brick"}),
+    "market_row": ("red", {"-x": "brick", "-y": "ochre"}),
+    "chandlers_row": ("red", {"-x": ((864, "brick"), (960, "mustard")), "+y": "mustard"}),
+    "basin": ("harbour", {"-x": "tar", "+y": "boat"}),
+    "keepers_yard": ("stone", {"-x": "teal", "+x": "framed",
+                               "-y": ((848, "stone"), (1280, "chapel"))}),
+    "keepers_lane": ("blue", {"-x": "tar", "+y": "stone"}),
+    "keepers_jog": ("blue", {"-x": "knee", "+y": "tar"}),
+}
+
+# Houses taller than EAVES: x0, y0, x1, y1 (to the edges of the yards beside them), and the look of their upper storey.
+TALL_HOUSES: list[tuple[tuple[float, float, float, float], str, Sides]] = [
+    # The customs house.
+    ((-608, -1312, 480, -640), "blue", {"-x": "mustard", "-y": ((-245, "mustard"), (117, "framed"), (480, "blue")),
+                                        "+y": ((-288, "mustard"), (192, "framed"), (480, "blue"))}),
+    ((-288, -640, 192, -320), "framed", {}),                                          # its gatehouse, over the bridge
+    ((-576, 352, 192, 1024), "red", {"+x": "knee", "-y": ((-192, "red"), (192, "knee")),
+                                     "+y": ((-192, "red"), (192, "knee"))}),          # the sailmaker's house
+    ((-1664, 0, -800, 864), "brick", {}),                                             # the market hall
+    ((880, 0, 1696, 864), "boat", {}),                                                # the boathouse
 ]
 
-# Gable roofs: x0, y0, x1, y1, eaves, rise, ridge axis, gable wall.
+# Gable roofs: x0, y0, x1, y1, eaves, rise, ridge axis, roof, gable wall.
 ROOFS = [
-    (-608, -1312, -245, -640, HIGH_EAVES, 168, "y", "fm_redboard"),
-    (-245, -1312, 117, -640, HIGH_EAVES, 200, "y", "ak_plaster"),
-    (117, -1312, 480, -640, HIGH_EAVES, 168, "y", "fm_blueboard"),
-    (-288, -632, 192, -320, HIGH_EAVES, 150, "y", "fm_redboard"),
-    (-576, 352, -192, 1024, HIGH_EAVES, 176, "y", "fm_redboard"),
-    (-192, 352, 192, 1024, HIGH_EAVES, 176, "y", "ak_plaster"),
-    (-1664, 0, -800, 832, HIGH_EAVES, 232, "y", "fm_bigstone"),
-    (880, 0, 1696, 864, HIGH_EAVES, 232, "y", "fm_blueboard"),
-    (-1312, -1792, -512, -1200, EAVES, 190, "x", TIMBER),
-    (-1696, -1792, -1312, -752, EAVES, 160, "y", TIMBER),
-    (-1312, -1184, -832, -752, EAVES, 150, "y", TIMBER),
-    (-1696, -752, -832, -224, EAVES, 180, "x", "fm_redboard"),
-    (-896, -448, -512, 128, EAVES, 180, "y", "ak_plaster"),
-    (-1696, 960, -320, 1520, EAVES, 190, "x", "fm_redboard"),
-    (-320, 1088, 576, 1664, EAVES, 210, "x", "ak_plaster"),
-    (192, 576, 512, 1024, EAVES, 150, "y", TIMBER),
-    (448, -448, 880, -16, EAVES, 170, "x", "fm_blueboard"),
-    (448, -16, 880, 416, EAVES, 170, "x", "fm_redboard"),
-    (704, -1248, 1184, -448, EAVES, 190, "y", TIMBER),
-    (880, -448, 1184, 0, EAVES, 130, "y", "fm_redboard"),
-    (736, 480, 880, 1024, EAVES, 70, "y", TIMBER),
+    (-608, -1312, -245, -640, HIGH_EAVES, 168, "y", "fm_snowslate", "fm_mustard"),
+    (-245, -1312, 117, -640, HIGH_EAVES, 200, "y", "fm_snow", "fm_ht_white"),
+    (117, -1312, 480, -640, HIGH_EAVES, 168, "y", "fm_snowshing", "fm_blueboard"),
+    (-288, -632, 192, -320, HIGH_EAVES, 150, "y", "fm_snowslate", "fm_tealgable"),
+    (-576, 352, -192, 1024, HIGH_EAVES, 176, "y", "fm_snow", "fm_redgable"),
+    (-192, 352, 192, 1024, HIGH_EAVES, 176, "y", "fm_snowthatch", "fm_ht_red"),
+    (-1664, 0, -800, 832, HIGH_EAVES, 232, "y", "fm_snowslate", "fm_brick"),
+    (880, 0, 1696, 864, HIGH_EAVES, 232, "y", "fm_shingle", "fm_tarboard"),
+    (-1312, -1792, -512, -1200, EAVES, 190, "x", "fm_turf", "fm_frostlogs"),
+    (-1696, -1792, -1312, -752, EAVES, 160, "y", "fm_snow", TIMBER),
+    (-1312, -1184, -832, -752, EAVES, 150, "y", "fm_snowthatch", "fm_redgable"),
+    (-1696, -752, -832, -224, EAVES, 180, "x", "fm_snowslate", "fm_redboard"),
+    (-896, -448, -512, 128, EAVES, 180, "y", "fm_snowshing", "fm_ochre"),
+    (-1696, 960, -320, 1520, EAVES, 190, "x", "fm_snow", "fm_mustard"),
+    (-320, 1088, 576, 1664, EAVES, 210, "x", "fm_snowslate", "fm_tealgable"),
+    (192, 576, 512, 1024, EAVES, 150, "y", "fm_turf", "fm_tarboard"),
+    (448, -448, 880, -16, EAVES, 170, "x", "fm_snow", "fm_tarboard"),
+    (448, -16, 880, 416, EAVES, 170, "x", "fm_snowshing", "fm_blueboard"),
+    (704, -1248, 1184, -448, EAVES, 190, "y", "fm_snowthatch", "fm_tealgable"),
+    (880, -448, 1184, 0, EAVES, 130, "y", "fm_snow", "fm_tarboard"),
+    (736, 480, 880, 1024, EAVES, 70, "y", "fm_shingle", "fm_blueboard"),
 ]
 
 # Spawns, buy zones, sites.
@@ -325,31 +389,82 @@ def negative_space() -> NegativeSpace:
     """The playable rooms and yards (what players walk in and the tools measure)."""
     ns = NegativeSpace(ENV_MINS, ENV_MAXS, sky_texture=SKY, filler="fm_stone")
     for name, mins, maxs, skin, sky in ROOMS:
-        floor, wall, ceil = SKINS[skin]
-        ns.add(name, mins, maxs, floor=floor, wall=wall, ceil=TIMBER if sky else ceil, sky=sky)
+        floor, wall, ceil = (PAVINGS[skin], HOUSES[FRONTS[name][0]].wall, TIMBER) if sky else SKINS[skin]
+        ns.add(name, mins, maxs, floor=floor, wall=wall, ceil=ceil, sky=sky)
     ns.check_connections(CONNECTIONS)
     return ns
 
 
+FACE = 4  # how deep the layer of air is that gives one side of a street the walls of its own house
+
+
+def _houses_along(default: str, sides: Sides, side: str, lo: float, hi: float) -> list[tuple[float, float, str]]:
+    """The houses one side of a street consists of: (from, to, house)."""
+    row = sides.get(side, default)
+    out = []
+    for end, house in ((hi, row),) if isinstance(row, str) else row:
+        if min(end, hi) > lo:
+            out.append((lo, min(end, hi), house))
+        lo = max(lo, end)
+    return out
+
+
+def _side(mins: Vec3, maxs: Vec3, side: str, lo: float, hi: float, inside: bool) -> tuple[Vec3, Vec3]:
+    """The layer FACE deep along one side of a box, from ``lo`` to ``hi``, on its inner or its outer face."""
+    k = "xy".index(side[1])
+    if side[0] == "-":
+        a, b = (mins[k], mins[k] + FACE) if inside else (mins[k] - FACE, mins[k])
+    else:
+        a, b = (maxs[k] - FACE, maxs[k]) if inside else (maxs[k], maxs[k] + FACE)
+    if k == 0:
+        return (a, lo, mins[2]), (b, hi, maxs[2])
+    return (lo, a, mins[2]), (hi, b, maxs[2])
+
+
+def _house_walls(ns: NegativeSpace) -> list[AirBox]:
+    """The walls of the houses round the streets, and of the upper storeys of the tall ones: thin layers of air that lie
+    over the streets (the first box in the list wins), so they change what a wall wears and nothing else."""
+    out = []
+    for name, (default, sides) in FRONTS.items():
+        a = ns.get(name)
+        for side in sides:
+            along = 1 - "xy".index(side[1])
+            for lo, hi, house in _houses_along(default, sides, side, a.mins[along], a.maxs[along]):
+                mins, maxs = _side(a.mins, a.maxs, side, lo, hi, True)
+                out.append(AirBox(f"{name}{side}{lo}", mins, maxs, a.floor, HOUSES[house].wall, TIMBER))
+    for (x0, y0, x1, y1), default, sides in TALL_HOUSES:
+        for side in ("-x", "+x", "-y", "+y"):
+            ends = (x0, x1) if side[1] == "y" else (y0, y1)
+            for lo, hi, house in _houses_along(default, sides, side, *ends):
+                mins, maxs = _side((x0, y0, EAVES), (x1, y1, SKY_Z), side, lo, hi, False)
+                if not any(h[0] < maxs[0] and mins[0] < h[2] and h[1] < maxs[1] and mins[1] < h[3]
+                           for h, _, _ in TALL_HOUSES):
+                    out.append(AirBox(f"upper_{x0}{side}{lo}", mins, maxs, "fm_snow", HOUSES[house].wall.field, SKY,
+                                      True))
+    return out
+
+
 def _add_sky(ns: NegativeSpace) -> None:
-    """The air above the town."""
+    """The air above the town, and the walls of its houses."""
+    fronts = _house_walls(ns)
     for a in ns.air:
         a.sky = False
     for i, (mins, maxs, wall) in enumerate(_sky_cells()):
         ns.add(f"sky_{i}", mins, maxs, floor=SKY if wall == SKY else "fm_snow", wall=wall, sky=True)
+    ns.air[:0] = fronts
 
 
 def _sky_cells() -> list[tuple[tuple, tuple, str]]:
     """The town cut into boxes from the eaves to the sky: over a tall house they start at HIGH_EAVES."""
     x0, y0, x1, y1 = TOWN
-    xs = sorted({x0, x0 + RING, x1 - RING, x1, *(v for h in TALL_HOUSES for v in (h[0], h[2]))})
-    ys = sorted({y0, y0 + RING, y1 - RING, y1, *(v for h in TALL_HOUSES for v in (h[1], h[3]))})
+    xs = sorted({x0, x0 + RING, x1 - RING, x1, *(v for h, _, _ in TALL_HOUSES for v in (h[0], h[2]))})
+    ys = sorted({y0, y0 + RING, y1 - RING, y1, *(v for h, _, _ in TALL_HOUSES for v in (h[1], h[3]))})
 
     def kind(i: int, j: int) -> tuple[int, str]:
         cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
         if not (x0 + RING < cx < x1 - RING and y0 + RING < cy < y1 - RING):
             return EAVES, SKY
-        tall = any(h[0] < cx < h[2] and h[1] < cy < h[3] for h in TALL_HOUSES)
+        tall = any(h[0] < cx < h[2] and h[1] < cy < h[3] for h, _, _ in TALL_HOUSES)
         return (HIGH_EAVES if tall else EAVES), TIMBER
     out = []
     for j in range(len(ys) - 1):
@@ -401,83 +516,99 @@ def _bulwark(a: Sequence[float], b: Sequence[float], z0: float, z1: float, thick
 
 # ---- House fronts and roofs ----
 
-BOARD = 5  # the white boards of a house front stand this far off the wall (ghosts: nobody snags on them)
-
-# The house fronts round the streets and yards: the room and its corner boards.
-FRONTS = [("cove", TIMBER), ("customs_yard", TIMBER), ("coopers_row", TRIM), ("coopers_jog", TRIM),
-          ("customs_row", TRIM),
-          ("customs_jog", TRIM), ("quay", TRIM), ("square_w", TRIM), ("square_e", TRIM), ("market_row", TIMBER),
-          ("chandlers_row", TIMBER), ("forecourt", TRIM), ("keepers_jog", TRIM), ("keepers_lane", TRIM),
-          ("keepers_yard", TIMBER)]
+BOARD = 5  # the corner boards of a house front stand this far off the wall (ghosts: nobody snags on them)
+CARVED = 32  # the height of the carved board under the eaves
 
 
-def _front_run(run: D.Run, post: str) -> P.Prefab:
-    """Corner boards, eaves board and icicles of one free stretch of house front."""
-    out = P.Prefab()
-    a, b = run.point(run.lo, 0), run.point(run.hi, 0)
-    f = P.Frame(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0), run.facing)
-    half = run.length / 2
-    for t in (-half + 8, half - 8):
-        out.ghost.append(f.box(0, BOARD, t - 8, t + 8, 0, EAVES - 16, post))
-    out.ghost.append(f.box(0, BOARD + 3, -half, half, EAVES - 16, EAVES, post))
-    out += P.ivy(f.pt(4, 0, EAVES - 16), run.facing, run.length, 40, "{fm_icicle")
+def _front_runs(ns: NegativeSpace, street: str, z0: float, z1: float, shortest: float) -> list[tuple[D.Run, House]]:
+    """The free stretches of a street's walls between two heights, each with the house it belongs to."""
+    default, sides = FRONTS[street]
+    out = []
+    for run in D.wall_runs(ns, street, z0, z1):
+        for lo, hi, house in _houses_along(default, sides, run.side, run.lo, run.hi):
+            if hi - lo >= shortest:
+                out.append((dataclasses.replace(run, lo=lo, hi=hi), HOUSES[house]))
     return out
 
 
-def _timbering(run: D.Run) -> P.Prefab:
-    """Half-timbering on a plastered front: posts every 130 or so, two rails, a brace in every other field."""
-    a, b = run.point(run.lo, 0), run.point(run.hi, 0)
-    f = P.Frame(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0), run.facing)
-    n = max(1, round(run.length / 130))
-    half, field = run.length / 2, run.length / n
-    out = [f.box(0, 4, -half, half, z, z + 10, TIMBER) for z in (104, 246)]
-    for i in range(n):
-        t = -half + i * field
-        if i:
-            out.append(f.box(0, 4, t - 5, t + 5, 114, 246, TIMBER))
-        lean = (t + 6, t + field - 6) if i % 2 else (t + field - 6, t + 6)
-        out.append(
-            f.prism_s([(lean[0] - 5, 114), (lean[0] + 5, 114), (lean[1] + 5, 160), (lean[1] - 5, 160)], 0, 3, TIMBER))
-    return P.Prefab(ghost=out)
+def _middle(run: D.Run, z: float = 0) -> P.Frame:
+    """The frame in the middle of a stretch of wall."""
+    return P.Frame(run.point((run.lo + run.hi) / 2, z), run.facing)
 
 
-def _lit_window(x: float, y: float, z: float, facing: str, frame: str) -> P.Prefab:
-    """A lit window 48 x 96 in a wooden frame with snow on its sill."""
-    f = P.Frame((x, y, z), facing)
-    out = P.hanging((x, y, z), facing, "fm_window", 96, back=frame)
-    out.ghost += [f.box(0, 1.5, -33, 33, -8, 105, frame),
-                  f.box(0, 12, -36, 36, -8, 3, {"top": "fm_snow", "all": frame})]
+def _front_run(run: D.Run, house: House) -> P.Prefab:
+    """Corner boards, the carved eaves board and icicles of one free stretch of house front."""
+    f, half = _middle(run), run.length / 2
+    out = P.Prefab(ghost=[f.box(0, BOARD, t - 8, t + 8, 0, EAVES, house.post) for t in (-half + 8, half - 8)])
+    if house.eaves:
+        out.ghost.append(f.box(0, BOARD + 3, -half, half, EAVES - CARVED, EAVES, house.eaves))
+        out += P.ivy(f.pt(4, 0, EAVES - CARVED), run.facing, run.length, 36, "{fm_icicle")
+    return out
+
+
+def _snow_drift(run: D.Run) -> Brush:
+    """Snow swept against the foot of a wall: a sheet on the floor with a ragged edge."""
+    f, half = _middle(run), run.length / 2
+    sheet = f.box(0, 64, -half, half, 0, 0.5 if run.side[1] == "x" else 0.75, {"top": "{fm_drift", "all": "skip"})
+    top = next(face for face in sheet.faces if face.normal[2] > 0.5)
+    top.u_axis, top.v_axis = (f.p[0], f.p[1], 0), (f.d[0], f.d[1], 0)
+    top.scale_u = top.scale_v = 1
+    top.v_offset = -(f.origin[0] * f.d[0] + f.origin[1] * f.d[1])
+    return sheet
+
+
+def _lit_window(at: Sequence[float], facing: str, window: str, house: House, room: float) -> P.Prefab:
+    """A lit window 48 x 96 in a wooden frame with snow on its sill, between shutters where the ``room`` allows."""
+    f = P.Frame(at, facing)
+    out = P.hanging(at, facing, window, 96, back=house.post)
+    out.ghost += [f.box(0, 1.5, -33, 33, -8, 105, house.post),
+                  f.box(0, 12, -36, 36, -8, 3, {"top": "fm_snow", "all": house.post})]
+    if house.shutters and room >= 140:
+        for t in (-46, 46):
+            out += P.decal(f.pt(0, t), facing, house.shutters, 24, 96, 3, house.post)
     return out
 
 
 def _house_fronts(ns: NegativeSpace) -> list[P.Prefab]:
-    """The fronts round the streets: boards, icicles, and lit windows above head height where no fire or sign hangs."""
+    """The fronts round the streets: boards, icicles, snow at their feet, and lit windows above head height where no
+    fire, sign or picture hangs."""
     out = []
-    taken = [at[:2] for at, *_ in (*AMBER_STREETS, *BLUE_STREETS, *PLAQUES, *BANNERS)]
-    for name, post in FRONTS:
-        room = ns.get(name)
-        plaster = isinstance(room.wall, Walls) and room.wall.field == "ak_plaster"
-        for run in D.wall_runs(ns, name, EAVES - 100, EAVES):
-            out.append(_front_run(run, post))
-            if plaster and run.length >= 96:
-                out.append(_timbering(run))
-        for run in D.wall_runs(ns, name, 112, 224, 112):
+    taken = [at[:2] for table in (AMBER_STREETS, BLUE_STREETS, PLAQUES, BANNERS, PICTURES, ROUND_PICTURES)
+             for at, *_ in table]
+    for street in FRONTS:
+        out += [_front_run(run, house) for run, house in _front_runs(ns, street, EAVES - 100, EAVES, 32)]
+        if ns.get(street).mins[2] == 0:
+            out.append(P.Prefab(ghost=[_snow_drift(run) for run in D.wall_runs(ns, street, 0, 8)]))
+        for run, house in _front_runs(ns, street, 112, 224, 112):
+            if house.window is None:
+                continue
             n = max(1, round(run.length / 260))
             for i in range(n):
                 at = run.point(round(run.lo + run.length * (i + 0.5) / n), 120)
                 if all(math.dist(at[:2], t) > 72 for t in taken):
-                    out.append(_lit_window(*at, run.facing, post))
+                    out.append(_lit_window(at, run.facing, house.window, house, run.length / n))
     return out
 
 
+def _lay_courses(roofs: P.Prefab) -> None:
+    """Turn the slates, shingles or thatch on the slopes of roofs so that their courses run level, top end up, and board
+    them from below."""
+    for face in (face for brush in roofs.detail for face in brush.faces):
+        nx, ny, nz = face.normal
+        if 0.1 < nz < 0.95:
+            down = (round(nx / math.hypot(nx, ny)), round(ny / math.hypot(nx, ny)))
+            face.u_axis = (abs(down[1]), abs(down[0]), 0)
+            face.v_axis = (*down, 0) if nz >= max(abs(nx), abs(ny)) else (0, 0, -1)
+        elif -0.95 < nz < -0.1:
+            face.texture = TIMBER                                               # the boards seen from below
+
+
 def _roofs() -> P.Prefab:
-    """Snowed-in gable roofs over every house, some swept bare to the shingles."""
-    out = P.Prefab()
-    for i, (x0, y0, x1, y1, z, rise, ridge, gable) in enumerate(ROOFS):
-        top = "fm_shingle" if i % 4 == 2 else "fm_snow"
-        out += P.gable_roof((x0, y0, z), (x1, y1, z + rise), ridge, {"top": top, "bottom": TIMBER, "all": "fm_shingle"},
-                            gable,
-                            16)
+    """Snowed-in gable roofs over every house, some swept bare to the slates, the shingles or the thatch."""
+    out = P.merge(P.gable_roof((x0, y0, z), (x1, y1, z + rise), ridge,
+                               {"top": roof, "sides": roof, "bottom": TIMBER}, gable, 16)
+                  for x0, y0, x1, y1, z, rise, ridge, roof, gable in ROOFS)
+    _lay_courses(out)
     return out
 
 
@@ -485,10 +616,10 @@ def _lighthouse(x: float, y: float) -> P.Prefab:
     """The lighthouse behind the harbour wall: over the roofs it shows from every yard which way is east."""
     out, z, r = P.Prefab(), EAVES, 84.0
     for i in range(3):
-        out.detail.append(P.frustum(x, y, z, z + 92, r, r - 8, "ak_plaster" if i % 2 else "fm_redboard", 12))
+        out.detail.append(P.frustum(x, y, z, z + 92, r, r - 8, "fm_limewash" if i % 2 else "fm_redboard", 12))
         z, r = z + 92, r - 8
-    out.detail += [prism((x, y), 74, 12, z, z + 10, TRIM), P.frustum(x, y, z + 10, z + 62, 38, 38, "ak_window", 8),
-                   P.frustum(x, y, z + 62, z + 104, 52, 4, "ef_bronze", 8)]
+    out.detail += [prism((x, y), 74, 12, z, z + 10, TRIM), P.frustum(x, y, z + 10, z + 62, 38, 38, "kit_lamp", 8),
+                   P.frustum(x, y, z + 62, z + 104, 52, 4, "fm_redgable", 8)]
     out.entities.append(point_entity("env_glow", (x, y, z + 36), model="sprites/glow_soft", rendercolor=(255, 210, 140),
                                      scale=3.2, renderamt=220))
     return out
@@ -510,7 +641,9 @@ def _bridge() -> P.Prefab:
     for x in (x0, x1 - 8):
         out += P.block((x, y0, 284), (x + 8, y1, 304), TIMBER)
         out.ghost += [box((x - 2, y - 6, UP - 24), (x + 10, y + 6, 304), TIMBER) for y in range(y0 + 8, y1, 164)]
-    out += P.gable_roof((x0 - 8, y0, 304), (x1 + 8, y1, 408), "y", ROOF_SNOW, "fm_redboard", 20)
+    out += P.gable_roof((x0 - 8, y0, 304), (x1 + 8, y1, 408), "y",
+                        "fm_snowshing", "fm_redboard", 20)
+    _lay_courses(out)
     for y in (-160, 128):
         out += P.block((x0 + 8, y, 0), (x1 - 8, y + 48, 160), "fm_bigstone")
     for y, width in ((-240, 160), (8, 240), (264, 176)):
@@ -538,8 +671,8 @@ def _stairs_and_floors() -> P.Prefab:
     return P.merge([
         P.stair_flight((-480, -768, 0), "+x", 128, UP, WOOD), P.railing((-432, -836, UP), (-216, -836, UP), TIMBER),
         P.stair_flight((64, 928, 0), "-x", 128, UP, WOOD), P.railing((-200, 860, UP), (16, 860, UP), TIMBER),
-        P.stair_flight((624, -184, CELLAR), "-y", 160, -CELLAR, "stone_floor1"),
-        P.stair_flight((728, 312, CELLAR), "+x", 144, 112, "stone_floor1"),
+        P.stair_flight((624, -184, CELLAR), "-y", 160, -CELLAR, "fm_cellflag"),
+        P.stair_flight((728, 312, CELLAR), "+x", 144, 112, "fm_cellflag"),
         _deck((x0, y0, 160), (x1, y1, UP)), P.stair_flight((x0 - 264, 768, 0), "+x", 128, UP, WOOD),
         _deck((-800, 640, 160), (-576, 768, UP)),
         *(P.railing((-800, y, UP), (-576, y, UP), TIMBER) for y in (644, 764)),
@@ -559,59 +692,114 @@ def _icebound_ship() -> P.Prefab:
     x0, y0, x1, y1 = HULL
     cx, tip = (x0 + x1) / 2, y0 - 80
     bow = [(x0, y0), (cx, tip), (x1, y0)]
-    out = P.Prefab(world=[box((x0, y0, ICE), (x1, y1, 0), "fm_deck"),
-                          P.solid_between([(x, y, ICE) for x, y in bow], [(x, y, 0) for x, y in bow], "fm_deck")])
+    hull = {"top": "fm_shipdeck", "all": "fm_tarboard"}
+    out = P.Prefab(world=[box((x0, y0, ICE), (x1, y1, 0), hull),
+                          P.solid_between([(x, y, ICE) for x, y in bow], [(x, y, 0) for x, y in bow], hull)])
     outline = [(x0, y1), (x0, y0), (cx, tip), (x1, y0), (x1, y1)]
     for z, out_by, colour in ((-52, 3, TIMBER), (-34, 6, "fm_redboard"), (-16, 9, TIMBER)):
         out.ghost += [_bulwark(a, b, z, z + 14, 2 * out_by, colour) for a, b in zip(outline, outline[1:])]
     neck = [(cx, tip + 6, ICE), (cx, tip - 12, 30), (cx, tip - 26, 92), (cx, tip - 14, 142), (cx, tip + 6, 176),
             (cx, tip - 8, 204)]
-    out.ghost += [_strut(a, b, w, TIMBER if i < 3 else "ef_bronze")
+    out.ghost += [_strut(a, b, w, OAK if i < 3 else "fm_gilt")
                   for i, (a, b, w) in enumerate(zip(neck, neck[1:], (26, 26, 24, 21, 20)))]
-    out.ghost += [_strut((cx, tip - 2, 208), (cx, tip - 52, 192), 24, "ef_bronze"),
-                  _strut((cx, tip - 6, 190), (cx, tip - 44, 174), 11, "ef_bronze"),
-                  *(_strut((cx + 7 * e, tip + 4, 212), (cx + 12 * e, tip + 30, 236), 7, "ef_bronze") for e in (1, -1)),
-                  box((cx - 13, tip - 30, 204), (cx + 13, tip - 22, 211), "ak_window")]
+    out.ghost += [_strut((cx, tip - 2, 208), (cx, tip - 52, 192), 24, "fm_gilt"),
+                  _strut((cx, tip - 6, 190), (cx, tip - 44, 174), 11, "fm_gilt"),
+                  *(_strut((cx + 7 * e, tip + 4, 212), (cx + 12 * e, tip + 30, 236), 7, "fm_gilt") for e in (1, -1)),
+                  box((cx - 13, tip - 30, 204), (cx + 13, tip - 22, 211), "kit_lamp")]
     my = 420
-    out.detail += [prism((cx, my), 12, 8, HIGH, 352, "wood_beam1"),
-                   _strut((cx - 118, my, 300), (cx + 118, my, 300), 14, "wood_beam1")]
+    out.detail += [prism((cx, my), 12, 8, HIGH, 352, OAK),
+                   _strut((cx - 118, my, 300), (cx + 118, my, 300), 14, BEAM)]
     for y, facing in ((my - 13, "-y"), (my + 13, "+y")):
         out += P.hanging((cx, y, 132), facing, "fm_sail", 160, back="fm_canvas")
     return out
 
 
+# The frames of the passages through walls, by the passage's skin: arch, moulding.
+DOOR_FRAMES = {"door": (TIMBER, "fm_tarpost"), "stone_door": ("fm_stone", TRIM),
+               "brick_door": ("fm_oldbrick", "fm_stone"), "oak_door": ("fm_stave", OAK), "porch": ("fm_stave", OAK)}
+
+
 def _doors(ns: NegativeSpace) -> P.Prefab:
-    """Every passage through a wall: a shallow arch in a stone or a timber frame."""
-    stone, timber = ("fm_stone", TRIM), ("fm_timber", "wood_beam1")
-    return P.merge(D.passage(ns, name, "y" if name in DOORS_NORTH_SOUTH else "x",
-                             *(stone if skin == "stone_door" else timber))
-                   for name, _, _, skin, _ in ROOMS if skin in ("door", "stone_door"))
+    """Every passage through a wall: a shallow arch in a frame of the stone, brick or timber round it."""
+    return P.merge(D.passage(ns, name, "y" if name in DOORS_NORTH_SOUTH else "x", *DOOR_FRAMES[skin])
+                   for name, _, _, skin, _ in ROOMS if skin in DOOR_FRAMES)
 
 
 # ---- Rooms' architecture, light, gameplay ----
 
-STREETS = D.Style(border="fm_snow", border_width=40)
-PANELLED = D.Style(TRIM, 16, "fm_column", TRIM, border=TRIM)
-TIMBERED = D.Style(TIMBER, 12, beams=TIMBER, beam_every=144, beam_size=16, border="wood_beam1", border_width=16)
+PANELLED = D.Style(OAK, 16, "fm_woodcol", OAK)
+TIMBERED = D.Style(BEAM, 12, beams=BEAM, beam_every=144, beam_size=16)
 STYLES = {
-    **{name: STREETS for name, *_, sky in ROOMS if sky and name not in ("quay", "basin")},
-    "cooperage": TIMBERED, "ropewalk": TIMBERED, "chart": PANELLED, "ledger": D.Style(TIMBER, 12), "customs": TIMBERED,
-    "customs_loft": TIMBERED, "fish_house": TIMBERED, "market": dataclasses.replace(PANELLED, cornice_size=20),
-    "boathouse": D.Style(TIMBER, 16, "wood_beam1", TIMBER, beams=TIMBER, beam_every=192), "net_passage": TIMBERED,
-    "net_bend": TIMBERED, "sailmaker": TIMBERED, "sail_loft": TIMBERED, "chandlery": PANELLED, "master": PANELLED,
+    "cooperage": dataclasses.replace(TIMBERED, border="fm_rubble", border_width=16),
+    "ropewalk": dataclasses.replace(TIMBERED, border=OAK, border_width=16),
+    "chart": dataclasses.replace(PANELLED, bay=300, border="fm_wainoak", border_width=32), "ledger": D.Style(BEAM, 12),
+    "customs": dataclasses.replace(TIMBERED, border="fm_wavemosaic", border_width=32), "customs_loft": TIMBERED,
+    "fish_house": dataclasses.replace(TIMBERED, border="fm_stone", border_width=16),
+    "market": D.Style("fm_stone", 20, "fm_column", TRIM, border="fm_stone", border_width=32),
+    "boathouse": D.Style(BEAM, 16, "fm_tarpost", TIMBER, beams="fm_tarpost", beam_every=192),
+    "net_passage": TIMBERED, "net_bend": TIMBERED, "sailmaker": TIMBERED, "sail_loft": TIMBERED,
+    "chandlery": dataclasses.replace(PANELLED, pilaster="fm_twist", border=OAK, border_width=16),
+    "master": dataclasses.replace(PANELLED, border="fm_wainoak", border_width=32),
 }
 
 
 def _rooms(ns: NegativeSpace) -> P.Prefab:
-    """Every room's own architecture, hearths where a wall is thick enough, the harbour's sails in the market."""
+    """Every room's own architecture, and hearths where a wall is thick enough: glazed tiles in the harbour master's
+    parlour and the fish house, stone in the workshop and the market."""
     out = P.merge(D.dress(ns, room, style) for room, style in STYLES.items())
     a = ns.get("cellar")
     out += P.vault_ribs(a.mins, a.maxs, "x", 176, 20, 40, 16, "fm_stone")
-    for name, facing in (("coop_fire", "+y"), ("fish_fire", "+x"), ("market_fire", "+x"), ("master_fire", "-y")):
-        out += P.hearth(ns.get(name), facing, 180, "fm_stone", TRIM)
-    out += P.merge(P.hanging(at, facing, "fm_sail", 176, TIMBER) for at, facing in (
-        ((-1632, 240, 152), "+x"), ((-1632, 640, 152), "+x"), ((-1344, 64, 152), "+y"), ((-1300, 832, 200), "-y")))
+    for name, facing, stone, frame in (("coop_fire", "+y", "fm_stone", "fm_rubble"),
+                                       ("fish_fire", "+x", OAK, "fm_delft"),
+                                       ("market_fire", "+x", "fm_stone", TRIM), ("master_fire", "-y", OAK, "fm_delft")):
+        out += P.hearth(ns.get(name), facing, 180, stone, frame)
     return out
+
+
+# The pictures on the walls: under the middle of the picture, the way it faces, texture, height.
+PICTURES = [
+    # The chart room: what each door shows first is a chart, the ship's compass at the far end.
+    ((-1280, -288, 76), "-y", "fm_chart", 128),
+    ((-1632, -624, 92), "+x", "fm_seachart", 96), ((-1632, -400, 92), "+x", "fm_seachart", 96),
+    # Nexus A: the sails of the guild beside its hearth, the arms of the harbour and the town.
+    ((-1632, 240, 136), "+x", "fm_sail", 144), ((-1632, 640, 136), "+x", "fm_sail", 144),
+    ((-1344, 64, 144), "+y", "fm_shipshield", 128), ((-864, 496, 176), "-x", "fm_starshield", 104),
+    # The harbour master's parlour and the lofts.
+    ((128, 1152, 108), "+y", "fm_seascape", 96), ((128, -1184, UP + 72), "+y", "fm_icescape", 80),
+    ((70, 992, UP + 24), "-y", "fm_sail", 120),
+    # The chandler's shelves.
+    ((-987, 1472, 100), "-y", "fm_shelf", 104), ((-453, 1472, 100), "-y", "fm_shelf", 104),
+    # Out of doors: hatches over the fish house's doors, the chapel's windows.
+    ((1184, -1008, 168), "+x", "fm_hatch", 80), ((1184, -592, 168), "+x", "fm_hatch", 80),
+    ((908, 1024, 104), "+y", "fm_tallwin", 128), ((1236, 1024, 104), "+y", "fm_tallwin", 128),
+]
+# ... and the round ones: the middle, the way it faces, texture, width. The ship's compass is the far end of the chart
+# room, the town clock looks over the square, the rose window stands over the chapel's porch.
+ROUND_PICTURES = [((-1536, -736, 136), "+y", "fm_compass", 112), ((-192, -320, 212), "+y", "fm_clock", 80),
+                  ((1072, 1024, 228), "+y", "fm_rosewin", 112)]
+# Fishing nets hung up to dry over everybody's heads: the middle of the upper edge, the way it faces, width, height.
+NETS = [((512, 32, 156), "-y", 128, 48), ((576, 220, 156), "+x", 256, 48), ((1632, -860, 232), "-x", 256, 96),
+        ((896, 660, 260), "+x", 256, 96), ((1664, 390, 260), "-x", 256, 96)]
+
+
+def _round_picture(at: Sequence[float], facing: str, texture: str, width: float) -> P.Prefab:
+    """The disc in the middle of a picture texture on a wall, 10 deep: it stands before the icicles."""
+    f, r = P.Frame(at, facing), 0.965 * width / 2
+    rim = [(r * math.cos(math.radians(15 * i)), r * math.sin(math.radians(15 * i))) for i in range(24)]
+    disc = f.prism_s(rim, 0, 10, {facing: texture, "all": BEAM})
+    front = next(face for face in disc.faces if tuple(round(c) for c in face.normal) == (*f.d, 0))
+    align_front(front, P.Frame((at[0], at[1], at[2] - width / 2), facing), width / 2, width)
+    return P.Prefab(ghost=[disc])
+
+
+def _pictures() -> P.Prefab:
+    """Pictures, nets, the wind rose round the block in the customs hall and the rug in the harbour master's parlour."""
+    return P.merge([*(P.decal(at, facing, name, height * w / h, height, 5, OAK)
+                      for at, facing, name, height in PICTURES for w, h in (texture_size(name),)),
+                    *(_round_picture(*row) for row in ROUND_PICTURES),
+                    *(P.ivy(at, facing, width, high, "{fm_net") for at, facing, width, high in NETS),
+                    P.floor_inlay((0, -952, 0), "fm_windrose", 256, "+y", TRIM),
+                    P.floor_inlay((128, 1376, 0), "fm_rug", 128, "+x", OAK)])
 
 
 # Colour of the fill light of the roofed rooms; the others get the cosy default.
@@ -621,7 +809,8 @@ FILL_COLOURS = {
 
 # Rooms that want more or less of it: dark floors and stairs up, doors next to the bright boathouse down.
 FILL_LIFT = {
-    "chart": 1.4, "sailmaker": 1.3, "sail_well": 2.0, "a_north": 2.2, "bridge_s": 1.3, "bridge_n": 1.3,
+    "chart": 1.4, "chandlery": 1.25, "sailmaker": 1.3, "sail_well": 2.0, "a_north": 2.2,
+    "bridge_s": 1.3, "bridge_n": 1.3,
     "square_w": 1.3, "square_e": 1.4, "forecourt": 1.2, "boathouse": 1.0, "master": 0.9, "a_loft": 0.6,
     "sail_w": 0.6, "a_south": 0.8, "market_row": 1.15, "keepers_yard": 0.4,
     "net_bend": 0.75, "b_west": 0.4, "b_north": 0.4, "water_gate": 0.4, "sea_door": 0.4}
@@ -701,7 +890,7 @@ BLUE_FIRES = [
 
 def _fires() -> P.Prefab:
     """The torches, and lanterns under the bridge and on it, where no wall is near."""
-    lanterns = [P.hanging_lantern((80, y, z), 28, INDOOR, glass="ak_window")
+    lanterns = [P.hanging_lantern((80, y, z), 28, INDOOR)
                 for y, z in ((8, 160), (-160, 304), (190, 304))]
     return D.fires(AMBER_STREETS, OUTDOOR, L.TORCH) + D.fires(BLUE_STREETS, OUTDOOR, L.WITCH_FIRE) + \
         D.fires(AMBER_FIRES, INDOOR, L.TORCH) + D.fires(BLUE_FIRES, INDOOR, L.WITCH_FIRE) + P.merge(lanterns)
@@ -728,6 +917,6 @@ def build() -> MapFile:
     P.merge([*(P.cover(a, b, h, SKIN, z) for a, b, h, z in COVER),
              *(P.pier(at, size, z0, z1, SKIN) for at, size, z0, z1 in PIERS),
              _gameplay(), _stairs_and_floors(), _climbs(), _doors(ns), _bridge(), _icebound_ship(), _rooms(ns),
-             *_house_fronts(ns), _roofs(), _lighthouse(1960, 640), _fires()]).place(m)
+             _pictures(), *_house_fronts(ns), _roofs(), _lighthouse(1960, 640), _fires()]).place(m)
     _lights(m, ns)
     return m

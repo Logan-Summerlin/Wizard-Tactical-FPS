@@ -83,7 +83,7 @@ def _emblem_ship(dr, x, y, r):
                width=max(2, int(r * 0.07)))
 
 
-def _bent(points, steps=6):
+def smooth_outline(points, steps=6):
     """A closed outline bent smoothly through its points."""
     return [tuple(p) for p in spline(points, steps, closed=True)]
 
@@ -93,8 +93,8 @@ def _emblem_flame(dr, cx, cy, r, fill=255, inner=0):
     body = [(0.0, -1.25), (0.22, -0.78), (0.62, -0.92), (0.50, -0.42), (0.86, 0.02), (0.74, 0.58), (0.34, 0.92),
             (0.0, 1.0), (-0.34, 0.92), (-0.74, 0.58), (-0.80, 0.0), (-0.44, -0.36), (-0.36, -0.76), (-0.12, -0.70)]
     drop = [(0.02, -0.34), (0.34, 0.20), (0.32, 0.56), (0.0, 0.78), (-0.32, 0.56), (-0.32, 0.22)]
-    dr.polygon([(cx + r * x, cy + r * y) for x, y in _bent(body)], fill=fill)
-    dr.polygon([(cx + r * x, cy + r * y) for x, y in _bent(drop)], fill=inner)
+    dr.polygon([(cx + r * x, cy + r * y) for x, y in smooth_outline(body)], fill=fill)
+    dr.polygon([(cx + r * x, cy + r * y) for x, y in smooth_outline(drop)], fill=inner)
 
 
 def _emblem_lantern(dr, cx, cy, r, fill=255, inner=0):

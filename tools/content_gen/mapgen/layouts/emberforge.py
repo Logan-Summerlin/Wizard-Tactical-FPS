@@ -34,98 +34,132 @@ QUENCH_Z = -64                  # the quench floor, four steps below the rest
 LAVA_FLOOR, LAVA_TOP = -56, -40  # 16 u of lava; the bank is a 56 crouch-jump out
 
 # Textures ---------------------------------------------------------------------
-BASALT, BIGSTONE, BRICK, ROCK, ORE, RUNEWALL = ("ef_basalt", "ef_bigstone", "ef_brick", "ef_rock", "ef_ore",
-                                                "ef_runewall")
-FLAG, HEX, IRON, TREAD, TIMBER = "ef_flag", "ef_hex", "ef_iron", "ef_tread", "ef_timber"
-BRONZE, COLUMN, COFFER, EMBER, RUNE = "ef_bronze", "ef_column", "ef_coffer", "ef_ember", "ef_rune"
+BASALT, BIGSTONE, HALLSTONE, RUBBLE, ROCK, ORE, COLUMNS = (
+    "ef_basalt", "ef_bigstone", "ef_hallstone", "ef_rubble", "ef_rock", "ef_ore", "ef_columns")
+BRICK, BOND, DIAPER, CHIMNEY, LOGS, PLASTER, STRONG = (
+    "ef_brick", "ef_bond", "ef_diaper", "ef_chimney", "ef_logs", "ef_plaster", "ef_strong")
+PLATES, COPPER, VERDIGRIS, SLATE, SCALES, LOZENGE = (
+    "ef_plates", "ef_copper", "ef_verdigris", "ef_slate", "ef_scales", "ef_lozenge")
+FLAG, SETTS, HERRING, GRAVEL, BOARDS, TIMBER, PARQUET = (
+    "ef_flag", "ef_setts", "ef_herring", "ef_gravel", "ef_boards", "ef_timber", "ef_parquet")
+HEX, CAUSEWAY, INLAY, CHECKER, MOSAIC, WAVES, COLDTILE, IRON, TREAD = (
+    "ef_hex", "ef_causeway", "ef_inlay", "ef_checker", "ef_mosaic", "ef_waves", "ef_coldtile", "ef_iron", "ef_tread")
+COFFER, STARS, GIRDERS, VAULT, JOISTS, PLASTERED, COLDVAULT = (
+    "ef_coffer", "ef_starcoffer", "ef_girders", "ef_vault", "ef_joists", "ef_plasterceil", "ef_coldvault")
+BRONZE, COPPERTRIM, IRONTRIM, VERDTRIM = "ef_bronze", "ef_coppertrim", "ef_irontrim", "ef_verdtrim"
+COLUMN, REDCOLUMN, IRONCOLUMN, COLDCOLUMN = "ef_column", "ef_redcolumn", "ef_ironcolumn", "ef_coldcolumn"
+EMBER, RUNE = "ef_ember", "ef_rune"
 FIRE = "*ef_lava"            # on ghost brushes: molten metal, moving, fullbright
-BASE, FRIEZE = ("ef_base", 64), ("ef_frieze", 64)
-COLD_BASE, COLD_FRIEZE = ("fm_base", 64), ("fm_frieze", 64)
+# Bands: the texture and its height.
+BASE, HALLBASE, IRONBASE, COLDBASE, WAINSCOT = (
+    (f"ef_{n}", 64) for n in ("base", "hallbase", "ironbase", "coldbase", "wainscot"))
+FRIEZE, BRAID, TRAIN, PIPES, COLDFRIEZE, COLDPIPES = (
+    (f"ef_{n}", 64) for n in ("frieze", "braid", "train", "pipes", "coldfrieze", "coldpipes"))
+CREST, FRAME = ("ef_crest", 128), ("ef_frame", 128)
 SKILL = P.SKILL_TRIM
 SKIN = P.Skin("ef_cover_hi", "ef_cover_lo", BRONZE, COLUMN)
 
-# What each kind of room is made of: floor, walls, ceiling.
+# What each kind of room is made of: floor, walls, ceiling. Stone the dwarves cut on the way in, iron and copper where
+# they work, the living rock in the mine, red stone and gold in the halls, slate and verdigris where it is cool.
 LOOKS = {
-    "gate": (FLAG, Walls(BASALT, BASE, FRIEZE), TIMBER),
-    "door": (FLAG, BASALT, TIMBER),
-    "yard": (FLAG, Walls(BIGSTONE, BASE, FRIEZE), COFFER),
-    "slag": (TREAD, Walls(BRICK, BASE, FRIEZE), IRON),
-    "cut": (FLAG, Walls(BASALT, BASE), COFFER),
-    "crusher": (FLAG, Walls(BASALT, BASE, FRIEZE), TIMBER),
-    "press": (IRON, Walls(BIGSTONE, BASE, FRIEZE), COFFER),
-    "mine": (FLAG, Walls(ROCK, BASE), ROCK),
-    "cavern": (FLAG, Walls(ORE, BASE, FRIEZE), ROCK),
+    # The mountain gate and its yards
+    "gate": (HERRING, Walls(BASALT, BASE, FRIEZE), JOISTS),
+    "gate_door": (FLAG, BIGSTONE, JOISTS),
+    "yard": (SETTS, Walls(BIGSTONE, BASE, FRIEZE), VAULT),
+    "slag": (TREAD, Walls(BOND, IRONBASE, PIPES), GIRDERS),
+    "ore_cut": (SETTS, Walls(BASALT, BASE), JOISTS),
+    "slag_cut": (TREAD, Walls(BOND, IRONBASE), GIRDERS),
+    "crusher": (FLAG, Walls(RUBBLE, BASE, FRIEZE), JOISTS),
+    "counting": (PARQUET, Walls("ef_studs", WAINSCOT), PLASTERED),
+    "press": (IRON, Walls(PLATES, IRONBASE, TRAIN), GIRDERS),
+    "crane": (TREAD, Walls(PLATES, IRONBASE), GIRDERS),
+    # The mine
+    "adit": (GRAVEL, RUBBLE, ROCK),
+    "minehead": (GRAVEL, Walls(ORE, (LOGS, 64)), ROCK),
+    "timbered": (BOARDS, LOGS, JOISTS),
+    "drift": (GRAVEL, ROCK, ROCK),
+    "shoring": (BOARDS, Walls(ORE, (LOGS, 64)), ROCK),
+    "a_main": (BOARDS, Walls(ROCK, (LOGS, 64)), JOISTS),
+    # The foundry
     "foundry": (HEX, Walls(BIGSTONE, BASE, FRIEZE), COFFER),
-    "pit": (BASALT, BRICK, BASALT),
-    "shaft": (BRICK, BRICK, SKY),
-    "crane": (TREAD, Walls(BRICK, BASE), IRON),
-    "link": (FLAG, Walls(BIGSTONE, BASE), TIMBER),
-    "anvil": (FLAG, Walls(BIGSTONE, BASE, FRIEZE), COFFER),
-    "hoard": (HEX, Walls(RUNEWALL, BASE, FRIEZE), COFFER),
-    "bellows": (TIMBER, Walls(BRICK, BASE, FRIEZE), TIMBER),
-    "hall": (HEX, Walls(RUNEWALL, BASE, FRIEZE), COFFER),
-    "pump": ("fm_deck", Walls("fm_bigstone", COLD_BASE, COLD_FRIEZE), "fm_timber"),
-    "cold_link": ("fm_slate", Walls("fm_stone", COLD_BASE), "fm_timber"),
-    "quench": ("vt_hex", Walls("fm_bigstone", COLD_BASE, COLD_FRIEZE), "fm_coffer"),
-    "valve": (TREAD, Walls("fm_stone", COLD_BASE), IRON),
-    "causeway": (FLAG, Walls(BASALT, BASE, FRIEZE), ROCK),
-    "boiler": (IRON, Walls(BASALT, BASE, FRIEZE), TIMBER),
-    "pipe": (IRON, Walls(BRICK, BASE), IRON),
-    "hearth": (EMBER, BRICK, BRICK),
+    "foundry_door": (HEX, Walls(BIGSTONE, BASE), JOISTS),
+    "pit": (BASALT, EMBER, BASALT),
+    "shaft": (CHIMNEY, CHIMNEY, SKY),
+    "hearth": (EMBER, CHIMNEY, CHIMNEY),
+    # The halls
+    "anvil": (INLAY, Walls(HALLSTONE, HALLBASE, BRAID), STARS),
+    "anvil_run": (INLAY, Walls(DIAPER, HALLBASE), VAULT),
+    "back_door": (TIMBER, Walls(DIAPER, HALLBASE), JOISTS),
+    "hoard": (CHECKER, Walls(STRONG, BASE, BRAID), COFFER),
+    "hoard_door": (CHECKER, Walls(STRONG, BASE), COFFER),
+    "barracks": (PARQUET, Walls(PLASTER, WAINSCOT, FRAME), PLASTERED),
+    "hall": (MOSAIC, Walls(HALLSTONE, HALLBASE, CREST), VAULT),
+    "hall_door": (MOSAIC, HALLSTONE, JOISTS),
+    # The cooling rooms
+    "pump": (WAVES, Walls(SCALES, COLDBASE, COLDPIPES), "fm_timber"),
+    "cold_door": ("fm_deck", Walls("fm_stone", COLDBASE), "fm_timber"),
+    "bath": (COLDTILE, Walls(LOZENGE, COLDBASE), "fm_timber"),
+    "quench": (COLDTILE, Walls(SLATE, COLDBASE, COLDFRIEZE), "fm_coffer"),
+    "basin": (LOZENGE, LOZENGE, "fm_coffer"),
+    "valve": (TREAD, Walls(VERDIGRIS, COLDBASE, COLDPIPES), COLDVAULT),
+    # B main
+    "causeway": (CAUSEWAY, Walls(COLUMNS, BASE), ROCK),
+    "boiler": (IRON, Walls(COPPER, IRONBASE, PIPES), GIRDERS),
+    "pipe": (IRON, Walls(BRICK, IRONBASE), BOND),
 }
 
 # Air boxes: name, mins, maxs, look. The first box listed owns an overlap.
 AIR = [
     # The Covenant's side: the ore gate, its two yards, the two halls before mid ------------
     ("ore_gate", (-320, -1792, 0), (320, -1424, 256), "gate"),
-    ("gate_w", (-384, -1776, 0), (-320, -1616, 160), "door"),
-    ("gate_e", (320, -1600, 0), (384, -1440, 160), "door"),
+    ("gate_w", (-384, -1776, 0), (-320, -1616, 160), "gate_door"),
+    ("gate_e", (320, -1600, 0), (384, -1440, 160), "gate_door"),
     ("ore_sky", (-816, -1664, 304), (-560, -1408, SKY_Z), "shaft"),
     ("ore_yard", (-944, -1760, 0), (-384, -1248, 304), "yard"),
     ("slag_yard", (384, -1760, 0), (912, -1312, 240), "slag"),
-    ("ore_cut", (-880, -1248, 0), (-704, -1152, 176), "cut"),
-    ("slag_cut", (672, -1312, 0), (848, -1152, 176), "cut"),
+    ("ore_cut", (-880, -1248, 0), (-704, -1152, 176), "ore_cut"),
+    ("slag_cut", (672, -1312, 0), (848, -1152, 176), "slag_cut"),
     ("crusher", (-896, -1152, 0), (-160, -736, 272), "crusher"),
-    ("tally", (-160, -896, 0), (112, -752, 160), "cut"),
+    ("tally", (-160, -896, 0), (112, -752, 160), "counting"),
     ("press", (112, -1152, 0), (704, -704, 256), "press"),
     ("crane_well", (704, -1152, 0), (864, -704, 336), "press"),
     # A main: the mine -----------------------------------------------------------------------
-    ("adit", (-1216, -1600, 0), (-944, -1424, 176), "mine"),
-    ("minehead", (-1568, -1696, 0), (-1216, -1216, 288), "cavern"),
-    ("timber_cut", (-1184, -1120, 0), (-896, -960, 160), "mine"),
-    ("drift", (-1376, -1216, 0), (-1184, -832, 224), "mine"),
-    ("shoring", (-1664, -832, LEDGE_Z), (-1184, -352, 320), "cavern"),
-    ("a_main", (-1632, -352, LEDGE_Z), (-1440, 96, 256), "mine"),
+    ("adit", (-1216, -1600, 0), (-944, -1424, 176), "adit"),
+    ("minehead", (-1568, -1696, 0), (-1216, -1216, 288), "minehead"),
+    ("timber_cut", (-1184, -1120, 0), (-896, -960, 160), "timbered"),
+    ("drift", (-1376, -1216, 0), (-1184, -832, 224), "drift"),
+    ("shoring", (-1664, -832, LEDGE_Z), (-1184, -352, 320), "shoring"),
+    ("a_main", (-1632, -352, LEDGE_Z), (-1440, 96, 256), "a_main"),
     # Nexus A: the anvil hall, and its way from mid --------------------------------------------
     ("hearth_a", (-832, 480, 40), (-776, 688, 168), "hearth"),
     ("anvil_hall", (-1632, 96, 0), (-832, 864, 352), "anvil"),
-    ("anvil_run_w", (-832, 224, 0), (-624, 384, 176), "link"),
-    ("anvil_run_e", (-752, 64, 0), (-496, 224, 176), "link"),
-    ("a_north", (-1264, 864, 0), (-1040, 1024, 192), "link"),
+    ("anvil_run_w", (-832, 224, 0), (-624, 384, 176), "anvil_run"),
+    ("anvil_run_e", (-752, 64, 0), (-496, 224, 176), "anvil_run"),
+    ("a_north", (-1264, 864, 0), (-1040, 1024, 192), "back_door"),
     # Mid: the foundry round the blast furnace --------------------------------------------------
     ("smoke_shaft", (-208, -352, 352), (304, 188, SKY_Z), "shaft"),
     ("channel", (-496, -192, LAVA_FLOOR), (528, 28, 0), "pit"),
     ("foundry", (-496, -576, 0), (528, 352, 352), "foundry"),
-    ("f_sw", (-352, -736, 0), (-176, -576, 192), "cut"),
-    ("f_se", (112, -704, 0), (256, -576, 176), "cut"),
-    ("f_n", (-32, 352, 0), (144, 464, 208), "link"),
+    ("f_sw", (-352, -736, 0), (-176, -576, 192), "foundry_door"),
+    ("f_se", (112, -704, 0), (256, -576, 176), "foundry_door"),
+    ("f_n", (-32, 352, 0), (144, 464, 208), "foundry_door"),
     ("crane_s", (704, -704, CRANE_Z), (832, -352, 336), "crane"),
     ("crane_door", (528, -480, CRANE_Z), (704, -352, 336), "crane"),
     # The Wardens' side: the rune hall, the gallery, the pump room, the hoard behind mid -----------
     ("rune_hall", (-320, 1152, 0), (320, 1504, 272), "hall"),
-    ("hall_w", (-384, 1168, 0), (-320, 1312, 160), "door"),
-    ("hall_e", (320, 1168, 0), (384, 1312, 160), "door"),
-    ("bellows", (-1280, 1024, 0), (-384, 1312, 272), "bellows"),
+    ("hall_w", (-384, 1168, 0), (-320, 1312, 160), "hall_door"),
+    ("hall_e", (320, 1168, 0), (384, 1312, 160), "hall_door"),
+    ("bellows", (-1280, 1024, 0), (-384, 1312, 272), "barracks"),
     ("pump_room", (384, 1024, 0), (1216, 1312, 272), "pump"),
-    ("hoard_w", (-576, 736, 0), (-448, 1024, 176), "link"),
-    ("hoard_e", (384, 896, 0), (512, 1024, 176), "cold_link"),
+    ("hoard_w", (-576, 736, 0), (-448, 1024, 176), "hoard_door"),
+    ("hoard_e", (384, 896, 0), (512, 1024, 176), "cold_door"),
     ("hoard", (-448, 464, 0), (512, 896, 240), "hoard"),
     # Nexus B: the quench pools, their way from mid and from the pump room ------------------------
-    ("quench_run_w", (528, 64, 0), (768, 224, 144), "cold_link"),
-    ("quench_run_e", (672, 224, 0), (944, 384, 144), "cold_link"),
-    ("basin", (1440, 560, QUENCH_Z - 16), (1648, 720, QUENCH_Z), "quench"),
+    ("quench_run_w", (528, 64, 0), (768, 224, 144), "bath"),
+    ("quench_run_e", (672, 224, 0), (944, 384, 144), "bath"),
+    ("basin", (1440, 560, QUENCH_Z - 16), (1648, 720, QUENCH_Z), "basin"),
     ("quench", (944, 64, QUENCH_Z), (1664, 736, 208), "quench"),
-    ("b_north", (960, 736, 0), (1120, 1024, 176), "cold_link"),
+    ("b_north", (960, 736, 0), (1120, 1024, 176), "cold_door"),
     # B main: the boiler room, the slag causeway, the valve room -----------------------------------
     ("b_main", (1472, -128, 0), (1664, 64, 176), "valve"),
     ("valve_room", (1280, -320, 0), (1664, -128, 224), "valve"),
@@ -207,13 +241,15 @@ HINTS = [
     (P.SNIPER, P.BOTH, 472, 100, CRANE_Z), (P.SNIPER, P.BOTH, 1360, -450),
 ]
 
-# Doorways and passages with an arch at each mouth: name, the axis one walks along.
+# Doorways and passages with an arch at each mouth: name, the axis one walks along, the arch, its frame.
 PASSAGES = [
-    ("gate_w", "x"), ("gate_e", "x"), ("ore_cut", "y"), ("slag_cut", "y"), ("tally", "x"), ("adit", "x"),
-    ("timber_cut", "x"), ("a_north", "y"), ("f_sw", "y"), ("f_se", "y"), ("f_n", "y"), ("hall_w", "x"),
-    ("hall_e", "x"), ("hoard_w", "y"),
+    ("gate_w", "x", BIGSTONE, BRONZE), ("gate_e", "x", BIGSTONE, BRONZE), ("ore_cut", "y", BASALT, BRONZE),
+    ("slag_cut", "y", BOND, IRONTRIM), ("tally", "x", BIGSTONE, BRONZE), ("adit", "x", BIGSTONE, BRONZE),
+    ("timber_cut", "x", RUBBLE, IRONTRIM), ("a_north", "y", DIAPER, BRONZE), ("f_sw", "y", BIGSTONE, BRONZE),
+    ("f_se", "y", BIGSTONE, IRONTRIM), ("f_n", "y", BIGSTONE, BRONZE), ("hall_w", "x", HALLSTONE, BRONZE),
+    ("hall_e", "x", HALLSTONE, BRONZE), ("hoard_w", "y", HALLSTONE, BRONZE), ("hoard_e", "y", SLATE, VERDTRIM),
+    ("b_north", "y", SLATE, VERDTRIM), ("cause_n", "y", SLATE, VERDTRIM), ("b_main", "y", SLATE, VERDTRIM),
 ]
-COLD_PASSAGES = [("hoard_e", "y"), ("b_north", "y"), ("cause_n", "y"), ("b_main", "y")]
 
 
 def negative_space() -> NegativeSpace:
@@ -282,6 +318,18 @@ def _chamfer(ns, room, corner, size, cornice) -> P.Prefab:
     return P.Prefab(world=out, ghost=[slab(size + 20, a.maxs[2] - 16, a.maxs[2], cornice)])
 
 
+def _framed(wall, facing, texture, width, height, trim, sill=False) -> P.Prefab:
+    """A door of the size ``width`` x ``height`` drawn on a wall, or with a ``sill`` a picture, in a frame that
+    stands out from it."""
+    f = P.Frame(wall, facing)
+    hw = width / 2
+    bars = [f.box(0, 6, -hw - 12, -hw, 0, height, trim), f.box(0, 6, hw, hw + 12, 0, height, trim),
+            f.box(0, 7, -hw - 16, hw + 16, height, height + 12, trim)]
+    if sill:
+        bars.append(f.box(0, 7, -hw - 16, hw + 16, -12, 0, trim))
+    return P.decal(wall, facing, texture, width, height, 3, trim) + P.Prefab(ghost=bars)
+
+
 # ---- Gameplay entities and signs ----
 
 def _game() -> P.Prefab:
@@ -303,11 +351,11 @@ def _signs() -> P.Prefab:
             (384, 960, 112, "+x"), (1104, -1200, 104, "-x")]
     return P.merge(
         [P.decal((x, y, z), f, RUNE, 128, 32, 3, BRONZE) for x, y, z, f in warm]
-        + [P.decal((x, y, z), f, "vt_rune", 128, 32, 3, "fm_trim") for x, y, z, f in cold]
+        + [P.decal((x, y, z), f, "vt_rune", 128, 32, 3, VERDTRIM) for x, y, z, f in cold]
         + [P.floor_marker((-1216, 640, 0), "A", border=BRONZE),
            P.floor_marker((1280, 592, QUENCH_Z), "B", border=BRONZE),
            P.plaque((-1376, -352, LEDGE_Z + 72), "-y", "A"), P.plaque((-496, 276, 72), "+x", "A"),
-           P.plaque((-976, 1024, 72), "+y", "A"), P.plaque((1456, -128, 72), "-y", "B"),
+           P.plaque((-976, 1024, 72), "+y", "A"), P.plaque((1424, -128, 72), "-y", "B"),
            P.plaque((528, -20, 72), "-x", "B"), P.plaque((1168, 1024, 72), "+y", "B"),
            *(P.banner((x, -1792, 112), "+y", "covenant") for x in (-224, 224)),
            *(P.banner((x, 1504, 112), "-y", "wardens") for x in (-224, 224))])
@@ -316,13 +364,20 @@ def _signs() -> P.Prefab:
 # ---- The areas ----
 
 def _gates(ns: NegativeSpace) -> P.Prefab:
-    """The Covenant's spawn under the barred mountain gate, drawn on the wall; the yard under its smoke shaft."""
+    """The Covenant's spawn under the barred mountain gate, drawn on the wall; the yard under its smoke shaft; the
+    tramway that brings the ore from the mine to the crusher, flush with the floor; the crusher's gears."""
     f = P.Frame((0, -1792, 0), "+y")
-    gate = [f.box(0, 4, -100, -2, 0, 176, "ak_door"), f.box(0, 4, 2, 100, 0, 176, "ak_door"),
-            *(f.box(0, 8, t - 14, t + 14, 0, 188, COLUMN) for t in (-116, 116)),
+    gate = [*(f.box(0, 8, t - 14, t + 14, 0, 188, COLUMN) for t in (-116, 116)),
             f.box(0, 10, -136, 136, 188, 220, BIGSTONE)]
+    turn = (-792, -1512)
+    track = [P.floor_inlay((x, turn[1], 0), "ef_track", 64, "+x", IRONTRIM) for x in range(-1488, -848, 128)]
+    track += [P.floor_inlay((turn[0], y, 0), "ef_track", 64, "+y", IRONTRIM) for y in (-1400, -1272, -1144)]
     return P.merge([
-        P.Prefab(ghost=gate), P.decal((0, -1782, 188), "+y", RUNE, 256, 32, 2, BRONZE),
+        P.Prefab(ghost=gate), P.decal((0, -1792, 0), "+y", "ef_gate", 204, 187, 4, IRONTRIM),
+        P.decal((0, -1782, 188), "+y", RUNE, 256, 32, 2, BRONZE), *track,
+        P.floor_inlay((*turn, 0), "ef_turntable", 96, "+y", IRONTRIM),
+        _framed((-1568, -1512, 0), "+x", "ef_portcullis", 112, 168, IRONTRIM),
+        _framed((-760, -736, 96), "-y", "ef_gears", 96, 96, IRONTRIM, sill=True),
         _light(-688, -1536, 470, 220, 0.5, (255, 150, 100))])
 
 
@@ -340,7 +395,7 @@ def _foundry(ns: NegativeSpace) -> P.Prefab:
     def storey(z0: float, z1: float, k0: float, k1: float, tex) -> Brush:
         return _aligned(P.solid_between([(*p, z0) for p in ring(k0)], [(*p, z1) for p in ring(k1)], tex))
     body = [storey(LAVA_FLOOR, 24, 1, 1, BASALT), storey(24, 200, 1, 1, BRICK)]
-    crown = [storey(200, 336, 0.97, 0.62, IRON), storey(352, 500, 0.5, 0.42, BRICK)]
+    crown = [storey(200, 336, 0.97, 0.62, COPPER), storey(352, 500, 0.5, 0.42, CHIMNEY)]
     bands = [storey(a, b, k, k, BRONZE) for a, b, k in ((120, 132, 1.012), (192, 204, 1.012), (336, 352, 0.66),
                                                         (500, 516, 0.46))]
     parts = [P.Prefab(world=body, detail=crown, ghost=bands)]
@@ -363,20 +418,21 @@ def _foundry(ns: NegativeSpace) -> P.Prefab:
               _light(cx, -310, 470, 230, 0.45, (255, 170, 120)), _light(cx, 150, 470, 230, 0.45, (255, 170, 120)),
               _chamfer(ns, "foundry", "-x+y", 88, BRONZE), _sound(cx, cy + 200, 60, "world/forge_loop", 0.7, 768),
               _sound(-300, -82, 0, "world/lava_loop"), _sound(400, -82, 0, "world/lava_loop")]
-    parts += [P.hanging(at, f, "ef_banner", 144) for at, f in (((-420, -576, 112), "+y"), ((400, -576, 112), "+y"),
-                                                               ((-496, -330, 112), "+x"))]
+    parts += [P.hanging((x, -576, 112), "+y", "ef_banner", 160) for x in (-420, 400)]
     return P.merge(parts)
 
 
 def _crane_walk(ns: NegativeSpace) -> P.Prefab:
-    """The high way through mid: up from the press hall, along the east wall, down a walled stair in the north."""
+    """The high way through mid: up from the press hall with its gears, along the east wall, down a walled stair in the
+    north."""
     x0, x1 = DECK_X
     z = CRANE_Z
     skill = {"-y": SKILL, "-x": SKILL, "top": IRON, "all": BASALT}
     return P.merge([
         P.slab((x0, -480, z - 12), (x1, 352, z), {"top": TREAD, "all": IRON}),
         P.block((x0, -480, z - 24), (x0 + 10, 256, z - 12), BRONZE),
-        P.stair_flight((768, -944, 0), "+y", 128, z, IRON, walls=BIGSTONE),
+        P.stair_flight((768, -944, 0), "+y", 128, z, IRON, walls=PLATES),
+        _framed((592, -704, 84), "-y", "ef_gears", 96, 96, IRONTRIM, sill=True),
         P.stair_flight((176, 304, 0), "+x", 96, z, IRON),
         # The stair's wall: from the steps nobody looks down into the south half.
         P.slab((176, 240, 0), (x0, 256, 352), BIGSTONE),
@@ -389,15 +445,17 @@ def _anvil_hall(ns: NegativeSpace) -> P.Prefab:
     """Nexus A: the mine's steps, the great anvil as the site's middle, and the platform, a high hold with one stair
     and one drop."""
     x, y = ANVIL
-    parts = [P.slab((-1632, 96, 0), (-1344 - 24 * i, 288 - 24 * i, 16 * (i + 1)), {"top": HEX, "all": BIGSTONE})
+    parts = [P.slab((-1632, 96, 0), (-1344 - 24 * i, 288 - 24 * i, 16 * (i + 1)), {"top": INLAY, "all": HALLSTONE})
              for i in range(4)]
-    parts += [P.block((a - 14, 96, 324), (a + 14, 864, 352), COLUMN) for a in (-1424, -976)]
-    parts += [P.block((-1632, b - 14, 320), (-832, b + 14, 352), COLUMN) for b in (336, 640)]
+    parts += [P.block((a - 14, 96, 324), (a + 14, 864, 352), REDCOLUMN) for a in (-1424, -976)]
+    parts += [P.block((-1632, b - 14, 320), (-832, b + 14, 352), REDCOLUMN) for b in (336, 640)]
     parts += [_chamfer(ns, "anvil_hall", "+x+y", 96, BRONZE), _chamfer(ns, "anvil_hall", "+x-y", 96, BRONZE),
-              P.hearth(ns.get("hearth_a"), "-x", 170, BIGSTONE, BRONZE, IRON)]
+              P.hearth(ns.get("hearth_a"), "-x", 170, HALLSTONE, BRONZE, IRON),
+              P.hanging((-832, 584, 200), "-x", "ef_god", 124, BRONZE),
+              P.hanging((-1152, 864, 212), "-y", "ef_shield", 116, BRONZE)]
     # The platform: a parapet over the site; the shortcut up is a fireball jump at its open lip.
-    parts += [P.slab((-1632, 736, 0), (-1488, 864, 128), {"+x": SKILL, "top": TIMBER, "all": BIGSTONE}),
-              P.stair_flight((-1584, 544, 0), "+y", 96, 128, HEX, walls=BIGSTONE),
+    parts += [P.slab((-1632, 736, 0), (-1488, 864, 128), {"+x": SKILL, "top": TIMBER, "all": HALLSTONE}),
+              P.stair_flight((-1584, 544, 0), "+y", 96, 128, INLAY, walls=HALLSTONE),
               P.slab((-1504, 736, 128), (-1488, 800, 128 + LOW), {"top": BRONZE, "all": "ef_cover_lo"})]
     # The great anvil: a plain block to hide behind; what makes it an anvil begins over everyone's head.
     head = [P.solid_between([(x + a * 56, y + b * 28, HIGH) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
@@ -426,19 +484,20 @@ def _quench(ns: NegativeSpace) -> P.Prefab:
     """Nexus B: sunken, steps from three sides, the cistern in the middle, and a pool that storm spells electrify."""
     q = QUENCH_Z
     x, y = CISTERN
-    step = {"top": "fm_slate", "all": "fm_trim"}
+    step = {"top": COLDTILE, "all": SLATE}
     parts = [P.slab((944, 224, q), (1040 - 24 * i, 384, q + 16 * (i + 1)), step) for i in range(4)]
     parts += [P.slab((960, 640 + 24 * i, q), (1120, 736, q + 16 * (i + 1)), step) for i in range(4)]
     parts += [P.slab((1472, 64, q), (1664, 160 - 24 * i, q + 16 * (i + 1)), step) for i in range(4)]
     parts += [P.cover((x - 80, y - 80), (x + 80, y + 80), HIGH, SKIN, q),
               P.Prefab(ghost=[box((x - 68, y - 68, q + HIGH), (x + 68, y + 68, q + HIGH + 1), "*water1")]),
               P.water_pool((1440, 560, q - 16), (1648, 720, q), "*water1", (110, 200, 235)),
-              _chamfer(ns, "quench", "-x-y", 96, "fm_trim"), _sound(1540, 640, q, "world/water_loop", 0.5)]
-    parts += [P.decal((a, b, z), f, "vt_rune", 128, 32, 3, "fm_trim") for a, b, z, f in
+              _chamfer(ns, "quench", "-x-y", 96, VERDTRIM), _sound(1540, 640, q, "world/water_loop", 0.5)]
+    parts += [P.decal((a, b, z), f, "vt_rune", 128, 32, 3, VERDTRIM) for a, b, z, f in
               ((1664, 240, 72, "-x"), (1664, 560, 72, "-x"), (1272, 736, 72, "-y"), (1210, 64, 72, "+y"),
                (944, 520, 72, "+x"))]
     parts += [_light(x - 100, y, 60, 130, 0.8, (150, 215, 255)), _light(x + 100, y, 60, 130, 0.8, (150, 215, 255)),
-              P.vault_ribs((944, 64, q), (1664, 736, 208), "y", 224, 20, 56, 20, "fm_column")]
+              P.vault_ribs((944, 64, q), (1664, 736, 208), "y", 224, 20, 56, 20, COLDCOLUMN)]
+    parts.append(P.hanging((1528, 736, 44), "-y", "ef_serpent", 112, VERDTRIM))     # over the pool
     return P.merge(parts)
 
 
@@ -446,8 +505,10 @@ def _causeway(ns: NegativeSpace) -> P.Prefab:
     """B main: slag flows beside the way. It takes floor from the lane, not sight, and pushes a careless player's back
     to the wall. The valve window is the fast way in: a 56 sill straight to the head of the quench stair."""
     parts = [P.lava_pool((1600, -1152, LAVA_FLOOR), (1696, -448, -16), recipe=RECIPE),
-             P.block((1592, -1152, 0), (1600, -448, 4), BRONZE),
-             P.hearth(ns.get("hearth_b"), "+y", 180, BIGSTONE, BRONZE, IRON),
+             P.block((1592, -1152, 0), (1600, -448, 4), IRONTRIM),
+             P.hearth(ns.get("hearth_b"), "+y", 180, IRON, COPPERTRIM, IRON),
+             *(P.hanging((x, -1760, 206), "+y", "ef_gauge", 64, COPPERTRIM) for x in (1384, 1512)),
+             P.hanging((1340, -128, 96), "-y", "ef_gauge", 56, VERDTRIM),
              P.Prefab(ghost=[box((1504, -388, 0), (1632, -384, 56.5), SKILL)])]
     parts += [_light(1648, y, 28, 210, 0.8, L.EMBER) for y in (-1090, -930, -770, -610, -490)]
     return P.merge(parts + [_light(1536, -560, 480, 240, 0.45, (255, 160, 110)),
@@ -455,11 +516,14 @@ def _causeway(ns: NegativeSpace) -> P.Prefab:
 
 
 def _halls(ns: NegativeSpace) -> P.Prefab:
-    """The Wardens' side: the kings on the walls, runes on the stone behind mid."""
-    parts = [*(P.hanging((x, 1504, 96), "-y", "ef_king", 160) for x in (-56, 56)),
-             *(P.hanging((x, 1152, 112), "+y", "ef_banner", 144) for x in (-160, 160)),
-             *(P.hanging((x, 464, 104), "+y", "ef_king", 128) for x in (-160, 272)),
-             *(P.hanging((x, 1312, 108), "-y", "ef_banner", 144) for x in (-1130, -830, -530))]
+    """The Wardens' side: the barracks with their picture, doors and rug; the strongroom with its kings and its round
+    door, and behind mid the stone with its runes."""
+    parts = [*(P.hanging((x, 464, 66), "+y", "ef_king", 108, BRONZE) for x in (-160, 272)),
+             P.hanging((-832, 1312, 118), "-y", "ef_volcano", 128),
+             P.hanging((-816, 1024, 112), "+y", "ef_chart", 104),
+             *(_framed((x, 1312, 0), "-y", "ef_door", 78, 130, "wood_beam1") for x in (-1130, -534)),
+             P.floor_inlay((-832, 1184, 0), "ef_rug", 128, "+x", TIMBER),
+             _framed((-32, 896, 0), "-y", "ef_vaultdoor", 152, 152, IRONTRIM)]
     for y, f in ((592, "-y"), (656, "+y")):
         parts += [P.decal((x, y, z), f, RUNE, 128, 32, 3, BRONZE) for x in (4, 140) for z in (112, 160)]
         parts.append(_light(72, y + (-48 if f == "-y" else 48), 130, 170, 0.8, L.EMBER))
@@ -468,33 +532,39 @@ def _halls(ns: NegativeSpace) -> P.Prefab:
 
 # ---- Whole rooms ----
 
-WARM = D.Style(cornice=BRONZE, pilaster=COLUMN, ends=BRONZE, border=BASALT)
-COLD = D.Style(cornice="fm_trim", pilaster="fm_column", ends="fm_trim", border="fm_stone")
+STONEWORK = D.Style(cornice=BRONZE, pilaster=COLUMN, ends=BRONZE, border=BASALT)
+IRONWORK = D.Style(cornice=IRONTRIM, pilaster=IRONCOLUMN, ends=COPPERTRIM, border=IRON)
+HALL = D.Style(cornice=BRONZE, cornice_size=20, pilaster=REDCOLUMN, ends=BRONZE, border=BASALT)
+COOL = D.Style(cornice=VERDTRIM, pilaster=COLDCOLUMN, ends=VERDTRIM, border=SLATE)
+SHORED = D.Style(cornice="wood_beam1", cornice_size=12)
+EDGE = D.Style(cornice=BRONZE, cornice_size=12)
+COOL_EDGE = D.Style(cornice=VERDTRIM, cornice_size=12)
 STYLES = {
-    "ore_gate": replace(WARM, beams="wood_beam1", beam_every=160),
-    "ore_yard": replace(WARM, cornice_size=20), "slag_yard": replace(WARM, beams=IRON, beam_every=224, beam_size=20),
-    "crusher": replace(WARM, beams="wood_beam1", beam_every=176), "press": WARM, "crane_well": D.Style(cornice=BRONZE),
-    "minehead": WARM, "shoring": WARM,
-    "drift": D.Style(cornice=BRONZE, cornice_size=12, beams="wood_beam1", beam_every=128),
-    "a_main": D.Style(cornice=BRONZE, cornice_size=12, beams="wood_beam1", beam_every=112),
-    "foundry": replace(WARM, cornice_size=20), "anvil_hall": replace(WARM, cornice_size=20),
-    "rune_hall": replace(WARM, cornice_size=20), "hoard": replace(WARM, bay=240),
-    "bellows": replace(WARM, cornice_size=20, beams="wood_beam1"),
-    "anvil_run_w": D.Style(cornice=BRONZE, cornice_size=12), "anvil_run_e": D.Style(cornice=BRONZE, cornice_size=12),
-    "tally": D.Style(cornice=BRONZE, cornice_size=12),
-    "crane_s": D.Style(cornice=BRONZE, beams="wood_beam1", beam_every=112),
-    "crane_door": D.Style(cornice=BRONZE),
-    "causeway": replace(WARM, cornice_size=28), "boiler_room": replace(WARM, beams="wood_beam1", beam_every=176),
-    "pump_room": replace(COLD, beams="fm_timber", beam_every=224), "quench": replace(COLD, cornice_size=20, bay=224),
-    "valve_room": COLD, "quench_run_w": D.Style(cornice="fm_trim", cornice_size=12),
-    "quench_run_e": D.Style(cornice="fm_trim", cornice_size=12),
+    "ore_gate": D.Style(cornice=BRONZE, border=BASALT, beams="wood_beam1", beam_every=160),
+    "ore_yard": replace(STONEWORK, cornice_size=20),
+    "slag_yard": replace(IRONWORK, beams=IRONTRIM, beam_every=224, beam_size=20),
+    "crusher": replace(STONEWORK, beams="wood_beam1", beam_every=176), "press": IRONWORK,
+    "crane_well": D.Style(cornice=IRONTRIM),
+    "minehead": SHORED, "shoring": SHORED,
+    "drift": replace(SHORED, beams="wood_beam1", beam_every=128),
+    "a_main": replace(SHORED, beams="wood_beam1", beam_every=112),
+    "foundry": replace(STONEWORK, cornice_size=20), "anvil_hall": HALL, "rune_hall": HALL,
+    "hoard": replace(STONEWORK, bay=240),
+    "bellows": D.Style(cornice=BRONZE, cornice_size=20, pilaster="wood_beam1", ends=BRONZE, bay=300, border=TIMBER,
+                       beams="wood_beam1"),
+    "anvil_run_w": EDGE, "anvil_run_e": EDGE, "tally": EDGE,
+    "crane_s": D.Style(cornice=IRONTRIM, beams="wood_beam1", beam_every=112),
+    "crane_door": D.Style(cornice=IRONTRIM),
+    "causeway": replace(STONEWORK, cornice_size=28, border=None),
+    "boiler_room": replace(IRONWORK, cornice=COPPERTRIM, beams="wood_beam1", beam_every=176),
+    "pump_room": replace(COOL, beams="fm_timber", beam_every=224), "quench": replace(COOL, cornice_size=20, bay=224),
+    "valve_room": COOL, "quench_run_w": COOL_EDGE, "quench_run_e": COOL_EDGE,
 }
 
 
 def _architecture(ns: NegativeSpace) -> P.Prefab:
     return P.merge([*(D.dress(ns, room, style) for room, style in STYLES.items()),
-                    *(D.passage(ns, name, axis, BASALT, BRONZE) for name, axis in PASSAGES),
-                    *(D.passage(ns, name, axis, "fm_stone", "fm_trim") for name, axis in COLD_PASSAGES)])
+                    *(D.passage(ns, name, axis, wall, trim) for name, axis, wall, trim in PASSAGES)])
 
 
 # The fires on the walls: point on the wall, direction it faces, a great one or not.
@@ -503,7 +573,7 @@ AMBER_FIRES = [
     ((-664, -1760, 136), "+y", False), ((912, -1450, 136), "-x", False), ((528, -1312, 136), "-y", True),
     ((-896, -850, 136), "+x", False), ((-560, -1152, 136), "+y", False), ((-160, -1024, 136), "-x", False),
     ((-528, -736, 136), "-y", True), ((112, -1040, 136), "+x", False), ((420, -704, 136), "-y", True),
-    ((420, -1152, 136), "+y", False), ((864, -850, 136), "-x", False), ((-1568, -1500, 136), "+x", True),
+    ((420, -1152, 136), "+y", False), ((864, -850, 136), "-x", False), ((-1568, -1376, 136), "+x", True),
     ((-1400, -1696, 136), "+y", False), ((-1184, -900, 136), "-x", False), ((-1184, -600, 200), "-x", True),
     ((-1664, -640, 200), "+x", False), ((-496, -460, 144), "+x", True), ((-200, 352, 144), "-y", True),
     ((440, -576, 144), "+y", False), ((-104, -576, 144), "+y", True), ((-1632, 330, 144), "+x", True),
@@ -528,20 +598,23 @@ def _fires(ns: NegativeSpace) -> P.Prefab:
 
 # Fill light by room: colour and strength (x the recipe's), and for rooms with something solid in the middle where the
 # lights hang. Weak fills belong to small rooms and to those with a fire of their own.
-AMBER, HEARTH, CAVE, ICE = (255, 218, 176), (255, 200, 150), (255, 226, 196), (196, 220, 255)
+# The torches are orange enough: the fills are only a little warmer than white, so copper, brick, wood and iron
+# keep their own colours.
+AMBER, HEARTH, CAVE, ICE = (255, 228, 198), (255, 218, 182), (255, 234, 212), (208, 228, 255)
 FILL = {
     "ore_gate": (AMBER, 1.15), "gate_w": (AMBER, 0.5), "gate_e": (AMBER, 0.6), "ore_yard": (CAVE, 1.4),
     "slag_yard": (HEARTH, 1.3),
-    "crusher": (AMBER, 1.0), "tally": (AMBER, 1.35), "ore_cut": (AMBER, 0.5), "slag_cut": (AMBER, 0.8),
+    "crusher": (AMBER, 1.0), "tally": (AMBER, 1.35), "ore_cut": (AMBER, 0.75), "slag_cut": (AMBER, 0.95),
     "press": (AMBER, 0.85),
-    "adit": (CAVE, 0.7), "minehead": (CAVE, 1.0), "timber_cut": (CAVE, 1.3), "drift": (CAVE, 0.8),
+    "adit": (CAVE, 1.0), "minehead": (CAVE, 1.0), "timber_cut": (CAVE, 1.3), "drift": (CAVE, 0.8),
     "shoring": (CAVE, 0.85),
-    "a_main": (CAVE, 1.6), "anvil_hall": (AMBER, 0.8), "a_north": (AMBER, 0.6),
+    "a_main": (CAVE, 1.6), "anvil_hall": (AMBER, 0.8), "anvil_run_w": (AMBER, 1.2), "anvil_run_e": (AMBER, 1.2),
+    "a_north": (AMBER, 0.8),
     "foundry": (HEARTH, 0.95), "f_n": (HEARTH, 0.45), "f_se": (HEARTH, 1.0), "hoard": (HEARTH, 0.85),
     "hoard_w": (AMBER, 1.2),
-    "rune_hall": (AMBER, 0.75), "hall_w": (AMBER, 0.65), "hall_e": (AMBER, 0.5), "bellows": (AMBER, 1.05),
+    "rune_hall": (AMBER, 1.0), "hall_w": (AMBER, 0.8), "hall_e": (AMBER, 0.5), "bellows": (AMBER, 1.05),
     "causeway": (HEARTH, 1.1), "boiler_room": (HEARTH, 0.85), "culvert": (HEARTH, 1.5),
-    "pump_tunnel": (HEARTH, 1.7), "pump_bend": (HEARTH, 0.95), "pump_mouth": (HEARTH, 1.4),
+    "pump_tunnel": (HEARTH, 1.7), "pump_bend": (HEARTH, 0.8), "pump_mouth": (HEARTH, 1.4),
     "pump_room": (ICE, 0.95), "hoard_e": (ICE, 0.7), "quench": (ICE, 0.95), "b_north": (ICE, 0.7),
     "b_main": (ICE, 0.7), "quench_run_w": (ICE, 1.5), "quench_run_e": (ICE, 1.3), "crane_s": (AMBER, 1.4),
     "valve_room": (ICE, 1.0),

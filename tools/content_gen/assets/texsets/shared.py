@@ -35,7 +35,7 @@ TEXTURES = [
     T("stone_block1", 128, 128, "wall", F.ashlar, palette=SAND, row=64, widths=[48, 64, 80], mortar=(96, 90, 82),
       value=0.54),
     T("wood_plank1", 128, 128, "floor", F.planks, "wood", stops=WOOD, value=0.44),
-    T("wood_beam1", 64, 128, "trim", F.beam, "wood", stops=WOOD),
+    T("wood_beam1", 64, 128, "prop", F.beam, "wood", stops=WOOD),
     T("metal_plate1", 128, 128, "trim", F.iron, "metal", base=(104, 108, 120)),
     T("{grate1", 64, 64, "grate", F.grating, "metal", base=(104, 102, 112)),
     T("rock1", 256, 256, "wall", F.rock, extra=GRAIN,
