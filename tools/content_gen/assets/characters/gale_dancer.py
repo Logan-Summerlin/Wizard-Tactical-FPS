@@ -370,7 +370,7 @@ def _paint_face(canvas: P.Canvas) -> None:
 
 def _paint_hair(canvas: P.Canvas, rng) -> None:
     P.paint_hair(canvas, HAIR, HAIR_DARK, HAIR_LIGHT, rng=rng)
-    P.paint_hair(canvas, HAIR, HAIR_DARK, HAIR_LIGHT, name="extra_b", ring=0.1, streaks=6, rng=rng)
+    P.paint_hair(canvas, HAIR, HAIR_DARK, HAIR_LIGHT, name="extra_b", ring=0.1, rng=rng)
     u, v = canvas.uv("extra_b")  # the tails: gold binding near the end, pale tips
     img = P.mix(canvas.px("extra_b"), HAIR_LIGHT, P.band(v, 0.8, 0.9))
     img = P.mix(img, HAIR_TIP, P.band(v, 0.9, 1.0))

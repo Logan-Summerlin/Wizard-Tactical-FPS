@@ -1,13 +1,12 @@
-"""Fireball Staff, the rocket launcher: a thick staff of charred oak shod with iron, a caged orb and rings that swing
-on `irons`. Everything about it moves slowly and heavily."""
+"""Fireball Staff, the rocket launcher: a thick staff of charred oak bound in iron, and on it a brazier in the shape of
+a dragon's claw that holds a small sun. Everything about it moves slowly and heavily."""
 
 import math
 
 import numpy as np
 
-from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
-from ..mesh import Ring
-from . import kit as K
+from .. import models as M, quat as Q
+from . import kit as K, paint as X
 
 NAME = "v_fireball_staff"
 CAST_INTERVAL = 0.75        # seconds between casts (content/defs/items.gdf)
@@ -16,18 +15,19 @@ IDLE_SECONDS = 4.0
 CAST_SECONDS = 0.75
 INSPECT_SECONDS = 4.2
 LEFT_HAND = True
+WORLD_REACH = 16.0
 
 # Distances along the grip axis from the grip point G (inches).
-BOWL_START = 6.9            # the shaft enters the brazier bowl
-COAL_BED = 9.15             # the bowl's rim, capped by a bed of coals
+BOWL_START = 6.6            # the shaft enters the brazier bowl
+COAL_BED = 9.0              # the bowl's rim, over a bed of coals
 ORB_ALONG = 11.3            # centre of the ember orb, hovering in the claws above the coals
-ORB_R = 1.05
-SINK = 3.2                  # how far the orb sinks to hide under the coals
-RING_ALONG = (6.2, 6.6)     # the loose iron rings, hung on `irons`
+ORB_R = 1.22
+SINK = 2.7                  # how far the orb sinks to hide under the coals
+RINGS_ALONG = 6.4           # the loose iron rings, hung on `irons`
 GRIP_ROLL = 90.0            # the left hand comes at the shaft from below and to the left
 GRIP_L = 3.9                # where the left hand takes the shaft in the heave
 PETAL_AZ = (0.0, 120.0, 240.0)  # flame tongues around the orb (degrees from `up`)
-CLAW_AZ = (60.0, 180.0, 300.0)   # the claws, between the tongues
+CLAW_AZ = (60.0, 180.0, 300.0)   # the talons, between the tongues
 
 _D = M.STAFF_DIR
 _UP, _SIDE = M._perp_basis(_D, np.array([0.0, 1.0, 0.0]))
@@ -45,143 +45,166 @@ def _orb_centre() -> np.ndarray:
 
 JOINTS = [("ember", "staff", tuple(_orb_centre())),
           *[(f"petal_{i}", "ember", tuple(_orb_centre() + _D * 0.55 + _radial(az) * 0.8))
-            for i, az in enumerate(PETAL_AZ)], ("irons", "staff", tuple(_G + _D * 6.4))]
+            for i, az in enumerate(PETAL_AZ)], ("irons", "staff", tuple(_G + _D * RINGS_ALONG))]
 
-RECTS = {"coal": (0, 144, 32, 32)}
+RECTS = {
+    "bowl": (0, 512, 256, 128),     # the brazier: u round it, rim at the top
+    "coal": (256, 512, 128, 128),   # the bed of coals from above
+    "flame": (0, 640, 128, 128),    # a tongue of fire, tip at the top
+    "band": (128, 640, 128, 64),    # the iron strip wound round the shaft
+}
+
+IRON = X.Tone((78, 70, 82), dark=(48, 40, 54), light=(150, 138, 156), pen=(22, 14, 24))
+BRASS = X.Tone((228, 160, 62), dark=(164, 92, 40), light=(255, 224, 138), pen=(86, 36, 20))
+EMBER, HOT = (255, 122, 30), (255, 236, 150)
 
 PALETTE = {
-    "wood": [(0.0, (22, 15, 12)), (0.45, (50, 34, 24)), (0.8, (84, 58, 40)), (1.0, (112, 80, 54))],
-    "wood_cap": (30, 22, 18),
-    "metal": (60, 56, 54),
-    "crystal": [(0.0, (255, 250, 200)), (0.3, (255, 210, 90)), (0.65, (255, 140, 50)), (1.0, (200, 50, 20))],
-    "crystal_edge": (255, 236, 170),
-    # The gloves (glove.py). Dark leather, ember trim.
-    "sleeve": (66, 46, 42), "glove": (98, 64, 46), "glove_dark": (54, 36, 30), "glove_trim": (158, 50, 26),
-    "glove_metal": (178, 124, 62), "glove_gem": (255, 150, 50), "stitch": (208, 150, 92),
+    "wood": X.Tone((74, 46, 40), dark=(46, 27, 28), light=(120, 78, 58), pen=(24, 12, 16)),
+    "wrap": X.Tone((126, 48, 36)), "metal": IRON, "trim": BRASS,
+    "crystal": X.Gem((214, 52, 14), EMBER, HOT),
+    "sleeve": X.Tone((86, 40, 44)), "glove": X.Tone((132, 82, 60)), "glove_trim": X.Tone((176, 48, 28)),
+    "glove_metal": BRASS, "glove_gem": X.Gem((190, 40, 12), EMBER, HOT), "stitch": (240, 188, 116),
+    "ink": (38, 16, 20), "ink_glow": (150, 52, 26),
 }
 
 
-def _shaft(mb, rig) -> None:
-    """Charred oak: thin enough under the hand, knotty and thick above it, into the bowl."""
-    rng = C.rng_for(f"model/{NAME}/shaft")
-    prof = [(-24.0, 0.66), (-12.0, 0.64), (-4.0, 0.62), (-2.6, 0.6), (2.4, 0.6), (3.6, 0.7), (4.4, 0.66),
-            (5.6, 0.72), (6.4, 0.68), (BOWL_START + 0.3, 0.7)]
-    a0, a1 = prof[0][0], prof[-1][0]
-    rings = []
-    for a, r in prof:
-        jitter = 0.0 if -3.0 < a < 2.6 else rng.uniform(-0.03, 0.05)
-        rings.append(Ring(tuple(rig.G + rig.d * a), r + jitter, r - jitter, (a1 - a) / (a1 - a0), rig.j("staff")))
-    mb.tube(rings, 10, rig.d, rig.up, "wood", cap_start="cap_wood", smooth_angle=70)
+def _shaft(s) -> None:
+    """Charred oak, knotty above the hand, an iron strip wound round it under a brass collar."""
+    s.lathe([(-24.0, 0.66), (-10.0, 0.64), (-3.4, 0.62), (2.8, 0.60), (3.5, 0.66), (4.1, 0.74), (4.7, 0.66), (5.4, 0.70),
+             (5.9, 0.78), (6.3, 0.70), (BOWL_START + 0.4, 0.72)], "wood", sides=22, caps=("cap_wood", None))
+    s.lathe([(-26.4, 0.0), (-25.2, 0.42), (-24.4, 0.62), (-24.2, 0.84), (-23.4, 0.86), (-23.2, 0.68)], "trim")
+    s.wrap(-2.9, 2.7, 0.63)
+    knots = ((2.8, 3.5, 4.1, 4.7, 5.4, 5.9), (0.60, 0.66, 0.74, 0.66, 0.70, 0.78))
+    turns = [s.at(a, float(np.interp(a, *knots)) + 0.02, 280.0 * (a - 3.2)) for a in np.linspace(3.2, 5.7, 26)]
+    s.sweep(turns, (0.17, 0.07), "band", "staff", sides=4, up=s.radial(0.0), smooth_angle=50.0)
+    s.lathe([(2.75, 0.70), (2.85, 0.90), (3.05, 0.94), (3.2, 0.80), (3.3, 0.72)], "trim", smooth=K.SOFT)
+    s.lathe([(5.75, 0.74), (5.85, 0.95), (6.0, 1.02), (6.15, 0.95), (6.25, 0.80), (6.5, 0.84), (6.75, 0.74)], "trim")
 
 
-def _iron_band(mb, rig, along: float, joint: int, tilt: float = 0.0, drop: float = 0.0) -> None:
-    """An iron ring around the shaft; tilt and drop hang a loose one off the shaft."""
-    axis = Q.rotate(Q.axis_angle(rig.side, tilt), rig.d)
-    centre = rig.G + rig.d * along - rig.up * drop
-    prof = [(-0.13, 0.84), (-0.08, 0.98), (0.08, 0.98), (0.13, 0.84)]
-    rings = [Ring(tuple(centre + axis * a), r, r, i / 3, joint) for i, (a, r) in enumerate(prof)]
-    mb.tube(rings, 8, axis, rig.up, "metal", smooth_angle=50)
+def _irons(s) -> None:
+    """Two loose rings under the bowl, a chain with a little flame-shaped charm on one of them."""
+    s.torus(s.at(RINGS_ALONG - 0.95) - s.rig.up * 0.18, s.rig.d + s.rig.up * 0.22, 1.02, 0.10, "metal", "irons")
+    s.torus(s.at(RINGS_ALONG - 0.55) - s.rig.up * 0.24, s.rig.d - s.rig.up * 0.16, 1.10, 0.09, "trim", "irons")
+    top = s.at(RINGS_ALONG - 0.95, 1.05, 100.0)
+    down = np.array([0.0, -1.0, 0.0])
+    s.chain([top, top + down * 1.25], 0.17, 0.045, "metal", "irons")
+    end = top + down * 1.35
+    s.blade([end, end + down * 0.45, end + down * 1.15], [0.05, 0.30, 0.0], 0.16, "trim", "irons", face=(0.0, 0.0, -1.0))
+    s.cut(end + down * 0.45, down, 0.13, 0.42, "crystal", "irons", sides=5)
 
 
-def _bowl(mb, rig) -> None:
-    """The brazier bowl on the shaft, its open top capped by a bed of coals."""
-    prof = [(BOWL_START, 0.7, 0.0), (7.3, 1.0, 0.25), (7.9, 1.17, 0.5), (8.6, 1.22, 0.75), (9.0, 1.18, 0.9),
-            (COAL_BED, 1.0, 1.0)]
-    rings = [Ring(tuple(rig.G + rig.d * a), r, r, v, rig.j("staff")) for a, r, v in prof]
-    mb.tube(rings, 10, rig.d, rig.up, "metal", cap_end="coal", smooth_angle=55)
+def _bowl(s) -> None:
+    """The brazier: a cast bowl with glowing slits, a brass lip and a crown of short iron flames round it."""
+    s.lathe([(BOWL_START, 0.72), (6.95, 1.00), (7.35, 1.30), (7.9, 1.50), (8.45, 1.54), (COAL_BED, 1.42)], "bowl", sides=28,
+            v=(1.0, 0.0))
+    s.lathe([(COAL_BED - 0.12, 1.44), (COAL_BED - 0.02, 1.62), (COAL_BED + 0.14, 1.64), (COAL_BED + 0.22, 1.48),
+             (COAL_BED + 0.10, 1.32)], "trim", sides=28)
+    s.lathe([(COAL_BED - 0.05, 1.34), (COAL_BED + 0.22, 0.80), (COAL_BED + 0.30, 0.0)], "coal", sides=20, v=(0.0, 1.0))
+    for k in range(9):
+        az = 40.0 * k + 20.0
+        if min(abs((az - c + 180.0) % 360.0 - 180.0) for c in CLAW_AZ) < 15.0:
+            continue
+        root = [s.at(8.6, 1.50, az), s.at(9.3, 1.86, az), s.at(10.0, 1.92, az + 5.0), s.at(10.7, 1.72, az + 12.0)]
+        s.blade(root, [0.30, 0.34, 0.20, 0.0], 0.16, "metal", face=s.radial(az), upto=1)
 
 
-def _claws(mb, rig) -> None:
-    """Three iron claws from the bowl's rim curving up and in over the orb."""
-    path = [(8.9, 1.12, 0.17), (10.2, 1.5, 0.15), (11.4, 1.55, 0.13), (12.5, 1.1, 0.1), (13.0, 0.55, 0.06)]
+def _claws(s) -> None:
+    """Three talons from the bowl over the orb, a knuckle of brass on each and a spur on its back."""
     for az in CLAW_AZ:
-        out = _radial(az)
-        pts = [rig.G + rig.d * a + out * r for a, r, _ in path]
-        for i in range(len(pts) - 1):
-            seg = [Ring(tuple(pts[i]), path[i][2], path[i][2], 0.0, rig.j("staff")),
-                   Ring(tuple(pts[i + 1]), path[i + 1][2], path[i + 1][2], 1.0, rig.j("staff"))]
-            mb.tube(seg, 5, pts[i + 1] - pts[i], out, "metal", cap_end="cap_metal" if i == len(pts) - 2 else None,
-                    smooth_angle=70)
+        path = [s.at(7.0, 0.85, az), s.at(7.9, 1.66, az), s.at(9.2, 1.95, az), s.at(10.8, 2.22, az), s.at(12.5, 1.92, az), s.at(13.7, 1.02, az),
+                s.at(14.2, 0.30, az)]
+        s.sweep(path, [(0.20, 0.20), (0.36, 0.30), (0.34, 0.30), (0.27, 0.27), (0.22, 0.24), (0.14, 0.16), 0.0], "metal", "staff",
+                sides=8, up=s.radial(az))
+        s.torus(s.at(10.4, 2.17, az), s.rig.d + s.radial(az) * 0.12, 0.36, (0.10, 0.17), "trim", steps=16, upto=1)
+        s.blade([s.at(10.9, 2.35, az), s.at(11.9, 2.95, az), s.at(12.8, 3.05, az)], [0.22, 0.16, 0.0], 0.20, "metal",
+                face=s.radial(az + 90.0), upto=1)
 
 
-def _orb(mb, rig) -> None:
-    """The ember: a glowing ball (yellow on top, deep orange below) on its own joint."""
+def _orb(s) -> None:
+    """The small sun on its own joint, and three tongues of fire that hug it, each with a lick beside it."""
     centre = _orb_centre()
-    prof = [-0.95, -0.7, -0.25, 0.25, 0.7, 0.95]
-    rings = []
-    for i, a in enumerate(prof):
-        r = math.sqrt(max(ORB_R * ORB_R - (a * ORB_R) ** 2, 0.0)) if abs(a) < 0.95 else 0.18
-        rings.append(Ring(tuple(centre + rig.d * a * ORB_R), r, r, 1.0 - i / (len(prof) - 1), rig.j("ember")))
-    mb.tube(rings, 8, rig.d, rig.up, "crystal", cap_start="crystal", cap_end="crystal", smooth_angle=80)
-
-
-def _petals(mb, rig) -> None:
-    """Three flame tongues hugging the orb: the root rides the orb, the body its own joint."""
-    centre = _orb_centre()
+    with s.no_outline():
+        s.ball(centre, ORB_R, "crystal", "ember", sides=20)
     for i, az in enumerate(PETAL_AZ):
-        out = _radial(az)
-        joint = rig.j(f"petal_{i}")
-        spec = [(-0.5, 0.9, 0.42, rig.j("ember"), 0.95), (0.35, 1.0, 0.4, joint, 0.55), (1.1, 0.7, 0.26, joint, 0.25),
-                (1.8, 0.15, 0.04, joint, 0.0)]
-        rings = [Ring(tuple(centre + rig.d * a + out * r), w, w * 0.4, v, j) for a, r, w, j, v in spec]
-        mb.tube(rings, 6, rig.d, out, "crystal", smooth_angle=70)
+        joint = f"petal_{i}"
+        for turn, high, wide in ((0.0, 3.3, 0.72), (38.0, 2.3, 0.46), (-34.0, 1.9, 0.40)):
+            a = az + turn
+            path = [centre + _D * z + _radial(a + bend) * r for z, r, bend in
+                    ((-0.45, 1.02, 0.0), (0.2, 1.34, 4.0), (0.45 * high, 1.16, 14.0), (0.75 * high, 0.86, 6.0),
+                     (high, 0.72, 24.0))]
+            s.blade(path, [0.30 * wide, wide, 0.78 * wide, 0.36 * wide, 0.0], 0.20, "flame",
+                    (joint, "ember", 0.75), face=_radial(a), v=(1.0, 0.0), upto=2 if turn == 0.0 else 1)
 
 
-def build(mb, rig):
+def build(s):
     """The object in the hand; returns the focus tip's offset from the grip."""
-    irons = rig.j("irons")
-    _shaft(mb, rig)
-    _iron_band(mb, rig, RING_ALONG[0], irons, tilt=14.0, drop=0.22)
-    _iron_band(mb, rig, RING_ALONG[1], irons, tilt=-10.0, drop=0.26)
-    _bowl(mb, rig)
-    _claws(mb, rig)
-    _orb(mb, rig)
-    _petals(mb, rig)
-    return rig.d * ORB_ALONG
+    _shaft(s)
+    _irons(s)
+    _bowl(s)
+    _claws(s)
+    _orb(s)
+    return s.rig.d * ORB_ALONG
 
 
 def paint(atlas, rng) -> None:
-    """Charred, cracked oak with ember glints toward the head; the swirling orb; the coal bed."""
-    _paint_wood(atlas, rng)
-    _paint_orb(atlas, rng)
-    _paint_coal(atlas, rng)
+    """Embers in the grain of the oak, slits of light in the bowl, coals, tongues of fire."""
+    _paint_shaft(atlas)
+    _paint_bowl(atlas)
+    _paint_coals(atlas, rng)
+    u, v = K.uv(atlas, "flame")
+    x = np.abs(u - 0.5) * 2.0
+    heat = v - 0.75 * x + 0.05 * np.sin(v * 24.0)
+    img = X.mix(X.flat(u, (232, 62, 16)), EMBER, X.edge(heat, -0.10, 0.01))
+    img = X.mix(X.mix(img, (255, 184, 62), X.edge(heat, 0.24, 0.01)), HOT, X.edge(heat, 0.52, 0.01))
+    atlas.put("flame", img, spec=0.0, illum=1.0, detail=0.5)
+    u, v = K.uv(atlas, "band")
+    band = X.mix(X.flat(u, IRON.base), IRON.light, X.edge(-np.abs(u - 0.5), -0.09, 0.02))
+    dots = np.hypot(((v * 14.0) % 1.0) - 0.5, (u - 0.5) * 2.2) < 0.20
+    atlas.put("band", X.mix(band, BRASS.base, dots), spec=0.4, detail=0.5)
 
 
-def _paint_wood(atlas, rng) -> None:
+def _paint_shaft(atlas) -> None:
+    """Cracks in the char that glow toward the head."""
     u, v = K.uv(atlas, "wood")
-    h, w = u.shape
-    base = T._grain(rng, h, w, along_x=False, stretch=16.0, rings=2 * np.pi / (3.0 * T.S))
-    wood = C.ramp(np.clip(0.35 + (base - 0.5) * 0.9, 0, 1), PALETTE["wood"])
-    f1, f2, _ = N.worley(rng, h, w, 18, 5)
-    crack = 1.0 - C.smoothstep(0.0, 2.2 * T.S, f2 - f1)
-    scorch = C.smoothstep(0.75, 0.05, v) * (0.6 + 0.4 * N.fbm(rng, h, w, 3, 4))
-    wood *= (1.0 - 0.55 * scorch)[..., None]
-    wood *= (1.0 - 0.6 * crack * (0.4 + scorch))[..., None]
-    glint = crack * C.smoothstep(0.35, 0.0, v) * C.smoothstep(0.62, 0.8, N.fbm(rng, h, w, 6, 3))
-    wood = C.lerp(wood, C.rgb((255, 120, 30)), glint[..., None])
-    T._paint(atlas.img, atlas.rects["wood"], wood)
-    atlas.masks("wood")[..., 1] = glint
+    crack = np.zeros_like(u)
+    for cu, top, length, bend in ((0.22, 0.01, 0.12, 2.0), (0.48, 0.03, 0.16, 3.1), (0.80, 0.0, 0.10, 4.0), (0.63, 0.12, 0.10, 1.2),
+                                  (0.35, 0.16, 0.08, 5.0)):
+        t = (v - top) / length
+        zig = cu + 0.035 * np.sin(v * 95.0 + bend) + 0.02 * np.sin(v * 210.0 * bend)
+        crack = np.maximum(crack, X.edge(0.016 * np.sqrt(np.clip(4.0 * t * (1.0 - t), 0.0, 1.0)) - np.abs(u - zig), 0.0, 0.004))
+    img = X.mix(atlas.img[K.T._region(atlas.rects["wood"])], EMBER, crack)
+    atlas.put("wood", img, spec=0.0, detail=0.5)
+    atlas.masks("wood")[..., 1] = crack
 
 
-def _paint_orb(atlas, rng) -> None:
-    u, v = K.uv(atlas, "crystal")
-    h, w = u.shape
-    swirl = N.fbm(rng, h, w, 3, 4, aspect=2.0)
-    bands = 0.5 + 0.5 * np.sin(2 * np.pi * (u * 3.0 + v * 1.5 + swirl * 1.2))
-    heat = np.clip(v * 0.85 + 0.25 * (bands - 0.5) + 0.15 * (swirl - 0.5), 0, 1)
-    T._paint(atlas.img, atlas.rects["crystal"], C.ramp(heat, PALETTE["crystal"]))
+def _paint_bowl(atlas) -> None:
+    """Cast iron with flame-shaped slits lit from inside, between two brass beads."""
+    u, v = K.uv(atlas, "bowl")
+    img = X.metal((u * 2.0) % 1.0, v, IRON, lines=False)
+    x = ((u * 9.0) % 1.0) - 0.5
+    rise = np.clip((v - 0.20) / 0.52, 0.0, 1.0)
+    half = 0.24 * np.sin(math.pi * rise ** 0.62) * (v > 0.20) * (v < 0.72)
+    slit = X.edge(half - np.abs(x - 0.07 * np.sin(rise * 5.0)), 0.0, 0.012)
+    rim = X.edge(half + 0.055 * (half > 0.0) - np.abs(x - 0.07 * np.sin(rise * 5.0)), 0.0, 0.012)
+    img = X.mix(img, IRON.pen, rim)
+    img = X.mix(X.mix(img, EMBER, slit), HOT, slit * (v > 0.52))
+    for at in (0.12, 0.80):
+        img = X.mix(img, BRASS.pen, X.edge(-np.abs(v - at), -0.055, 0.006))
+        img = X.mix(img, BRASS.base, X.edge(-np.abs(v - at), -0.036, 0.006))
+        img = X.mix(img, BRASS.light, X.edge(-np.abs(v - at + 0.012), -0.012, 0.004))
+    atlas.put("bowl", img, spec=0.4, detail=0.5)
+    atlas.masks("bowl")[..., 1] = slit
 
 
-def _paint_coal(atlas, rng) -> None:
+def _paint_coals(atlas, rng) -> None:
+    """Lumps of coal with fire between them."""
     u, v = K.uv(atlas, "coal")
-    h, w = u.shape
-    f1, f2, _ = N.worley(rng, h, w, 5, 5)
-    lump = C.smoothstep(0.0, 3.0 * T.S, f2 - f1)
-    coal = C.rgb((22, 16, 14)) * (0.6 + 0.6 * lump[..., None]) * (0.8 + 0.4 * N.fbm(rng, h, w, 4, 3)[..., None])
-    glow = (1.0 - lump) * (0.4 + 0.6 * N.fbm(rng, h, w, 2, 3))
-    coal = C.lerp(coal, C.rgb((230, 90, 25)), glow[..., None])
-    T._paint(atlas.img, atlas.rects["coal"], coal)
-    atlas.masks("coal")[..., 1] = 0.8 * glow
+    f1, f2, cell = K.N.worley(rng, *u.shape, 6, 6)
+    lump = X.edge(f2 - f1, 0.16 * f2.max(), 0.02 * f2.max())
+    img = X.mix(X.flat(u, EMBER), HOT, X.edge(-(f2 - f1), -0.07 * f2.max(), 0.02 * f2.max()))
+    tone = np.where((cell % 3 == 0)[..., None], X.C.rgb((72, 44, 48)), X.C.rgb((44, 28, 36)))
+    atlas.put("coal", X.mix(img, tone.astype(np.float32), lump), spec=0.0, detail=0.5)
+    atlas.masks("coal")[..., 1] = 1.0 - lump
 
 
 def _left_onto(rig, p, anchor, point, normal, thumb) -> K.Pose:

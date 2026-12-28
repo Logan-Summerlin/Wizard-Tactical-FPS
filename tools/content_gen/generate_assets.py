@@ -15,10 +15,10 @@ from assets import common  # noqa: E402
 STEP_NAMES = ["textures", "sky", "modeltex", "sprites", "sounds", "models", "item_barriers", "preview"]
 
 
-def _steps():
+def _steps(match: str | None = None):
     from assets import item_barriers, modeltex, models, sky, sounds, sprites, textures
     return {
-        "textures": textures.generate,
+        "textures": lambda: textures.generate(match),
         "sky": sky.generate,
         "modeltex": modeltex.generate,
         "sprites": sprites.generate,
@@ -32,6 +32,7 @@ def _steps():
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", help="comma-separated subset of: " + ", ".join(STEP_NAMES))
+    ap.add_argument("--match", help="textures: paint only the names this pattern fits, e.g. 'mw_*'")
     ap.add_argument("--content", help="output content root (default: <repo>/content)")
     ap.add_argument("--no-validate", action="store_true", help="skip validation after generating")
     ap.add_argument("--validate-only", action="store_true", help="only run the validator")
@@ -47,7 +48,7 @@ def main(argv=None) -> int:
         unknown = [s for s in wanted if s not in STEP_NAMES]
         if unknown:
             ap.error(f"unknown step(s): {', '.join(unknown)}")
-        steps = _steps()
+        steps = _steps(args.match)
         t_all = time.perf_counter()
         for name in STEP_NAMES:
             if name not in wanted:

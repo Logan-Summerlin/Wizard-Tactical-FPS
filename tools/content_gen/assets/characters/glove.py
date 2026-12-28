@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .. import models as M
-from ..mesh import _ortho_frame
+from ..mesh import _ortho_frame, spline
 from . import paint as P
 
 WRIST, KNUCKLES = 0.22, 0.56
@@ -56,7 +56,7 @@ class Cut:
 
 def _oval(fig, side: str, x: float, y: float, thick: float, width: float, z: float = 0.0, square: float = 2.6) -> list:
     """A rounded-square loop across the arm, from the palm side round by the thumb: u = 0.5 on the back."""
-    n = fig.pick(8, 6, 4)
+    n = 18 if getattr(fig, "smooth", False) and fig.lod == 0 else fig.pick(8, 6, 4)
     sgn = 1.0 if side == "l" else -1.0
     pts = []
     for k in range(n):
@@ -66,9 +66,19 @@ def _oval(fig, side: str, x: float, y: float, thick: float, width: float, z: flo
     return pts
 
 
+def _denser(fig, rows: list) -> list:
+    """Loops with one more between each two, on splines (near by)."""
+    if fig.lod or not getattr(fig, "smooth", False):
+        return rows
+    loops = spline([np.array(points) for points, _, _ in rows], 2)
+    vs = spline([[v] for _, v, _ in rows], 2)[:, 0]
+    return [(list(loop), float(v), rows[min((i + 1) // 2, len(rows) - 1)][2]) for i, (loop, v) in enumerate(zip(loops, vs))]
+
+
 def _palm(fig, side: str) -> None:
     hand = fig.skin(f"hand_{side}")
     rows = [(_oval(fig, side, x, y, thick, width), v, hand) for x, y, thick, width, v, keep in _PALM if keep >= fig.lod]
+    rows = _denser(fig, rows)
     x, y = _PALM[-1][:2]
     tip = np.array([math.copysign(x + 0.15, rows[-1][0][0][0]), SHOULDER_Y + y, 0.0])
     M.loft(fig.mb, rows, "hand", tip=tip, smooth=60.0)
@@ -97,7 +107,43 @@ def _finger_row(fig, sgn: float, row, reach) -> list:
     return outside + [outside[-1]] + inside + [outside[0]]
 
 
+_FINGER_SIZE = (0.94, 1.0, 0.97, 0.82)    # thickness of the four, index first
+
+
+def _single_fingers(fig, side: str, pose: str) -> None:
+    """Near by each finger is a tube of its own, so an ink line runs between every two."""
+    sgn = 1.0 if side == "l" else -1.0
+    hand = fig.skin(f"hand_{side}")
+    rows = _ROWS[pose]
+    tips = _REACH if pose == "open" else (0.0, 0.05, 0.02, -0.12)
+    for k, size in enumerate(_FINGER_SIZE):
+        table = []
+        for i, (x, y, facing, thick, width, v) in enumerate(rows):
+            share, a = i / (len(rows) - 1), math.radians(facing)
+            reach = tips[k] * share ** 2
+            radius = 0.27 * width * size * (1.0 - 0.18 * share)
+            table.append((sgn * (x + reach * math.cos(a)), SHOULDER_Y + y - reach * math.sin(a),
+                          width * (0.75 - 0.5 * k), radius, min(radius * 1.05, thick * 0.95), v, facing))
+        table = spline(table, 3)
+        loops = []
+        for x, y, z, across, deep, v, facing in table:
+            a = math.radians(facing)
+            up, across_dir = np.array([sgn * math.sin(a), math.cos(a), 0.0]), np.array([0.0, 0.0, 1.0])
+            turns = [2.0 * math.pi * j / 8 for j in range(8)]
+            loops.append(([np.array([x, y, z]) - across_dir * across * math.sin(t) - up * deep * math.cos(t)
+                           for t in turns], v, hand))
+        x, y, z, across, deep, _, facing = table[-1]
+        a = math.radians(facing)
+        tip = np.array([x + sgn * deep * 0.8 * math.cos(a), y - deep * 0.8 * math.sin(a), z])
+        first = 0.01 + (FINGERS - 0.02) * k / 4.0
+        u = [first + (FINGERS - 0.02) / 4.0 * j / 8 for j in range(9)]
+        M.loft(fig.mb, loops, "hand", u=u, tip=tip, smooth=75.0)
+
+
 def _fingers(fig, side: str, pose: str) -> None:
+    if fig.lod == 0 and getattr(fig, "smooth", False):
+        _single_fingers(fig, side, pose)
+        return
     sgn = 1.0 if side == "l" else -1.0
     hand = fig.skin(f"hand_{side}")
     rows = _ROWS[pose] if fig.lod == 0 else _ROWS[pose][::2] if pose == "grip" else _ROWS[pose][:1] + _ROWS[pose][2:]
@@ -119,8 +165,10 @@ def _thumb(fig, side: str, pose: str) -> None:
     """A tube along the thumb's joints, closed at the tip."""
     sgn = 1.0 if side == "l" else -1.0
     path = _THUMBS[pose] if fig.lod == 0 else _THUMBS[pose][:1] + _THUMBS[pose][-2:]
+    if fig.lod == 0 and getattr(fig, "smooth", False):
+        path = [tuple(row) for row in spline(path, 3)]
     pts = [np.array([sgn * x, SHOULDER_Y + y, z]) for x, y, z, _ in path]
-    n = fig.pick(6, 4, 4)
+    n = 8 if getattr(fig, "smooth", False) and fig.lod == 0 else fig.pick(6, 4, 4)
     rows, front = [], np.array([0.0, 0.0, -1.0])
     for i, p in enumerate(pts):
         _, front, across = _ortho_frame(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)], front)
@@ -238,18 +286,20 @@ def _digits(u):
 
 
 def _paint_fingers(img, u, v, look: Look):
-    """Grooves between the fingers, a raised pad on each joint and the creases behind them."""
+    """The dark insides of the fingers, a small raised pad on each joint and the creases of the knuckles."""
     t = (v - KNUCKLES) / (1.0 - KNUCKLES)
     on = P.band(v, KNUCKLES, 1.01)
     x = np.abs(_digits(u))
+    img = P.mix(img, look.shade, on * P.band(x, 0.66, 1.01))
     pads = look.style in ("leather", "plate")
-    for lo, hi in ((0.05, 0.25), (0.42, 0.57)):
+    for at in (0.16, 0.50):
         if pads:
-            img = P.mix(img, look.light, on * P.band(t, lo, hi) * (x < 0.56))
-        img = P.mix(img, look.shade, on * _line(t, hi + 0.06, 0.022))
+            pad = np.hypot(x / 0.44, (t - at) / 0.085) < 1.0
+            img = P.mix(img, look.light, on * pad)
+        img = P.mix(img, P.shade(look.shade), on * _line(t + 0.05 * x * x, at + 0.13, 0.012) * (x < 0.7))
     if look.style == "leather":
-        img = P.mix(img, look.shade, on * P.band(t, 0.84, 1.01))  # reinforced tips
-    img = P.mix(img, P.shade(look.shade), on * P.band(x, 0.80, 1.01))
+        img = P.mix(img, look.shade, on * P.band(t + 0.06 * x * x, 0.86, 1.2))  # reinforced tips
+        img = P.mix(img, P.shade(look.shade), on * _line(t + 0.06 * x * x, 0.86, 0.012))
     return P.mix(img, P.shade(look.shade), on * P.band(u, FINGERS, THUMB))
 
 

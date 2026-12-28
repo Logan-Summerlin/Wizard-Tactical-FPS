@@ -8,27 +8,26 @@ OUTLINE_COLOUR and INK_COLOUR. `check` lists the limits she must keep."""
 
 import dataclasses
 import math
-from contextlib import contextmanager
 from dataclasses import dataclass
 
 import numpy as np
 
 from .. import clips as CL, common as C, models as M
-from ..mesh import Mesh, MeshBuilder, Ring, _ortho_frame
+from ..mesh import Mesh, MeshBuilder, Ring, ink, spline
+from ..shapes import SMOOTH, Shapes, smooth_rings
 from . import glove, paint as P, rig as R
 
 TEAMS = ("covenant", "wardens")
-LOD_SWITCH = (0.14, 0.05)             # screen-height fractions below which LOD 1 and LOD 2 are drawn
-OUTLINE = 0.17                        # default thickness of the outline shell (inches); LOD 0 only
-MAX_TRIANGLES = (6500, 2500, 950)     # per LOD, without the outline shell
+LOD_SWITCH = (0.12, 0.04)             # screen-height fractions below which LOD 1 and LOD 2 are drawn
+OUTLINE = 1.0                         # default share of the ink line's thickness (engine/render/model.cpp)
+OUTLINE_LODS = (0, 1)                 # the LODs that carry the outline shell
+MAX_TRIANGLES = (26000, 5000, 1500)   # per LOD, without the outline shell
 MIN_TEAM_SHARE = 0.16                 # of the LOD 0 surface (players tell the sides apart by this colour)
 MAX_HEIGHT = 88.0                     # tip of the tallest hat
 MAX_SINK = 0.75                       # inches a hem or hair end may dip under the floor in a clip (not in death)
 MAX_KNEEL_SINK = 2.5                  # ... in a kneeling clip (clips.KNEELING): a long hem lies on the floor
 RESERVED_SWATCHES = {"outline": (38, 26, 36), "outline_ink": (38, 26, 36), "shadow": (34, 26, 34)}  # from the scheme
-# The outline shell takes the 'outline_ink' swatch round these rects and wherever the atlas marks skin or hair
-# (canvas.body); the 'outline' swatch everywhere else.
-INK_RECTS = ("face", "scalp", "skin", "hair")
+DARK_CLOTH = 0.16                     # mean luminance under which a part is inked in the 'outline' colour
 # The value rule: mean luminance of the outfit (everything but skin, hair and eyes), area-weighted over LOD 0, with
 # the team colour applied. Light Wardens, dark Covenant.
 MIN_WARDEN_VALUE, MAX_COVENANT_VALUE = 0.58, 0.26
@@ -38,9 +37,10 @@ FACE_HALF_ANGLE = 100.0
 # The skull: (y, half-width, front depth, back depth, z of the centre), crown to chin.
 SKULL = (
     (72.6, 0.5, 0.5, 0.5, -0.3), (72.0, 2.3, 2.3, 2.6, -0.3), (70.8, 3.6, 3.6, 4.0, -0.2), (69.2, 4.2, 4.2, 4.5, -0.1),
-    (67.6, 4.35, 4.4, 4.6, 0.0), (66.2, 4.25, 4.35, 4.4, 0.0), (65.0, 3.9, 4.2, 4.0, 0.1), (64.0, 3.2, 3.9, 3.3, 0.3),
-    (63.1, 2.2, 3.3, 2.4, 0.6), (62.3, 0.8, 1.9, 1.1, 1.1),
+    (67.6, 4.35, 4.4, 4.6, 0.0), (66.2, 4.28, 4.35, 4.4, 0.0), (65.0, 3.85, 4.15, 4.0, 0.1),
+    (64.0, 3.0, 3.85, 3.2, 0.3), (63.1, 2.0, 3.25, 2.3, 0.65), (62.3, 0.8, 1.95, 1.0, 1.15),
 )
+_SKULL_CURVE: list = []                       # SKULL splined, made on first use
 SKULL_KEEP = (2, 1, 2, 1, 2, 2, 1, 2, 1, 2)  # highest LOD that still has the row
 
 # Body profiles: (position along the part, radius across, radius front-back, centre offset to the front, joint, second
@@ -76,7 +76,7 @@ LEG = (  # position = height; radius across = side to side
     (5.0, 1.22, 1.38, 0.0, "shin", "shin", 1.0, 1), (3.8, 1.2, 1.35, 0.0, "shin", "foot", 0.5, 2),
 )
 # Tube sides of the bare body at LOD 0, 1, 2.
-BODY_SIDES = {"torso": (20, 10, 6), "arm": (14, 7, 4), "leg": (14, 7, 4), "neck": (10, 6, 4)}
+BODY_SIDES = {"torso": (32, 14, 6), "arm": (18, 9, 4), "leg": (20, 9, 4), "neck": (16, 8, 4)}
 
 # The shoe: (z, half-width, half-height, centre height, highest LOD that keeps the ring), size 0.86.
 _FOOT = ((-2.9, 0.9, 0.9, 1.5, 2), (-2.3, 1.35, 1.45, 1.6, 0), (-1.2, 1.55, 2.05, 2.15, 1), (0.6, 1.6, 2.05, 2.15, 0),
@@ -130,14 +130,32 @@ def torso_bump(az: float, y: float, bust: float = 1.0) -> float:
     return b
 
 
-class Figure:
+@dataclass(frozen=True)
+class Strand:
+    """A strand of hair for Figure.strand. Angles are azimuths in degrees (0 front, 90 her left), heights in inches
+    (hairline about 70.4, eyes 66.3, chin 62.3), sizes in inches."""
+    az: float                         # where it leaves the crown
+    tip: float                        # height of its tip
+    sweep: float = 0.0                # how far round the head the tip lies from the root
+    width: float = 2.0
+    thick: float = 0.9
+    lift: float = 0.55                # how far it arches off the hair cap
+    flick: float = 0.0                # how far the tip turns out (+) or in (-)
+    root: float = 71.9                # height of the root
+    base: float = 0.7                 # share of the width at the root
+    skin: object = "head"
+    sides: int = 5
+    v_end: float = 0.95               # where in the hair rect the tip is at most (dyed ends lie at the bottom)
+    upto: int = 1
+
+
+class Figure(Shapes):
     """One level of detail of a character being built."""
+    smooth = True    # its curved parts are splined near by (glove.py asks: the blockout's gloves are not)
 
     def __init__(self, rig: R.Rig, lod: int, build: Build, rects: dict):
-        self.rig, self.lod, self.build = rig, lod, build
-        self.mb = MeshBuilder(P.SIZE, rects, skinned=True)
-        self._plain: set[int] = set()  # parts without an outline
-        self._outline_on = True
+        super().__init__(MeshBuilder(P.SIZE, rects, skinned=True), lod)
+        self.rig, self.build = rig, build
         self.torso_rows = self._scaled_torso()
 
 # ---- joints and skin ----
@@ -149,24 +167,6 @@ class Figure:
     def pos(self, name: str) -> np.ndarray:
         """Bind position of a joint."""
         return self.rig.pos(name)
-
-    def skin(self, name: str, other: str | None = None, w: float = 1.0) -> tuple:
-        """Skin weights (j0, j1, w0): all of `name`, or `w` of it and the rest of `other`."""
-        if other is None or w >= 1.0:
-            return (self.j(name), self.j(name), 1.0)
-        if w <= 0.0:
-            return (self.j(other), self.j(other), 1.0)
-        return (self.j(name), self.j(other), float(w))
-
-    def _skin_of(self, skin, point):
-        """Resolves a skin argument: a joint name, a (name, other, w) tuple or a function of the point."""
-        if callable(skin):
-            skin = skin(np.asarray(point, np.float64))
-        if isinstance(skin, str):
-            return self.skin(skin)
-        if isinstance(skin[0], str):
-            return self.skin(*skin)
-        return skin
 
     def chain_skin(self, *names: str):
         """Skin function for something that runs along a chain of joints (long hair, a tail, a hat tip)."""
@@ -209,35 +209,6 @@ class Figure:
     def back_skin(self):
         """Skin function of cloth lying on the back (a cape): the torso, then as hang_skin."""
         return lambda p: M._back_weights(self.rig.sk, float(p[0]), float(p[1]))
-
-# ---- level of detail ----
-    def pick(self, near, medium, far):
-        """One of three values by LOD."""
-        return (near, medium, far)[self.lod]
-
-    def _sides(self, n: int) -> int:
-        return (n, max(3, round(n * 0.65)), max(3, round(n * 0.4)))[self.lod]
-
-    def _thin(self, items: list) -> list:
-        """Fewer rows for the far levels (always the first and the last)."""
-        if self.lod == 0 or len(items) <= 3:
-            return list(items)
-        step = 2 if self.lod == 1 else 3
-        keep = list(range(0, len(items) - 1, step)) + [len(items) - 1]
-        return [items[i] for i in keep]
-
-    @contextmanager
-    def no_outline(self):
-        """Parts added inside are left out of the outline shell (thin or glowing things)."""
-        before, self._outline_on = self._outline_on, False
-        try:
-            yield
-        finally:
-            self._outline_on = before
-
-    def _mark(self, start: int, force_plain: bool = False):
-        if force_plain or not self._outline_on:
-            self._plain.update(range(start, len(self.mb.parts)))
 
 # ---- the body ----
     def _scaled_torso(self):
@@ -292,9 +263,9 @@ class Figure:
                              row[5] + suffix if row[5] not in R.BASE_NAMES else row[5], row[6])
             rings.append(Ring(centre(row[0], row[3]), row[1] * scale + off, row[2] * scale + off,
                               v[0] + (v[1] - v[0]) * s, *skin))
+        rings = smooth_rings(rings, min(2, SMOOTH[self.lod]))
         if part == "torso":
             rings.reverse()  # the tube runs up the axis; v still counts from the head
-            cap_lo, cap_hi = cap_lo, cap_hi
         start = len(self.mb.parts)
         first_cap, last_cap = (cap_lo, cap_hi) if part == "torso" or part.startswith("arm") else (cap_hi, cap_lo)
         n = self.pick(*sides) if isinstance(sides, tuple) else self._sides(sides)
@@ -326,7 +297,8 @@ class Figure:
                  Ring((0, 61.5, 0.2), 1.36, 1.38, 0.55, *self.skin("neck")),
                  Ring((0, 63.8, 0.3), 1.42, 1.42, 1.0, *self.skin("neck", "head", 0.5))]
         start = len(self.mb.parts)
-        self.mb.tube(self._thin(rings), self.pick(*BODY_SIDES["neck"]), (0, 1, 0), (0, 0, 1), rect)
+        self.mb.tube(smooth_rings(self._thin(rings), SMOOTH[self.lod]), self.pick(*BODY_SIDES["neck"]), (0, 1, 0),
+                     (0, 0, 1), rect)
         self._mark(start)
 
     def arm(self, side: str, rect: str = "arm", lo: float = 5.4, hi: float = ARM_END) -> None:
@@ -343,21 +315,34 @@ class Figure:
         glove.add(self, side, pose or ("grip" if side == "r" else "open"), cut)
         self._mark(start)
 
-    def foot(self, side: str, rect: str = "foot", size: float = 0.86, heel: float = 0.0) -> None:
-        """A shoe with a rounded heel, a high instep and a flat toe box."""
+    def foot(self, side: str, rect: str = "foot", size: float = 0.86, heel: float = 0.0,
+             sole: str | None = "shadow") -> None:
+        """A shoe with a rounded heel, a high instep and a flat toe box on a sole (its rect; None: barefoot). heel lifts
+        the back of the foot; from 0.5 inches it stands on a block."""
         sgn = 1.0 if side == "l" else -1.0
-        rings = []
+        skin, scale = self.skin(f"foot_{side}"), size / 0.86
+        rings, under = [], []
         for z, rs, rf, cy, keep in _FOOT:
             if keep < self.lod:
                 continue
             lift = heel * max(0.0, 1.0 - (z + 2.9) / 6.0)
-            rings.append(Ring((sgn * HIP_X, cy + lift * 0.5, z * size / 0.86), rs * size / 0.86, rf + lift * 0.5,
-                              (z + 2.9) / 10.6, *self.skin(f"foot_{side}")))
+            rings.append(Ring((sgn * HIP_X, cy + lift * 0.5, z * scale), rs * scale, rf + lift * 0.5, (z + 2.9) / 10.6,
+                              *skin))
+            under.append(Ring((sgn * HIP_X, 0.24 + lift * 0.9, z * scale * 1.02), rs * scale * 1.07, 0.24, 0.5, *skin))
         start = len(self.mb.parts)
-        self.mb.tube(rings, self.pick(10, 6, 4), (0, 0, 1), (0, 1, 0), rect, cap_start=rect, cap_end=rect,
-                     bulge_end=0.25)
+        steps = min(2, SMOOTH[self.lod])
+        self.mb.tube(smooth_rings(rings, steps), self.pick(14, 9, 4), (0, 0, 1), (0, 1, 0), rect,
+                     cap_start=rect, cap_end=rect, bulge_end=0.25)
+        if sole and self.lod == 0:
+            self.mb.tube(smooth_rings(under, steps), 10, (0, 0, 1), (0, 1, 0), sole, cap_start=sole, cap_end=sole,
+                         bulge_end=0.2)
         for part in self.mb.parts[start:]:  # a flat sole
             part.pos = [np.array([p[0], max(float(p[1]), 0.08), p[2]]) for p in part.pos]
+        if sole and heel >= 0.5 and self.lod == 0:
+            top = 0.3 + heel * 0.8
+            self.mb.tube([Ring((sgn * HIP_X, 0.08, -1.75 * scale), 0.78, 0.8, 0.5, *skin),
+                          Ring((sgn * HIP_X, top, -1.9 * scale), 1.12, 1.02, 0.5, *skin)], 10, (0, 1, 0), (0, 0, 1),
+                         sole, cap_start=sole)
         self._mark(start)
 
     def body(self, legs: bool = True, arms: bool = True, torso_lo: float = 33.2) -> None:
@@ -375,8 +360,10 @@ class Figure:
 # ---- the head ----
     def _skull_row(self, y: float):
         """(half-width, front depth, back depth, z of the centre) of the skull at height y, for a head of size 1."""
-        ys = [r[0] for r in SKULL][::-1]
-        return tuple(float(np.interp(y, ys, [r[k] for r in SKULL][::-1])) for k in (1, 2, 3, 4))
+        if not _SKULL_CURVE:
+            _SKULL_CURVE.append(spline(SKULL, 8)[::-1])
+        curve = _SKULL_CURVE[0]
+        return tuple(float(np.interp(y, curve[:, 0], curve[:, k])) for k in (1, 2, 3, 4))
 
     def head_point(self, az: float, y: float, out: float = 0.0) -> np.ndarray:
         """A point on the head: azimuth az (0 front, 90 her left), height y (62.3 chin .. 72.6 crown, for the
@@ -398,8 +385,10 @@ class Figure:
 
     def head(self, face: str = "face", scalp: str = "scalp") -> None:
         """The skull: the front 200 degrees take the 'face' rect, the back the 'scalp' rect."""
-        nf, nb = self.pick(10, 6, 4), self.pick(6, 4, 2)
+        nf, nb = self.pick(28, 12, 4), self.pick(10, 5, 2)
         rows = [r for r, keep in zip(SKULL, SKULL_KEEP) if keep >= self.lod]
+        if self.lod == 0:
+            rows = [(y,) for y in spline([r[:1] for r in rows], 2)[:, 0]]
         front = [-FACE_HALF_ANGLE + 2.0 * FACE_HALF_ANGLE * i / nf for i in range(nf + 1)]
         back = [FACE_HALF_ANGLE + (360.0 - 2.0 * FACE_HALF_ANGLE) * i / nb for i in range(nb + 1)]
         pos, uvs = [], []
@@ -428,7 +417,7 @@ class Figure:
         """The mass of hair on the skull: a shell `thick` inches off it, open over the face."""
         ys = [y for y in (72.6, 72.0, 70.8, 69.2, 67.6, 66.2, 65.0, 64.0, 63.2) if y >= nape - 1e-6]
         ys = self._thin(ys)
-        n = self.pick(16, 10, 6)
+        n = self.pick(24, 14, 6)
         rows = []
         for y in ys:
             if y >= hairline:
@@ -445,114 +434,32 @@ class Figure:
             rows.append((v[0] + (v[1] - v[0]) * s, points))
         self.grid(rows, rect, "head", outward=HEAD_CENTRE, smooth_angle=80)
 
-# ---- primitives ----
-    def tube(self, rings: list, sides: int, axis, front, rect: str, upto: int = 2, **kw) -> None:
-        """MeshBuilder.tube: rings of (centre, radius across, radius toward `front`, v, skin), each made with
-        fig.ring; u runs around the tube, 0.5 on the `front` side."""
-        if self.lod > upto:
+    def strand(self, st: "Strand", mirror: bool = False) -> None:
+        """One strand of hair (Strand): it leaves the head at the root, swells over the hair cap and runs to its tip."""
+        if self.lod > st.upto:
             return
-        start = len(self.mb.parts)
-        self.mb.tube(self._thin(rings), self._sides(sides), axis, front, rect, 0, **kw)
-        self._mark(start)
-
-    def ring(self, centre, rs: float, rf: float, v: float, skin) -> Ring:
-        return Ring(tuple(float(c) for c in centre), rs, rf, v, *self._skin_of(skin, centre))
-
-    def sweep(self, path, radii, rect: str, skin, sides: int = 6, up=(0.0, 0.0, 1.0), v=(0.0, 1.0),
-              u=(0.0, 1.0), cap_start: bool = True, cap_end: bool = True, upto: int = 2, smooth_angle=60.0) -> None:
-        """A tube along a curved path: path is a list of points, radii a list with one per point, or one for the
-        whole path: a number or an (across, thick) pair. A radius of 0 closes the tube to a point."""
-        if self.lod > upto:
-            return
-        pts = [np.asarray(p, np.float64) for p in path]
-        rad = [r if isinstance(r, tuple) else (r,
-                                               r) for r in (radii if isinstance(radii, list) else [radii] * len(pts))]
-        skins = [self._skin_of(skin, p) for p in pts]
-        keep = self._thin(list(range(len(pts))))
-        pts, rad, skins = [pts[i] for i in keep], [rad[i] for i in keep], [skins[i] for i in keep]
-        n = self._sides(sides)
-        length = [0.0]
-        for a, b in zip(pts, pts[1:]):
-            length.append(length[-1] + float(np.linalg.norm(b - a)))
-        total = max(length[-1], 1e-9)
-        pos, uvs, jw = [], [], []
-        front = np.asarray(up, np.float64)
-        for i, p in enumerate(pts):
-            tangent = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
-            ax, front, side = _ortho_frame(tangent, front)
-            for k in range(n + 1):
-                th = 2.0 * math.pi * k / n
-                pos.append(p - front * math.cos(th) * rad[i][1] + side * math.sin(th) * rad[i][0])
-                uvs.append(self.mb._uv(rect, u[0] + (u[1] - u[0]) * k / n, v[0] + (v[1] - v[0]) * length[i] / total))
-                jw.append(skins[i])
-        tris = []
-        for i in range(len(pts) - 1):
-            for k in range(n):
-                a = i * (n + 1) + k
-                tris += [(a, a + 1, a + n + 1), (a + 1, a + n + 2, a + n + 1)]
-        for end, flip in ((0, True), (len(pts) - 1, False)):
-            if not (cap_start if end == 0 else cap_end) or max(rad[end]) < 1e-3:
-                continue
-            centre = len(pos)
-            pos.append(pts[end])
-            uvs.append(self.mb._uv(rect, (u[0] + u[1]) / 2.0, v[0] if end == 0 else v[1]))
-            jw.append(skins[end])
-            base = end * (n + 1)
-            tris += [((centre, base + k + 1, base + k) if flip else (centre, base + k, base + k + 1)) for k in range(n)]
-        start = len(self.mb.parts)
-        self.mb.triangles(pos, uvs, tris, jw, smooth_angle=smooth_angle)
-        self._mark(start)
-
-    def lock(self, path, width: float, thick: float, skin, rect: str = "hair", sides: int = 5, up=(0.0, 0.0, 1.0),
-             root: float = 0.6, v=(0.3, 1.0), upto: int = 2) -> None:
-        """A lock of hair along a path: a flat tube `width` across and `thick` deep that swells after the root."""
-        n = len(path)
-        radii = []
+        sgn = -1.0 if mirror else 1.0
+        n = self.pick(5, 4, 3)
+        points = []
         for i in range(n):
-            s = i / (n - 1)
-            w = (root + (1.0 - root) * math.sin(math.pi * min(1.0, s * 2.2) / 2.0)) * (1.0 - s ** 2.2)
-            radii.append((width * 0.5 * w, thick * 0.5 * w))
-        self.sweep(path, radii, rect, skin, sides=sides, up=up, v=v, cap_start=True, cap_end=False, upto=upto,
-                   smooth_angle=50.0)
+            t = i / (n - 1)
+            az = st.az + st.sweep * t ** 1.5
+            y = st.root + (st.tip - st.root) * t
+            off = 0.55 + st.lift * math.sin(math.pi * t ** 0.8) + st.flick * t ** 3
+            points.append(self.head_point(sgn * az, max(y, 64.2), off) + np.array([0.0, min(y - 64.2, 0.0), 0.0]))
+        a = math.radians(sgn * (st.az + 0.6 * st.sweep))
+        length = sum(float(np.linalg.norm(b - a_)) for a_, b in zip(points, points[1:]))
+        self.lock(points, st.width, st.thick, st.skin, sides=st.sides, up=(math.sin(a), 0.0, math.cos(a)), root=st.base,
+                  v=(0.04, min(0.04 + 0.075 * length, st.v_end)), upto=st.upto)
 
-    def grid(self, rows, rect: str, skin, outward=None, back_rect: str | None = None, closed: bool = False,
-             smooth_angle: float = 60.0, u=(0.0, 1.0), upto: int = 2) -> None:
-        """A sheet through a grid of points: rows is [(v, [point, ...]), ...], every row with the same number of
-        points; u runs along a row."""
-        if self.lod > upto:
-            return
-        rows = self._thin(list(rows))
-        ncol = len(rows[0][1]) + (1 if closed else 0)
-        pos, uvs, back_uvs, jw = [], [], [], []
-        for vv, points in rows:
-            points = list(points) + ([points[0]] if closed else [])
-            for k, p in enumerate(points):
-                p = np.asarray(p, np.float64)
-                uu = u[0] + (u[1] - u[0]) * k / (ncol - 1)
-                pos.append(p)
-                uvs.append(self.mb._uv(rect, uu, vv))
-                jw.append(self._skin_of(skin, p))
-                if back_rect:
-                    back_uvs.append(self.mb._uv(back_rect, 1.0 - uu, vv))
-        tris = []
-        for r in range(len(rows) - 1):
-            for c in range(ncol - 1):
-                a, d = r * ncol + c, (r + 1) * ncol + c
-                tris += [(a, d, d + 1), (a, d + 1, a + 1)]
-        if outward is not None:
-            ref = np.asarray(outward, np.float64)
-            facing = 0.0
-            for a, b, c in tris:
-                nrm = np.cross(pos[b] - pos[a], pos[c] - pos[a])
-                facing += float(nrm @ ((pos[a] + pos[b] + pos[c]) / 3.0 - ref))
-            if facing < 0.0:
-                tris = [(a, c, b) for a, b, c in tris]
-        start = len(self.mb.parts)
-        self.mb.triangles(pos, uvs, tris, jw, smooth_angle)
-        if back_rect:
-            self.mb.triangles(pos, back_uvs, [(a, c, b) for a, b, c in tris], jw, smooth_angle)
-        self._mark(start, force_plain=bool(back_rect))
+    def strands(self, table, mirror: bool = False) -> None:
+        """A row of strands; mirror adds each a second time on her other side."""
+        for st in table:
+            self.strand(st)
+            if mirror:
+                self.strand(st, mirror=True)
 
+# ---- primitives ----
     def skirt(self, rows, rect: str = "skirt", skin=None, columns: int = 18, hem=None, under: str | None = "shadow",
               upto: int = 2) -> None:
         """A skirt or robe around the body axis: rows of (height, half-width, half-depth, z of the centre) from the
@@ -583,59 +490,6 @@ class Figure:
             self.mb.triangles(pos, [self.mb._uv(under, 0.5, 0.5)] * len(pos), tris, jw)
             self._mark(start, force_plain=True)
 
-    def disc(self, centre, r_in: float, r_out: float, rect: str, skin, under: str | None = None, droop: float = 0.0,
-             normal=(0.0, 1.0, 0.0), front=(0.0, 0.0, 1.0), squash: float = 1.0, wave=None, sides: int = 14,
-             v=(0.0, 1.0), upto: int = 2) -> None:
-        """A flat ring (a hat brim, a halo, a ruff): from radius r_in to r_out around `centre`, facing `normal`."""
-        if self.lod > upto:
-            return
-        ax, fr, sd = _ortho_frame(normal, front)
-        n = self._sides(sides)
-        c = np.asarray(centre, np.float64)
-        rows = []
-        for r, vv, down in ((r_out, v[0], droop), ((r_in + r_out) / 2.0, (v[0] + v[1]) / 2.0, droop * 0.35),
-                            (r_in, v[1], 0.0)):
-            points = []
-            for k in range(n):
-                az = 360.0 * k / n
-                a = math.radians(az)
-                lift = (wave(az) if wave else 0.0) * (r - r_in) / max(r_out - r_in, 1e-6)
-                points.append(c + fr * r * math.cos(a) + sd * r * squash * math.sin(a) + ax * (lift - down))
-            rows.append((vv, points))
-        self.grid(rows, rect, skin, outward=c - ax * 50.0, back_rect=under, closed=True, smooth_angle=50.0)
-
-    def ball(self, centre, radius, rect: str, skin, sides: int = 8, squash=(1.0, 1.0, 1.0), upto: int = 2) -> None:
-        """A sphere (a hair bun, a pompom, an orb, a bead). squash scales it along x, y, z."""
-        if self.lod > upto:
-            return
-        c = np.asarray(centre, np.float64)
-        n = self._sides(sides)
-        stacks = max(3, n // 2 + 1)
-        rows = []
-        for i in range(stacks + 1):
-            phi = math.pi * i / stacks
-            turns = [2 * math.pi * k / n for k in range(n)]
-            points = [c + radius * np.array([squash[0] * math.sin(phi) * math.sin(a), squash[1] * math.cos(phi),
-                                             squash[2] * math.sin(phi) * math.cos(a)]) for a in turns]
-            rows.append((i / stacks, points))
-        self.grid(rows, rect, skin, outward=c, closed=True, smooth_angle=80.0)
-
-    def gem(self, centre, radius, rect: str, skin, axis=(0.0, 1.0, 0.0), length: float = 1.6, sides: int = 4,
-            upto: int = 1) -> None:
-        """A faceted crystal: two pyramids base to base, `length` times as long as wide."""
-        c, a = np.asarray(centre, np.float64), np.asarray(axis, np.float64)
-        a = a / np.linalg.norm(a)
-        self.sweep([c - a * radius * length, c, c + a * radius * length], [0.0, radius, 0.0], rect, skin, sides=sides,
-                   up=_ortho_frame(a, (0.0, 0.0, 1.0))[1], upto=upto, smooth_angle=20.0)
-
-    def box(self, centre, half, rect: str, skin, axes=((1, 0, 0), (0, 1, 0), (0, 0, 1)), upto: int = 2) -> None:
-        if self.lod > upto:
-            return
-        start = len(self.mb.parts)
-        self.mb.box(centre, half, axes, {"*": rect}, self._skin_of(skin, centre))
-        self._mark(start)
-
-
 # ---- Building a character ----
 
 @dataclass
@@ -649,6 +503,7 @@ class Built:
 
 
 _BUILT: dict = {}
+PREVIEW_CLIPS: set | None = None      # preview.py: bake these clips only (None: all)
 _HIT_MESH: list = []
 
 
@@ -684,53 +539,38 @@ def _swatches(mod) -> dict:
     return out
 
 
-def _is_ink(part, canvas: P.Canvas) -> bool:
-    """Whether a part is skin or hair (inked) rather than outfit."""
-    uv = np.asarray(part.uv, np.float64)
-    size = P.SIZE
-    centre = uv.mean(axis=0) * size
-    for name in INK_RECTS:
-        x, y, w, h = canvas.rects[name]
-        if x <= centre[0] < x + w and y <= centre[1] < y + h:
-            return True
-    n = canvas.body.shape[0]
-    px = np.clip((uv * n).astype(int), 0, n - 1)
-    return float(canvas.body[px[:, 1], px[:, 0]].mean()) > 0.5
+def _line_colours(mod, canvas: P.Canvas):
+    """The rect with the ink of a part, for mesh.ink. Skin, hair and light cloth take the dark ink, dark cloth the
+    side's own bright line: a black line on black would not be seen."""
+    size = canvas.img.shape[0]
+    team = np.asarray(scheme(mod).team) * 255.0 / np.asarray(P.TEAM_GREY, np.float64)
+
+    def pick(uv) -> str:
+        px = np.clip((np.asarray(uv, np.float64) * size).astype(int), 0, size - 1)
+        x, y = px[:, 0], px[:, 1]
+        if float(canvas.body[y, x].mean()) > 0.5:
+            return "outline_ink"
+        colour = np.clip(canvas.img[y, x] * (1.0 + canvas.mp[y, x, 2:3] * (team - 1.0)), 0.0, 1.0)
+        return "outline" if float(C.luminance(colour).mean()) < DARK_CLOTH else "outline_ink"
+    return pick
 
 
-def _outline_shell(fig: Figure, body: Mesh, thickness: float, canvas: P.Canvas) -> Mesh:
-    hull = MeshBuilder(P.SIZE, fig.mb.rects, skinned=True)
-    for i, p in enumerate(fig.mb.parts):
-        if i in fig._plain:
-            continue
-        uv = fig.mb._uv("outline_ink" if _is_ink(p, canvas) else "outline", 0.5, 0.5)
-        hull.parts.append(type(p)(pos=p.pos, uv=[uv] * len(p.pos), jw=p.jw, tris=p.tris, smooth_angle=p.smooth_angle))
-    if thickness <= 0.0 or not hull.parts:
-        return body
-    h = hull.build()
-    keys = np.round(h.positions.astype(np.float64), 3)
-    _, inverse = np.unique(keys, axis=0, return_inverse=True)
-    inverse = inverse.reshape(-1)
-    total = np.zeros((inverse.max() + 1, 3))
-    np.add.at(total, inverse, h.normals.astype(np.float64))
-    smooth = total[inverse]
-    length = np.linalg.norm(smooth, axis=1, keepdims=True)
-    normal = np.where(length > 0.3, smooth / np.maximum(length, 1e-9), h.normals)
-    tris = h.indices.reshape(-1, 3)[:, ::-1] + len(body.positions)
-    return Mesh(positions=np.concatenate([body.positions, (h.positions + normal * thickness).astype(np.float32)]),
-                normals=np.concatenate([body.normals, (-normal).astype(np.float32)]),
-                uvs=np.concatenate([body.uvs, h.uvs]),
-                indices=np.concatenate([body.indices, tris.reshape(-1).astype(np.uint32)]),
-                joints=np.concatenate([body.joints, h.joints]), weights=np.concatenate([body.weights, h.weights]))
+def _with_ink(mod, fig: Figure, body: Mesh, canvas: P.Canvas) -> Mesh:
+    """A level of detail with its ink outline."""
+    pick = _line_colours(mod, canvas)
+    for r in fig.mb.rims:
+        r.rect = pick([fig.mb._uv(r.rect, k / 8.0, 0.5) for k in range(1, 8)])
+    return ink(body, fig.mb, lambda i, p: None if i in fig._plain else pick(p.uv),
+               getattr(mod, "OUTLINE", OUTLINE))
 
 
-# Added to the normals of the face before they are normalised again: up and a little forward.
-FACE_LIGHT = (0.0, 0.8, 0.25)
-
-
-# Added to the normals of the hair: a softer lift, so the hair's painted highlight band stays lit.
-HAIR_LIGHT = (0.0, 0.45, 0.1)
-SKIRT_SOFTEN = 0.8  # weight of the direction away from the body axis in a skirt's normals
+# Normals bent for cel shading, so that the edge of the shadow is one a hand would draw. The face looks up and forward
+# (it is lit whole, or not at all); the hair is shaded as the ball it lies on, each lock a little on its own; a skirt
+# as a standing drum, whatever its flare.
+FACE_LIGHT = (0.0, 0.8, 0.35)
+HAIR_BALL, HAIR_LIGHT = 0.9, (0.0, 0.35, 0.1)
+SKIRT_SOFTEN = 0.8
+SKIRT_LEVEL = 0.12  # a skirt's normals point at least this much up
 
 
 def _in_rect(body: Mesh, rect) -> np.ndarray:
@@ -739,19 +579,19 @@ def _in_rect(body: Mesh, rect) -> np.ndarray:
     return (u >= x) & (u < x + w - 0.5) & (v >= y) & (v < y + h - 0.5)
 
 
-def _renormal(body: Mesh, sel: np.ndarray, add: np.ndarray) -> None:
-    n = body.normals[sel].astype(np.float64) + add
-    body.normals[sel] = (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)).astype(np.float32)
+def _unit_rows(a: np.ndarray) -> np.ndarray:
+    return a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
 
 
 def _shading_aids(body: Mesh, rects: dict) -> None:
-    """Normals bent for cel shading. The hair gets a softer lift (its highlight band stays lit)."""
-    _renormal(body, _in_rect(body, rects["face"]), np.array(FACE_LIGHT))
-    _renormal(body, _in_rect(body, rects["hair"]), np.array(HAIR_LIGHT))
-    skirt = _in_rect(body, rects["skirt"])
-    radial = body.positions[skirt].astype(np.float64) * np.array([1.0, 0.0, 1.0])
-    radial /= np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-9)
-    _renormal(body, skirt, radial * SKIRT_SOFTEN)
+    normals, at = body.normals.astype(np.float64), body.positions.astype(np.float64)
+    face, hair, skirt = (_in_rect(body, rects[name]) for name in ("face", "hair", "skirt"))
+    normals[face] += np.array(FACE_LIGHT)
+    centre = np.stack([np.zeros(hair.sum()), np.minimum(at[hair, 1], HEAD_CENTRE[1]), np.zeros(hair.sum())], axis=1)
+    normals[hair] += HAIR_BALL * _unit_rows(at[hair] - centre) + np.array(HAIR_LIGHT)
+    normals[skirt] += SKIRT_SOFTEN * _unit_rows(at[skirt] * np.array([1.0, 0.0, 1.0]))
+    normals[skirt, 1] = np.maximum(normals[skirt, 1], SKIRT_LEVEL)
+    body.normals[:] = _unit_rows(normals).astype(np.float32)
 
 
 def built(mod) -> Built:
@@ -770,8 +610,9 @@ def built(mod) -> Built:
         bodies.append(fig.mb.build())
         _shading_aids(bodies[-1], canvas.rects)
     mod.paint(canvas, C.rng_for(f"characters/{mod.NAME}"))
-    meshes = [_outline_shell(figures[0], bodies[0], getattr(mod, "OUTLINE", OUTLINE), canvas)] + bodies[1:]
-    out = Built(rig, figures, bodies, meshes, canvas, R.bake_clips(mod, rig, hit_mesh()))
+    meshes = [_with_ink(mod, fig, body, canvas) if lod in OUTLINE_LODS else body
+              for lod, (fig, body) in enumerate(zip(figures, bodies))]
+    out = Built(rig, figures, bodies, meshes, canvas, R.bake_clips(mod, rig, hit_mesh(), PREVIEW_CLIPS))
     _BUILT[mod.NAME] = out
     return out
 
@@ -886,7 +727,7 @@ def report(mod) -> list[str]:
 # ---- Export ----
 
 def paint_atlas(mod) -> list[str]:
-    return built(mod).canvas.save(mod.NAME)
+    return built(mod).canvas.save(mod.NAME, quantise=False)
 
 
 def write(mod, strict: bool = True) -> list[str]:
@@ -901,4 +742,5 @@ def write(mod, strict: bool = True) -> list[str]:
                dataclasses.replace(m, joints=np.where(m.weights > 0, m.joints, 0).astype(m.joints.dtype)))
               for i, m in enumerate(b.meshes)]
     return M.write_skeletal(f"characters/{mod.NAME}", b.rig.sk, meshes, f"models/{mod.NAME}", b.clips, LOD_SWITCH,
-                            M.character_hitboxes(hit_mesh(), b.rig.base), M.character_attachments(), CL.EVENTS)
+                            M.character_hitboxes(hit_mesh(), b.rig.base), M.character_attachments(),
+                            [e for e in CL.EVENTS if e[0] in {c[0] for c in b.clips}])

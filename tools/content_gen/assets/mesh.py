@@ -1,6 +1,7 @@
 """Mesh building blocks: elliptical tubes with per-ring skin weights, caps, boxes, cloth sheets and free triangles,
 UV-mapped into atlas rects. Normals are computed with an auto-smooth angle per part."""
 
+import dataclasses
 import math
 from dataclasses import dataclass, field
 
@@ -29,6 +30,8 @@ class Mesh:
     indices: np.ndarray
     joints: np.ndarray | None = None
     weights: np.ndarray | None = None
+    line: np.ndarray | None = None       # per vertex, while a model is built: share of the ink line's thickness
+    outline: np.ndarray | None = None    # per vertex of a model with an ink shell (`ink`): 0 = surface, else the share
 
     @property
     def triangle_count(self) -> int:
@@ -42,6 +45,16 @@ class _Part:
     jw: list = field(default_factory=list)  # (j0, j1, w0)
     tris: list = field(default_factory=list)
     smooth_angle: float = 60.0
+    line: list | None = None              # share of the ink line's thickness per vertex (None: 1 everywhere)
+
+
+@dataclass
+class Rim:
+    """The inked edge of a sheet of cloth: points along it, the ways out of the sheet, their skins, the ink's rect."""
+    points: np.ndarray
+    out: np.ndarray
+    jw: list
+    rect: str
 
 
 def _ortho_frame(axis, front_hint):
@@ -64,6 +77,7 @@ class MeshBuilder:
         self.rects = rects
         self.skinned = skinned
         self.parts: list[_Part] = []
+        self.rims: list[Rim] = []
 
     def _uv(self, rect_name, u, v):
         return L.uv_in(self.rects[rect_name], self.atlas_size, u, v)
@@ -166,8 +180,8 @@ class MeshBuilder:
         if back_rect:
             self.triangles(pos, back_uv, [(a, c, b) for a, b, c in tris], jw, smooth_angle)
 
-    def triangles(self, positions, uvs, tris, jw, smooth_angle=30.0):
-        part = _Part(smooth_angle=smooth_angle)
+    def triangles(self, positions, uvs, tris, jw, smooth_angle=30.0, line=None):
+        part = _Part(smooth_angle=smooth_angle, line=None if line is None else list(line))
         part.pos = [np.asarray(p, np.float64) for p in positions]
         part.uv = list(uvs)
         part.jw = list(jw)
@@ -175,7 +189,7 @@ class MeshBuilder:
         self.parts.append(part)
 
     def build(self, scale: float = 1.0) -> Mesh:
-        P, N, UV, J, W, I = [], [], [], [], [], []
+        P, N, UV, J, W, I, O = [], [], [], [], [], [], []
         for part in self.parts:
             pos = np.array(part.pos, np.float64)
             tris = np.array(part.tris, np.int64)
@@ -205,6 +219,7 @@ class MeshBuilder:
                         P.append(pos[v] * scale)
                         N.append(n)
                         UV.append(part.uv[v])
+                        O.append(1.0 if part.line is None else part.line[v])
                         j0, j1, w0 = part.jw[v]
                         if w0 <= 0.0:  # all of it on the second joint: one influence
                             j0, w0 = j1, 1.0
@@ -223,4 +238,86 @@ class MeshBuilder:
             w = np.array(W, np.float32)
             w[:, 1] = np.where(w[:, 1] > 0, 1.0 - w[:, 0], 0.0)   # exact sums in float32
             mesh.weights = w
+        mesh.line = np.array(O, np.float32)
         return mesh
+
+
+MIN_LINE = 0.02    # a share of 0 would mark a vertex of the shell as one of the surface
+
+
+def ink(body: Mesh, builder: MeshBuilder, colour_of, thickness: float = 1.0) -> Mesh:
+    """`body` (built from `builder`) with the ink outline: a second, inverted copy of its parts, which the engine
+    pushes out by a line's width (gmdl::Vertex::outline). colour_of(part index, part) names the atlas rect that holds a
+    part's line colour, or None for a part without a line."""
+    hull = MeshBuilder(builder.atlas_size, builder.rects, builder.skinned)
+    for i, p in enumerate(builder.parts):
+        rect = colour_of(i, p)
+        if rect is not None:
+            hull.parts.append(dataclasses.replace(p, uv=[builder._uv(rect, 0.5, 0.5)] * len(p.pos)))
+    surface = dataclasses.replace(body, outline=np.zeros(len(body.positions), np.float32))
+    if not hull.parts or thickness <= 0.0:
+        return surface
+    shell = _shell(hull.build(), thickness)
+    rims = [_rim_mesh(builder, r, thickness) for r in builder.rims]
+    out = surface
+    for m in [shell, *rims]:
+        out = _joined(out, m)
+    return out
+
+
+def _joined(a: Mesh, b: Mesh) -> Mesh:
+    def both(x, y):
+        return None if x is None else np.concatenate([x, y])
+    return Mesh(positions=both(a.positions, b.positions), normals=both(a.normals, b.normals), uvs=both(a.uvs, b.uvs),
+                indices=np.concatenate([a.indices, b.indices + len(a.positions)]).astype(np.uint32),
+                joints=both(a.joints, b.joints), weights=both(a.weights, b.weights),
+                outline=both(a.outline, b.outline))
+
+
+def _rim_mesh(builder: MeshBuilder, r: Rim, thickness: float) -> Mesh:
+    """A strip along a rim that the engine opens to the line's width, seen from both sides."""
+    n = len(r.points)
+    uv = np.array(builder._uv(r.rect, 0.5, 0.5), np.float32)
+    strip = np.array([(k, k + n, k + 1) for k in range(n - 1)] + [(k + 1, k + n, k + n + 1) for k in range(n - 1)])
+    joints, weights = np.zeros((2 * n, 4), np.uint8), np.zeros((2 * n, 4), np.float32)
+    for k, (j0, j1, w0) in enumerate(list(r.jw) * 2):
+        same = w0 >= 1.0 or j0 == j1
+        joints[k, :2] = (j0, 0) if same else (j1, 0) if w0 <= 0.0 else (j0, j1)
+        weights[k, :2] = (1.0, 0.0) if same or w0 <= 0.0 else (w0, 1.0 - w0)
+    share = np.concatenate([np.full(n, MIN_LINE), np.full(n, thickness)])
+    return Mesh(positions=np.tile(r.points, (2, 1)).astype(np.float32), normals=np.tile(r.out, (2, 1)).astype(np.float32),
+                uvs=np.tile(uv, (2 * n, 1)), indices=np.concatenate([strip, strip[:, ::-1]]).reshape(-1).astype(np.uint32),
+                joints=joints, weights=weights, outline=np.clip(share, MIN_LINE, 1.0).astype(np.float32))
+
+
+def _shell(h: Mesh, thickness: float) -> Mesh:
+    """The parts of `h` turned inside out."""
+    # One normal per position, so the shell has no gaps at hard edges.
+    _, inverse = np.unique(np.round(h.positions.astype(np.float64), 3), axis=0, return_inverse=True)
+    inverse = inverse.reshape(-1)
+    total = np.zeros((inverse.max() + 1, 3))
+    np.add.at(total, inverse, h.normals.astype(np.float64))
+    length = np.linalg.norm(total[inverse], axis=1, keepdims=True)
+    normals = np.where(length > 0.3, total[inverse] / np.maximum(length, 1e-9), h.normals).astype(np.float32)
+    return dataclasses.replace(h, normals=normals, indices=h.indices.reshape(-1, 3)[:, ::-1].reshape(-1),
+                               outline=np.clip(h.line * thickness, MIN_LINE, 1.0))
+
+
+def spline(points, steps: int, closed: bool = False) -> np.ndarray:
+    """A smooth curve through `points` (rows of any width), `steps` samples per segment: Catmull-Rom."""
+    p = np.asarray(points, np.float64)
+    if steps <= 1 or len(p) < 3:
+        return p
+    n = len(p)
+    if closed:
+        ext = np.concatenate([p[-1:], p, p[:2]])
+        segments = n
+    else:
+        ext = np.concatenate([2.0 * p[:1] - p[1:2], p, 2.0 * p[-1:] - p[-2:-1]])
+        segments = n - 1
+    t = np.arange(steps) / steps
+    basis = 0.5 * np.stack([-t + 2 * t ** 2 - t ** 3, 2 - 5 * t ** 2 + 3 * t ** 3, t + 4 * t ** 2 - 3 * t ** 3,
+                            -t ** 2 + t ** 3], axis=1)
+    out = [basis @ ext[i:i + 4].reshape(4, -1) for i in range(segments)]
+    flat = np.concatenate(out + ([] if closed else [p[-1:].reshape(1, -1)]))
+    return flat.reshape((-1,) + p.shape[1:])

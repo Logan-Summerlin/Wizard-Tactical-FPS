@@ -20,9 +20,9 @@ SKIN, SKIN_SHADE = (255, 230, 214), (236, 182, 170)
 ASH, ASH_MID, ASH_DARK, ASH_LIGHT = (226, 220, 228), (186, 176, 196), (140, 128, 152), (252, 250, 252)
 CHAR, CHAR_DARK = P.COVENANT.cloth, P.COVENANT.cloth_shade
 NAVY, NAVY_DARK = P.COVENANT.second, P.COVENANT.second_shade
-BONE = (226, 216, 200)  # laces and stitches only
+BONE = (206, 192, 184)  # laces and stitches only
 RED, RED_DARK = P.COVENANT.trim, P.COVENANT.trim_shade
-BRASS = (216, 166, 84)
+BRASS, BRASS_DARK = (216, 166, 84), (134, 88, 52)
 LEATHER, LEATHER_DARK = (58, 44, 48), (36, 28, 34)
 EMBER, EMBER_HOT = (255, 112, 36), (255, 206, 104)
 SOOT = (34, 28, 32)
@@ -31,10 +31,12 @@ SWATCHES = {
     "brass": P.Swatch(BRASS, spec=0.6),
     "leather": LEATHER,
     "leather_dark": LEATHER_DARK,
-    "band": P.Swatch(RED, team=True),  # hat band, braid ties and bow, cuffs: crimson
+    "band": P.Swatch(RED, team=True),  # ribbons: the braid's ties and bow, the clasp's bow
     "lining": RED_DARK,
     "lining_team": P.Swatch(RED, team=True),    # the overskirt's lining
     "navy": NAVY,
+    "lace": BONE,                      # laces, the pages of her book
+    "emblem": SOOT,                    # the flame on her back
     "gem": P.Swatch(EMBER, illum=1.0),
     "flame": P.Swatch(EMBER_HOT, illum=1.0),
 }
@@ -60,7 +62,8 @@ CROWN = (
     ((-0.2, 83.4, -4.8), (1.85, 1.85)), ((1.4, 85.4, -5.9), (1.4, 1.4)), ((3.6, 86.3, -6.2), (1.0, 1.0)),
     ((5.7, 85.6, -5.8), (0.7, 0.7)), ((7.0, 83.9, -5.3), (0.4, 0.4)), ((7.5, 81.8, -5.0), (0.0, 0.0)),
 )  # a crumpled dent at 77, a kink back at 83, the tip folded over and down
-BRIM_IN, BRIM_OUT = 5.35, 14.6
+HAT_BAND_V = 0.16                     # share of the headgear rect that holds the ribbon round the crown
+BRIM_IN, BRIM_OUT = 5.2, 14.6
 BRIM_WAVES = 5                        # the brim's rim rises and falls this many times round
 LANTERN_AZ = -128.0                   # where the lantern hangs off the brim (her right, behind)
 
@@ -117,21 +120,32 @@ def _rag(k: int, depth: float) -> float:
 
 
 def _crown(fig: kit.Figure) -> None:
+    """The crumpled crown (the top HAT_BAND_V of its rect is the ribbon round it) with a brass buckle in front."""
     skin = fig.chain_skin("head", "hat_mid", "hat_tip")
     path = [_hat(c) for c, _ in CROWN]
-    fig.sweep(path, [r for _, r in CROWN], "headgear", skin, sides=14, up=(0, 0, 1), cap_start=False)
+    fig.sweep(path, [r for _, r in CROWN], "headgear", skin, sides=11, up=(0, 0, 1), cap_start=False,
+              v=(HAT_BAND_V, 1.0))
     axis = _HAT_ROT @ np.array([0.0, 1.0, 0.0])
-    band = [fig.ring(_hat((0, 70.9, 0.0)), 5.5, 5.7, 0.0, "head"), fig.ring(_hat((0, 73.6, -0.3)), 4.95, 5.1, 1.0,
-                                                                            "head")]
-    fig.tube(band, 12, axis, _HAT_ROT @ np.array([0.0, 0.0, 1.0]), "band")
-    axes = (_HAT_ROT[:, 0], _HAT_ROT[:, 1], _HAT_ROT[:, 2])  # a square brass buckle with a dark centre
-    fig.box(_hat((0.0, 72.25, 5.55)), (1.15, 1.05, 0.14), "brass", "head", axes=axes, upto=2)
-    fig.box(_hat((0.0, 72.25, 5.66)), (0.6, 0.55, 0.08), "leather_dark", "head", axes=axes, upto=0)
-    fig.gem(_hat((0.0, 72.25, 5.95)), 0.42, "gem", "head", axis=_HAT_ROT[:, 1], length=1.4)
+    rings = ((70.7, 5.55, 5.75, 1.0), (72.3, 5.42, 5.62, 0.5), (74.0, 4.95, 5.1, 0.0))
+    band = [fig.ring(_hat((0, y, -0.2 * (y - 70.7))), rs, rf, HAT_BAND_V * v, "head") for y, rs, rf, v in rings]
+    fig.tube(band, 16, axis, _HAT_ROT @ np.array([0.0, 0.0, 1.0]), "headgear")
+    _buckle(fig, _hat((0.0, 72.3, 5.5)), _HAT_ROT[:, 2], _HAT_ROT[:, 1], (1.2, 1.1), "head", upto=2)
+    fig.gem(_hat((0.0, 72.3, 5.95)), 0.42, "gem", "head", axis=_HAT_ROT[:, 1], length=1.4)
+
+
+def _buckle(fig: kit.Figure, centre, normal, up, half, skin, upto: int = 1) -> None:
+    """A square brass buckle with a dark middle, `half` its half-width and half-height."""
+    n = np.asarray(normal, np.float64) / np.linalg.norm(normal)
+    across = np.cross(np.asarray(up, np.float64), n)
+    axes = (across / np.linalg.norm(across), up, n)
+    fig.box(centre, (half[0], half[1], 0.14), "brass", skin, axes=axes, upto=upto)
+    with fig.no_outline():
+        fig.box(np.asarray(centre) + n * 0.1, (half[0] * 0.58, half[1] * 0.55, 0.07), "leather_dark", skin, axes=axes,
+                upto=0)
 
 
 def _brim(fig: kit.Figure) -> None:
-    n = fig.pick(30, 18, 12)
+    n = fig.pick(26, 18, 12)
     rows = []
     for vv, share in ((0.0, 1.0), (0.5, 0.35), (1.0, 0.0)):
         points = []
@@ -159,106 +173,73 @@ def _lantern(fig: kit.Figure) -> None:
         fig.ball(top + (0.0, -1.35, 0.0), 0.72, "flame", skin, sides=6, squash=(1.0, 1.25, 1.0), upto=1)
 
 
-# Bangs: (azimuth, drop of the tip below the hairline, width, sideways sweep of the tip in degrees). A wider, shorter
-# back layer fills the gaps between them.
-BANGS = ((-66, 5.6, 2.0, -4), (-56, 4.0, 1.8, -6), (-46, 2.0, 1.7, -8), (-36, 1.5, 1.7, -8), (-26, 2.1, 1.8, -7),
-         (-16, 1.7, 1.7, -6), (-7, 3.6, 1.8, -5), (3, 4.3, 1.7, -3), (14, 1.6, 1.6, 6), (24, 2.0, 1.7, 8),
-         (34, 1.5, 1.7, 8), (44, 1.9, 1.7, 9), (55, 3.8, 1.8, 7), (66, 5.2, 2.0, 4))
-BANGS_BACK = ((-50, 2.6, 2.8, -4), (-25, 1.3, 3.0, -4), (0, 2.4, 3.0, 0), (25, 1.3, 3.0, 4), (50, 2.4, 2.8, 4))
-HAIR_ROOT_Y = 71.8  # where the bangs leave the cap: the highlight band sits a set distance below
-
-
-def _length_v(path, v0: float = 0.05) -> tuple:
-    """v range of a lock that maps the hair rect by length from the root, so the highlight band."""
-    length = sum(float(np.linalg.norm(np.asarray(b) - np.asarray(a))) for a, b in zip(path, path[1:]))
-    return (v0, min(v0 + 0.075 * length, 0.62))
-
-
-def _bangs(fig: kit.Figure) -> None:
-    for az, drop, width, sweep in BANGS:
-        path = [fig.head_point(az * 0.8, HAIR_ROOT_Y, 0.6), fig.head_point(az + sweep * 0.35, 70.2 - drop * 0.3, 0.85),
-                fig.head_point(az + sweep * 0.75, 70.1 - drop * 0.75, 0.62),
-                fig.head_point(az + sweep, 70.3 - drop, 0.4)]
-        keep = 1 if abs(az) < 50 else 0
-        fig.lock(path, width, 0.7, "head", sides=4, up=(0, 0, 1), root=0.85, v=_length_v(path), upto=keep)
-    for az, drop, width, sweep in BANGS_BACK:
-        path = [fig.head_point(az * 0.8, HAIR_ROOT_Y, 0.5), fig.head_point(az + sweep * 0.5, 70.0 - drop * 0.5, 0.75),
-                fig.head_point(az + sweep, 70.3 - drop, 0.4)]
-        fig.lock(path, width, 0.9, "head", up=(0, 0, 1), root=0.8, v=_length_v(path), upto=2 if abs(az) < 30 else 1)
-    # a stray lock that falls from the part across the brow between the eyes
-    path = [fig.head_point(12, HAIR_ROOT_Y, 1.0), fig.head_point(4, 70.0, 1.35), fig.head_point(-4, 68.2, 1.1),
-            fig.head_point(-1, 66.8, 0.8)]
-    fig.lock(path, 1.2, 0.55, "head", sides=4, up=(0, 0, 1), root=0.7, v=_length_v(path), upto=0)
-
-
-def _side_locks(fig: kit.Figure) -> None:
-    """Two locks each side: a long one that frames the cheek down past the jaw."""
-    for _, sgn in fig.sides:
-        path = [fig.head_point(sgn * 76, 71.0, 0.7), fig.head_point(sgn * 86, 67.5, 1.1),
-                fig.head_point(sgn * 86, 64.2, 1.3), fig.head_point(sgn * 82, 61.4, 1.6),
-                fig.head_point(sgn * 78, 59.4, 1.9)]
-        fig.lock(path, 2.6, 1.1, "head", up=(sgn, 0, 0), root=0.8, v=_length_v(path, 0.08))
-        path = [fig.head_point(sgn * 96, 70.6, 0.7), fig.head_point(sgn * 100, 67.0, 1.2),
-                fig.head_point(sgn * 98, 64.0, 1.3)]
-        fig.lock(path, 2.4, 1.0, "head", up=(sgn, 0, 0), root=0.8, v=_length_v(path, 0.08), upto=0)
-
-
-def _back_hair(fig: kit.Figure) -> None:
-    """Two tiers of layered locks over the nape that flick out above the collar: volume at the back."""
-    for tier, (y_root, y_mid, y_tip, out, azs) in enumerate(((69.6, 66.4, 63.6, 2.2, (112, 146, 180, 214, 248)),
-                                                             (68.6, 64.6, 61.0, 3.0, (128, 163, 197, 232)))):
-        for k, az in enumerate(azs):
-            a = math.radians(az)
-            root = fig.head_point(az, y_root, 0.3 + 0.2 * tier)  # under the brim
-            mid = fig.head_point(az, y_mid, 1.25 + 0.3 * tier)
-            tip = np.array([(3.4 + out) * math.sin(a), y_tip, -0.3 + (3.8 + out) * math.cos(a)])
-            flick = tip + np.array([0.9 * math.sin(a), -0.6, 0.9 * math.cos(a)])
-            keep = (2 if k % 2 == 0 else 1) if tier else (1 if k % 2 else 0)    # the outer tier is the silhouette
-            fig.lock([root, mid, tip, flick], 4.4 - 0.3 * tier, 1.3, "head", up=(math.sin(a), 0, math.cos(a)),
-                     root=0.8, v=(0.1, 0.6), upto=keep)
+S = kit.Strand
+# The fringe: an under-layer that closes the gaps, then long pointed strands parted a little to her left, broad and thin
+# ones by turns, and one that falls between the eyes.
+ROOT = 71.7  # under the hat
+FRINGE_BACK = [S(az, tip, sweep=sw, width=3.0, thick=0.8, lift=0.35, root=ROOT, v_end=0.6, upto=2)
+               for az, tip, sw in (
+                   (-58, 66.6, -8), (-34, 68.4, -9), (-10, 68.7, -5), (16, 68.6, 8), (40, 68.0, 9), (60, 66.4, 8))]
+FRINGE = [S(az, tip, sweep=sw, width=w, thick=0.8, lift=lift, flick=0.12,
+            root=ROOT if abs(az) < 45 else 70.3, v_end=0.6, upto=1 if w > 1.5 and abs(az) < 50 else 0)
+          for az, tip, sw, w, lift in (
+              (-62, 65.0, -12, 2.1, 0.8), (-47, 66.6, -13, 2.5, 0.95), (-38, 67.9, -16, 1.2, 1.2),
+              (-29, 67.6, -13, 2.6, 1.0), (-14, 67.2, -11, 2.4, 1.05), (-5, 68.2, -12, 1.1, 1.3),
+              (2, 65.7, -9, 2.2, 1.1), (11, 67.0, 3, 1.7, 1.05), (22, 67.5, 12, 2.6, 1.0), (31, 68.3, 17, 1.1, 1.25),
+              (38, 67.2, 14, 2.4, 0.95), (52, 66.2, 13, 2.2, 0.85), (66, 64.7, 9, 2.0, 0.75))]
+# Before the ears: a long strand past the jaw, a shorter one before it and one behind it. Mirrored.
+SIDE = [S(78, 58.6, sweep=2, width=2.7, thick=1.1, lift=0.7, flick=0.9, root=69.8, v_end=0.6, upto=2),
+        S(69, 62.0, sweep=-4, width=1.5, thick=0.8, lift=0.95, flick=0.3, root=69.8, v_end=0.6, upto=0),
+        S(94, 61.2, sweep=6, width=2.6, thick=1.1, lift=0.9, flick=1.1, root=69.6, v_end=0.6)]
+# The back: two layers of strands that flick out over the collar. Their roots lie under the brim.
+NAPE = [S(az, tip, sweep=sw, width=4.0, thick=1.3, lift=0.5, flick=fl, root=69.4, v_end=0.6,
+          upto=2 if k % 2 == 0 else 1)
+        for k, (az, tip, sw, fl) in enumerate(((112, 60.6, 4, 1.9), (134, 59.2, 5, 2.6), (157, 60.2, 3, 2.1),
+                                               (180, 58.4, -4, 2.8), (203, 60.0, -3, 2.1), (226, 59.0, -5, 2.6),
+                                               (248, 60.6, -4, 1.9)))]
+NAPE_TOP = [S(az, tip, sweep=sw, width=w, thick=1.0, lift=0.5, flick=1.9, root=69.5, v_end=0.6) for az, tip, sw, w in
+            ((122, 62.6, 7, 3.0), (145, 61.4, 6, 2.6), (170, 62.6, 5, 3.2), (195, 61.2, -6, 2.8), (219, 62.4, -7, 3.0),
+             (241, 63.0, -6, 2.6))]
 
 
 def _hair(fig: kit.Figure) -> None:
-    fig.hair_cap(thick=0.6, hairline=70.4, temple=58.0, ear=76.0, nape=62.8, flare=0.9)
-    _bangs(fig)
-    _side_locks(fig)
-    _back_hair(fig)
+    fig.hair_cap(thick=0.35, hairline=70.4, temple=58.0, ear=76.0, nape=63.2, flare=0.9)
+    for layer in (FRINGE_BACK, FRINGE, NAPE, NAPE_TOP):
+        fig.strands(layer)
+    fig.strands(SIDE, mirror=True)
 
 
 def _braid_frame(t: float):
     """Point and tangent of the braid's centre line at arc share t (0 tie .. 1 the braid's end)."""
-    pts = [np.asarray(p, np.float64) for p in BRAID]
-    seg = [float(np.linalg.norm(b - a)) for a, b in zip(pts, pts[1:])]
-    at = t * sum(seg)
-    for a, b, length in zip(pts, pts[1:], seg):
-        if at <= length or b is pts[-1]:
-            s = min(at / length, 1.0)
-            return a + (b - a) * s, (b - a) / length
-        at -= length
-    return pts[-1], (pts[-1] - pts[-2]) / seg[-1]
+    pts = kit.spline(BRAID, 4)
+    at = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]) / 1.0
+    s = float(np.clip(t, 0.0, 1.0)) * at[-1]
+    point = np.array([np.interp(s, at, pts[:, k]) for k in range(3)])
+    ahead, behind = (np.array([np.interp(x, at, pts[:, k]) for k in range(3)]) for x in (s + 0.5, s - 0.5))
+    return point, (ahead - behind) / np.linalg.norm(ahead - behind)
+
+
+BRAID_FACE = np.array([0.75, 0.0, 0.66])  # the braid is flat toward here: her left and the front
 
 
 def _braid(fig: kit.Figure) -> None:
     skin = fig.chain_skin("head", "braid_1", "braid_2", "braid_3", "braid_4")
     # the gathered hair from the side of the head into the tie
-    fig.lock([fig.head_point(70, 69.8, 0.3), fig.head_point(96, 68.4, 0.7), np.array(BRAID[0]) + (0.4, -0.6, 0.0)],
+    fig.lock([fig.head_point(72, 68.6, 0.3), fig.head_point(96, 67.6, 0.7), np.array(BRAID[0]) + (0.4, -0.6, 0.0)],
              3.8, 2.6, "head", up=(1, 0, 0), root=0.9, v=(0.05, 0.3))
     if fig.lod == 2:
         fig.sweep(list(BRAID) + [BRAID_END], [(1.7, 1.5)] * 6 + [(0.0, 0.0)], "hair", skin, sides=5, up=(1, 0, 0),
                   v=(0.35, 1.0))
     else:
-        count = fig.pick(9, 6, 0)
-        for i in range(count):
-            t0, t1 = (i + 0.1) / count, (i + 1.25) / count
-            c0, tan = _braid_frame(t0)
-            c1, _ = _braid_frame(min(t1, 1.0))
-            side = np.cross(tan, (0.0, 0.0, 1.0) if i % 2 else (1.0, 0.0, 0.3))
-            side = side / max(np.linalg.norm(side), 1e-6) * 0.75
+        count = fig.pick(11, 8, 0)
+        for i in range(count):  # plaits from either edge, each dipping under the next one
             sgn = 1.0 if i % 2 else -1.0
-            mid = (c0 + c1) / 2.0
+            (c0, tan), (c1, _), (c2, _) = (_braid_frame(0.05 + 0.95 * (i + d) / count) for d in (-0.2, 0.6, 1.9))
+            side = np.cross(tan, BRAID_FACE)
+            side = side / np.linalg.norm(side) * sgn * (1.25 - 0.35 * i / count)
             v0 = 0.3 + 0.55 * i / count
-            fig.lock([c0 + side * sgn, mid, c1 - side * sgn], 3.9, 2.9, skin, sides=5, up=(1, 0, 0), root=0.75,
-                     v=(v0, v0 + 0.1))
+            fig.lock([c0 + side * 0.5, c1 + side * 1.1, c2 - side * 0.55], 3.6 - 0.8 * i / count, 3.0 - 0.6 * i / count,
+                     skin, sides=6, up=BRAID_FACE, root=0.7, v=(v0, v0 + 0.14))
     tie = fig.pick(10, 7, 5)
     end, tan = np.asarray(BRAID[-1]), _braid_frame(1.0)[1]
     for c, axis, r in ((np.asarray(BRAID[0]) + (0.3, -1.4, -0.5), _braid_frame(0.06)[1], 1.6), (end, tan, 1.35)):
@@ -343,17 +324,21 @@ def _overskirt_rows(fig: kit.Figure) -> list:
 
 
 def _skirt(fig: kit.Figure) -> None:
-    """The dress's skirt (crimson hem) with a navy lining, under a shorter black overskirt that is open at the
-    front and lined in crimson: two layers that flare out."""
+    """The dress's skirt (crimson hem, lined in navy) under a shorter black overskirt that is open at the front and
+    lined in crimson: two layers that flare out."""
     skin = _skirt_skin(fig)
     centre = (0.0, 34.0, 0.0)
     fig.grid(_skirt_rows(fig, 0.0, (0.0, 1 / 3, 2 / 3, 1.0)), "skirt", skin, outward=centre, closed=True)
-    fig.grid(_skirt_rows(fig, -0.16, (2 / 3, 1.0)), "navy", skin, outward=centre, back_rect="navy", closed=True, upto=0)
+    with fig.no_outline():
+        inside = _skirt_rows(fig, -0.35, (0.2, 0.55, 0.98))
+        fig.grid([(v, points[::-1]) for v, points in inside], "navy", skin, closed=True, smooth_angle=44.0, upto=1)
     fig.grid(_overskirt_rows(fig), "extra_b", skin, outward=centre, back_rect="lining_team")
 
 
 MANTLE = ((61.6, 4.5, 4.1, -0.3), (59.6, 6.5, 4.7, -0.3), (57.6, 8.7, 5.9, -0.4), (53.6, 10.2, 7.4, -0.6),
           (50.2, 10.8, 8.0, -0.8))
+MANTLE_BACK = 3.8                     # how much longer it is behind
+TRIM_V = 0.66                         # below here the cloak rect is a trim: gold line, black band, embers
 MANTLE_OPEN = 30.0  # half-angle of the opening at the front, degrees
 
 
@@ -376,10 +361,15 @@ def _mantle(fig: kit.Figure) -> None:
             az = MANTLE_OPEN + (360.0 - 2.0 * MANTLE_OPEN) * k / (n - 1)
             a = math.radians(az)
             back = (1.0 - math.cos(a)) / 2.0
-            drop = (3.8 * back ** 2 + _rag(k, 2.4)) if i == len(MANTLE) - 1 else 0.0
+            drop = (MANTLE_BACK * back ** 2 + _rag(k, 2.4)) if i == len(MANTLE) - 1 else 0.0
             points.append((rs * math.sin(a), y - drop, z + rf * math.cos(a)))
         rows.append((i / (len(MANTLE) - 1), points))
     fig.grid(rows, "cloak", _mantle_skin(fig), outward=(0.0, 56.0, 0.0), back_rect="lining")
+    with fig.no_outline():  # brass piping down the front edges
+        for k in (0, -1):
+            edge = [np.array(points[k]) + (0.0, 0.0, 0.05) for _, points in rows]
+            fig.sweep(edge, 0.13, "brass", _mantle_skin(fig), sides=4, upto=0)
+    _emblem(fig)
     _clasp(fig, np.array(rows[2][1][0]), np.array(rows[2][1][-1]))
 
 
@@ -389,62 +379,195 @@ BOW = np.array([0.0, 57.9, 4.55])  # the capelet's clasp: a crimson bow at the c
 def _clasp(fig: kit.Figure, edge_l: np.ndarray, edge_r: np.ndarray) -> None:
     """A ribbon from each front edge of the capelet into a crimson bow with an ember brooch."""
     for edge in (edge_l, edge_r):
-        fig.sweep([edge + (0.0, 0.2, -0.2), (edge + BOW) / 2.0 + (0.0, 0.0, 0.3), BOW], (0.32, 0.1), "band", "chest",
+        fig.sweep([edge + (0.0, 0.2, -0.2), (edge + BOW) / 2.0 + (0.0, 0.0, 0.3), BOW], (0.32, 0.1), "brass", "chest",
                   sides=4, up=(0, 1, 0), upto=0)
-    for dx, dy, length in ((2.0, 0.9, 1.0), (-2.0, 0.9, 1.0), (1.0, -2.8, 1.0), (-1.2, -3.2, 1.0)):
+    for dx, dy in ((2.3, 1.0), (-2.3, 1.0), (1.1, -3.4), (-1.3, -3.9)):
         tip = BOW + (dx, dy, 0.35 if dy > 0 else 0.1)
         bend = (BOW + tip) / 2.0 + (0.0, 0.6 if dy > 0 else 0.0, 0.45)
-        fig.lock([BOW, bend, tip], 1.5, 0.45, "chest", rect="band", sides=4, up=(0, 0, 1), root=0.55, v=(0.5, 0.5),
+        fig.lock([BOW, bend, tip], 1.7, 0.45, "chest", rect="band", sides=4, up=(0, 0, 1), root=0.55, v=(0.5, 0.5),
                  upto=1 if dy > 0 else 0)
-    fig.gem(BOW + (0.0, 0.0, 0.45), 0.55, "gem", "chest", axis=(0, 1, 0), length=1.5)
+    fig.gem(BOW + (0.0, 0.0, 0.35), 0.78, "brass", "chest", axis=(0, 1, 0), length=1.35)
+    fig.gem(BOW + (0.0, 0.0, 0.6), 0.55, "gem", "chest", axis=(0, 1, 0), length=1.4)
+
+
+def _on_mantle(x: float, y: float, out: float = 0.16) -> np.ndarray:
+    """A point on the back of the capelet, x inches to her left of its middle seam and at height y."""
+    table = np.array(MANTLE)
+    table[-1, 0] -= MANTLE_BACK
+    rs, rf, z = (float(np.interp(-y, -table[:, 0], table[:, k])) for k in (1, 2, 3))
+    a = math.asin(np.clip(x / rs, -1.0, 1.0))
+    return np.array([(rs + out) * math.sin(a), y, z - (rf + out) * math.cos(a)])
+
+
+# Her mark, in inches round its middle: a flame with three tongues.
+FLAME = ((0.0, -1.3), (0.6, -1.15), (1.0, -0.65), (1.05, -0.05), (0.85, 0.45), (1.0, 1.15), (0.55, 0.75), (0.45, 0.95),
+         (0.5, 1.5), (0.1, 2.15), (-0.2, 1.5), (-0.25, 0.95), (-0.5, 0.6), (-0.8, 0.9), (-0.8, 0.35), (-1.05, -0.1),
+         (-0.95, -0.7), (-0.6, -1.15))
+
+
+def _emblem(fig: kit.Figure) -> None:
+    """Her mark on the back of the capelet, cut out of cloth: a flame in a ring of rays."""
+    skin, middle = _mantle_skin(fig), 54.3
+    turns = [2.0 * math.pi * k / 32 for k in range(32)]
+    ray = [2.45 if k % 4 else 3.05 for k in range(32)]
+    circle = np.array([(math.sin(a), math.cos(a)) for a in turns])
+
+    def patch(inner, outer, rect: str, out: float) -> None:
+        rows = [(v, [_on_mantle(x, middle + y, out) for x, y in edge]) for v, edge in ((0.0, inner), (1.0, outer))]
+        fig.grid(rows, rect, skin, outward=(0.0, middle, 0.0), closed=True, smooth_angle=30.0, upto=0)
+    flame = np.array(FLAME)
+    with fig.no_outline():
+        patch(circle * 2.2, circle * np.array(ray)[:, None], "emblem", 0.28)
+        patch(circle * 2.05, circle * 2.2, "brass", 0.29)
+        patch(flame * 0.0, flame, "emblem", 0.28)
+        patch(flame * 0.0, flame * 0.55 - (0.0, 0.35), "gem", 0.33)
 
 
 def _collar(fig: kit.Figure) -> None:
-    """A navy stand collar round the neck, inside the capelet's turned-up collar."""
+    """A navy stand collar round the neck, inside the capelet's turned-up collar, with a brass ring."""
     rings = [fig.ring((0.0, 59.9, 0.15), 3.45, 2.75, 0.0, ("chest", "neck", 0.7)),
              fig.ring((0.0, 61.7, 0.3), 1.95, 1.95, 1.0, ("neck", "chest", 0.7))]
     fig.tube(rings, 12, (0, 1, 0), (0, 0, 1), "navy", upto=1)
+    top = [fig.ring((0.0, y, 0.3), 2.02, 2.02, 0.5, ("neck", "chest", 0.7)) for y in (61.45, 61.75)]
+    fig.tube(top, 12, (0, 1, 0), (0, 0, 1), "brass", upto=0)
 
 
 def _pouch(fig: kit.Figure, az: float, size) -> None:
+    """A leather pouch on the belt with a buckled flap."""
     a = math.radians(az)
     normal = np.array([math.sin(a), 0.0, math.cos(a)])
     tangent = np.array([math.cos(a), 0.0, -math.sin(a)])
-    centre = fig.torso_point(az, 40.6, 1.4 + size[2])
+    centre = fig.torso_point(az, 40.4, 1.6 + size[2])
     skin, axes = ("pelvis", "spine", 0.8), (tangent, (0, 1, 0), normal)
     fig.box(centre, size, "leather", skin, axes=axes, upto=0)
     flap = centre + normal * (size[2] + 0.05) + (0.0, size[1] * 0.45, 0.0)
-    fig.box(flap, (size[0] * 1.04, size[1] * 0.5, 0.08), "leather_dark", skin, axes=axes, upto=0)
-    fig.box(flap + normal * 0.1 + (0.0, -size[1] * 0.35, 0.0), (0.2, 0.2, 0.06), "brass", skin, axes=axes, upto=0)
+    fig.box(flap, (size[0] * 1.08, size[1] * 0.55, 0.12), "leather_dark", skin, axes=axes, upto=0)
+    fig.box(flap + normal * 0.12 + (0.0, -size[1] * 0.4, 0.0), (0.22, 0.28, 0.08), "brass", skin, axes=axes, upto=0)
+
+
+def _flask(fig: kit.Figure, az: float, liquid: str) -> None:
+    """A round flask of liquid fire that hangs from the belt by its neck."""
+    skin, top = ("pelvis", "spine", 0.8), fig.torso_point(az, 41.6, 1.9)
+    depth, radii = (0.0, -0.9, -1.4, -2.1, -2.8, -3.2), [0.3, 0.3, 0.75, 1.02, 0.7, 0.0]
+    fig.sweep([top + (0.0, d, 0.0) for d in depth], radii, liquid, skin, sides=6, smooth_angle=44.5,
+              upto=0)
+    fig.sweep([top + (0.0, 0.35, 0.0), top + (0.0, -0.35, 0.0)], [0.42, 0.42], "leather_dark", skin, sides=4, upto=0)
+    fig.sweep([top + (0.0, -0.75, 0.0), top + (0.0, -1.05, 0.0)], [0.44, 0.5], "brass", skin, sides=6, upto=0)
+
+
+def _spellbook(fig: kit.Figure, az: float) -> None:
+    """A small grimoire on the belt: leather covers, a brass clasp, an ember in its cover."""
+    a = math.radians(az)
+    normal, tangent = np.array([math.sin(a), 0.0, math.cos(a)]), np.array([math.cos(a), 0.0, -math.sin(a)])
+    skin, axes, centre = ("pelvis", "spine", 0.8), (tangent, (0, 1, 0), normal), fig.torso_point(az, 39.6, 2.6)
+    fig.box(centre, (1.25, 1.75, 0.42), "lace", skin, axes=axes, upto=0)
+    for side in (-1.0, 1.0):
+        fig.box(centre + normal * side * 0.45, (1.4, 1.9, 0.12), "lining", skin, axes=axes, upto=0)
+    cover = centre + normal * 0.62
+    for dx, dy in ((1.15, 1.6), (-1.15, 1.6), (1.15, -1.6), (-1.15, -1.6)):
+        fig.box(cover + tangent * dx + (0.0, dy, 0.0), (0.32, 0.36, 0.05), "brass", skin, axes=axes, upto=0)
+    fig.gem(cover, 0.5, "gem", skin, axis=(0, 1, 0), length=1.4, upto=0)
+
+
+LACE_X, LACE_Y = 1.05, (50.0, 48.9, 47.8, 46.7, 45.6, 44.5)  # the eyelets of the corset: half-distance and heights
+
+
+def _corset(fig: kit.Figure) -> None:
+    """The laced corset: its crimson panel is held by a real cord, a pointed frill stands over its top edge."""
+    fig.shell("torso", 42.6, 50.6, "extra_a", offset=0.35, sides=14)
+
+    def eyelet(side: float, y: float) -> np.ndarray:
+        rs, rf, z = fig.radius("torso", y)
+        return np.array([side * LACE_X, y, fig.torso_point(math.degrees(math.asin(LACE_X / rs)), y, 0.5)[2]])
+    skin = fig.chain_skin("spine", "chest")
+    with fig.no_outline():
+        for a, b in zip(LACE_Y, LACE_Y[1:]):
+            for side in (-1.0, 1.0):
+                middle = (eyelet(side, a) + eyelet(-side, b)) / 2.0 + (0.0, 0.0, 0.12)
+                fig.sweep([eyelet(side, a), middle, eyelet(-side, b)], [0.1, 0.13, 0.1], "lace", skin, sides=4,
+                          smooth_angle=44.0, upto=0)
+    for side in (-1.0, 1.0):  # the bow of the cord
+        knot = eyelet(0.0, LACE_Y[-1]) + (0.0, 0.0, 0.2)
+        fig.lock([knot, knot + (side * 1.0, 0.55, 0.3), knot + (side * 1.5, -0.3, 0.1)], 0.6, 0.25, skin, rect="lace",
+                 sides=4, v=(0.5, 0.5), upto=0)
+
+
+def _belts(fig: kit.Figure) -> None:
+    """The waist belt over the skirt's top, a second one slung over the hips, and what hangs from them."""
+    fig.shell("torso", 41.8, 43.4, "leather", offset=0.75, sides=14, upto=1)
+    _buckle(fig, fig.torso_point(0, 42.6, 0.95), (0, 0, 1), (0, 1, 0), (1.05, 0.95), "spine")
+    turns = [360.0 * k / 14 for k in range(15)]
+    sling = [np.array(_skirt_point(0.17 + 0.07 * math.sin(math.radians(az - 20.0)), az, 0.55, 0.0)) for az in turns]
+    fig.sweep(sling, (0.55, 0.16), "leather", ("pelvis", "spine", 0.9), sides=4, up=(0, 1, 0), cap_start=False,
+              cap_end=False, smooth_angle=44.0, upto=0)
+    _pouch(fig, -58.0, (1.05, 1.25, 0.6))
+    _flask(fig, -36.0, "gem")
+    _flask(fig, 38.0, "flame")
+    _spellbook(fig, 66.0)
 
 
 def _outfit(fig: kit.Figure) -> None:
-    fig.shell("torso", 42.6, 50.6, "extra_a", offset=0.35, sides=14)            # the laced corset
-    fig.shell("torso", 41.8, 43.4, "leather", offset=0.75, sides=14, upto=1)    # the belt over the skirt's top
-    fig.box(fig.torso_point(0, 42.6, 0.95), (1.05, 0.95, 0.14), "brass", "spine", upto=1)  # the buckle
-    fig.box(fig.torso_point(0, 42.6, 1.08), (0.55, 0.45, 0.06), "leather_dark", "spine", upto=0)
-    _pouch(fig, -55.0, (1.0, 1.25, 0.55))
-    _pouch(fig, 62.0, (0.8, 1.0, 0.45))
+    _corset(fig)
     _skirt(fig)
+    _belts(fig)
     _mantle(fig)
     _collar(fig)
-    for side, sgn in fig.sides:
-        fig.shell(f"arm_{side}", 5.4, 17.8, "sleeve", offset=lambda s: 0.3 + 0.8 * math.sin(math.pi * s ** 0.8),
-                  sides=10)  # puffed blouse sleeves
-        fig.shell(f"arm_{side}", 17.2, 20.4, "band", offset=lambda s: 0.35 + 0.5 * s, sides=10, upto=1)  # cuffs
-        _boot(fig, side, sgn)
+    for y in (57.0, 55.2, 53.4, 51.9):  # brass buttons down the placket
+        fig.gem(fig.torso_point(0, y, 0.12), 0.36, "brass", "chest", axis=(0, 0, 1), length=0.6, sides=6, upto=0)
+    for side, _ in fig.sides:
+        fig.shell(f"arm_{side}", 5.4, 17.8, "sleeve", offset=lambda s: 0.3 + 0.95 * math.sin(math.pi * s ** 0.8),
+                  sides=12)  # puffed blouse sleeves
+        _cuff(fig, side)
+        _boot(fig, side)
 
 
-def _boot(fig: kit.Figure, side: str, sgn: float) -> None:
-    """A tall laced boot with a flared, fold-down top (lined in dark red) and a buckled ankle strap."""
-    fig.shell(f"leg_{side}", 3.6, 17.6, "extra_c", offset=lambda s: 0.62 - 0.32 * s, sides=10)
-    fig.shell(f"leg_{side}", 15.4, 18.8, "lining", offset=lambda s: 0.85 + 0.5 * s, sides=10, upto=1)
-    fig.shell(f"leg_{side}", 6.0, 7.0, "leather_dark", offset=0.62, sides=8, upto=0)
-    a = math.radians(70.0)  # the buckle on the outside of the ankle
-    normal = np.array([sgn * math.sin(a), 0.0, math.cos(a)])
-    tangent = np.array([sgn * math.cos(a), 0.0, -math.sin(a)])
-    fig.box(np.array([sgn * kit.HIP_X, 6.5, 0.0]) + normal * 1.95, (0.35, 0.42, 0.1), "brass", f"shin_{side}",
-            axes=(tangent, (0, 1, 0), normal), upto=0)
+def _flounce(fig: kit.Figure, part: str, reach, off, skin, points: float, n: int, back: str = "lining") -> None:
+    """A turned-back cuff with a pointed edge, cut from the hem of the capelet's cloth: a flared ring round a limb from
+    reach[0] to reach[1], standing off[0] .. off[1] inches off the skin, its points `points` inches long."""
+    sgn = 1.0 if part.endswith("_l") else -1.0
+    n = fig.pick(n, n // 2, 5)
+    rows = []
+    for vv in (0.0, 0.45, 1.0):
+        at = reach[0] + (reach[1] - reach[0]) * vv
+        across, deep, z = fig.radius(part, at)
+        out = off[0] + (off[1] - off[0]) * vv ** 0.7
+        ring = []
+        for k in range(n):
+            a = 2.0 * math.pi * (k + 0.5) / n
+            tip = math.copysign(points, reach[1] - reach[0]) if vv == 1.0 and k % 2 else 0.0
+            u, w = (across + out) * math.sin(a), z + (deep + out) * math.cos(a)
+            ring.append((sgn * (at + tip), kit.SHOULDER_Y + u, w) if part.startswith("arm") else
+                        (sgn * kit.HIP_X + u, at + tip, w))
+        rows.append((TRIM_V + (1.0 - TRIM_V) * vv, ring))
+    middle = (reach[0] + reach[1]) / 2.0
+    centre = (sgn * middle, kit.SHOULDER_Y, 0.0) if part.startswith("arm") else (sgn * kit.HIP_X, middle, 0.0)
+    fig.grid(rows, "cloak", skin, outward=centre, back_rect=back, closed=True, smooth_angle=44.0)
+
+
+def _cuff(fig: kit.Figure, side: str) -> None:
+    """The sleeve's end: a crimson cuff that opens over the elbow, held by a brass band."""
+    bend = (f"forearm_{side}", f"upper_arm_{side}", 0.6)
+    _flounce(fig, f"arm_{side}", (17.4, 20.6), (0.4, 1.5), bend, 1.1, 14)
+    fig.shell(f"arm_{side}", 17.0, 17.7, "brass", offset=0.55, sides=10, upto=0)
+
+
+def _boot(fig: kit.Figure, side: str) -> None:
+    """A tall witch's boot: a laced shaft with two buckled straps, a pointed cuff folded down, a curled toe."""
+    sgn, leg, shin = (1.0 if side == "l" else -1.0), f"leg_{side}", f"shin_{side}"
+    fig.shell(leg, 3.6, 18.4, "extra_c", offset=lambda s: 0.62 - 0.32 * s, sides=12)
+    _flounce(fig, leg, (18.9, 15.6), (0.75, 1.7), (shin, f"thigh_{side}", 0.9), 1.5, 14)
+    for y in (12.2, 6.6):
+        fig.shell(leg, y - 0.5, y + 0.5, "leather_dark", offset=0.72, sides=10, upto=0)
+        across, deep, z = fig.radius(leg, y)
+        a = math.radians(48.0)  # the buckles sit on the outside of the shin
+        normal = np.array([sgn * math.sin(a), 0.0, math.cos(a)])
+        at = np.array([sgn * (kit.HIP_X + (across + 0.75) * math.sin(a)), y, z + (deep + 0.75) * math.cos(a)])
+        _buckle(fig, at, normal, (0, 1, 0), (0.62, 0.68), shin, upto=0)
+    toe = [(sgn * kit.HIP_X, y, z)
+           for y, z in ((1.1, 4.8), (1.05, 6.6), (1.35, 8.2), (2.2, 9.4), (3.3, 9.7), (3.9, 9.2))]
+    radii = [(1.62, 0.95), (1.2, 0.82), (0.78, 0.62), (0.5, 0.42), (0.28, 0.26), (0.0, 0.0)]
+    fig.sweep(toe, radii, "foot", f"foot_{side}", sides=8, up=(0, 1, 0), v=(0.62, 1.0), upto=1)
+    fig.gem((sgn * kit.HIP_X, 3.95, 9.0), 0.4, "brass", f"foot_{side}", axis=(0, 1, 0), length=1.0, sides=5, upto=0)
 
 
 TORSO_LEN = 60.4 - 33.2  # the torso rect's v runs from the neck (60.4) to the hips (33.2)
@@ -467,7 +590,7 @@ def build(fig: kit.Figure) -> None:
         fig.shell(f"arm_{side}", 15.5, kit.ARM_END, "arm", sides=(12, 7, 4))   # under the sleeve above
         fig.hand(side)
         fig.shell(f"leg_{side}", 15.0, 37.6, "leg", sides=(12, 7, 4), cap_lo="skin", cap_hi="skin")
-        fig.foot(side, size=0.9, heel=0.8)
+        fig.foot(side, size=0.9, heel=1.3)
     _hair(fig)
     _braid(fig)
     _crown(fig)
@@ -480,168 +603,195 @@ def _paint_face(canvas: P.Canvas) -> None:
     P.paint_face(canvas, P.Face(skin=SKIN, skin_shade=SKIN_SHADE, hair=ASH_DARK, iris=(255, 166, 40),
                                 iris_dark=(170, 62, 22), iris_light=(255, 232, 140), eye_shape="cat", eye_size=1.04,
                                 pupil="slit", lash=(46, 30, 36), lash_weight=1.3, eyeshadow=(178, 62, 58),
-                                brow="raised", brow_colour=(96, 84, 96), mouth="smirk", lip=(176, 66, 72), blush=0.45,
+                                brow="stern", brow_colour=(96, 84, 96), mouth="smirk", lip=(176, 66, 72), blush=0.6,
                                 blush_colour=(255, 140, 120), marks=("fangs",)))
     u, v = canvas.uv("face")
     X = (u - 0.5) * P.FACE_ARC
     Y = (P.FACE_TOP - P.FACE_EYES) - v * P.FACE_HEIGHT
-    smudge = ((np.hypot((X - 3.1) / 0.5, (Y + 2.0 + 0.15 * (X - 3.1)) / 0.16) < 1.0) |
-              (np.hypot((X - 2.7) / 0.22, (Y + 2.25) / 0.1) < 1.0))  # a soot smudge
-    img = P.mix(canvas.px("face"), (196, 170, 172), smudge)
-    y0 = -2.42 - 0.015  # the smirk's line under the fang
-    fang = (Y < y0) & (Y > y0 - 0.3 + np.abs(X - 0.32) * 2.2)
-    rim = (Y < y0 + 0.02) & (Y > y0 - 0.37 + np.abs(X - 0.32) * 2.2) & (np.abs(X - 0.32) < 0.17)
-    corner = (np.abs(X - 0.68) < 0.035) & (Y > -2.42 + 0.06) & (Y < -2.42 + 0.2)
-    img = P.mix(P.mix(img, (150, 56, 64), rim | corner), (255, 255, 255), fang)
-    canvas.px("face")[...] = img
+    smudge = np.maximum(P.stroke(X, Y, [(2.7, -2.12), (3.2, -2.0), (3.7, -2.06)], [0.1, 0.34, 0.08]),
+                        P.stroke(X, Y, [(2.55, -2.4), (2.95, -2.34)], [0.06, 0.18]))  # soot on her cheek
+    img = P.mix(canvas.px("face"), (150, 122, 128), 0.75 * smudge)
+    ink = (136, 44, 56)  # a fang over the raised corner of the smirk
+    img = P.mix(img, ink, P.stroke(X, Y, [(0.30, -2.44), (0.41, -2.80), (0.52, -2.40)], [0.05, 0.05, 0.05]))
+    fang = P.edge(Y, -2.76 + 3.4 * np.abs(X - 0.41), 0.02) * P.edge(-2.42 - Y, 0.0, 0.02)
+    img = P.mix(img, (255, 255, 255), fang)
+    canvas.px("face")[...] = P.mix(img, ink, P.stroke(X, Y, [(0.56, -2.30), (0.70, -2.16)], [0.08, 0.03]))
 
 
 def _paint_hair(canvas: P.Canvas) -> None:
-    """Ash-white locks: a lilac-grey under-layer on one flank of every lock."""
-    u, v = canvas.uv("hair")
-    flank = (u * 2.0) % 1.0
-    img = P.mix(P.flat(u, ASH), ASH_MID, P.band(flank, 0.5, 0.86) * (v > 0.12 + 0.1 * flank))
-    img = P.mix(img, ASH_DARK, P.band(flank, 0.6, 0.8) * (v > 0.4 - 0.15 * flank))
-    tooth = np.abs(((u * 4.0) % 1.0) - 0.5) * 2.0  # soft teeth: two per side of a lock
-    img = P.mix(img, ASH_LIGHT, P.band(v, 0.15 + 0.03 * tooth, 0.21 + 0.04 * tooth))
-    red = P.zigzag(u, v, 9, 0.66, 0.08)
-    ember = P.zigzag(u + 0.05, v, 9, 0.8, 0.07)
-    hot = P.zigzag(u, v, 9, 0.92, 0.04)
-    img = P.mix(P.mix(P.mix(img, RED, red), EMBER, ember), EMBER_HOT, hot)
-    canvas.put("hair", img, spec=0.1, body=True)
-    canvas.set_glow("hair", ember * 0.7 + hot * 0.3)
-    us, _ = canvas.uv("scalp")
-    canvas.put("scalp", P.flat(us, ASH_DARK), spec=0.05, body=True)
+    """Ash-white, its ends still smouldering."""
+    P.paint_hair(canvas, ASH, ASH_MID, ASH_LIGHT, tips=(RED, EMBER, EMBER_HOT), tips_at=0.66)
+    _, v = canvas.uv("hair")
+    canvas.set_glow("hair", P.band(v, 0.86, 1.0) * 0.8)
 
 
 def _paint_hat(canvas: P.Canvas, rng) -> None:
     u, v = canvas.uv("headgear")
-    crown = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 5, depth=0.9))
-    crown = P.mix(crown, P.COVENANT.cloth_light, P.band(np.abs(u - 0.38), 0.0, 0.025) * P.band(v, 0.05, 0.6))
+    up = (v - HAT_BAND_V) / (1.0 - HAT_BAND_V)  # from the ribbon to the tip
+    crown = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, up, 6, depth=0.95))
+    crown = P.mix(crown, P.COVENANT.cloth_light, P.line(u, 0.36, 0.008) * P.band(up, 0.05, 0.6))
+    x, y = (u - 0.44) / 0.07, (up - 0.25) / 0.1  # a crimson patch, sewn on with big stitches
+    rim = np.maximum(np.abs(x), np.abs(y))
+    stitch = np.zeros_like(u)
+    for a, b in ((x, y), (y, x)):
+        stitch = np.maximum(stitch, P.line(np.abs(a), 1.0, 0.22, 0.06) * P.line((b * 1.75) % 1.0, 0.5, 0.17, 0.06) *
+                            (np.abs(b) < 0.9))
+    crown = P.mix(crown, SOOT, P.edge(1.12 - rim, 0.0, 0.04))
+    crown = P.mix(P.mix(crown, RED, P.edge(1.0 - rim, 0.0, 0.04)), BONE, stitch)
+    burnt = P.zigzag(u, up, 7, 0.62, 0.1)
+    embers = P.zigzag(u + 0.07, up, 11, 0.86, 0.06)
+    crown = P.mix(P.mix(crown, SOOT, burnt), EMBER, embers)
+    ribbon = P.band(v, 0.0, HAT_BAND_V)
+    t = v / HAT_BAND_V
+    crown = P.mix(crown, (205, 205, 205), ribbon)
+    crown = P.mix(crown, (150, 150, 150), ribbon * P.line((u * 9.0) % 1.0, 0.5, 0.05 + 0.1 * t, 0.03))
     canvas.put("headgear", crown)
-    canvas.set_team("headgear", P.band(v, 0.03, 0.17))  # a crimson band round the crown
-    burnt = P.zigzag(u, v, 7, 0.6, 0.1)
-    patch = P.band(np.abs(u - 0.42), 0.0, 0.07) * P.band(v, 0.2, 0.36)
-    stitch = (P.band(np.abs(np.abs(u - 0.42) - 0.07), 0.0, 0.008) * P.band(v, 0.2, 0.36) +
-              P.band(np.abs(u - 0.42), 0.0, 0.07) * (P.band(np.abs(v - 0.2), 0.0, 0.006) +
-                                                      P.band(np.abs(v - 0.36), 0.0, 0.006))) * P.stripes(u + v, 60)
-    img = P.mix(P.mix(canvas.px("headgear"), RED_DARK, patch), BONE, np.clip(stitch, 0, 1))
-    canvas.masks("headgear")[..., 2] *= 1.0 - patch
-    embers = P.zigzag(u + 0.07, v, 11, 0.86, 0.06)
-    img = P.mix(P.mix(img, CHAR_DARK, burnt), EMBER, embers)
-    canvas.px("headgear")[...] = img
+    canvas.set_team("headgear", ribbon * P.band(t, 0.18, 0.84))
+    _gold_line(canvas, "headgear", t, 0.10, 0.075)
+    _gold_line(canvas, "headgear", t, 0.90, 0.075)
     canvas.set_glow("headgear", embers)
+
     u, v = canvas.uv("brim")
-    brim = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 10, depth=0.9))
+    brim = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, 1.0 - v, 12, depth=0.9))
+    brim = P.mix(brim, (205, 205, 205), P.band(v, 0.11, 0.42))
     canvas.put("brim", brim)
-    ember_band = P.band(v, 0.1, 0.36)  # a wide team band round the outer brim
-    canvas.set_team("brim", ember_band)
-    canvas.px("brim")[...] = P.mix(P.mix(canvas.px("brim"), RED, P.band(v, 0.36, 0.4)), SOOT,
-                                   1.0 - P.zigzag(u, v, 15, 0.08, 0.1))
-    canvas.masks("brim")[..., 2] *= P.zigzag(u, v, 15, 0.08, 0.1)
+    canvas.set_team("brim", P.band(v, 0.11, 0.42))  # a wide crimson band along the rim, burnt outside it
+    _gold_line(canvas, "brim", v, 0.43, 0.012)
+    canvas.px("brim")[...] = P.mix(canvas.px("brim"), SOOT, P.line(v, 0.06, 0.06))
+    _embers(canvas, "brim", u, 1.0 - v, 9)
+
+
+def _gold_line(canvas: P.Canvas, name: str, x, at: float, half: float) -> None:
+    """A brass trim across a rect: a line with a dark one under it."""
+    soft = 0.25 * half
+    img = P.mix(canvas.px(name), BRASS_DARK, P.line(x, at + half * 0.8, half, soft))
+    canvas.px(name)[...] = P.mix(img, BRASS, P.line(x, at, half, soft))
+    canvas.masks(name)[..., 2] *= 1.0 - P.line(x, at + half * 0.4, 1.4 * half, soft)
+
+
+def _embers(canvas: P.Canvas, name: str, u, v, count: int) -> None:
+    """The glowing edge of burnt cloth at the bottom of a rect, broken `count` times along it."""
+    beat = 0.5 + 0.5 * np.sin(2.0 * math.pi * count * u + 2.0 * np.sin(2.0 * math.pi * 3.0 * u))
+    width = 0.045 * np.clip(beat - 0.12, 0.0, 1.0)
+    glow, core = P.edge(v, 1.0 - width, 0.004), P.edge(v, 1.0 - 0.45 * width, 0.004)
+    canvas.px(name)[...] = P.mix(P.mix(canvas.px(name), EMBER, glow), EMBER_HOT, core * (width > 0.004))
+    canvas.set_glow(name, glow)
 
 
 def _paint_dress(canvas: P.Canvas) -> None:
-    """The dress above the bodice: black with princess seams, a navy placket piped in crimson and a row of
-    blackened-silver buttons (the bodice covers v 0.36 .. 0.65)."""
+    """The dress above the corset (which covers v 0.36 .. 0.65): black with princess seams and a navy placket edged
+    in crimson and brass."""
     u, v = canvas.uv("torso")
-    x = np.abs(u - 0.5)
-    dress = P.mix(P.flat(u, CHAR), CHAR_DARK, P.band(x, 0.33, 0.5))
-    dress = P.mix(dress, P.COVENANT.cloth_light, P.band(np.abs(x - 0.2), 0.0, 0.008) * P.band(v, 0.06, 0.4))
-    placket = P.band(x, 0.0, 0.07) * P.band(v, 0.0, 0.4)
-    dress = P.mix(dress, NAVY, placket)
-    dress = P.mix(dress, NAVY_DARK, P.band(x, 0.0, 0.006) * P.band(v, 0.0, 0.4))
-    dress = P.mix(dress, RED, P.band(x, 0.07, 0.085) * P.band(v, 0.0, 0.4))
-    button, glint = np.zeros_like(u), np.zeros_like(u)
-    for vb in (0.1, 0.17, 0.24, 0.31):
-        button = np.maximum(button, P.disc(u, v, 0.5, vb, 0.022, 0.022))
-        glint = np.maximum(glint, P.disc(u, v, 0.493, vb - 0.007, 0.008, 0.008))
-    dress = P.mix(P.mix(dress, P.COVENANT.metal, button), (190, 186, 200), glint)
+    x, top = np.abs(u - 0.5), P.band(v, 0.0, 0.42)
+    dress = P.mix(P.flat(u, CHAR), CHAR_DARK, P.edge(x, 0.33, 0.004))
+    dress = P.mix(dress, P.COVENANT.cloth_light, P.line(x, 0.2, 0.003) * top)
+    dress = P.mix(dress, NAVY, P.edge(0.085 - x, 0.0, 0.003) * top)
+    dress = P.mix(dress, NAVY_DARK, np.maximum(P.line(x, 0.0, 0.004), P.line(x, 0.055, 0.003)) * top)
+    dress = P.mix(P.mix(dress, RED, P.line(x, 0.096, 0.011) * top), BRASS, P.line(x, 0.11, 0.003, 0.002) * top)
     canvas.put("torso", dress)
-    canvas.set_spec("torso", button, 0.6)
+
+
+def _paint_corset(canvas: P.Canvas) -> None:
+    """Black boned sides and a crimson panel in front, open in the middle under the cord."""
+    u, v = canvas.uv("extra_a")
+    x, edge = np.abs(u - 0.5), 0.2 - 0.05 * v  # the panel narrows toward the waist
+    img = P.mix(P.flat(u, CHAR), CHAR_DARK, P.edge(x, 0.36, 0.004))
+    for bone in (0.24, 0.3, 0.38, 0.45):
+        img = P.mix(img, CHAR_DARK, P.line(x, bone, 0.005))
+        img = P.mix(img, P.COVENANT.cloth_light, P.line(x, bone + 0.011, 0.002, 0.002))
+    img = P.mix(img, (205, 205, 205), P.edge(edge - x, 0.0, 0.003))
+    img = P.mix(img, (150, 150, 150), np.maximum(P.edge(edge - x, 0.0, 0.003) * P.edge(x, edge - 0.03, 0.003),
+                                                 P.line(x, 0.075, 0.003)))
+    canvas.put("extra_a", img, spec=0.15)
+    canvas.set_team("extra_a", P.edge(edge - x, 0.0, 0.003))
+    gap = P.edge(0.022 - x, 0.0, 0.003)
+    canvas.px("extra_a")[...] = P.mix(canvas.px("extra_a"), SOOT, gap)
+    canvas.masks("extra_a")[..., 2] *= 1.0 - gap
+    _gold_line(canvas, "extra_a", x, edge + 0.008, 0.005)
+    _gold_line(canvas, "extra_a", v, 0.03, 0.022)
+    _gold_line(canvas, "extra_a", v, 0.95, 0.022)
+
+
+def _paint_skirts(canvas: P.Canvas, rng) -> None:
+    u, v = canvas.uv("skirt")  # the dress's skirt: charcoal folds, a wide crimson hem under two brass lines
+    skirt = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 20))
+    hem = P.band(v, 0.68, 1.0)
+    skirt = P.mix(skirt, (205, 205, 205), hem)
+    skirt = P.mix(skirt, (146, 146, 146), hem * P.folds(rng, u, v, 26, depth=0.6))
+    canvas.put("skirt", skirt)
+    canvas.set_team("skirt", hem)
+    _gold_line(canvas, "skirt", v, 0.675, 0.010)
+    _gold_line(canvas, "skirt", v, 0.93, 0.008)
+
+    u, v = canvas.uv("extra_b")  # the overskirt: black, a crimson ribbon, a burnt hem that still glows
+    over = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 14, depth=0.85))
+    over = P.mix(over, P.COVENANT.cloth_light, P.line((u * 12) % 1.0, 0.15, 0.02, 0.01) * P.band(v, 0.1, 0.66))
+    over = P.mix(over, SOOT, P.edge(v, 0.86, 0.01))
+    over = P.mix(over, (205, 205, 205), P.line(v, 0.76, 0.075))
+    canvas.put("extra_b", over)
+    canvas.set_team("extra_b", P.line(v, 0.76, 0.075))
+    _gold_line(canvas, "extra_b", v, 0.685, 0.010)
+    _gold_line(canvas, "extra_b", v, 0.835, 0.010)
+    _embers(canvas, "extra_b", u, v, 9)
+
+
+def _paint_mantle(canvas: P.Canvas, rng) -> None:
+    """The capelet: crimson down to a brass line, a black band and an edge that still glows. The cuffs of the sleeves
+    and the boots are cut from its lower part (TRIM_V)."""
+    u, v = canvas.uv("cloak")
+    cloak = P.mix(P.flat(u, (205, 205, 205)), (150, 150, 150), P.folds(rng, u, v, 8, depth=0.85) * (v < 0.85))
+    cloak = P.mix(cloak, SOOT, P.edge(v, 0.87, 0.004))
+    canvas.put("cloak", cloak)
+    canvas.set_team("cloak", P.edge(0.87 - v, 0.0, 0.004))
+    _gold_line(canvas, "cloak", v, 0.87, 0.011)
+    _embers(canvas, "cloak", u, v, 7)
 
 
 def _paint_outfit(canvas: P.Canvas, rng) -> None:
     _paint_dress(canvas)
+    _paint_corset(canvas)
+    _paint_skirts(canvas, rng)
+    _paint_mantle(canvas, rng)
 
-    u, v = canvas.uv("extra_a")  # bodice: black boned sides, a laced crimson front panel
+    u, v = canvas.uv("sleeve")  # puffed sleeves: navy, gathered, slashed in crimson with brass edges
+    sleeve = P.mix(P.flat(u, NAVY), NAVY_DARK, np.maximum(P.folds(rng, u, v, 8, depth=1.0),
+                                                          P.edge(np.abs(u - 0.5), 0.4, 0.004)))
+    x = np.abs(((u * 4.0) % 1.0) - 0.5)
+    wide = 0.09 * np.sin(math.pi * np.clip((v - 0.12) / 0.74, 0.0, 1.0)) 
+    sleeve = P.mix(sleeve, BRASS, P.edge(wide + 0.03 - x, 0.0, 0.01) * P.band(v, 0.12, 0.86))
+    sleeve = P.mix(sleeve, RED, P.edge(wide - x, 0.0, 0.01) * P.band(v, 0.12, 0.86))
+    sleeve = P.mix(sleeve, RED_DARK, P.edge(0.4 * wide - np.abs(x - 0.4 * wide), 0.0, 0.01) * P.band(v, 0.2, 0.8))
+    canvas.put("sleeve", P.mix(sleeve, CHAR, P.band(v, 0.0, 0.07)))  # gathered into the shoulder seam
+    _gold_line(canvas, "sleeve", v, 0.075, 0.008)
+
+    u, v = canvas.uv("extra_c")  # boots: a laced front with a tongue, piped seams, a worn shin
     x = np.abs(u - 0.5)
-    edge = 0.21 - 0.05 * v  # the panel narrows toward the waist
-    corset = P.mix(P.flat(u, CHAR), CHAR_DARK, P.band(x, 0.36, 0.5) + P.stripes(u + 0.02, 10, 0.05))
-    corset = P.mix(corset, RED, P.band(x, 0.0, edge))
-    corset = P.mix(corset, RED_DARK, P.band(x, edge - 0.04, edge))
-    corset = P.mix(corset, RED, P.band(x, edge + 0.01, edge + 0.025))  # crimson piping
-    lace = P.band(np.abs(x - 0.06 * np.abs(((v * 6) % 1.0) * 2 - 1)), 0.0, 0.012)
-    corset = P.mix(corset, CHAR_DARK, P.band(x, 0.0, 0.05))
-    corset = P.mix(corset, BONE, lace * P.band(x, 0.0, 0.06))
-    canvas.put("extra_a", corset, spec=0.15)
-    canvas.set_team("extra_a", P.band(x, 0.075, edge) * (1.0 - np.clip(P.band(v, 0.0, 0.05) + P.band(v, 0.95, 1.0),
-                                                                          0.0, 1.0)))
-    canvas.px("extra_a")[...] = P.mix(canvas.px("extra_a"), BRASS, P.band(v, 0.0, 0.05) + P.band(v, 0.95, 1.0))
-
-    u, v = canvas.uv("skirt")  # skirt: charcoal folds, ember hem, scorch
-    skirt = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 18))
-    canvas.put("skirt", skirt)
-    hem = P.band(v, 0.76, 1.0)
-    canvas.set_team("skirt", hem)
-    trim = P.band(v, 0.73, 0.76)
-    canvas.px("skirt")[...] = P.mix(P.mix(canvas.px("skirt"), RED, trim), SOOT, P.zigzag(u, v, 26, 0.93, 0.07))
-
-    u, v = canvas.uv("extra_b")  # overskirt: black, a scorched, smouldering hem
-    over = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 12, depth=0.85))
-    over = P.mix(over, P.COVENANT.cloth_light, P.band(np.abs(((u * 12) % 1.0) - 0.15), 0.0, 0.02) * P.band(v, 0.1, 0.7))
-    over = P.mix(over, RED, P.band(v, 0.7, 0.75))
-    burnt = P.zigzag(u, v, 21, 0.8, 0.12)
-    glints = P.zigzag(u + 0.024, v, 21, 0.77, 0.12) * (1.0 - burnt) * P.stripes(u + 0.01, 7, 0.35)
-    over = P.mix(P.mix(over, SOOT, burnt), EMBER, glints)
-    canvas.put("extra_b", over)
-    canvas.set_glow("extra_b", glints)
-
-    u, v = canvas.uv("cloak")  # capelet and collar: team colour, a sigil
-    cloak = P.mix(P.flat(u, (205, 205, 205)), (150, 150, 150), P.folds(rng, u, v, 6, depth=0.8))
-    canvas.put("cloak", cloak)
-    canvas.set_team("cloak", np.ones_like(u))
-    X, Y = (u - 0.5) * 55.0, v * 11.4  # inches across the back and down
-    r = np.hypot(X, Y - 5.6)
-    ring = np.abs(r - 2.5) < 0.22
-    rise = np.clip((Y - 3.9) / 3.4, 0.0, 1.0)
-    flame = (np.abs(X - 0.35 * np.sin(rise * 6.0)) < 1.0 * np.sin(rise * math.pi * 0.92) ** 0.8) & (Y < 7.3)
-    rays = (r > 2.95) & (r < 3.7) & (np.cos(8.0 * np.arctan2(Y - 5.6, X)) > 0.8)
-    sigil = (ring | flame | rays).astype(np.float32)
-    scorch = P.zigzag(u, v, 13, 0.86, 0.1)
-    canvas.px("cloak")[...] = P.mix(P.mix(canvas.px("cloak"), CHAR_DARK, sigil), SOOT, scorch)
-    canvas.masks("cloak")[..., 2] *= (1.0 - sigil) * (1.0 - scorch)
-
-    u, v = canvas.uv("sleeve")  # puffed sleeves: navy, gathered, black slashes
-    sleeve = P.mix(P.flat(u, NAVY), NAVY_DARK, P.folds(rng, u, v, 7, depth=1.0) + P.band(np.abs(u - 0.5), 0.38, 0.5))
-    slash = P.band(np.abs(((u * 3.0) % 1.0) - 0.5), 0.0, 0.05) * P.band(v, 0.18, 0.82)
-    sleeve = P.mix(P.mix(sleeve, CHAR_DARK, slash), RED, P.band(np.abs(((u * 3.0) % 1.0) - 0.5), 0.05, 0.075) *
-                   P.band(v, 0.18, 0.82))
-    sleeve = P.mix(sleeve, CHAR, P.band(v, 0.0, 0.08) + P.band(v, 0.92, 1.0))  # gathered black bands
-    canvas.put("sleeve", sleeve)
-
-    u, v = canvas.uv("extra_c")  # boots: laced front, scuffs
-    boot = P.mix(P.flat(u, LEATHER), LEATHER_DARK, P.band(np.abs(u - 0.5), 0.34, 0.5))
-    laces = P.band(np.abs(np.abs(u - 0.5) - 0.05 * np.abs(((v * 7) % 1.0) * 2 - 1)), 0.0, 0.012)
-    boot = P.mix(boot, BONE, laces * P.band(np.abs(u - 0.5), 0.0, 0.06) * P.band(v, 0.1, 0.95))
-    boot = P.mix(boot, (150, 108, 88), P.scatter(rng, u, v, 6, 0.05, canvas.aspect("extra_c")))
-    boot = P.mix(boot, BRASS, P.band(v, 0.62, 0.66) * P.band(np.abs(u - 0.75), 0.0, 0.08))
-    canvas.put("extra_c", boot, spec=0.12)
+    boot = P.mix(P.flat(u, LEATHER), LEATHER_DARK, P.edge(x, 0.33, 0.004))
+    boot = P.mix(boot, LEATHER_DARK, P.edge(0.07 - x, 0.0, 0.004))
+    boot = P.mix(boot, (104, 80, 78), np.maximum(P.line(x, 0.085, 0.006), P.line(x, 0.25, 0.004)))
+    cord = P.line(x, 0.062 * np.abs(((v * 7.0) % 1.0) * 2.0 - 1.0), 0.010)
+    canvas.put("extra_c", P.mix(boot, BONE, cord * P.band(v, 0.04, 0.97)), spec=0.12)
 
 
 def _paint_limbs(canvas: P.Canvas) -> None:
     P.paint_skin(canvas, SKIN, SKIN_SHADE)
-    P.paint_bands(canvas, "arm", [(0.0, 1.0, CHAR)])  # tight black undersleeves
+    P.paint_bands(canvas, "arm", [(0.0, 1.0, CHAR)])  # tight black undersleeves, wound with crimson ribbon
+    u, v = canvas.uv("arm")
+    for sgn in (-1.0, 1.0):
+        ribbon = P.line((v * 7.0 + sgn * u) % 1.0, 0.5, 0.055, 0.02) * P.band(v, 0.62, 1.0)
+        canvas.px("arm")[...] = P.mix(canvas.px("arm"), RED, ribbon)
     glove.paint(canvas, GLOVES)
     top = (37.6 - 28.4) / (37.6 - 15.0)  # black bloomers to a crimson ruffle, then striped stockings
-    P.paint_bands(canvas, "leg", [(0.0, top, CHAR_DARK), (top - 0.035, top, RED), (top, 1.0, RED),
-                                  (top, top + 0.03, BRASS)])
+    P.paint_bands(canvas, "leg", [(0.0, top, CHAR_DARK), (top - 0.035, top, RED), (top, 1.0, RED)])
     u, v = canvas.uv("leg")
-    canvas.px("leg")[...] = P.mix(canvas.px("leg"), CHAR_DARK, P.band(v, top + 0.03, 1.0) * P.stripes(v - top, 14, 0.5))
+    stripe = P.line((v - top) * 14.0 % 1.0, 0.5, 0.25, 0.03) * P.band(v, top + 0.03, 1.0)
+    canvas.px("leg")[...] = P.mix(canvas.px("leg"), CHAR_DARK, stripe)
+    _gold_line(canvas, "leg", v, top + 0.012, 0.010)
     u, v = canvas.uv("foot")
-    shoe = P.mix(P.flat(u, LEATHER), LEATHER_DARK, P.band(np.abs(u - 0.5), 0.34, 0.5))
-    shoe = P.mix(shoe, (150, 108, 88), P.band(v, 0.8, 0.9) * P.band(np.abs(u - 0.5), 0.0, 0.2))
-    canvas.put("foot", shoe, spec=0.12)
+    x = np.abs(u - 0.5)
+    shoe = P.mix(P.flat(u, LEATHER), LEATHER_DARK, P.edge(x, 0.34, 0.004))
+    shoe = P.mix(shoe, LEATHER_DARK, P.line(v, 0.62 + 0.5 * x * x, 0.02, 0.006))  # the seam of the toe cap
+    canvas.put("foot", P.mix(shoe, (104, 80, 78), P.line(v, 0.655 + 0.5 * x * x, 0.012, 0.006)), spec=0.12)
 
 
 TEAM_LIFT = 1.24  # the team panels are painted lighter than the kit's grey

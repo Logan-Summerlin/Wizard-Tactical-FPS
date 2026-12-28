@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from . import (characters as CH, clips as CL, common as C, dsp as D, foci as FOCI, gdf, layout as L, noise as N, sky
-               as SKY, sounds as SND, sprites as SPR, textures as TEX, theme_textures as THEME, viewmodels as VM,
+               as SKY, sounds as SND, sprites as SPR, textures as TEX, texsets as SETS, viewmodels as VM,
                voice as VOICE)
 from .characters import kit as CK
 
@@ -33,16 +33,15 @@ class Report:
         if not self.check(path.exists(), f"missing: {path}"):
             return None
         im = Image.open(path)
+        if im.mode == "P" and mode == "RGB":
+            im = im.convert("RGB")
         ok = self.check(im.size == size and im.mode == mode, f"{path.name}: {im.mode} {im.size}, want {mode} {size}")
         return np.asarray(im) if ok else None
 
 
 # ---- Textures ----
 
-TILING = {"gb_floor", "gb_wall", "gb_ceil", "gb_orange", "gb_blue", "stone_brick1", "stone_floor1", "stone_block1",
-          "wood_plank1", "wood_beam1", "metal_plate1", "{grate1", "rock1", "dirt1", "grass1", "plaster1", "roof_tile1",
-          "water1", "ladder1", "detail_grain"}
-TILING_ROLES = {"wall", "floor", "trim", "liquid"}    # theme_textures.THEMES; a "band" tiles sideways only
+TILING_ROLES = {"wall", "floor", "trim", "liquid", "gray"}    # texsets/__init__.py; a "band" tiles sideways only
 
 
 def _colours(img: np.ndarray) -> int:
@@ -63,8 +62,8 @@ def _seam_ratio(img: np.ndarray, axes=(0, 1)) -> float:
 
 def check_textures(r: Report):
     root = C.content_dir() / "textures"
-    lo, hi = THEME.VALUE_RANGE
-    for spec, density in [(s, 1) for s in TEX.WORLD_TEXTURES] + [(s, THEME.HD_DENSITY) for s in THEME.HD]:
+    lo, hi = SETS.VALUE_RANGE
+    for spec, density in [(s, 1) for s in TEX.WORLD_TEXTURES] + [(s, SETS.DENSITY) for s in SETS.TEXTURES]:
         path = root / ("hd" if density > 1 else "") / f"{spec.file}.png"
         img = r.image(path, (spec.width * density, spec.height * density), spec.mode)
         if img is None:
@@ -73,18 +72,18 @@ def check_textures(r: Report):
         r.check(_colours(img) <= C.TEXTURE_COLOURS, f"{name}: more than {C.TEXTURE_COLOURS} colours")
         if spec.mode == "RGBA":
             r.check(set(np.unique(img[..., 3])) == {0, 255}, f"{name}: a cut-out has holes and solid texels only")
-        if spec.name in TILING or role in TILING_ROLES or role == "band":
+        if role in TILING_ROLES or role == "band":
             ratio = _seam_ratio(img[..., :3], (1,) if role == "band" else (0, 1))
             r.check(ratio <= 1.05, f"{name}: does not tile (seam ratio {ratio:.2f})")
         if role in ("wall", "floor", "cover"):    # mid-tone and calm, so light Wardens and dark Covenant both read against it
-            value, contrast, busy = THEME.visibility_metrics(img[..., :3])
+            value, contrast, busy = SETS.visibility_metrics(img[..., :3])
             r.check(lo <= value <= hi, f"{name}: mean value {value:.2f} outside {lo:.2f}-{hi:.2f}")
-            r.check(contrast <= THEME.MAX_CONTRAST, f"{name}: contrast {contrast:.3f} > {THEME.MAX_CONTRAST}")
-            r.check(busy <= THEME.MAX_BUSY, f"{name}: high-frequency detail {busy:.3f} > {THEME.MAX_BUSY}")
+            r.check(contrast <= SETS.MAX_CONTRAST, f"{name}: contrast {contrast:.3f} > {SETS.MAX_CONTRAST}")
+            r.check(busy <= SETS.MAX_BUSY, f"{name}: high-frequency detail {busy:.3f} > {SETS.MAX_BUSY}")
     grain = r.image(root / "detail_grain.png", (128, 128), "L")
     if grain is not None:
         r.check(abs(grain.mean() - 128.0) <= 0.5 and _seam_ratio(grain) <= 1.05, "detail_grain: not neutral or tiling")
-    atlases = [("v_staff", L.VSTAFF_SIZE, False), ("props", 128, False)]
+    atlases = [("props", L.PROPS_SIZE, False)]
     atlases += [(name, 256, True) for name in ("blockout", "covenant", "warden", FOCI.ATLAS)]
     atlases += [(name, 512, True) for name in CH.ROSTER] + [(f"v_{item}", L.VSTAFF_SIZE, True) for item in VM.ITEMS]
     for name, size, multipurpose in atlases:
@@ -241,7 +240,8 @@ def check_voices(r: Report):
 
 # ---- Models ----
 
-DTYPES = {5121: "<u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+DTYPES = {5121: "<u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+FULL_SCALE = {5121: 255.0, 5122: 32767.0, 5123: 65535.0}    # of normalized integers
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
@@ -256,7 +256,8 @@ class Glb:
         view = self.doc["bufferViews"][acc["bufferView"]]
         n = COMPONENTS[acc["type"]]
         start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
-        return np.frombuffer(self.bin, DTYPES[acc["componentType"]], acc["count"] * n, start).reshape(acc["count"], n)
+        values = np.frombuffer(self.bin, DTYPES[acc["componentType"]], acc["count"] * n, start).reshape(acc["count"], n)
+        return values / FULL_SCALE[acc["componentType"]] if acc.get("normalized") else values
 
     def triangles(self) -> dict[str, int]:
         return {m["name"]: sum(self.doc["accessors"][p["indices"]]["count"] // 3 for p in m["primitives"])

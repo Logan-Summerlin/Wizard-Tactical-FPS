@@ -1,275 +1,448 @@
-"""Hellfire Censer, the Ashen Covenant's shotgun: a spiked iron thurible full of coals. The keys move only the
-handle; chain and burner are a pendulum simulated in view space, so the burner lags, overshoots and swings back."""
+"""Hellfire Censer, the Ashen Covenant's flamethrower: a demon's head of red-lacquered iron, horned and fanged, with a
+fire in its mouth. It hangs on a chain from a crook wrought like a devil's tail. The keys move only the hand, the jaw
+and the fire; chain, head, earrings and tassel are pendulums simulated in view space, so everything loose lags,
+overshoots and swings back. The client holds a channelled spell's cast clip at 35% of its length: there the head is
+flung out down-range with its jaw wide open."""
 
 import math
 from dataclasses import dataclass
 
 import numpy as np
 
-from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
-from ..mesh import Ring
-from . import kit as K
+from .. import models as M, quat as Q
+from . import kit as K, paint as X
 
 NAME = "v_hellfire_censer"
-CAST_INTERVAL = 0.75        # seconds between casts (content/defs/items.gdf)
-RECHARGE_SECONDS = 0.5      # one charge; the client repeats the clip once per missing charge
-IDLE_SECONDS = 2.0
+CAST_INTERVAL = 0.75        # seconds of the cast clip: the stream itself ticks faster and holds one pose of it
+ALT_INTERVAL = 1.2          # seconds between lobbed coals (content/defs/items.gdf)
+IDLE_SECONDS = 4.0
 CAST_SECONDS = 0.75
-INSPECT_SECONDS = 3.6
+CAST_ALT_SECONDS = 1.15
+HOLD_SECONDS = 0.35 * CAST_SECONDS  # the pose of the cast clip a running stream keeps
+INSPECT_SECONDS = 4.0
+WORLD_SCALE = 1.65          # a small thing on a short handle: others see it larger
+
+RECTS = {
+    "lid": (0, 512, 512, 192),      # the upper head, twice: u round it (0.5 = front), crown at the top
+    "jaw": (0, 704, 512, 128),      # the lower head, lip at the top
+    "fire": (0, 832, 256, 128),     # what burns inside, seen through the mouth
+    "tongue": (256, 832, 128, 128),  # a tongue of fire, tip at the top
+    "tail": (384, 64, 64, 448),     # the crook: iron twisted while hot
+    "horn": (448, 64, 64, 256),     # horns and fangs, root at the top
+    "tassel": (0, 384, 128, 128),   # silk threads under a knot
+}
+
+IRON = X.Tone((70, 62, 76), dark=(42, 34, 48), light=(150, 138, 158), pen=(20, 12, 22))
+GOLD = X.Tone((224, 166, 72), dark=(158, 98, 48), light=(255, 228, 150), pen=(78, 34, 24))
+LACQUER = X.Tone((176, 34, 40), dark=(116, 18, 36), light=(236, 92, 74), pen=(46, 6, 18))
+BONE = X.Tone((236, 218, 186), dark=(186, 150, 130), light=(255, 248, 226), pen=(84, 48, 48))
+EMBER, HOT, DEEP = (255, 128, 28), (255, 240, 158), (214, 44, 18)
 
 PALETTE = {
-    "sleeve": (60, 55, 54),
-    "wrap": (66, 46, 34),
-    "wood": [(0.0, (18, 13, 11)), (0.45, (38, 25, 18)), (0.8, (64, 40, 26)), (1.0, (92, 58, 34))],
-    "wood_cap": (30, 22, 18),
-    "metal": (78, 70, 64),
-    "crystal": [(0.0, (160, 34, 8)), (0.45, (255, 112, 28)), (0.8, (255, 184, 72)), (1.0, (255, 238, 176))],
-    "crystal_edge": (255, 214, 140),
-    # The gloves (glove.py). Charred leather, ember trim, iron.
-    "glove": (84, 60, 50), "glove_dark": (46, 34, 30), "glove_trim": (148, 46, 20), "glove_metal": (140, 106, 74),
-    "glove_gem": (255, 112, 30), "stitch": (190, 122, 72),
+    "wrap": X.Tone((64, 50, 58)), "metal": IRON, "trim": GOLD, "wood": X.Tone((58, 40, 46)),
+    "crystal": X.Gem(DEEP, EMBER, HOT), "sleeve": X.Tone((52, 42, 50)),
+    "glove": X.Tone((104, 92, 98), light=(146, 132, 136)), "glove_trim": X.Tone((150, 28, 36)),
+    "glove_metal": GOLD, "glove_gem": X.Gem(DEEP, EMBER, HOT), "stitch": (226, 178, 140),
+    "ink": (40, 12, 22), "ink_glow": (150, 46, 40), "dark": (34, 12, 18),
 }
-RECTS = {"censer": (0, 144, 128, 96)}  # the burner's shell: u around, v from the lid down
 
 _G = np.asarray(M.VSTAFF_JOINTS[3][2], np.float64)
 _D = M.STAFF_DIR
 _Y = np.array([0.0, 1.0, 0.0])
 _DOWN = -_Y
-_FWD = np.array([_D[0], 0.0, _D[2]]) / math.hypot(_D[0], _D[2])  # the grip axis, levelled
-_ACROSS = np.cross(_FWD, _Y)  # level, square to _FWD
-_ROD = 0.2                  # radius of the iron crook
-_LINK = 0.45                # pitch of the chain links
-_SEGMENT = 2 * _LINK        # two links per chain joint
-_DROP = 1.95                # the burner's centre of mass below its joint (the lid's ring)
-_CHAIN = ("chain_1", "chain_2", "chain_3", "burner")
+_FRONT = Q.normalize(_Y * _D[1] - _D)            # from the head toward the player
+_LEFT = np.cross(_FRONT, _Y)                     # the screen's left, seen from there
+_REACH = Q.normalize(np.array([0.80, 0.0, 0.60]))  # level: the way the crook leans out over the head
+
+# ---- the crook and the chain
+_FOOT = _G + _D * 4.7                            # the crook leaves the handle
+# The crook's centre line from its foot: (along _REACH, up, radius).
+_TAIL = ((-0.10, -0.35, 0.40), (-0.22, 0.45, 0.36), (-0.52, 1.55, 0.31), (-0.62, 2.75, 0.28), (-0.34, 3.95, 0.25),
+         (0.45, 4.85, 0.23), (1.45, 5.05, 0.21), (2.30, 4.60, 0.19), (2.72, 3.95, 0.17), (3.12, 3.62, 0.16),
+         (3.58, 3.78, 0.14), (3.78, 4.30, 0.11), (3.62, 4.78, 0.08))
+_LINKS = 0.50                                    # length of the chain one joint carries: two links
+_HANG = _FOOT + _REACH * 3.12 + _Y * 3.42        # the first link's top, in the crook's last bend
+_CHAIN = ("chain_1", "chain_2", "chain_3", "head")
+_TOP = _HANG + _DOWN * 3.0 * _LINKS              # the joint of the head: the ring on its crown
+_SIZE = 0.82                                     # of the head: the depths and radii below are inches before it
+_DROP = 2.2 * _SIZE                              # the head's centre of mass under its joint
+_LENGTHS = (_LINKS, _LINKS, _LINKS, _DROP)
+
+# ---- the head: (depth under its joint, radius), crown to chin
+_BODY = ((0.60, 0.66), (0.72, 0.92), (0.92, 1.20), (1.20, 1.44), (1.60, 1.62), (2.05, 1.68), (2.50, 1.62), (2.90, 1.44),
+         (3.25, 1.16), (3.55, 0.82), (3.78, 0.50))
+_CROWN, _CORNER, _CHIN = 0.60, 1.98, 3.78        # depths of the crown's edge, the corners of the mouth, the chin
+_COLUMNS = 24
 
 
-def _crook_path() -> list[np.ndarray]:
-    """Centre line of the iron crook: out of the handle's ferrule, up, over forward and down."""
-    pos = _G + _D * 5.4
-    heading = math.degrees(math.asin(_D[1]))
-    pts = [pos]
-    for length, end in ((0.4, heading), (0.9, 84.0), (1.7, 84.0), (2.0, -90.0), (0.15, -90.0)):
-        steps = max(1, round(length / 0.32))
-        start = heading
-        for i in range(1, steps + 1):
-            heading = start + (end - start) * i / steps
-            mid = math.radians(start + (end - start) * (i - 0.5) / steps)
-            pos = pos + (_FWD * math.cos(mid) + _Y * math.sin(mid)) * (length / steps)
-            pts.append(pos)
-    return pts
+def _spot(az: float, out: float, depth: float) -> np.ndarray:
+    """A point of the head in view space: azimuth from the front (+ = the screen's right), radius, depth."""
+    a = math.radians(az)
+    return _TOP + _SIZE * (_DOWN * depth + (_FRONT * math.cos(a) - _LEFT * math.sin(a)) * out)
 
 
-_CROOK = _crook_path()
-_EYE = _CROOK[-1] + _DOWN * 0.22  # the eye the chain hangs from
-_HANG = _EYE + _DOWN * 0.2  # chain_1: the first link's top
-JOINTS = [
-    ("chain_1", "staff", tuple(_HANG)),
-    ("chain_2", "chain_1", tuple(_HANG + _DOWN * _SEGMENT)),
-    ("chain_3", "chain_2", tuple(_HANG + _DOWN * 2 * _SEGMENT)),
-    ("burner", "chain_3", tuple(_HANG + _DOWN * 3 * _SEGMENT)),
-    ("flame", "burner", tuple(_HANG + _DOWN * (3 * _SEGMENT + 2.0))),
-]
-_TOP = _HANG + _DOWN * 3 * _SEGMENT  # the burner's joint
-_LENGTHS = (_SEGMENT, _SEGMENT, _SEGMENT, _DROP)
-
-# The burner's lathe profile: (depth below its joint, radius), from the lid's knob to the foot.
-_SHELL = ((0.18, 0.08), (0.3, 0.26), (0.5, 0.3), (0.62, 0.5), (0.85, 0.95), (1.15, 1.32), (1.45, 1.56),
-          (1.52, 1.74), (1.72, 1.74), (1.8, 1.6), (2.3, 1.58), (2.8, 1.3), (3.2, 0.8), (3.35, 0.5),
-          (3.45, 0.62), (3.62, 0.6), (3.68, 0.2))
-_SHELL_DEPTH = _SHELL[-1][0]
+def _outward(az: float) -> np.ndarray:
+    a = math.radians(az)
+    return _FRONT * math.cos(a) - _LEFT * math.sin(a)
 
 
-def _sweep(mb, pts, radius, sides, rect, jw, closed=False, phase=0.0):
-    """A round tube along a polyline (rings follow the curve; closed: a loop such as a link)."""
-    pts = [np.asarray(p, np.float64) for p in pts]
-    n = len(pts)
-    tangents = []
-    for i in range(n):
-        a = pts[i - 1] if (closed or i > 0) else pts[i]
-        b = pts[(i + 1) % n] if (closed or i < n - 1) else pts[i]
-        tangents.append((b - a) / np.linalg.norm(b - a))
-    normal = np.cross(tangents[0], _Y if abs(tangents[0][1]) < 0.9 else _FWD)
-    positions, uvs, rows = [], [], n + (1 if closed else 0)
-    for i in range(rows):
-        t = tangents[i % n]
-        normal = normal - t * float(normal @ t)
-        normal /= np.linalg.norm(normal)
-        binormal = np.cross(normal, t)
-        for j in range(sides + 1):
-            th = phase + 2.0 * math.pi * j / sides
-            positions.append(pts[i % n] + (-normal * math.cos(th) + binormal * math.sin(th)) * radius)
-            uvs.append(mb._uv(rect, j / sides, i / (rows - 1)))
-    tris = []
-    for i in range(rows - 1):
-        for j in range(sides):
-            a = i * (sides + 1) + j
-            d = a + sides + 1
-            tris += [(a, a + 1, d), (a + 1, d + 1, d)]
-    mb.triangles(positions, uvs, tris, [jw] * len(positions), smooth_angle=70.0)
+def _radius(depth):
+    return np.interp(depth, [d for d, _ in _BODY], [r for _, r in _BODY])
 
 
-def _ring(mb, centre, axis_a, axis_b, a, b, wire, jw, samples=6):
-    """An oval iron ring in the plane of axis_a (half length a) and axis_b (half width b)."""
-    angles = [2 * math.pi * k / samples for k in range(samples)]
-    pts = [centre + axis_a * (a * math.cos(ang)) + axis_b * (b * math.sin(ang)) for ang in angles]
-    _sweep(mb, pts, wire, 4, "metal", jw, closed=True, phase=math.pi / 4)
+def _gape(az):
+    """How far the mouth is open at an azimuth (0..1): a grin at the front, another at the back."""
+    return np.cos(np.radians(az)) ** 2
 
 
-def _build_handle(mb, rig):
-    """Leather grip on a scorched wooden handle, iron butt cap and ferrule, the crook and its eye."""
-    staff = rig.j("staff")
-    up = rig.up
-    M._grip(mb, rig.G, _D, staff)
-    M._along(mb, rig.G, _D, up, [(-4.4, 0.36), (-4.2, 0.5), (-3.2, 0.54), (4.6, 0.46)], 10, "wood", staff,
-             cap_start="cap_wood")
-    for a0, a1 in ((-4.6, -4.0), (4.4, 5.6)):  # iron butt cap and ferrule
-        M._along(mb, rig.G, _D, up, [(a0, 0.44), (a0 + 0.12, 0.56), (a1 - 0.12, 0.56), (a1, 0.36)], 10, "metal",
-                 staff, cap_start="cap_metal" if a0 < 0 else None, cap_end=None if a0 < 0 else "cap_metal")
-    _sweep(mb, _CROOK, _ROD, 6, "metal", rig.skin("staff"))
-    _ring(mb, _EYE, _Y, _FWD, 0.24, 0.2, 0.07, rig.skin("staff"))
+def _upper_lip(az):
+    return _CORNER + 0.34 * _gape(az) ** 1.5
 
 
-def _build_chain(mb, rig):
-    """Two interlocking links per chain joint, in alternating planes."""
-    for k, name in enumerate(_CHAIN[:3]):
-        top = rig.pos(name)
-        for m in range(2):
-            plane = _FWD if (2 * k + m) % 2 else _ACROSS
-            _ring(mb, top + _DOWN * (_LINK * (m + 0.5)), _Y, plane, 0.36, 0.17, 0.065, rig.skin(name))
+def _lower_lip(az):
+    return _CORNER + 0.03 + 0.96 * _gape(az) ** 1.2
 
 
-def _build_burner(mb, rig):
-    """The pierced shell on its lid ring, eight spikes round the rim, four on the lid, one below."""
-    burner = rig.j("burner")
-    _ring(mb, _TOP + _DOWN * 0.02, _Y, _FWD, 0.2, 0.17, 0.07, rig.skin("burner"))
-    rings = [Ring(tuple(_TOP + _DOWN * h), r, r, h / _SHELL_DEPTH, burner) for h, r in _SHELL]
-    mb.tube(rings, 12, _DOWN, _FWD, "censer", cap_end="cap_metal", smooth_angle=48.0, phase=math.pi / 12)
+# What dangles from the head: joint, parent, where, the length of its pendulum.
+_DANGLES = (("tassel", "jaw", _spot(0.0, 0.0, 4.05), 0.9), ("ring_l", "head", _spot(-90.0, 1.86, _CORNER), 0.5),
+            ("ring_r", "head", _spot(90.0, 1.86, _CORNER), 0.5))
+JOINTS = [("chain_1", "staff", tuple(_HANG)), ("chain_2", "chain_1", tuple(_HANG + _DOWN * _LINKS)),
+          ("chain_3", "chain_2", tuple(_HANG + _DOWN * 2.0 * _LINKS)), ("head", "chain_3", tuple(_TOP)),
+          ("jaw", "head", tuple(_spot(0.0, 0.0, _CORNER))), ("flame", "head", tuple(_spot(0.0, 0.0, 0.9))),
+          *((name, parent, tuple(at)) for name, parent, at, _ in _DANGLES)]
+
+
+# ---- the model ----
+
+def _handle(s) -> None:
+    """The wound grip between a clawed pommel and the ferrule the tail grows out of."""
+    s.wrap(-2.7, 2.6, 0.58)
+    s.lathe([(-4.6, 0.0), (-4.2, 0.16), (-3.7, 0.30), (-3.45, 0.62), (-3.05, 0.74), (-2.75, 0.62), (-2.55, 0.50)],
+            "metal", sides=14)
+    s.lathe([(-2.85, 0.62), (-2.75, 0.78), (-2.6, 0.78), (-2.5, 0.60)], "trim", sides=14, upto=1)
+    s.lathe([(2.45, 0.56), (2.55, 0.78), (2.75, 0.84), (2.95, 0.72), (3.05, 0.58)], "trim")
+    s.lathe([(2.95, 0.60), (3.3, 0.70), (3.9, 0.62), (4.5, 0.50), (4.9, 0.36)], "metal", caps=(None, "cap_metal"))
+    for k in range(4):  # iron leaves that clasp the root of the tail
+        az = 90.0 * k + 45.0
+        s.blade([s.at(3.0, 0.62, az), s.at(3.8, 0.86, az), s.at(4.7, 0.62, az), s.at(5.3, 0.66, az)],
+                [0.24, 0.38, 0.22, 0.0], 0.14, "metal", face=s.radial(az), upto=1)
+
+
+def _tail_at(k: int) -> np.ndarray:
+    along, up, _ = _TAIL[k]
+    return _FOOT + _REACH * along + _Y * up
+
+
+def _tail(s) -> None:
+    """The crook: a devil's tail of twisted iron with thorns down its back and a spade for a tip."""
+    across = np.cross(_REACH, _Y)
+    path = [_tail_at(k) for k in range(len(_TAIL))]
+    s.sweep(path, [t[2] for t in _TAIL], "tail", "staff", sides=8, up=across)
+    for k, length in ((2, 0.55), (3, 0.62), (4, 0.62), (5, 0.52)):
+        before, after = _tail_at(k - 1), _tail_at(k + 1)
+        along = Q.normalize(after - before)
+        out = np.cross(along, across)
+        out = out if float(out @ _REACH) < 0.0 or k > 4 else -out
+        root = path[k] + out * _TAIL[k][2] * 0.6
+        s.blade([root - along * 0.10, root + out * 0.55 * length - along * 0.02, root + out * length + along * 0.32],
+                [0.22, 0.12, 0.0], 0.18, "metal", face=across, upto=1)
+    s.torus(path[1], path[2] - path[0], 0.40, (0.10, 0.14), "trim", steps=20, upto=1)
+    s.torus(path[7], path[8] - path[6], 0.24, (0.07, 0.10), "trim", steps=16, upto=1)
+    tip = path[-1]
+    up = Q.normalize(Q.normalize(path[-1] - path[-2]) + _Y * 0.6)
+    s.blade([tip - up * 0.10, tip + up * 0.12, tip + up * 0.42, tip + up * 1.05], [0.05, 0.42, 0.34, 0.0], 0.20,
+            "metal", face=across)
+
+
+def _chain(s) -> None:
+    """Two links to each joint of the chain."""
+    for name in _CHAIN[:3]:
+        top = s.rig.pos(name)
+        s.chain([top, top + _DOWN * _LINKS], 0.20, 0.055, "trim", name, upto=1)
+        if s.lod == 2:  # far away the links are one rod
+            s.sweep([top, top + _DOWN * _LINKS], 0.09, "trim", name, sides=4)
+
+
+def _wall(s, rect: str, joint: str, edge_above, edge_below) -> None:
+    """A wall of the head round the whole circle, between two edges given as depths over the azimuth."""
+    rows = []
+    for i in range(6):
+        share, points = i / 5.0, []
+        for k in range(_COLUMNS):
+            az = 360.0 * k / _COLUMNS - 180.0
+            depth = float(edge_above(az) + (edge_below(az) - edge_above(az)) * share)
+            points.append(_spot(az, float(_radius(depth)), depth))
+        rows.append((share, points))
+    s.grid(rows, rect, joint, outward=_spot(0.0, 0.0, 2.1), closed=True)
+
+
+def _lip(s, joint: str, edge, thick: float) -> None:
+    """The rolled rim of the mouth."""
+    ring = [_spot(az, float(_radius(edge(az))) + 0.03, float(edge(az))) for az in np.linspace(-180.0, 180.0, 21)]
+    s.sweep(ring, thick, "trim", joint, sides=4, up=_Y, cap_start=False, cap_end=False)
+
+
+def _fang(s, joint: str, az: float, edge, length: float, width: float) -> None:
+    """A tooth on a lip: length > 0 hangs down, < 0 stands up."""
+    depth = float(edge(az))
+    root = _spot(az, float(_radius(depth)) - 0.02, depth - math.copysign(0.08, length))
+    tip = _spot(az * 0.94, float(_radius(depth)) + 0.10, depth + length)
+    s.sweep([root, root * 0.45 + tip * 0.55 + _outward(az) * 0.05, tip], [width, width * 0.72, 0.0], "horn", joint,
+            sides=4, v=(0.05, 0.5), cap_end=False, upto=1 if abs(length) > 0.3 else 0)
+
+
+def _face(s, turn: float) -> None:
+    """Brows of iron over the painted eyes, a ridge between them, fangs: at the front and (turn = 180) at the back."""
+    for side in (-1.0, 1.0):
+        brow = [_spot(turn + side * az, float(_radius(d)) + lift, d) for az, d, lift in
+                ((5.0, 1.62, 0.06), (18.0, 1.38, 0.14), (36.0, 1.08, 0.16), (54.0, 0.80, 0.30), (66.0, 0.42, 0.62))]
+        s.blade(brow, [0.10, 0.17, 0.19, 0.15, 0.0], 0.26, "metal", "head",
+                face=_outward(turn + side * 30.0) + _Y * 0.5)
+        for az, length, width in ((9.0, 0.24, 0.10), (22.0, 0.30, 0.11), (37.0, 0.66, 0.15), (51.0, 0.26, 0.09)):
+            _fang(s, "head", turn + side * az, _upper_lip, length, width)
+        for az, length, width in ((14.0, 0.26, 0.10), (28.0, 0.52, 0.14), (44.0, 0.26, 0.10)):
+            _fang(s, "jaw", turn + side * az, _lower_lip, -length, width)
+    ridge = [_spot(turn, float(_radius(d)) + lift, d) for d, lift in ((0.72, 0.03), (1.05, 0.10), (1.45, 0.14),
+                                                                      (1.86, 0.02))]
+    s.blade(ridge, [0.10, 0.20, 0.15, 0.0], 0.24, "trim", "head", face=_outward(turn))
+
+
+def _horns(s) -> None:
+    """Two great horns that sweep out, up and in again beside the chain, each in a gold collar."""
+    for side in (-1.0, 1.0):
+        path = [_spot(side * az, out, depth) for az, out, depth in
+                ((72.0, 1.05, 1.25), (74.0, 1.62, 1.02), (76.0, 2.18, 0.62), (74.0, 2.48, 0.00), (68.0, 2.40, -0.68),
+                 (60.0, 2.02, -1.28), (52.0, 1.66, -1.62))]
+        s.sweep(path, [0.42, 0.40, 0.34, 0.27, 0.19, 0.10, 0.0], "horn", "head", sides=8, up=_outward(side * 74.0))
+        s.torus(path[1], path[2] - path[0], 0.35, (0.10, 0.13), "trim", "head", steps=20, upto=1)
+
+
+def _crown(s) -> None:
+    """The smoke hole: a gold band with a ring of iron points round it, a bow over it that the chain holds."""
+    s.lathe([(-0.74, 0.86), (-0.66, 1.00), (-0.54, 0.98), (-0.44, 0.80), (-0.46, 0.60)], "trim", "head", base=_TOP,
+            axis=_Y, sides=20)
+    s.lathe([(-0.62, 0.66), (-0.58, 0.0)], "glow", "head", base=_TOP, axis=_Y, sides=12, upto=1)
     for k in range(8):
-        ang = 2 * math.pi * (k + 0.5) / 8
-        radial = _FWD * math.cos(ang) + _ACROSS * math.sin(ang)
-        base = _TOP + _DOWN * 1.62 + radial * 1.6
-        _spike(mb, base, radial * 0.95 + _DOWN * 0.12, 0.17, burner)
-    for k in range(4):
-        ang = 2 * math.pi * k / 4
-        radial = _FWD * math.cos(ang) + _ACROSS * math.sin(ang)
-        _spike(mb, _TOP + _DOWN * 0.95 + radial * 0.92, radial * 0.42 + _Y * 0.36, 0.12, burner)
-    _spike(mb, _TOP + _DOWN * 3.6, _DOWN * 0.8, 0.2, burner)
+        az = 45.0 * k + 22.5
+        s.blade([_spot(az, 0.86, 0.62), _spot(az, 0.98, 0.34), _spot(az, 0.92, -0.06)], [0.15, 0.17, 0.0], 0.10,
+                "metal", "head", face=_outward(az), upto=1)
+    s.torus(_spot(0.0, 0.0, 0.55), _FRONT, 0.42, 0.075, "metal", "head", front=_Y, arc=(-100.0, 100.0), steps=24)
+    s.torus(_TOP, _LEFT, 0.17, 0.06, "trim", "head", steps=14, upto=1)
 
 
-def _spike(mb, base, reach, radius, joint):
-    rings = [Ring(tuple(base), radius, radius, 0.0, joint), Ring(tuple(base + reach), 0.015, 0.015, 1.0, joint)]
-    mb.tube(rings, 4, reach, _Y if abs(reach[1]) < 0.9 * np.linalg.norm(reach) else _FWD, "metal",
-            smooth_angle=30.0, phase=math.pi / 4)
+def _hinges(s) -> None:
+    """Gold bosses at the corners of the mouth; from each hangs an earring with a drop of fire."""
+    for side, joint in ((-1.0, "ring_l"), (1.0, "ring_r")):
+        out = _outward(side * 90.0)
+        s.lathe([(-0.10, 0.36), (0.06, 0.38), (0.12, 0.26), (0.20, 0.26), (0.30, 0.0)], "trim", "head", sides=14,
+                base=_spot(side * 90.0, 1.66, _CORNER), axis=out)
+        at = s.rig.pos(joint)
+        s.torus(at + _DOWN * 0.24, out, 0.24, 0.05, "trim", joint, steps=18, upto=1)
+        s.lathe([(0.44, 0.0), (0.50, 0.13), (0.58, 0.13), (0.62, 0.05)], "trim", joint, sides=8, base=at, axis=_DOWN,
+                upto=0)
+        s.cut(at + _DOWN * 0.90, _DOWN, 0.15, 0.66, "crystal", joint, sides=6, waist=0.5, crown=0.7, upto=1)
 
 
-def _build_flame(mb, rig):
-    """Three crossed tongues of fire, hidden inside the burner until a clip moves `flame` up."""
-    centre = rig.pos("flame")
-    for k in range(3):
-        ang = math.pi * k / 3
-        side = _FWD * math.cos(ang) + _ACROSS * math.sin(ang)
-        pts = [centre + _DOWN * 0.6, centre + side * 0.62 + _Y * 0.2, centre + _Y * 1.6,
-               centre - side * 0.62 + _Y * 0.2]
-        uvs = [mb._uv("crystal", 0.5, 1.0), mb._uv("crystal", 0.0, 0.5), mb._uv("crystal", 0.5, 0.05),
-               mb._uv("crystal", 1.0, 0.5)]
-        jw = [rig.skin("flame")] * 4
-        mb.triangles(pts, uvs, [(0, 1, 2), (0, 2, 3)], jw, smooth_angle=1.0)
-        mb.triangles(pts, uvs, [(0, 2, 1), (0, 3, 2)], jw, smooth_angle=1.0)
+def _jaw(s) -> None:
+    """The lower head with an iron goatee, spikes at the corners of the jaw and the tassel under it."""
+    _wall(s, "jaw", "jaw", _lower_lip, lambda az: _CHIN)
+    _lip(s, "jaw", _lower_lip, 0.075)
+    s.lathe([(-_SIZE * d, _SIZE * r) for d, r in ((4.12, 0.0), (4.06, 0.22), (3.95, 0.30), (3.86, 0.60), (3.74, 0.64),
+                                                   (3.66, 0.56))], "trim", "jaw", base=_TOP, axis=_Y, sides=16)
+    for az, depth, length in ((0.0, 3.22, 0.62), (180.0, 3.22, 0.62), (58.0, 2.78, 0.5), (-58.0, 2.78, 0.5),
+                              (122.0, 2.78, 0.5), (-122.0, 2.78, 0.5)):
+        r = float(_radius(depth))
+        s.sweep([_spot(az, r - 0.08, depth), _spot(az, r + 0.30, depth + 0.12), _spot(az, r + length, depth + 0.42)],
+                [0.19, 0.12, 0.0], "metal", "jaw", sides=6, cap_end=False, upto=1)
+    knot = s.rig.pos("tassel")
+    s.lathe([(0.0, 0.05), (0.10, 0.05), (0.16, 0.17), (0.30, 0.20), (0.40, 0.12), (0.46, 0.17), (0.80, 0.25),
+             (1.25, 0.31), (1.55, 0.27)], "tassel", "tassel", sides=14, base=knot, axis=_DOWN, v=(0.0, 1.0),
+            caps=(None, "dark"))
 
 
-def build(mb, rig):
-    """The censer; the focus tip (where the pellets leave) is the burner's bind centre."""
-    _build_handle(mb, rig)
-    _build_chain(mb, rig)
-    _build_burner(mb, rig)
-    _build_flame(mb, rig)
-    return _TOP + _DOWN * _DROP - rig.G
+def _fire(s) -> None:
+    """The fire inside, and the tongues that lick out of the crown (they rise when the censer belches)."""
+    with s.no_outline():
+        s.lathe([(-_SIZE * d, _SIZE * r) for d, r in ((3.3, 0.6), (3.0, 1.06), (2.6, 1.30), (2.0, 1.40), (1.5, 1.30))],
+                "fire", "head", base=_TOP, axis=_Y, sides=20)
+        s.lathe([(-_SIZE * 3.10, _SIZE * 1.24), (-_SIZE * 3.02, _SIZE * 0.7), (-_SIZE * 2.96, 0.0)], "fire", "jaw",
+                base=_TOP, axis=_Y, sides=16, v=(0.35, 1.0), upto=1)
+    centre = s.rig.pos("flame")
+    for az, high, wide in ((20.0, 1.55, 0.36), (140.0, 1.25, 0.30), (255.0, 1.35, 0.32)):
+        out = _outward(az)
+        turn = np.cross(_Y, out)
+        path = [centre + out * r + _Y * y + turn * b for r, y, b in
+                ((0.10, -0.55, 0.0), (0.20, 0.0, 0.05), (0.26, 0.45 * high, -0.08), (0.18, 0.75 * high, 0.05),
+                 (0.24, high, -0.10))]
+        s.blade(path, [0.3 * wide, wide, 0.8 * wide, 0.4 * wide, 0.0], 0.16, "tongue", "flame", face=out, v=(1.0, 0.0),
+                upto=1)
 
 
-_IRON = (66, 60, 56)
-_EMBER = [(0.0, (120, 26, 8)), (0.35, (220, 74, 16)), (0.7, (255, 140, 40)), (1.0, (255, 224, 150))]
+def build(s):
+    """The object in the hand; returns the focus tip: where the head is while a stream runs."""
+    _handle(s)
+    _tail(s)
+    _chain(s)
+    _crown(s)
+    _wall(s, "lid", "head", lambda az: _CROWN, _upper_lip)
+    _lip(s, "head", _upper_lip, 0.085)
+    _face(s, 0.0)
+    _face(s, 180.0)
+    _horns(s)
+    _hinges(s)
+    _jaw(s)
+    _fire(s)
+    held = cast(s.rig, HOLD_SECONDS, CAST_SECONDS)
+    turn, at = s.rig.frame(held)
+    mouth = s.rig.at(held, "head", _spot(0.0, 0.0, 2.4))
+    return Q.rotate(Q.conj(turn), mouth - at)
 
 
-def _piercings(u, v):
-    """Glow (0..1, brightest in the middle of a hole) of the burner's pierced holes."""
-    depth = v * _SHELL_DEPTH  # the shell's v runs with the depth below its joint
-    glow = np.zeros_like(u)
-    for row, stagger in ((0.92, 0.0), (1.25, 0.5)):
-        du = ((u * 12 + stagger) % 1.0 - 0.5) * 0.75
-        r = np.sqrt(du ** 2 + (depth - row) ** 2) / 0.13
-        glow = np.maximum(glow, np.clip(1.0 - r, 0.0, 1.0))
-    du = ((u * 12) % 1.0 - 0.5) * 0.83 / 0.12
-    dv = (depth - 2.16) / 0.3
-    arch = np.where(dv < -0.6, np.sqrt(du ** 2 + ((dv + 0.6) / 0.4) ** 2), np.maximum(np.abs(du), np.abs(dv)))
-    glow = np.maximum(glow, np.clip(1.0 - arch, 0.0, 1.0))
-    x = ((u + 1.0 / 24.0 + 0.5) % 1.0 - 0.5) * 8.2  # inches round the bowl from the front
-    y = depth - 2.72
-    width = np.where(y > -0.02, np.sqrt(np.clip(0.04 - (y - 0.02) ** 2, 0.0, None)), 0.2 * (y + 0.4) / 0.38)
-    flame = np.clip(1.0 - np.abs(x) / np.maximum(width, 1e-3), 0.0, 1.0) * (y > -0.4) * (y < 0.22)
-    glow = np.maximum(glow, flame)
-    return C.smoothstep(0.0, 0.5, glow) * (0.6 + 0.4 * glow)
+# ---- the paint ----
+
+def paint(atlas, rng) -> None:
+    """A lacquered demon's mask, its fire, bone, twisted iron and silk."""
+    _paint_lid(atlas)
+    _paint_jaw(atlas)
+    _paint_fire(atlas, rng)
+    _paint_horn(atlas)
+    u, v = K.uv(atlas, "tail")
+    turn = (v * 26.0 + u * 2.0) % 1.0
+    iron = X.mix(X.flat(u, IRON.base), IRON.dark, X.edge(turn, 0.56, 0.04))
+    iron = X.mix(iron, IRON.light, X.edge(turn, 0.14, 0.04) * X.edge(-turn, -0.30, 0.04) * (np.abs(u - 0.45) < 0.33))
+    atlas.put("tail", X.mix(iron, IRON.pen, X.edge(-np.abs(turn - 0.94), -0.05, 0.03)), spec=0.5, detail=0.5)
+    u, v = K.uv(atlas, "tongue")
+    heat = v - 0.75 * np.abs(u - 0.5) * 2.0 + 0.05 * np.sin(v * 24.0)
+    img = X.mix(X.flat(u, DEEP), EMBER, X.edge(heat, -0.10, 0.01))
+    img = X.mix(X.mix(img, (255, 190, 66), X.edge(heat, 0.24, 0.01)), HOT, X.edge(heat, 0.50, 0.01))
+    atlas.put("tongue", img, spec=0.0, illum=1.0, detail=0.5)
+    u, v = K.uv(atlas, "tassel")
+    thread = np.abs(((u * 14.0 + 0.4 * np.sin(v * 9.0)) % 1.0) - 0.5)
+    silk = X.mix(X.flat(u, LACQUER.base), LACQUER.dark, X.edge(thread, 0.34, 0.05))
+    silk = X.mix(silk, LACQUER.light, X.edge(-thread, -0.10, 0.05) * (v > 0.36) * (v < 0.62))
+    silk = X.mix(silk, X.metal(u, v, GOLD, lines=False), X.edge(-np.abs(v - 0.27), -0.045, 0.004))
+    atlas.put("tassel", silk, spec=0.0, detail=0.5)
 
 
-def paint(atlas, rng):
-    """The burner's shell: sooty blackened iron, a worn rim band with rivets, and the coals' glow through the
-    piercings (self-illuminated)."""
-    u, v = K.uv(atlas, "censer")
-    h, w = u.shape
-    depth = v * _SHELL_DEPTH
-    iron = T._metal(rng, h, w, _IRON)
-    soot = C.smoothstep(0.45, 0.75, N.fbm(rng, h, w, 6, 4)) * 0.5 + 0.25 * C.smoothstep(2.8, 3.6, depth)
-    iron *= (1.0 - soot)[..., None]
-    band = ((depth > 1.5) & (depth < 1.76)).astype(np.float32)
-    rivet = (np.sqrt((((u * 24) % 1.0 - 0.5) * 0.45) ** 2 + (depth - 1.63) ** 2) < 0.05).astype(np.float32)
-    iron = C.lerp(iron, iron * 1.45 + 0.03, (0.8 * band + 0.6 * rivet)[..., None])
-    hole = _piercings(u, v)
-    heat = np.clip(N.blur_wrap(hole, 6.0) * 2.5, 0.0, 1.0)  # the iron round a hole is hot
-    iron = C.lerp(iron, C.rgb((130, 52, 20)), (0.35 * heat)[..., None])
-    layer = C.lerp(iron, C.ramp(hole, _EMBER), C.smoothstep(0.02, 0.2, hole)[..., None])
-    atlas.put("censer", layer, spec=0.3)
-    masks = atlas.masks("censer")
-    masks[..., 0] = 0.3 * (1.0 - C.smoothstep(0.02, 0.2, hole))
-    masks[..., 1] = np.maximum(C.smoothstep(0.02, 0.25, hole), 0.25 * heat)
+def _face_inches(u):
+    """Inches along the head's girth from the middle of the nearer face, + toward the screen's right."""
+    return (((u * 2.0 + 0.5) % 1.0) - 0.5) * math.pi * 1.62
 
 
-_GRAVITY = 600.0  # in/s^2: a heavier, snappier swing than real gravity's 386
+def _paint_lid(atlas) -> None:
+    """The mask: slanted burning eyes under a heavy shadow, scowling folds, gold inlay on the temples."""
+    u, v = K.uv(atlas, "lid")
+    x = np.abs(_face_inches(u))
+    depth = _CROWN + v * (_upper_lip((u - 0.5) * 360.0) - _CROWN)
+    img = X.flat(u, LACQUER.base)
+    img = X.mix(img, LACQUER.dark, X.edge(x + 0.35 * np.sin(depth * 2.6), 1.62, 0.02))
+    img = X.mix(img, LACQUER.dark, X.stroke(x, depth, [(0.0, 1.62), (0.45, 1.50), (1.35, 0.98)], [0.50, 0.62, 0.05]))
+    for points, widths in (([(0.30, 0.78), (0.58, 0.96)], [0.05, 0.16]), ([(0.72, 0.80), (0.86, 0.90)], [0.03, 0.08])):
+        img = X.mix(img, LACQUER.light, X.stroke(x, depth, points, widths))
+    for points, widths in (([(0.16, 1.90), (0.42, 1.98), (0.80, 1.90), (1.22, 1.62)], [0.0, 0.05, 0.06, 0.0]),
+                           ([(1.02, 1.98), (1.34, 1.78), (1.52, 1.48)], [0.0, 0.05, 0.0]),
+                           ([(0.0, 1.20), (0.12, 1.62), (0.05, 2.05)], [0.03, 0.05, 0.02])):
+        img = X.mix(img, LACQUER.pen, X.stroke(x, depth, points, widths))
+    socket = X.stroke(x, depth, [(0.18, 1.80), (0.48, 1.70), (0.84, 1.46), (1.14, 1.10)], [0.12, 0.46, 0.44, 0.06])
+    eye = X.stroke(x, depth, [(0.25, 1.80), (0.50, 1.71), (0.82, 1.49), (1.04, 1.22)], [0.03, 0.30, 0.29, 0.0])
+    heart = X.stroke(x, depth, [(0.40, 1.78), (0.58, 1.71), (0.78, 1.57)], [0.03, 0.15, 0.05])
+    img = X.mix(X.mix(X.mix(img, LACQUER.pen, socket), EMBER, eye), HOT, heart)
+    side = np.abs(x - 2.05)
+    vents = X.edge(0.10 - np.abs(side - 0.20) - 0.35 * np.maximum(np.abs(depth - 1.52) - 0.18, 0.0), 0.0, 0.01)
+    frame = X.edge(0.17 - np.abs(side - 0.20) - 0.35 * np.maximum(np.abs(depth - 1.52) - 0.18, 0.0), 0.0, 0.01)
+    img = X.mix(X.mix(img, GOLD.base, frame), EMBER, vents)
+    atlas.put("lid", img, spec=0.45, detail=0.5)
+    masks = atlas.masks("lid")
+    masks[..., 1] = np.maximum(eye, vents)
+    masks[..., 0] *= 1.0 - np.maximum(socket, frame)
+
+
+def _paint_jaw(atlas) -> None:
+    """The chin: folds round the mouth, a riveted iron band, a dark throat."""
+    u, v = K.uv(atlas, "jaw")
+    x = np.abs(_face_inches(u))
+    lip = _lower_lip((u - 0.5) * 360.0)
+    depth = lip + v * (_CHIN - lip)
+    img = X.flat(u, LACQUER.base)
+    img = X.mix(img, LACQUER.dark, X.edge(x + 0.25 * np.sin(depth * 3.0), 1.45, 0.02))
+    img = X.mix(img, LACQUER.dark, X.edge(depth, 3.12, 0.01))
+    img = X.mix(img, LACQUER.light, X.stroke(x, depth, [(0.35, 3.02), (0.62, 2.94), (0.95, 2.74)], [0.0, 0.10, 0.0]))
+    for points, widths in (([(0.20, 3.08), (0.55, 3.02), (0.98, 2.80), (1.30, 2.42)], [0.0, 0.045, 0.05, 0.0]),
+                           ([(1.36, 2.72), (1.62, 2.30)], [0.05, 0.0])):
+        img = X.mix(img, LACQUER.pen, X.stroke(x, depth, points, widths))
+    band = X.edge(-np.abs(depth - 3.40), -0.13, 0.006)
+    iron = X.mix(X.flat(u, IRON.base), IRON.light, X.edge(-np.abs(depth - 3.35), -0.035, 0.006))
+    rivet = X.edge(-np.hypot((((u * 24.0) % 1.0) - 0.5) * 0.30, depth - 3.41), -0.05, 0.006)
+    img = X.mix(img, LACQUER.pen, X.edge(-np.abs(depth - 3.40), -0.165, 0.006))
+    img = X.mix(X.mix(img, iron, band), GOLD.base, rivet)
+    atlas.put("jaw", img, spec=0.45, detail=0.5)
+
+
+def _paint_fire(atlas, rng) -> None:
+    """White heat at the bottom of the mouth, tongues of orange and red above it."""
+    u, v = K.uv(atlas, "fire")
+    img = X.flat(u, HOT)
+    for colour, base, high, count in (((255, 190, 66), 0.62, 0.20, 11), (EMBER, 0.44, 0.20, 9), (DEEP, 0.26, 0.16, 8),
+                                      ((108, 16, 20), 0.12, 0.10, 7)):
+        x = u * count + rng.uniform(0.0, 1.0)
+        tooth = np.abs(((x + 0.18 * np.sin(v * 20.0)) % 1.0) - 0.5) * 2.0
+        size = 0.6 + 0.4 * np.sin(np.floor(x) * 2.3)
+        img = X.mix(img, colour, X.edge(base + high * (tooth - 0.5) * size - v, 0.0, 0.006))
+    atlas.put("fire", img, spec=0.0, illum=1.0, detail=0.5)
+
+
+def _paint_horn(atlas) -> None:
+    """Bone with rings that crowd toward a charred tip."""
+    u, v = K.uv(atlas, "horn")
+    img = X.mix(X.flat(u, BONE.base), BONE.dark, X.edge(u + 0.04 * np.sin(v * 40.0), 0.60, 0.01) * (u < 0.93))
+    img = X.mix(img, BONE.light, X.edge(u, 0.20, 0.01) * X.edge(-u, -0.32, 0.01))
+    ring = ((v * 1.5) ** 1.35 * 9.0 + 0.35 * np.sin(u * 6.28)) % 1.0
+    img = X.mix(img, BONE.pen, X.edge(-np.abs(ring - 0.5), -0.075, 0.03) * (v < 0.74) * (v > 0.06))
+    char = v + 0.05 * np.abs(((u * 5.0) % 1.0) - 0.5) * 2.0
+    img = X.mix(img, (96, 28, 34), X.edge(char, 0.72, 0.004))
+    img = X.mix(img, IRON.pen, X.edge(char, 0.80, 0.004))
+    atlas.put("horn", img, spec=0.2, detail=0.5)
+
+
+# ---- the pendulums ----
+
+_GRAVITY = 300.0                        # in/s^2: slower than life, so the head looks heavy
 _STEP = 1.0 / 480.0
-_INV_MASS = (0.0, 3.0, 3.0, 2.0, 1.0)   # hook (driven), the links, the lid's ring, the burner
-_STIFF = (0.0, 0.35, 0.35, 0.12)       # how hard a joint straightens its chain (per iteration)
-_BURNER_CLEAR = 2.35                   # the burner's radius and the handle's
+_INV_MASS = (0.0, 3.0, 3.0, 2.0, 1.0)   # the hook (driven), the links, the head's ring, the head
+_STIFF = (0.0, 0.35, 0.35, 0.12)        # how hard a joint straightens its chain (per iteration)
+_CLEAR = 2.0                            # the head's radius and the crook's
+_DOWNRANGE = Q.normalize(np.array([-0.16, 0.0, 1.0]))  # the way the head is flung
+_STILL = ((0.0, 0.0),)                  # a track that stays at 0
 
 
 @dataclass(frozen=True)
 class Swing:
-    """How a one-shot clip drives the chain: the hand's motion, the burner's twist about its chain."""
+    """A one-shot clip: the hand's keys(rig), and tracks [(time, value), ...]: the head's twist about its chain
+    (degrees), where the fire drives it (degrees from hanging to straight down-range) and how hard (1/s, 0 = it swings
+    free), the jaw's drop and the flames' rise (inches), the air's drag (1/s)."""
     hand: object
-    twist: object
-    damping: object
-    flame: object
-    catch: float
-    hanging: bool = False   # starts with the chain hanging still (draw) rather than idle's frame 0
+    twist: tuple = _STILL
+    aim: tuple = _STILL
+    drive: tuple = _STILL
+    jaw: tuple = _STILL
+    flame: tuple = _STILL
+    drag: tuple = ((0.0, 2.5),)
+    catch: float = 0.25     # seconds at the end in which it eases onto idle's first frame
+    hanging: bool = False   # starts with the chain hanging still (draw) rather than in idle's first frame
 
 
-def _points(rig, pose):
-    """The chain's points of a pose: the hook, the three joints below it, the burner's centre."""
-    wr, wp = rig.fk(pose)
-    pts = [wp[rig.j(name)] for name in _CHAIN]
-    pts.append(pts[-1] + Q.rotate(wr[rig.j("burner")], _DOWN * _DROP))
-    return np.array(pts)
+def _turned(direction, twist: float) -> np.ndarray:
+    """View-space rotation of what hangs along `direction`, twisted about it."""
+    return Q.mul(Q.between(_DOWN, direction), Q.axis_angle(_DOWN, twist))
 
 
-def _start(rig, swing: Swing, dur: float):
-    """Positions now and one step ago: idle's frame 0, or the chain hanging still (draw)."""
-    if not swing.hanging:
-        return (_points(rig, idle(rig, 0.0, IDLE_SECONDS)), _points(rig, idle(rig, IDLE_SECONDS - _STEP, IDLE_SECONDS)))
-    hook = _points(rig, swing.hand(rig, 0.0, dur))[0]
-    x = hook + _DOWN[None, :] * np.concatenate([[0.0], np.cumsum(_LENGTHS)])[:, None]
-    return x, x.copy()
+def _unit(v) -> np.ndarray:
+    return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
-def _constrain(x, w):
-    """A chain only pulls: its links may bunch up but not stretch; the burner is rigid."""
+def _constrain(x) -> None:
+    """A chain only pulls: its links may bunch up but not stretch; the head is rigid."""
+    w = _INV_MASS
     for _ in range(6):
         for k, length in enumerate(_LENGTHS):
             delta = x[k + 1] - x[k]
@@ -284,201 +457,232 @@ def _constrain(x, w):
             x[k] += (target - x[k]) * _STIFF[k]
 
 
-def _shaft(rig, pose):
-    """The handle's axis in view space, butt to ferrule: the burner knocks against it."""
-    wr, wp = rig.fk(pose)
-    grip, turn = wp[rig.j("staff")], wr[rig.j("staff")]
-    return grip + Q.rotate(turn, -_D * 4.4), grip + Q.rotate(turn, _D * 5.6)
-
-
-def _keep_off(x, shaft):
-    """Pushes the burner (and the ring on its lid) out of the handle."""
-    a, b = shaft
-    for k, clear in ((3, 0.75), (4, _BURNER_CLEAR)):
-        u = min(1.0, max(0.0, float((x[k] - a) @ (b - a)) / float((b - a) @ (b - a))))
-        off = x[k] - (a + (b - a) * u)
+def _keep_off(rig, hand, x) -> None:
+    """Pushes the head out of the handle and of the crook's stem."""
+    bones = [rig.at(hand, "staff", p) for p in (_G - _D * 4.4, _FOOT, _tail_at(4))]
+    for a, b in zip(bones, bones[1:]):
+        u = min(1.0, max(0.0, float((x[4] - a) @ (b - a)) / float((b - a) @ (b - a))))
+        off = x[4] - (a + (b - a) * u)
         dist = float(np.linalg.norm(off))
-        if dist < clear:
-            x[k] += off * (clear / dist - 1.0)
+        if dist < _CLEAR:
+            x[4] += off * (_CLEAR / dist - 1.0)
+
+
+def _anchors(x, twist: float, jaw: float) -> list:
+    """Where the earrings and the tassel hang when the chain's points are x."""
+    down = _unit(x[4] - x[3])
+    turn = _turned(down, twist)
+    return [x[3] + Q.rotate(turn, at - _TOP) + down * (jaw if parent == "jaw" else 0.0)
+            for _, parent, at, _ in _DANGLES]
 
 
 def _simulate(rig, swing: Swing, dur: float) -> np.ndarray:
-    """Positions of the chain's points at every step."""
-    x, prev = _start(rig, swing, dur)
-    w = np.array(_INV_MASS)
-    out = [x.copy()]
+    """Directions of the chain's four segments and of what dangles, at every step."""
+    keys = swing.hand(rig)
+    dirs = np.tile(_DOWN, (4 + len(_DANGLES), 1)) if swing.hanging else _idle_dirs(0.0)
+    chain = np.cumsum(dirs[:4] * np.array(_LENGTHS)[:, None], axis=0)
+    x = rig.at(keys[0][1], "staff", _HANG) + np.concatenate([[np.zeros(3)], chain])
+    twist = K.track(swing.twist, 0.0)
+    loose = [a + d * length for a, d, (*_, length) in zip(_anchors(x, twist, 0.0), dirs[4:], _DANGLES)]
+    prev, before, out = x.copy(), [p.copy() for p in loose], [dirs]
+    reach = sum(_LENGTHS)
     for i in range(1, math.ceil(dur / _STEP) + 1):
-        t = min(dur, i * _STEP)
-        hand = swing.hand(rig, t, dur)
-        nxt = x + (x - prev) * math.exp(-swing.damping(t, dur) * _STEP) + _DOWN * (_GRAVITY * _STEP * _STEP)
-        nxt[0] = _points(rig, hand)[0]
-        _constrain(nxt, w)
-        _keep_off(nxt, _shaft(rig, hand))
+        t = i * _STEP
+        hand = K.keyframed(keys, t)
+        keep, drive = math.exp(-K.track(swing.drag, t) * _STEP), K.track(swing.drive, t)
+        fall = _DOWN * (_GRAVITY * _STEP * _STEP)
+        nxt = x + (x - prev) * keep * math.exp(-2.0 * drive * _STEP) + fall
+        aim = math.radians(K.track(swing.aim, t))
+        goal = x[0] + (_DOWN * math.cos(aim) + _DOWNRANGE * math.sin(aim)) * reach
+        nxt[4] += (goal - x[4]) * (drive * _STEP) ** 2
+        nxt[0] = rig.at(hand, "staff", _HANG)
+        _constrain(nxt)
+        _keep_off(rig, hand, nxt)
         prev, x = x, nxt
-        out.append(x.copy())
+        ends = []
+        for k, anchor in enumerate(_anchors(x, K.track(swing.twist, t), K.track(swing.jaw, t))):
+            way = _unit(loose[k] + (loose[k] - before[k]) * keep + fall - anchor)
+            ends.append((anchor + way * _DANGLES[k][3], way))
+        before, loose = loose, [end for end, _ in ends]
+        out.append(np.concatenate([_unit(x[1:] - x[:-1]), [way for _, way in ends]]))
     return np.array(out)
 
 
-_RUNS: dict = {}  # (clip, seconds) -> simulated points: a clip is sampled many times
+_RUNS: dict = {}  # swing -> simulated directions: a clip is sampled many times
 
 
-def _run(rig, name, swing, dur):
-    if (name, dur) not in _RUNS:
-        _RUNS[(name, dur)] = _simulate(rig, swing, dur)
-    return _RUNS[(name, dur)]
-
-
-def _directions(pts):
-    seg = pts[1:] - pts[:-1]
-    return seg / np.linalg.norm(seg, axis=1)[:, None]
-
-
-def _with_chain(rig, hand, dirs, twist, flame=0.0):
-    """The hand's pose plus the chain's joints turned so each segment points along dirs (view space)."""
-    rot, move = hand
-    wr, _ = rig.fk((rot, move))
-    parent = wr[rig.j("staff")]
-    rot, move = dict(rot), dict(move)
+def _hang(rig, hand, dirs, twist: float, jaw: float, flame: float) -> K.Pose:
+    """The hand's pose with everything that hangs turned to point along dirs (view space)."""
+    rot, move = dict(hand[0]), dict(hand[1])
+    parent = rig.frame(hand)[0]
     for k, name in enumerate(_CHAIN):
-        world = Q.mul(Q.between(_DOWN, dirs[k]), Q.axis_angle(_DOWN, twist * (k + 1) / len(_CHAIN)))
+        world = _turned(dirs[k], twist * (k + 1) / len(_CHAIN))
         rot[name] = Q.mul(Q.conj(parent), world)
         parent = world
-    if flame:
-        move["flame"] = (0.0, flame, 0.0)
+    for (name, *_), d in zip(_DANGLES, dirs[4:]):
+        rot[name] = Q.mul(Q.conj(parent), _turned(d, twist))
+    move["jaw"], move["flame"] = (0.0, -jaw, 0.0), (0.0, flame, 0.0)
     return rot, move
 
 
-def _one_shot(rig, name, swing, t, dur):
-    """A one-shot clip: the hand's keys, the simulated chain, the catch into idle's frame 0."""
-    run = _run(rig, name, swing, dur)
+def _one_shot(rig, swing: Swing, t: float, dur: float) -> K.Pose:
+    """A one-shot clip: the hand's keys, the simulated pendulums, the catch into idle's first frame."""
+    if swing not in _RUNS:
+        _RUNS[swing] = _simulate(rig, swing, dur)
+    run = _RUNS[swing]
     f = min(t / _STEP, len(run) - 1.0)
     i = min(int(f), len(run) - 2)
-    dirs = _directions(run[i] + (run[i + 1] - run[i]) * (f - i))
-    twist = swing.twist(t, dur)
+    dirs = _unit(run[i] + (run[i + 1] - run[i]) * (f - i))
+    twist, home = K.track(swing.twist, t), _idle_twist(0.0)
     s = K.smooth((t - (dur - swing.catch)) / swing.catch)
-    if s > 0.0:
-        dirs = dirs + (_idle_dirs(0.0, IDLE_SECONDS) - dirs) * s
-        dirs /= np.linalg.norm(dirs, axis=1)[:, None]
-        home = _idle_twist(0.0, IDLE_SECONDS)
-        home += 360.0 * round((twist - home) / 360.0)  # a whole turn ends where it began
-        twist += (home - twist) * s
-    return _with_chain(rig, swing.hand(rig, t, dur), dirs, twist, swing.flame(t, dur))
+    dirs = _unit(dirs + (_idle_dirs(0.0) - dirs) * s)
+    home += 360.0 * round((twist - home) / 360.0)  # a whole turn ends where it began
+    return _hang(rig, K.keyframed(swing.hand(rig), t), dirs, twist + (home - twist) * s, K.track(swing.jaw, t),
+                 K.track(swing.flame, t) + _flicker(t) * (1.0 - s) + _flicker(0.0) * s)
 
 
-_BASE = K.pose({"hand_r": Q.rx(-3.0)}, {"root": (0.0, 0.5, 0.0)})  # the censer held a little higher
+# ---- the clips ----
+
+_FACING = 8.0  # degrees the head is turned to look at the player
+_HOLD = K.pose({"hand_r": Q.chain(Q.rx(-6.0), Q.ry(-5.0))}, {"root": (-1.5, 0.3, 0.4)})
 
 
-def _held(rot=None, move=None):
+def _held(rot=None, move=None) -> K.Pose:
     """A key of the hand, relative to the way the censer is held."""
-    return K.add(_BASE, K.pose(rot, move))
+    return K.add(_HOLD, K.pose(rot, move))
 
 
-def _idle_hand(t, dur):
-    return K.add(_BASE, K.breathe(t, dur, lift=0.08, pitch=0.5, yaw=0.3))
+def _idle_hand(t: float) -> K.Pose:
+    return K.add(_HOLD, K.breathe(t, IDLE_SECONDS, lift=0.10, pitch=0.5, yaw=0.35))
 
 
-def _idle_dirs(t, dur):
-    """The chain swinging gently at its natural period."""
-    w = 2 * math.pi * 4 * t / dur
+def _idle_dirs(t: float) -> np.ndarray:
+    """Everything that hangs swaying slowly in a leaning ellipse, each link a little later than the one above."""
+    w = 2.0 * math.pi * 3.0 * t / IDLE_SECONDS
     dirs = []
-    for k in range(len(_CHAIN)):
-        fore = 3.2 * math.cos(w - 0.12 * k)
-        side = 1.6 * math.cos(w - 0.12 * k + 0.25)
-        dirs.append(Q.rotate(Q.chain(Q.rz(side), Q.rx(fore)), _DOWN))
+    for k, late in enumerate((0.0, 0.12, 0.24, 0.40, 1.5, 1.3, 1.1)):
+        fore, side = 2.2 * math.cos(w - late), 2.0 * math.sin(w - late + 0.5)
+        size = 1.0 if k < 4 else 2.2
+        dirs.append(Q.rotate(Q.chain(Q.rz(side * size), Q.rx(fore * size)), _DOWN))
     return np.array(dirs)
 
 
-def _idle_twist(t, dur):
-    return 7.0 * math.sin(2 * math.pi * t / dur)
+def _idle_twist(t: float) -> float:
+    return _FACING + 7.0 * K.wave(t, IDLE_SECONDS, 0.1)
+
+
+def _flicker(t: float) -> float:
+    return 0.07 * K.wave(t, 0.5) + 0.05 * K.wave(t, 0.8, 0.3)
 
 
 def idle(rig, t, dur):
-    return _with_chain(rig, _idle_hand(t, dur), _idle_dirs(t, dur), _idle_twist(t, dur))
+    """The head sways on its chain and looks about; its jaw breathes with the fire."""
+    jaw = 0.05 + 0.05 * K.wave(t, dur / 2.0, 0.6)
+    return _hang(rig, _idle_hand(t), _idle_dirs(t), _idle_twist(t), jaw, _flicker(t))
 
 
-def _home(rig):
-    return _idle_hand(0.0, IDLE_SECONDS)
+_REST_JAW = 0.05 + 0.05 * math.sin(2.0 * math.pi * 0.6)
 
 
-def _none(t, dur):
-    return 0.0
+def _draw_hand(rig):
+    low = K.pose({"root": Q.chain(Q.rx(24.0), Q.rz(-14.0)), "hand_r": Q.rx(14.0)}, {"root": (-2.6, -7.0, -2.0)})
+    high = _held({"root": Q.chain(Q.rx(-2.5), Q.rz(3.0)), "hand_r": Q.rx(-5.0)}, {"root": (0.3, 0.7, 0.3)})
+    sag = _held({"root": Q.rx(0.8), "hand_r": Q.rx(1.5)}, {"root": (0.0, -0.22, 0.0)})
+    return [(0.0, low), (0.24, high, K.ease_out), (0.38, sag), (K.DEPLOY_SECONDS, _idle_hand(0.0))]
 
 
-def _belch(t, start, end, height):
-    """The flame's rise out of the lid: up fast at start, sinking back in by end."""
-    if not start < t < end:
-        return 0.0
-    return height * min(K.ease_out((t - start) / 0.05), 1.0 - K.ease_in((t - start - 0.05) / (end - start - 0.05)))
-
-
-# ---- draw: lifted from below, the burner trailing
-
-def _draw_hand(rig, t, dur):
-    rise = _held({"root": Q.chain(Q.rx(-1.5), Q.rz(1.5)), "hand_r": Q.rx(-3.0)}, {"root": (0.2, 0.35, 0.3)})
-    low = K.pose({"root": Q.chain(Q.rx(18.0), Q.rz(-8.0)), "hand_r": Q.rx(8.0)}, {"root": (-1.0, -5.0, -2.0)})
-    return K.keyframed([(0.0, low), (0.32, rise), (dur, _home(rig))], t)
-
-
-_DRAW = Swing(_draw_hand, lambda t, dur: 40.0 * (1.0 - K.smooth(t / dur)), lambda t, dur: 3.5, _none, 0.2, hanging=True)
+_DRAW = Swing(_draw_hand, twist=((0.0, 95.0), (0.36, _FACING - 9.0, K.ease_out), (0.5, _FACING)),
+              jaw=((0.0, 0.0), (0.22, 0.0), (0.30, 0.42, K.ease_out), (0.40, 0.0, K.ease_in), (0.44, 0.09),
+                   (0.5, _REST_JAW)),
+              flame=((0.0, -0.5), (0.22, -0.4), (0.31, 0.75, K.ease_out), (0.46, 0.0)),
+              drive=((0.0, 24.0), (0.2, 14.0), (0.3, 6.0)), catch=0.16, hanging=True)
 
 
 def draw(rig, t, dur):
-    return _one_shot(rig, "draw", _DRAW, t, dur)
+    """Swung up from below; the head turns to the player, snaps its jaw and catches fire."""
+    return _one_shot(rig, _DRAW, t, dur)
 
 
-# ---- cast: cock, whip, the burner flies out and belches, swings back, is caught
+def _cast_hand(rig):
+    cock = _held({"root": Q.rx(-1.0), "arm_r": Q.rx(-1.5), "hand_r": Q.chain(Q.rx(-4.5), Q.ry(-3.0))},
+                 {"root": (-0.3, 0.1, -0.9)})
+    whip = _held({"root": Q.rx(1.0), "arm_r": Q.rx(1.0), "hand_r": Q.chain(Q.rx(6.0), Q.ry(2.0))},
+                 {"root": (0.3, 0.3, 2.0)})
+    brace = _held({"root": Q.rx(0.4), "hand_r": Q.rx(4.0)}, {"root": (-0.2, 0.2, 1.2)})
+    haul = _held({"root": Q.rx(-1.0), "hand_r": Q.rx(-5.0)}, {"root": (-0.1, 0.2, -0.7)})
+    sag = _held({"root": Q.rx(0.6), "hand_r": Q.rx(1.5)}, {"root": (0.0, -0.18, 0.1)})
+    return [(0.0, _idle_hand(0.0)), (0.045, cock, K.ease_out), (0.10, whip, K.ease_in), (0.17, brace, K.ease_out),
+            (0.30, brace), (0.41, haul), (0.57, sag), (CAST_SECONDS, _idle_hand(0.0))]
 
-def _cast_hand(rig, t, dur):
-    cock = _held({"root": Q.rx(-0.6), "arm_r": Q.rx(-1.0), "hand_r": Q.rx(-4.0)}, {"root": (0.0, 0.1, -0.3)})
-    whip = _held({"root": Q.rx(1.0), "arm_r": Q.rx(1.5), "hand_r": Q.chain(Q.rx(5.0), Q.ry(2.0))},
-                 {"root": (0.25, -0.2, 1.0)})
-    recoil = _held({"root": Q.rx(-0.5), "hand_r": Q.rx(1.0)}, {"root": (0.05, 0.05, 0.2)})
-    return K.keyframed([(0.0, _home(rig)), (0.035, cock), (0.085, whip, K.ease_in), (0.2, recoil, K.ease_out),
-                        (dur, _home(rig))], t)
 
-
-_CAST = Swing(_cast_hand, _none, lambda t, dur: 1.5 + 6.0 * K.smooth((t - 0.26) / 0.22),
-              lambda t, dur: _belch(t, 0.07, 0.42, 2.4), 0.24)
+_CAST = Swing(_cast_hand, twist=((0.0, _FACING), (0.2, 0.0), (0.3, 0.0), (0.6, _FACING)),
+              aim=((0.0, 0.0), (0.045, -22.0, K.ease_out), (0.092, 74.0, K.ease_in), (0.17, 36.0), (0.30, 42.0)),
+              drive=((0.0, 20.0), (0.04, 130.0), (0.27, 90.0), (0.31, 0.0)),
+              jaw=((0.0, _REST_JAW), (0.05, 0.0), (0.10, 0.85, K.ease_out), (0.30, 0.80), (0.37, 0.0, K.ease_in),
+                   (0.43, 0.20, K.ease_out), (0.50, 0.0, K.ease_in), (0.75, _REST_JAW)),
+              flame=((0.0, 0.0), (0.05, -0.3), (0.11, 1.0, K.ease_out), (0.30, 0.8), (0.46, -0.1), (0.7, 0.0)),
+              drag=((0.0, 2.0), (0.33, 1.0), (0.6, 4.0)), catch=0.2)
 
 
 def cast(rig, t, dur):
-    return _one_shot(rig, "cast", _CAST, t, dur)
+    """A flail's blow: cocked, whipped down-range, the head held out by its own fire (the pose a stream keeps), then
+    hauled back with its jaw clapping shut."""
+    return _one_shot(rig, _CAST, t, dur)
 
 
-# ---- recharge: one sharp jerk on the chain; the coals flare
-
-def _recharge_hand(rig, t, dur):
-    dip = _held({"root": Q.rx(0.6), "hand_r": Q.rx(4.0)}, {"root": (0.0, -0.25, 0.0)})
-    jerk = _held({"root": Q.rx(-1.0), "arm_r": Q.rz(-1.5), "hand_r": Q.rx(-6.0)}, {"root": (0.2, 0.5, 0.1)})
-    return K.keyframed([(0.0, _home(rig)), (0.07, dip), (0.13, jerk, K.ease_in), (0.3, _home(rig)),
-                        (dur, _home(rig))], t)
-
-
-_RECHARGE = Swing(_recharge_hand, _none, lambda t, dur: 3.0, lambda t, dur: _belch(t, 0.13, 0.42, 1.6), 0.2)
-
-
-def recharge(rig, t, dur):
-    return _one_shot(rig, "recharge", _RECHARGE, t, dur)
+def _cast_alt_hand(rig):
+    dip = _held({"root": Q.rx(1.5), "arm_r": Q.rx(3.0), "hand_r": Q.chain(Q.rx(6.0), Q.ry(-4.0))},
+                {"root": (-0.5, -0.8, -1.2)})
+    scoop = _held({"root": Q.rx(-2.5), "arm_r": Q.rx(-2.0), "hand_r": Q.chain(Q.rx(-4.0), Q.ry(4.0))},
+                  {"root": (0.5, 0.2, 1.8)})
+    follow = _held({"root": Q.rx(-1.5), "arm_r": Q.rx(-2.0), "hand_r": Q.chain(Q.rx(-4.5), Q.ry(3.0))},
+                   {"root": (0.4, 0.2, 0.9)})
+    give = _held({"root": Q.rx(1.2), "hand_r": Q.rx(4.0)}, {"root": (0.0, -0.45, 0.2)})
+    lift = _held({"root": Q.rx(-0.5), "hand_r": Q.rx(-1.5)}, {"root": (0.0, 0.15, 0.0)})
+    return [(0.0, _idle_hand(0.0)), (0.07, dip, K.ease_out), (0.16, scoop, K.ease_in), (0.32, follow, K.ease_out),
+            (0.56, give), (0.82, lift), (CAST_ALT_SECONDS, _idle_hand(0.0))]
 
 
-# ---- inspect: raised to eye level, the burner turns on its chain
+_CAST_ALT = Swing(_cast_alt_hand, twist=((0.0, _FACING), (0.2, _FACING + 20.0), (0.6, _FACING - 14.0), (1.0, _FACING)),
+                  aim=((0.0, 0.0), (0.07, -38.0, K.ease_out), (0.20, 112.0)),
+                  drive=((0.0, 25.0), (0.05, 80.0), (0.20, 80.0), (0.25, 0.0)),
+                  jaw=((0.0, _REST_JAW), (0.07, 0.0), (0.14, 0.95, K.ease_out), (0.22, 0.6), (0.29, 0.0, K.ease_in),
+                       (0.36, 0.24, K.ease_out), (0.44, 0.0, K.ease_in), (1.0, _REST_JAW)),
+                  flame=((0.0, 0.0), (0.08, -0.4), (0.15, 0.95, K.ease_out), (0.34, -0.5), (0.62, 0.15), (0.9, 0.0)),
+                  drag=((0.0, 1.5), (0.45, 2.0), (0.8, 5.0)), catch=0.35)
 
-def _inspect_hand(rig, t, dur):
-    show = _held({"root": Q.ry(3.0), "arm_r": Q.rx(-9.0), "hand_r": Q.chain(Q.rx(-5.0), Q.rz(-8.0))},
-                 {"root": (1.3, 0.2, -0.3)})
-    look = _held({"root": Q.ry(1.5), "arm_r": Q.rx(-10.0), "hand_r": Q.chain(Q.rx(-6.0), Q.rz(-14.0))},
-                 {"root": (1.1, 0.3, -0.4)})
-    return K.keyframed([(0.0, _home(rig)), (0.6, show), (dur - 0.9, look), (dur, _home(rig))], t)
+
+def cast_alt(rig, t, dur):
+    """A lob: the hand dips and scoops, the head swings high, spits its coal at the top and comes round heavily."""
+    return _one_shot(rig, _CAST_ALT, t, dur)
 
 
-_INSPECT = Swing(_inspect_hand, lambda t, dur: 360.0 * K.smooth((t - 0.4) / (dur - 1.0)), lambda t, dur: 1.5,
-                 _none, 0.3)
+def _inspect_hand(rig):
+    near = _held({"root": Q.ry(3.0), "arm_r": Q.rx(-6.0), "hand_r": Q.chain(Q.rx(-4.0), Q.rz(-7.0))},
+                 {"root": (-0.5, 0.2, -3.0)})
+    tug = K.add(near, K.pose({"hand_r": Q.chain(Q.rx(-5.0), Q.rz(-4.0))}, {"root": (0.0, 0.45, 0.0)}))
+    lean = K.add(near, K.pose({"root": Q.ry(1.0), "hand_r": Q.rz(-4.0)}, {"root": (0.2, -0.1, -0.5)}))
+    return [(0.0, _idle_hand(0.0)), (0.55, near), (1.55, lean), (1.68, near), (1.80, tug, K.ease_out), (2.1, near),
+            (3.2, lean), (3.75, _held({"root": Q.rx(0.6)}, {"root": (0.0, -0.2, 0.0)})),
+            (INSPECT_SECONDS, _idle_hand(0.0))]
+
+
+_INSPECT = Swing(_inspect_hand,
+                 twist=((0.0, _FACING), (0.6, _FACING + 16.0), (1.7, _FACING + 6.0), (3.1, _FACING + 372.0, K.ease_out),
+                        (3.7, _FACING + 360.0)),
+                 jaw=((0.0, _REST_JAW), (0.75, 0.0), (0.88, 0.42, K.ease_out), (0.98, 0.0, K.ease_in),
+                      (1.08, 0.36, K.ease_out), (1.17, 0.0, K.ease_in), (1.27, 0.28, K.ease_out),
+                      (1.35, 0.0, K.ease_in), (1.9, 0.0), (2.6, 0.5), (3.1, 0.0, K.ease_in), (3.8, _REST_JAW)),
+                 flame=((0.0, 0.0), (0.88, 0.45), (0.98, 0.0), (1.08, 0.4), (1.17, 0.0), (1.8, 0.0), (2.4, 0.7),
+                        (3.1, 0.0)),
+                 drive=((0.0, 9.0), (0.6, 2.0), (3.0, 2.0), (3.5, 6.0)), catch=0.4)
 
 
 def inspect(rig, t, dur):
-    return _one_shot(rig, "inspect", _INSPECT, t, dur)
+    """Held up face to face: the demon chuckles, then a tug at the chain spins it once round."""
+    return _one_shot(rig, _INSPECT, t, dur)
 
 
-ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast),
-                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
-EVENTS = [("cast", 3, "cast_release")]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast), cast_alt=(CAST_ALT_SECONDS, cast_alt),
+                inspect=(INSPECT_SECONDS, inspect))
+EVENTS = [("cast", 3, "cast_release"), ("cast_alt", 4, "cast_release")]

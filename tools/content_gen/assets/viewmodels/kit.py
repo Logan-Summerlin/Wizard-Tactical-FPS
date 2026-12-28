@@ -8,19 +8,23 @@ Joints: root (at the camera) > arm_r > hand_r > staff (the held object, at the g
 with LEFT_HAND = True; then the module's own JOINTS [(name, parent, bind position)]. The object is built around G along
 the grip axis `rig.d` (up, forward and a little left); `rig.up` and `rig.side` complete the frame.
 
-An item module defines NAME ("v_<item>"), CAST_INTERVAL, ALT_INTERVAL and RECHARGE_SECONDS as in items.gdf, build(mb,
-rig), which returns the focus tip's offset from the grip, ANIMS (`clips`) with clip functions (rig, t, dur) -> pose, and
-EVENTS [(clip, frame, name)]. Optional: RECTS (own atlas rects inside FREE_AREAS), PALETTE (overrides of
-modeltex.VSTAFF_PALETTE) and paint(atlas, rng). `check` lists what its clips must keep."""
+An item module defines NAME ("v_<item>"), CAST_INTERVAL, ALT_INTERVAL and RECHARGE_SECONDS as in items.gdf, build(s),
+which adds the object to a sculpt.Sculpt `s` and returns the focus tip's offset from the grip, ANIMS (`clips`) with clip
+functions (rig, t, dur) -> pose, and EVENTS [(clip, frame, name)]. Optional: RECTS (own atlas rects inside FREE_AREAS),
+PALETTE (overrides of paint.PALETTE), paint(atlas, rng), and for the model a third-person character holds
+(models/world/w_<item>): WORLD_AXES (the ways the grip axis and its `up` point there), WORLD_REACH (how many inches
+longer its shaft is above the hand) and WORLD_SCALE (how much larger the part above the hand is). `check` lists what its
+clips must keep."""
 
 import math
 from dataclasses import dataclass
 
 import numpy as np
 
-from .. import common as C, layout as L, models as M, modeltex as T, quat as Q
-from ..mesh import Mesh, MeshBuilder
-from . import glove
+from .. import common as C, layout as L, models as M, modeltex as T, noise as N, quat as Q  # noqa: F401 (N, T: items)
+from ..mesh import Mesh, MeshBuilder, ink
+from . import glove, paint as X
+from .sculpt import CRISP, SOFT, Sculpt, mirrored  # noqa: F401 (items)
 
 # The clips the game client plays (game/client/cl_view.cpp) and when.
 CLIPS = ("idle", "draw", "cast", "cast_alt", "recharge", "inspect")
@@ -35,8 +39,11 @@ LEFT_JOINTS = [
 LEFT_STOWED = (4.0, -16.0, -9.0)
 LEFT_DOWN = ({}, {"arm_l": LEFT_STOWED})
 
-# Free areas of the viewmodel atlas (its top left quarter: the gloves fill the rest) for a module's own RECTS.
-FREE_AREAS = ((0, 144, 128, 112), (192, 128, 64, 128))
+# Free areas of the viewmodel atlas for a module's own RECTS.
+FREE_AREAS = ((384, 64, 128, 448), (0, 384, 256, 128), (0, 512, 512, 512))
+VIEW_FOV = 68.0                       # degrees across the screen that the viewmodels are drawn with (viewmodel_fov)
+_UPPER_ARM = 9.0                      # inches from the elbow back to the shoulder that `held` swings the arm from
+DARK_PART = 0.13                      # mean luminance under which a part is inked in the 'ink_glow' colour
 
 _ELBOW, _WRIST = (np.array(j[2], np.float64) for j in LEFT_JOINTS)
 _FOREARM = Q.normalize(_WRIST - _ELBOW)
@@ -138,6 +145,54 @@ def left_reach(rig: Rig, p: Pose, contact, target, arm, hand) -> Pose:
 def raise_left(p: Pose, left: Pose, w: float) -> Pose:
     """p with the left arm blended from below the screen (w = 0) to the pose `left` (1)."""
     return merge(p, blend(LEFT_DOWN, left, w))
+
+
+def spot(u: float, v: float, depth: float) -> np.ndarray:
+    """The view-space point `depth` inches ahead that shows at (u, v): u right and v up, -1..1 at the edges of a 16:9
+    screen."""
+    across = math.tan(math.radians(VIEW_FOV / 2.0)) * depth
+    return np.array([-u * across, v * across * 9.0 / 16.0, depth])
+
+
+def held(rig: Rig, at, axis, side, body: Pose | None = None) -> Pose:
+    """The right arm holding the grip at the view-space point `at`, the object pointing along `axis` with its rig.side
+    turned toward `side`. The arm swings from the shoulder, the forearm takes the twist and the wrist the rest. body: a
+    pose (of the shoulders: root) layered on top."""
+    turned = Q.turn(rig.d, rig.side, axis, side)
+    elbow, wrist = rig.pos("arm_r"), rig.pos("hand_r")
+    now = np.asarray(at, np.float64) - Q.rotate(turned, rig.G - wrist)
+    shoulder = elbow - Q.normalize(wrist - elbow) * _UPPER_ARM
+    arm = Q.between(wrist - elbow, now - shoulder)
+    arm = Q.chain(arm, _twist(Q.chain(Q.conj(arm), turned), wrist - elbow))
+    p = pose({"arm_r": arm, "hand_r": Q.chain(Q.conj(arm), turned)},
+             {"arm_r": now - Q.rotate(arm, wrist - elbow) - elbow})
+    return add(p, body) if body else p
+
+
+def _twist(q, axis) -> np.ndarray:
+    """The part of the rotation q that turns about `axis`."""
+    axis = Q.normalize(axis)
+    turn = np.append(axis * float(np.dot(q[:3], axis)), q[3])
+    return Q.normalize(turn) if np.linalg.norm(turn) > 1e-9 else Q.IDENTITY
+
+
+def lag(rig: Rig, clip, joint: str, t: float, dur: float, seconds: float, loop: bool = False) -> np.ndarray:
+    """How far (view space, inches) the pivot `joint` of a hanging part was from where it is now, felt through a damped
+    swing with the period `seconds`: lean the part along gravity + gain * lag, a longer period for what hangs further
+    down. `clip` (rig, t, dur) -> pose moves the hand only; before a one-shot clip the hand is taken to be at rest."""
+    ts = np.linspace(0.0, dur, round(dur * 60.0) + 1)
+    if (clip, joint, dur) not in _paths:
+        _paths[clip, joint, dur] = np.array([rig.frame(clip(rig, x, dur), joint)[1] for x in ts])
+    path = _paths[clip, joint, dur]
+    back = np.arange(0.0, 1.25 * seconds, 1.0 / 60.0)
+    past = (t - back) % dur if loop else np.maximum(t - back, 0.0)
+    turn = 2.0 * math.pi / seconds
+    weight = np.exp(-0.35 * turn * back) * np.sin(turn * back)
+    felt, now = (np.column_stack([np.interp(x, ts, path[:, k]) for k in range(3)]) for x in (past, np.array([t])))
+    return weight @ felt / weight.sum() - now[0]
+
+
+_paths: dict = {}  # the sampled way of a pivot in a clip: {(clip function, joint, seconds): points}
 
 
 def clips(draw, **timed) -> list[tuple]:
@@ -249,14 +304,32 @@ def rects_of(mod) -> dict:
     return rects
 
 
+def _ink_colour(atlas):
+    """The rect with the pen line of a part, for mesh.ink: a dark line, or a glowing one round what is dark itself."""
+    size = atlas.img.shape[0]
+
+    def pick(_i, part) -> str:
+        px = np.clip((np.asarray(part.uv, np.float64) * size).astype(int), 0, size - 1)
+        value = float(C.luminance(atlas.img[px[:, 1], px[:, 0]]).mean())
+        return "ink_glow" if value < DARK_PART else "ink"
+    return pick
+
+
+def _inked(mb: MeshBuilder, plain: set, atlas) -> Mesh:
+    pick = _ink_colour(atlas)
+    for r in mb.rims:
+        r.rect = "ink"
+    return ink(mb.build(), mb, lambda i, p: None if i in plain else pick(i, p))
+
+
 def build_mesh(mod, rig: Rig) -> tuple[Mesh, np.ndarray]:
-    """The viewmodel's mesh in inches and the focus tip's offset from the grip."""
-    mb = MeshBuilder(L.VSTAFF_SIZE, rects_of(mod), skinned=True)
-    tip = np.asarray(mod.build(mb, rig), np.float64)
-    glove.right_arm(mb, rig.sk, rig.d)
+    """The viewmodel's mesh in inches, inked, and the focus tip's offset from the grip."""
+    s = Sculpt(MeshBuilder(L.VSTAFF_SIZE, rects_of(mod), skinned=True), rig)
+    tip = np.asarray(mod.build(s), np.float64)
+    glove.right_arm(s.mb, rig.sk, rig.d)
     if rig.left:
-        glove.left_arm(mb, rig.sk)
-    return mb.build(), tip
+        glove.left_arm(s.mb, rig.sk)
+    return _inked(s.mb, s._plain, painted(mod)), tip
 
 
 def uv(atlas, name: str):
@@ -264,26 +337,72 @@ def uv(atlas, name: str):
     return T._uv(atlas.rects[name])
 
 
-def paint_atlas(mod) -> list[str]:
-    """textures/models/<NAME>.png and <NAME>_mp.png: the staff atlas in the module's PALETTE, then the module's own
-    paint(atlas, rng). Crystal texels glow (multipurpose G)."""
-    rng = C.rng_for(f"modeltex/{mod.NAME}")
-    palette = dict(T.VSTAFF_PALETTE)
-    unknown = set(getattr(mod, "PALETTE", {})) - set(palette)
+_PAINTED: dict = {}
+
+
+def painted(mod) -> T._Atlas:
+    """The item's atlas: the shared materials and the gloves in its PALETTE, then its own paint(atlas, rng)."""
+    if mod.NAME in _PAINTED:
+        return _PAINTED[mod.NAME]
+    palette = dict(X.PALETTE)
+    unknown = set(getattr(mod, "PALETTE", {})) - set(palette) - {"glove_dark"}
     if unknown:
         raise ValueError(f"{mod.NAME}: unknown PALETTE keys {sorted(unknown)} (known: {sorted(palette)})")
     palette.update(getattr(mod, "PALETTE", {}))
+    palette.setdefault("glove_dark", X.Tone(palette["glove"].dark))
     atlas = T._Atlas(L.VSTAFF_SIZE, rects_of(mod))
-    atlas.img[:] = T.paint_v_staff_image(mod.NAME, palette)
-    atlas.mp[..., 3] = 1.0
-    atlas.masks("metal")[..., 0] = 0.5
-    atlas.masks("glove_plate")[..., 0] = atlas.masks("glove_metal")[..., 0] = 0.6
-    for glowing in ("crystal", "glove_gem"):
-        atlas.masks(glowing)[..., 0] = 0.6
-        atlas.masks(glowing)[..., 1] = 1.0
+    rng = C.rng_for(f"modeltex/{mod.NAME}")
+    X.paint_common(atlas, palette, rng)
+    glove.paint(atlas, palette)
     if hasattr(mod, "paint"):
         mod.paint(atlas, rng)
-    return atlas.save(mod.NAME, quantise=False)
+    _PAINTED[mod.NAME] = atlas
+    return atlas
+
+
+def paint_atlas(mod) -> list[str]:
+    """textures/models/<NAME>.png and <NAME>_mp.png."""
+    return painted(mod).save(mod.NAME, quantise=False)
+
+
+# ---- The model a third-person character holds ----
+
+STAFF_AXES = ((-1.0, 0.0, 0.5), (0.5, 0.0, 1.0))    # a staff stands steep in the fist
+WAND_AXES = ((-1.0, 0.0, 0.28), (0.28, 0.0, 1.0))   # a wand or a blade points ahead
+WORLD_LOD = 0.06                                    # screen height below which its far mesh is drawn
+WORLD_SCALE = 1.35                                  # its head is this much larger, to be known across a room
+_REACH_FROM = 3.0                                   # inches above the grip where a longer shaft is stretched
+
+
+def _world_mesh(mod, rig: Rig, lod: int) -> tuple[Mesh, np.ndarray]:
+    """The object alone in the frame of the character's `focus` attachment, and its tip there; inked at level 1."""
+    s = Sculpt(MeshBuilder(L.VSTAFF_SIZE, rects_of(mod), skinned=True), rig, lod)
+    tip = np.asarray(mod.build(s), np.float64)
+    mesh = _inked(s.mb, s._plain, painted(mod)) if lod == 1 else s.mb.build()
+    axis, up = (Q.normalize(np.asarray(a, np.float64)) for a in getattr(mod, "WORLD_AXES", STAFF_AXES))
+    up = Q.normalize(up - axis * float(up @ axis))
+    turn = np.column_stack([axis, up, np.cross(axis, up)]) @ np.column_stack([rig.d, rig.up, np.cross(rig.d, rig.up)]).T
+    reach, scale = float(getattr(mod, "WORLD_REACH", 0.0)), float(getattr(mod, "WORLD_SCALE", WORLD_SCALE))
+
+    def place(p):
+        """Above the grip the shaft is stretched by `reach` and everything grows by `scale`."""
+        along = p @ rig.d
+        above = np.clip(along - _REACH_FROM, 0.0, None)
+        blend = np.minimum(above, 1.0)
+        far = along + reach * blend + (scale - 1.0) * above
+        off = (p - along[:, None] * rig.d) * (1.0 + (scale - 1.0) * blend)[:, None]
+        return (off + far[:, None] * rig.d) @ turn.T
+    return Mesh(positions=place(mesh.positions - rig.G).astype(np.float32),
+                normals=(mesh.normals.astype(np.float64) @ turn.T).astype(np.float32), uvs=mesh.uvs,
+                indices=mesh.indices, outline=mesh.outline), place(tip[None])[0]
+
+
+def write_world(mod) -> list[str]:
+    """models/world/w_<item>: what a character holds in the third person, and what lies on the ground when dropped."""
+    rig, item = make_rig(mod), mod.NAME.removeprefix("v_")
+    meshes = [_world_mesh(mod, rig, lod) for lod in (1, 2)]  # it is never as close as the one in the own hands
+    return M.write_rigid(f"world/w_{item}", [m for m, _ in meshes], f"models/{mod.NAME}",
+                         [("tip", "root", M._to_engine(meshes[0][1]))], lods=(WORLD_LOD,))
 
 
 def _local_pose(rig: Rig, fn):

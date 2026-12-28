@@ -16,7 +16,7 @@ CONTENT_DIR = REPO_ROOT / "content"
 BASE_SEED = 0x5E11_57A1
 
 # Palette size used for every world/model texture (art spec: limited palettes).
-TEXTURE_COLOURS = 64
+TEXTURE_COLOURS = 128
 
 
 def content_dir() -> Path:
@@ -102,16 +102,15 @@ def downsample(img: np.ndarray, factor: int) -> np.ndarray:
 
 
 def quantize_rgb(img_u8: np.ndarray, colours: int = TEXTURE_COLOURS, dither: bool = False) -> Image.Image:
-    """Quantise an RGB uint8 array to <= colours using median cut and return an RGB-mode image."""
-    im = Image.fromarray(img_u8, "RGB")
-    q = im.quantize(colors=colours, method=Image.Quantize.MEDIANCUT,
-                    dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
-    return q.convert("RGB")
+    """Quantise an RGB uint8 array to <= colours using median cut and return a palette image."""
+    return Image.fromarray(img_u8, "RGB").quantize(
+        colors=colours, method=Image.Quantize.MEDIANCUT,
+        dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
 
 
 def finish_rgb(img: np.ndarray, path: Path, colours: int = TEXTURE_COLOURS,
                supersample: int = 1, dither: bool = False) -> Image.Image:
-    """Downsample (if authored at a multiple of the target size), quantise and save as an RGB PNG."""
+    """Downsample (if authored at a multiple of the target size), quantise and save as a palette PNG."""
     img = downsample(np.clip(img, 0.0, 1.0), supersample)
     im = quantize_rgb(to_u8(img), colours, dither)
     save_png(im, path)
@@ -125,7 +124,7 @@ def finish_rgba_cutout(img: np.ndarray, alpha: np.ndarray, path: Path,
     alpha = downsample(alpha.astype(np.float32), supersample)
     opaque = alpha >= 0.5
     rgb_u8 = to_u8(img)
-    q = np.asarray(quantize_rgb(rgb_u8, colours - 1))
+    q = np.asarray(quantize_rgb(rgb_u8, colours - 1).convert("RGB"))
     fill = q[opaque].mean(axis=0) if opaque.any() else np.zeros(3)
     q = q.copy()
     q[~opaque] = np.round(fill).astype(np.uint8)

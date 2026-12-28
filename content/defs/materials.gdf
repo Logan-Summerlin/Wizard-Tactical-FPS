@@ -66,101 +66,223 @@ material "gb_nexus_b" {
     lightmap_scale  16
 }
 
-// ---- Castle set ----
+// Sky surface: drawn with the cube map, blocks like solid, lights the map
+// through light_environment (see editor/trenchbroom/spellstrike.fgd).
+material "sky_dusk" {
+    albedo          "textures/sky_dusk"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_dusk"
+}
+
+// The painted map skies (tools/content_gen/assets/sky.py).
+material "sky_gold" {
+    albedo          "textures/sky_gold"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_gold"
+}
+
+material "sky_mire" {
+    albedo          "textures/sky_mire"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_mire"
+}
+
+material "sky_stars" {
+    albedo          "textures/sky_stars"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_stars"
+}
+
+material "sky_ember" {
+    albedo          "textures/sky_ember"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_ember"
+}
+
+material "sky_aurora" {
+    albedo          "textures/sky_aurora"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_aurora"
+}
+
+// Tool textures: never drawn. 'contents' sets what the brush is for the
+// compiler and collision (see engine/formats/gbsp.h Contents).
+
+material "clip" {
+    albedo          "textures/clip"
+    surface         none
+    flags           nodraw
+    contents        playerclip
+}
+
+material "skip" {
+    albedo          "textures/skip"
+    surface         none
+    flags           nodraw
+    contents        skip
+}
+
+material "hint" {
+    albedo          "textures/hint"
+    surface         none
+    flags           nodraw
+    contents        hint
+}
+
+material "trigger" {
+    albedo          "textures/trigger"
+    surface         none
+    flags           nodraw
+    contents        trigger
+}
+
+material "origin" {
+    albedo          "textures/origin"
+    surface         none
+    flags           nodraw
+    contents        origin
+}
+
+material "nodraw" {
+    albedo          "textures/nodraw"
+    surface         none
+    flags           nodraw
+    contents        solid
+}
+
+// The texture sets of the maps. Walls and floors are mid-tone and calm (the asset validator checks it); fullbright ones
+// are accents above head height or on floors. textures/hd holds what the game draws, four texels per unit; the plain
+// files give the size.
+// ---- Written by tools/content_gen from assets/texsets: do not edit below this line ----
+
+material "kit_ban_cov" {
+    albedo          "textures/hd/kit_ban_cov"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "kit_ban_war" {
+    albedo          "textures/hd/kit_ban_war"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "kit_skill" {
+    albedo          "textures/hd/kit_skill"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "kit_jumppad" {
+    albedo          "textures/hd/kit_jumppad"
+    surface         metal
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "kit_tele" {
+    albedo          "textures/hd/kit_tele"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "kit_lamp" {
+    albedo          "textures/hd/kit_lamp"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "ak_trim" {
+    albedo          "textures/hd/ak_trim"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_nexus_a" {
+    albedo          "textures/hd/ak_nexus_a"
+    surface         stone
+    lightmap_scale  8
+}
+
+material "ak_nexus_b" {
+    albedo          "textures/hd/ak_nexus_b"
+    surface         stone
+    lightmap_scale  8
+}
+
+material "ak_sign_a" {
+    albedo          "textures/hd/ak_sign_a"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_sign_b" {
+    albedo          "textures/hd/ak_sign_b"
+    surface         wood
+    lightmap_scale  16
+}
 
 material "stone_brick1" {
-    albedo          "textures/stone_brick1"
+    albedo          "textures/hd/stone_brick1"
     surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    8
     lightmap_scale  16
 }
 
 material "stone_floor1" {
-    albedo          "textures/stone_floor1"
+    albedo          "textures/hd/stone_floor1"
     surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    8
     lightmap_scale  16
 }
 
 material "stone_block1" {
-    albedo          "textures/stone_block1"
+    albedo          "textures/hd/stone_block1"
     surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    4
-    lightmap_scale  16
-}
-
-material "rock1" {
-    albedo          "textures/rock1"
-    surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    8
-    lightmap_scale  16
-}
-
-material "roof_tile1" {
-    albedo          "textures/roof_tile1"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "plaster1" {
-    albedo          "textures/plaster1"
-    surface         plaster
-    detail          "textures/detail_grain"
-    detail_scale    4
     lightmap_scale  16
 }
 
 material "wood_plank1" {
-    albedo          "textures/wood_plank1"
+    albedo          "textures/hd/wood_plank1"
     surface         wood
-    detail          "textures/detail_grain"
-    detail_scale    4
     lightmap_scale  16
 }
 
 material "wood_beam1" {
-    albedo          "textures/wood_beam1"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "crate1" {
-    albedo          "textures/crate1"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "door_wood1" {
-    albedo          "textures/door_wood1"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "ladder1" {
-    albedo          "textures/ladder1"
+    albedo          "textures/hd/wood_beam1"
     surface         wood
     lightmap_scale  16
 }
 
 material "metal_plate1" {
-    albedo          "textures/metal_plate1"
+    albedo          "textures/hd/metal_plate1"
     surface         metal
     lightmap_scale  16
 }
 
 material "{grate1" {
-    albedo          "textures/{grate1"
+    albedo          "textures/hd/{grate1"
     surface         metal
     flags           alphatest
     lightmap_scale  16
 }
 
+material "rock1" {
+    albedo          "textures/hd/rock1"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
 material "dirt1" {
-    albedo          "textures/dirt1"
+    albedo          "textures/hd/dirt1"
     surface         dirt
     detail          "textures/detail_grain"
     detail_scale    4
@@ -168,58 +290,57 @@ material "dirt1" {
 }
 
 material "grass1" {
-    albedo          "textures/grass1"
+    albedo          "textures/hd/grass1"
     surface         grass
     lightmap_scale  16
 }
 
-// Self-illuminated runes: ignores lightmaps (always drawn at full brightness).
+material "plaster1" {
+    albedo          "textures/hd/plaster1"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "roof_tile1" {
+    albedo          "textures/hd/roof_tile1"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "crate1" {
+    albedo          "textures/hd/crate1"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "door_wood1" {
+    albedo          "textures/hd/door_wood1"
+    surface         wood
+    lightmap_scale  16
+}
+
 material "rune_glow1" {
-    albedo          "textures/rune_glow1"
+    albedo          "textures/hd/rune_glow1"
     surface         stone
     flags           fullbright
     lightmap_scale  16
 }
 
-// Shared by every map: ledge trim, the site floor markers (8-unit luxels: hero areas) and the A / B plaques
-// at the site entrances.
-
-material "ak_trim" {
-    albedo          "textures/ak_trim"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ak_nexus_a" {
-    albedo          "textures/ak_nexus_a"
-    surface         stone
-    lightmap_scale  8
-}
-
-material "ak_nexus_b" {
-    albedo          "textures/ak_nexus_b"
-    surface         stone
-    lightmap_scale  8
-}
-
-material "ak_sign_a" {
-    albedo          "textures/ak_sign_a"
+material "ladder1" {
+    albedo          "textures/hd/ladder1"
     surface         wood
     lightmap_scale  16
 }
 
-material "ak_sign_b" {
-    albedo          "textures/ak_sign_b"
-    surface         wood
+material "*water1" {
+    albedo          "textures/hd/water1"
+    surface         water
+    flags           liquid
+    alpha           0.6
+    warp            true
+    fog_color       0.18 0.26 0.32
     lightmap_scale  16
 }
-
-// Pre-alpha theme sets, generated by tools/content_gen/assets/theme_textures.py. Walls and floors are
-// mid-tone and calm (the asset validator checks it); fullbright ones are accents above head height or
-// on floors. textures/hd holds twins with two texels per unit; the plain files give the size.
-
-// Ashford Keep (golden hour): sandstone, plaster, timber, flagstones, yard cobbles, planks,
-// roof tiles, the heavy door.
 
 material "ak_sandstone" {
     albedo          "textures/hd/ak_sandstone"
@@ -268,9 +389,6 @@ material "ak_door" {
     surface         wood
     lightmap_scale  16
 }
-
-// Ashford Keep, second set: large masonry, flaked plaster, linenfold panels, base course and frieze
-// (the wall bands), a coffered ceiling, herringbone floors, hangings, ivy, lit windows.
 
 material "ak_bigstone" {
     albedo          "textures/hd/ak_bigstone"
@@ -346,8 +464,17 @@ material "{ak_ivy" {
     lightmap_scale  16
 }
 
-// Mirewood Abbey (bright overcast marsh): mossy stone, plaster, trim, worn flagstones, boardwalk,
-// mud, slate, stained glass (backlit: fullbright), murky water.
+material "ak_cover_hi" {
+    albedo          "textures/hd/ak_cover_hi"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_cover_lo" {
+    albedo          "textures/hd/ak_cover_lo"
+    surface         stone
+    lightmap_scale  16
+}
 
 material "mw_stone" {
     albedo          "textures/hd/mw_stone"
@@ -399,7 +526,7 @@ material "mw_glass" {
 }
 
 material "*mw_water" {
-    albedo          "textures/mw_water"
+    albedo          "textures/hd/mw_water"
     surface         water
     flags           liquid
     alpha           0.75
@@ -407,9 +534,6 @@ material "*mw_water" {
     fog_color       0.16 0.2 0.12
     lightmap_scale  16
 }
-
-// Mirewood Abbey, second set: mossy masonry, ruined plaster, blind arcade, bands, coffers, encaustic
-// tiles, moss, grave slabs, vines, candle-lit windows.
 
 material "mw_bigstone" {
     albedo          "textures/hd/mw_bigstone"
@@ -491,8 +615,17 @@ material "{mw_vine" {
     lightmap_scale  16
 }
 
-// Spire of Vel'Thar (night academy): marble, panelling, plaster, checker floor, carpet, parquet,
-// book spines, brass trim, glowing runes and night windows (fullbright accents).
+material "mw_cover_hi" {
+    albedo          "textures/hd/mw_cover_hi"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_cover_lo" {
+    albedo          "textures/hd/mw_cover_lo"
+    surface         stone
+    lightmap_scale  16
+}
 
 material "vt_marble" {
     albedo          "textures/hd/vt_marble"
@@ -555,9 +688,6 @@ material "vt_window" {
     flags           fullbright
     lightmap_scale  16
 }
-
-// Spire of Vel'Thar, second set: pale ashlar, damask, sigil panels, bands, star and coffered
-// ceilings, hexagonal marble and herringbone parquet, astrolabe inlay, hangings, crystals.
 
 material "vt_ashlar" {
     albedo          "textures/hd/vt_ashlar"
@@ -638,8 +768,17 @@ material "vt_crystal" {
     lightmap_scale  16
 }
 
-// Emberforge (forge under a mountain): basalt, rough rock, forge brick, basalt floor, iron plate,
-// sooty timber, bronze trim, ember cracks (fullbright) and lava.
+material "vt_cover_hi" {
+    albedo          "textures/hd/vt_cover_hi"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_cover_lo" {
+    albedo          "textures/hd/vt_cover_lo"
+    surface         wood
+    lightmap_scale  16
+}
 
 material "ef_basalt" {
     albedo          "textures/hd/ef_basalt"
@@ -691,7 +830,7 @@ material "ef_ember" {
 }
 
 material "*ef_lava" {
-    albedo          "textures/ef_lava"
+    albedo          "textures/hd/ef_lava"
     surface         water
     flags           liquid fullbright
     alpha           1
@@ -699,9 +838,6 @@ material "*ef_lava" {
     fog_color       0.9 0.3 0.05
     lightmap_scale  16
 }
-
-// Emberforge, second set: large basalt, carved rune panels, ore veins, bands, coffers, hexagonal
-// slabs, tread plate, anvil inlay, banners, the kings' relief, runes.
 
 material "ef_bigstone" {
     albedo          "textures/hd/ef_bigstone"
@@ -782,8 +918,17 @@ material "ef_rune" {
     lightmap_scale  16
 }
 
-// Frostmere Harbor (frozen port): tarred timber, harbour stone, trim, frosted cobbles, ice, snow,
-// ship deck, canvas, shingles.
+material "ef_cover_hi" {
+    albedo          "textures/hd/ef_cover_hi"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_cover_lo" {
+    albedo          "textures/hd/ef_cover_lo"
+    surface         stone
+    lightmap_scale  16
+}
 
 material "fm_timber" {
     albedo          "textures/hd/fm_timber"
@@ -838,9 +983,6 @@ material "fm_shingle" {
     surface         wood
     lightmap_scale  16
 }
-
-// Frostmere Harbor, second set: frosted masonry, painted clapboard, anchor panels, bands, coffers,
-// slate tiles, herringbone deck, compass inlay, hangings, windows, icicles.
 
 material "fm_bigstone" {
     albedo          "textures/hd/fm_bigstone"
@@ -928,152 +1070,6 @@ material "{fm_icicle" {
     lightmap_scale  16
 }
 
-// Map kit, shared by every map: team banners in the pre-alpha colours (Covenant crimson, Wardens sky
-// blue), the one skill-route trim, jump pad and teleporter pads.
-
-material "kit_ban_cov" {
-    albedo          "textures/hd/kit_ban_cov"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "kit_ban_war" {
-    albedo          "textures/hd/kit_ban_war"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "kit_skill" {
-    albedo          "textures/hd/kit_skill"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "kit_jumppad" {
-    albedo          "textures/hd/kit_jumppad"
-    surface         metal
-    flags           fullbright
-    lightmap_scale  16
-}
-
-material "kit_tele" {
-    albedo          "textures/hd/kit_tele"
-    surface         stone
-    flags           fullbright
-    lightmap_scale  16
-}
-material "kit_lamp" {
-    albedo          "textures/hd/kit_lamp"
-    surface         glass
-    flags           fullbright
-    lightmap_scale  16
-}
-// Water: a liquid volume; the surface is drawn from both sides with a warp.
-material "*water1" {
-    albedo          "textures/water1"
-    surface         water
-    flags           liquid
-    alpha           0.6
-    warp            true
-    fog_color       0.18 0.26 0.32
-    lightmap_scale  16
-}
-
-// Sky surface: drawn with the cube map, blocks like solid, lights the map
-// through light_environment (see editor/trenchbroom/spellstrike.fgd).
-material "sky_dusk" {
-    albedo          "textures/sky_dusk"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_dusk"
-}
-
-// The painted map skies (tools/content_gen/assets/sky.py).
-material "sky_gold" {
-    albedo          "textures/sky_gold"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_gold"
-}
-
-material "sky_mire" {
-    albedo          "textures/sky_mire"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_mire"
-}
-
-material "sky_stars" {
-    albedo          "textures/sky_stars"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_stars"
-}
-
-material "sky_ember" {
-    albedo          "textures/sky_ember"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_ember"
-}
-
-material "sky_aurora" {
-    albedo          "textures/sky_aurora"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_aurora"
-}
-
-// Cover: one look per map, on everything a player may hide behind (standing height, crouching height).
-
-material "ak_cover_hi" {
-    albedo          "textures/hd/ak_cover_hi"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ak_cover_lo" {
-    albedo          "textures/hd/ak_cover_lo"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "mw_cover_hi" {
-    albedo          "textures/hd/mw_cover_hi"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "mw_cover_lo" {
-    albedo          "textures/hd/mw_cover_lo"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "vt_cover_hi" {
-    albedo          "textures/hd/vt_cover_hi"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "vt_cover_lo" {
-    albedo          "textures/hd/vt_cover_lo"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "ef_cover_hi" {
-    albedo          "textures/hd/ef_cover_hi"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_cover_lo" {
-    albedo          "textures/hd/ef_cover_lo"
-    surface         stone
-    lightmap_scale  16
-}
-
 material "fm_cover_hi" {
     albedo          "textures/hd/fm_cover_hi"
     surface         wood
@@ -1084,49 +1080,4 @@ material "fm_cover_lo" {
     albedo          "textures/hd/fm_cover_lo"
     surface         wood
     lightmap_scale  16
-}
-
-// Tool textures: never drawn. 'contents' sets what the brush is for the
-// compiler and collision (see engine/formats/gbsp.h Contents).
-
-material "clip" {
-    albedo          "textures/clip"
-    surface         none
-    flags           nodraw
-    contents        playerclip
-}
-
-material "skip" {
-    albedo          "textures/skip"
-    surface         none
-    flags           nodraw
-    contents        skip
-}
-
-material "hint" {
-    albedo          "textures/hint"
-    surface         none
-    flags           nodraw
-    contents        hint
-}
-
-material "trigger" {
-    albedo          "textures/trigger"
-    surface         none
-    flags           nodraw
-    contents        trigger
-}
-
-material "origin" {
-    albedo          "textures/origin"
-    surface         none
-    flags           nodraw
-    contents        origin
-}
-
-material "nodraw" {
-    albedo          "textures/nodraw"
-    surface         none
-    flags           nodraw
-    contents        solid
 }

@@ -1,12 +1,14 @@
 """Architectural ornament of the theme sets: large masonry, base courses, carved friezes and panels, coffered
-ceilings, laid floors. The relief is painted: a painter draws a height field (0..1) and `carve` shades it as if
-light fell from the upper left."""
+ceilings, laid floors. A painter draws a height field (0..1) and brushwork.carve draws it as a relief."""
+
+import math
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import common as C, noise as N
-from .paint import calm, cracks, per_id, pick, running_bond, sheet
+from . import brushwork as B, common as C, noise as N
+from .brushwork import carve, stone, wood
+from .paint import calm, per_id, running_bond, sheet
 
 
 def mask(w, h, draw, wrap=True):
@@ -19,32 +21,6 @@ def mask(w, h, draw, wrap=True):
     return np.asarray(im, np.float32) / 255.0
 
 
-def carve(img, height, S, depth=3.0, light=0.55, occlusion=0.35):
-    """Shade ``img`` as a relief: ``height`` (0..1) is ``depth`` texels high, lit from the upper left."""
-    soft = N.blur_wrap(height.astype(np.float32), 0.7 * S)
-    gy = np.roll(soft, -1, 0) - np.roll(soft, 1, 0)
-    gx = np.roll(soft, -1, 1) - np.roll(soft, 1, 1)
-    slope = (0.6 * gx + 0.8 * gy) * 0.5 * depth * S
-    hollow = np.clip(N.blur_wrap(soft, 3.0 * S) - soft, 0.0, 1.0)
-    shade = 1.0 + light * np.clip(slope, -1.0, 1.0) - occlusion * hollow
-    return img * shade[..., None]
-
-
-def stone(rng, w, h, base, grain=0.18):
-    """Worn stone of one colour: the ground friezes and panels are cut from."""
-    surf = N.fbm(rng, h, w, 4, 6)
-    img = C.rgb(base) * (1.0 - grain / 2 + grain * surf[..., None])
-    spots = np.where(rng.random((h, w)) < 0.006, rng.uniform(-0.05, 0.02, (h, w)), 0.0)
-    return img + spots[..., None].astype(np.float32)
-
-
-def wood(rng, w, h, stops):
-    """Plain wood without joints, the grain running down: panels, coffers."""
-    grain = C.normalize01(N.spectral(rng, h, w, beta=1.6, aniso=(12.0, 1.0)) * 0.6
-                          + N.spectral(rng, h, w, beta=2.4, aniso=(10.0, 1.0)) * 0.8)
-    return C.ramp(np.clip(0.2 + 0.6 * grain, 0, 1), stops)
-
-
 def _bands(h, S, edges):
     """Height profile of horizontal mouldings: ``edges`` lists ``(y0, y1, height)`` in texels from the top."""
     prof = np.zeros(h, np.float32)
@@ -55,29 +31,26 @@ def _bands(h, S, edges):
 
 def masonry(rng, W, H, *, palette, rows, widths, mortar, streaks=0.18, moss=None, frost=None, value=0.5,
             contrast=0.07, S=2):
-    """Large wall of dressed blocks: courses of different heights (``rows``, summing to ``H``), a chisel margin
-    round each block, tonal patches and weather streaks. Made at 256 so the repeat is hard to see."""
+    """Large wall of dressed blocks: courses of different heights (``rows``, summing to ``H``), some blocks with a chisel
+    margin, weather streaks. Made at 256 so the repeat is hard to see."""
     if sum(rows) != H:
         raise ValueError(f"courses {rows} do not add up to {H}")
     w, h = W * S, H * S
     ids, dist = _courses(rng, w, h, rows, widths, S)
-    d = dist / S + N.spectral(rng, h, w, beta=2.4) * 0.7
-    surf = N.fbm(rng, h, w, 6, 6)
-    img = pick(rng, ids, palette) * per_id(rng, ids, 0.9, 1.08)[..., None] * (0.86 + 0.26 * surf[..., None])
-    img *= (0.94 + 0.12 * N.fbm(rng, h, w, 2, 3))[..., None]
-    img *= (1.0 - 0.28 * cracks(rng, w, h, 7, 16, 3.0 * S, max(1, S // 2)))[..., None]
-    run = C.normalize01(N.spectral(rng, h, w, beta=1.8, aniso=(9.0, 1.0)))
-    img *= (1.0 - streaks * C.smoothstep(0.55, 0.95, run))[..., None]
-    face = C.smoothstep(1.0, 3.4, d)
-    img = carve(img, face, S, depth=2.4, light=0.4)
+    d = dist / S
+    img = B.laid(rng, ids, d, S, palette, mortar, edge=(1.6, 2.6), cells=8)
+    margin = per_id(rng, ids, 0, 1) < 0.35                                      # a sunk line round a dressed face
+    line = np.abs(d - 5.5)
+    face, _ = B.facing(d)
+    img = B.tone(img, margin * B.cut(0.55 - line, 0.0) * (-0.13 * B.cut(face, 0.2) + 0.08 * B.cut(-face, 0.2)))
+    img = B.crack(rng, img, S, 8)
+    run = B.cloud(rng, w, h, 14, 0.15, 3)
+    img = B.tone(img, -0.5 * streaks * B.cut(run, float(np.quantile(run, 0.80))))
     if moss:
-        m = C.smoothstep(0.5, 0.8, N.fbm(rng, h, w, 3, 4)) * np.exp(-np.clip(d - 1, 0, None) / 7.0)
-        img = C.lerp(img, C.rgb(moss) * (0.8 + 0.4 * surf[..., None]), np.clip(0.75 * m, 0, 1)[..., None])
+        img = B.growth(rng, img, S, moss, np.exp(-np.clip(d - 1, 0, None) / 5.0), 0.5, 9)
     if frost:
-        m = C.smoothstep(0.5, 0.85, N.fbm(rng, h, w, 4, 5)) * (0.35 + 0.65 * np.exp(-np.clip(d, 0, None) / 6.0))
-        img = C.lerp(img, C.rgb(frost), (0.55 * m)[..., None])
-    grout = C.rgb(mortar) * (0.85 + 0.3 * N.fbm(rng, h, w, 9, 3)[..., None])
-    return calm(C.lerp(grout, img, C.smoothstep(0.7, 1.5, d)[..., None]), value, contrast), S
+        img = B.growth(rng, img, S, frost, np.exp(-np.clip(d, 0, None) / 3.5), 0.42, 12)
+    return calm(img, value, contrast), S
 
 
 def _courses(rng, w, h, rows, widths, S):
@@ -95,29 +68,35 @@ def _courses(rng, w, h, rows, widths, S):
 
 
 def flaked(rng, W, H, *, coat, under, cover=0.62, value=0.58, contrast=0.075, S=2):
-    """Plaster fallen off in patches: the painter ``coat`` over the painter ``under``."""
+    """Plaster fallen off in patches: the painter ``coat`` over the painter ``under``, a drawn edge between them."""
     top, _ = coat(rng, W, H, S=S)
     low, _ = under(rng, W, H, S=S)
     w, h = W * S, H * S
-    f = N.warp(N.fbm(rng, h, w, 3, 6), N.spectral(rng, h, w, beta=2.4) * 5 * S, N.spectral(rng, h, w, beta=2.4) * 5 * S)
-    f = (np.argsort(np.argsort(f.ravel())) / f.size).reshape(f.shape).astype(np.float32)   # rank: exact coverage
-    m = C.smoothstep(1.0 - cover - 0.004, 1.0 - cover + 0.004, f)
-    img = C.lerp(low * 0.86, top, m[..., None])
-    return calm(carve(img, m, S, depth=2.6, light=0.5, occlusion=0.5), value, contrast), S
+    f = B.cloud(rng, w, h, 3, 1.0, 6)
+    at = float(np.quantile(f, 1.0 - cover))
+    m = B.cut(f, at)
+    thick = B.cut(f, at + 0.012)                                                # the broken edge shows the raw coat
+    img = C.lerp(B.tone(low, -0.10), B.tone(top, 0.13), m[..., None])
+    img = C.lerp(img, top, thick[..., None])
+    return calm(carve(img, m, S, depth=3.2, light=0.55, occlusion=0.55), value, contrast), S
 
 
 def clapboard(rng, W, H, *, paint, wood, row=16, worn=0.35, value=0.5, contrast=0.07, S=2):
     """Overlapping painted boards; the paint is worn to the wood in places."""
-    w, h = W * S, H * S
-    yy = np.mgrid[0:h, 0:w][0].astype(np.float32) + 0.5
+    w, h, yy, xx = sheet(W, H, S)
     r = (yy // (row * S)).astype(int)
-    frac = (yy % (row * S)) / (row * S)
-    grain = C.normalize01(N.spectral(rng, h, w, beta=1.6, aniso=(1.0, 14.0)))
-    img = C.rgb(paint) * per_id(rng, r, 0.92, 1.06)[..., None] * (0.88 + 0.2 * grain[..., None])
-    bare = C.smoothstep(1.0 - worn, 1.0, N.fbm(rng, h, w, 3, 5) * 0.7 + grain * 0.45)
-    img = C.lerp(img, C.rgb(wood) * (0.75 + 0.4 * grain[..., None]), (0.8 * bare)[..., None])
-    img *= (1.0 - 0.45 * np.exp(-frac * row / 1.6) + 0.10 * C.smoothstep(0.75, 1.0, frac))[..., None]
-    return calm(img, value, contrast), S
+    y = yy / S - r * row
+    img = C.rgb(paint) * per_id(rng, r, 0.94, 1.05)[..., None] * np.ones((h, w, 1), np.float32)
+    img = B.daub(rng, img, 4, 0.05, 3, 6.0)
+    bare = B.cloud(rng, w, h, 4, 3.5, 4) + 0.14 * np.exp(-(row - y) / 3.0)
+    at = float(np.quantile(bare, 1.0 - 0.34 * worn))
+    under = B.grain(rng, np.broadcast_to(C.rgb(wood), img.shape).astype(np.float32), S, True, offset=7.3 * r)
+    img = B.tone(img, -0.16 * B.cut(bare, at - 0.018))
+    img = C.lerp(img, under, B.cut(bare, at)[..., None])
+    img = B.grain(rng, img, S, True, spacing=4.0, amount=0.07, offset=3.1 * r, knots=2)
+    rough = 0.4 * B.cloud(rng, w, h, 16, 1.0, 2)
+    img = B.tone(img, 0.14 * B.cut(1.6 + rough - np.abs(y - 1.2), 0.0) - 0.20 * B.cut(y, row - 2.0 - rough))
+    return calm(B.tone(img, -0.42 * B.cut(y, row - 0.75)), value, contrast), S
 
 
 def base_course(rng, W, H, *, base, block=64, dirt=0.3, inlay=None, value=0.46, contrast=0.09, S=2):
@@ -127,16 +106,16 @@ def base_course(rng, W, H, *, base, block=64, dirt=0.3, inlay=None, value=0.46, 
     lx = np.minimum(xx % (block * S), block * S - xx % (block * S)) / S
     top = 14
     ly = np.minimum(yy / S - top, H - yy / S)
-    face = C.smoothstep(1.0, 6.0, np.minimum(lx, ly)) * (yy / S > top)
+    face = (0.45 * C.smoothstep(0.6, 1.6, np.minimum(lx, ly)) + 0.55 * C.smoothstep(4.0, 5.0, np.minimum(lx, ly))) \
+        * (yy / S > top)
     prof = _bands(h, S, [(0, 4, 1.0), (4, 7, 0.55), (7, 11, 0.85), (11, 14, 0.2)])[:, None]
     ids = (xx // (block * S)).astype(int)
     img = stone(rng, w, h, base) * np.where(yy / S > top, per_id(rng, ids, 0.9, 1.06), 1.06)[..., None]
-    img = carve(img, np.maximum(face * 0.8, prof), S, depth=4.0, light=0.55)
     if inlay is not None:
-        band = (yy / S > 7) & (yy / S < 11)
-        img[band] = C.lerp(img[band], C.rgb(inlay) * (0.8 + 0.3 * N.fbm(rng, h, w, 9, 3)[band][..., None]), 0.75)
-    grime = C.smoothstep(0.45, 1.0, yy / h) * (0.6 + 0.6 * N.fbm(rng, h, w, 5, 4))
-    return calm(img * (1.0 - dirt * grime)[..., None], value, contrast), S
+        img = B.over(img, inlay, 0.85 * ((yy / S > 7) & (yy / S < 11)))
+    img = carve(img, np.maximum(face * 0.8, prof), S, depth=4.0, light=0.55)
+    splash = yy / h + 0.55 * B.cloud(rng, w, h, 5, 1.0, 4)
+    return calm(B.tone(img, -0.42 * dirt * (B.cut(splash, 0.98) + B.cut(splash, 1.16))), value, contrast), S
 
 
 def _motif_quatrefoil(dr, S, cx, cy, r):
@@ -191,7 +170,13 @@ FRIEZE_MOTIFS = {"quatrefoil": _motif_quatrefoil, "arches": _motif_arches, "mean
                  "knot": _motif_knot, "waves": _motif_waves}
 
 
-def frieze(rng, W, H, *, base, motif, pitch=32, ground=None, gild=None, value=0.54, contrast=0.11, S=4):
+def gilded(rng, img, gild, m):
+    """Gold leaf (or bright paint) where ``m``."""
+    h, w = m.shape
+    return C.lerp(img, B.metal(rng, w, h, gild), (0.92 * m)[..., None])
+
+
+def frieze(rng, W, H, *, base, motif, pitch=32, ground=None, gild=None, value=0.54, contrast=0.11, S=2):
     """A carved band: mouldings above and below, a row of motifs between."""
     w, h = W * S, H * S
     draw = FRIEZE_MOTIFS[motif]
@@ -209,9 +194,9 @@ def frieze(rng, W, H, *, base, motif, pitch=32, ground=None, gild=None, value=0.
     img = stone(rng, w, h, base)
     if ground is not None:
         hol = np.broadcast_to(hollow, (h, w))
-        img[hol] = C.lerp(img[hol], C.rgb(ground), 0.7)
+        img[hol] = C.lerp(img[hol], C.rgb(ground), 0.8)
     if gild is not None:
-        img = C.lerp(img, C.rgb(gild) * (0.8 + 0.3 * N.fbm(rng, h, w, 7, 4)[..., None]), (0.8 * m)[..., None])
+        img = gilded(rng, img, gild, m)
     img = carve(img, np.maximum(m * 0.9, prof), S, depth=3.4, light=0.6, occlusion=0.5)
     return calm(img, value, contrast), S
 
@@ -237,7 +222,6 @@ def _panel_tracery(dr, S, w, h):
 
 
 def _panel_sigil(dr, S, w, h):
-    import math
     lw = int(2.4 * S)
     cx, cy, r = w / 2, h / 2, w * 0.34
     dr.ellipse([cx - r, cy - r, cx + r, cy + r], outline=255, width=lw)
@@ -280,20 +264,24 @@ def panel(rng, W, H, *, motif, base=None, timber=None, gild=None, value=0.5, con
     frame = np.where(e < 7, 0.9, 0.0) + np.where((e >= 7) & (e < 9), 0.5, 0.0)
     m = mask(w, h, lambda dr, ox, oy: PANELS[motif](dr, S, w, h), wrap=False)
     if gild is not None:
-        img = C.lerp(img, C.rgb(gild) * (0.8 + 0.3 * N.fbm(rng, h, w, 7, 4)[..., None]), (0.75 * m)[..., None])
+        img = gilded(rng, img, gild, m)
     return calm(carve(img, np.maximum(frame, 0.8 * m).astype(np.float32), S, depth=2.8, light=0.5), value, contrast), S
 
 
 def fluted(rng, W, H, *, base, flutes=8, gild=None, value=0.56, contrast=0.1, S=2):
     """A column shaft with vertical flutes and a ring every ``H`` texels."""
     w, h, yy, xx = sheet(W, H, S)
-    wave = 0.5 + 0.5 * np.cos(xx * 2 * np.pi * flutes / w)
-    ring = np.minimum(yy, h - yy) / S < 5
-    height = np.where(ring, 1.0, 0.75 * np.sqrt(wave)).astype(np.float32)
+    u = (xx * flutes / w) % 1.0                                                 # across one flute: a hollow, a fillet
+    ring = np.minimum(yy, h - yy) / S
+    inside = np.minimum(u - 0.12, 0.88 - u) * W / flutes
+    ends = np.where(inside > 0, inside, 0.0)
+    hollow = B.cut(np.minimum(inside, ring - 9.0 - 0.30 * np.clip(6.0 - ends, 0, 6)), 0.0)
     img = stone(rng, w, h, base)
+    img = B.tone(img, hollow * (-0.20 * (u < 0.34) - 0.08 * ((u >= 0.34) & (u < 0.56)) + 0.10 * (u > 0.74)))
     if gild is not None:
-        img[ring] = C.rgb(gild) * (0.85 + 0.25 * N.fbm(rng, h, w, 8, 3)[ring][..., None])
-    return calm(carve(img, height, S, depth=3.0, light=0.5), value, contrast), S
+        img = gilded(rng, img, gild, (ring < 5).astype(np.float32))
+    height = np.where(ring < 5, 1.0, 0.55 - 0.35 * hollow).astype(np.float32)
+    return calm(carve(img, height, S, depth=2.4, light=0.5), value, contrast), S
 
 
 def cover_block(rng, W, H, *, high, base=None, timber=None, edge=(206, 168, 92), value=0.46, contrast=0.062, S=2):
@@ -309,9 +297,8 @@ def cover_block(rng, W, H, *, high, base=None, timber=None, edge=(206, 168, 92),
     height = np.where((np.abs(y - 9) < 0.7) | (np.abs(foot - 8) < 0.7) | (side < 0.6), 0.25, height)
     line = np.abs(inner - 5) < 0.5
     height = np.where(line, 0.35, height).astype(np.float32)
-    inlay = (y > 4.5) & (y < 7.5)
-    img[inlay] = C.rgb(edge) * (0.88 + 0.2 * N.fbm(rng, h, w, 9, 3)[inlay][..., None])
-    img[foot < 8] *= 0.8
+    img = gilded(rng, img, edge, ((y > 4.5) & (y < 7.5)).astype(np.float32))
+    img = B.tone(img, -0.18 * (foot < 8) - 0.05 * (inner > 0))
     return calm(carve(img, height, S, depth=3.0, light=0.42, occlusion=0.4), value, contrast), S
 
 
@@ -326,8 +313,7 @@ def coffers(rng, W, H, *, cell=64, base=None, timber=None, field=None, boss=None
     height = np.where(e < 7, 1.0, np.where(e < 11, 0.55, 0.0)).astype(np.float32)
     knob = C.smoothstep(7.5, 5.0, r)
     if field is not None:
-        inner = e >= 11
-        img[inner] = C.lerp(img[inner], C.rgb(field), 0.75)
+        img = B.over(img, field, 0.85 * (e >= 11))
     if boss is not None:
         img = C.lerp(img, np.broadcast_to(C.rgb(boss), img.shape), (0.85 * knob)[..., None])
     return calm(carve(img, np.maximum(height, 0.8 * knob), S, depth=5.0, light=0.45, occlusion=0.7), value, contrast), S
@@ -336,16 +322,17 @@ def coffers(rng, W, H, *, cell=64, base=None, timber=None, field=None, boss=None
 def star_ceiling(rng, W, H, *, night=(34, 44, 92), gold=(214, 178, 96), value=0.36, S=2):
     """Deep blue vault with gold stars and constellation lines."""
     w, h = W * S, H * S
-    img = C.rgb(night) * (0.8 + 0.4 * N.fbm(rng, h, w, 3, 5)[..., None])
-    pts = rng.uniform(0.06, 0.94, (11, 2)) * np.array([w, h])
+    img = B.daub(rng, np.broadcast_to(C.rgb(night), (h, w, 3)).astype(np.float32), 3, 0.12, 4, 1.4)
+    pts = rng.uniform(0.06, 0.94, (13, 2)) * np.array([w, h])
 
     def stars(dr, ox, oy):
         for i, (x, y) in enumerate(pts):
-            q = (3.6 if i % 3 == 0 else 2.2) * S
-            for a, b in ((q, q * 0.28), (q * 0.28, q)):
-                dr.ellipse([ox + x - a, oy + y - b, ox + x + a, oy + y + b], fill=255)
+            q = (5.0 if i % 3 == 0 else 2.6) * S
+            dr.polygon([(ox + x + q * (1.0 if k % 2 == 0 else 0.24) * math.sin(k * math.pi / 4),
+                         oy + y - q * (1.0 if k % 2 == 0 else 0.24) * math.cos(k * math.pi / 4)) for k in range(8)],
+                       fill=255)
         for a, b in ((0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (7, 8)):
-            dr.line([(ox + pts[a][0], oy + pts[a][1]), (ox + pts[b][0], oy + pts[b][1])], fill=90, width=max(1, S // 2))
+            dr.line([(ox + pts[a][0], oy + pts[a][1]), (ox + pts[b][0], oy + pts[b][1])], fill=110, width=max(1, round(0.4 * S)))
     m = mask(w, h, stars)
     return calm(C.lerp(img, C.rgb(gold), (0.9 * m)[..., None]), value, 0.1), S
 
@@ -369,15 +356,14 @@ def tiles(rng, W, H, *, a, b, tile=64, motif="diamond", grout=(80, 74, 66), moss
         inlay = np.zeros_like(lx, bool)
     else:
         raise ValueError(f"unknown tile motif '{motif}'")
-    surf = N.fbm(rng, h, w, 6, 5)
-    scuff = 1.0 - worn * C.smoothstep(0.45, 0.8, N.fbm(rng, h, w, 4, 5))
-    img = C.rgb(a) * per_id(rng, ids, 0.92, 1.07)[..., None]
-    img = C.lerp(img, C.rgb(b), (inlay * scuff)[..., None].astype(np.float32)) * (0.88 + 0.2 * surf[..., None])
+    rub = B.cloud(rng, w, h, 5, 1.0, 5)
+    scuff = 1.0 - worn * B.cut(rub, float(np.quantile(rub, 0.62)))
+    img = C.rgb(a) * per_id(rng, ids, 0.93, 1.06)[..., None]
+    img = B.daub(rng, B.over(img, b, inlay * scuff), 6, 0.045, 3)
     e = np.minimum(np.minimum(xx % t, t - xx % t), np.minimum(yy % t, t - yy % t)) / S
     img = carve(img, C.smoothstep(0.8, 2.6, e), S, depth=1.6, light=0.35)
     if moss:
-        m = C.smoothstep(0.45, 0.75, N.fbm(rng, h, w, 4, 4)) * np.exp(-e / 6.0)
-        img = C.lerp(img, C.rgb(moss) * (0.8 + 0.4 * surf[..., None]), (0.8 * m)[..., None])
+        img = B.growth(rng, img, S, moss, np.exp(-e / 3.5), 0.5)
     return calm(C.lerp(np.broadcast_to(C.rgb(grout), img.shape), img, C.smoothstep(0.5, 1.2, e)[..., None]), value,
                  contrast), S
 
@@ -398,41 +384,37 @@ def hexes(rng, W, H, *, palette, across=4, joint=(54, 50, 50), stud=None, value=
             second = np.where(new, best, np.minimum(second, d))
             ids = np.where(new, (r % rows) * across + c % across, ids)
             best = np.minimum(best, d)
-    e = (second - best) / 2 / S
-    img = pick(rng, ids, palette) * per_id(rng, ids, 0.9, 1.07)[..., None]
-    img *= (0.86 + 0.26 * N.fbm(rng, h, w, 6, 5))[..., None]
-    img = carve(img, C.smoothstep(0.8, 3.0, e), S, depth=2.0, light=0.4)
-    img = C.lerp(np.broadcast_to(C.rgb(joint), img.shape), img, C.smoothstep(0.5, 1.3, e)[..., None])
+    img = B.laid(rng, ids, (second - best) / 2 / S, S, palette, joint, joint=0.8, edge=(1.4, 2.2), rough=0.25)
     if stud is not None:
-        corner = best / S > sx / S * 0.565
-        img[corner] = C.rgb(stud)
+        knob = B.cut(best / sx, 0.555)
+        img = carve(B.over(img, stud, knob), knob, S, depth=1.4, light=0.5)
     return calm(img, value, contrast), S
 
 
-def herringbone(rng, W, H, *, palette, brick=(32, 8), joint=(90, 80, 66), value=0.5, contrast=0.075, S=2):
-    """Bricks or parquet blocks laid in a herringbone (block L x B, L a multiple of B, W and H multiples of 2 L)."""
+def herringbone(rng, W, H, *, palette, brick=(32, 8), joint=(90, 80, 66), grained=False, value=0.5, contrast=0.075, S=2):
+    """Bricks or parquet blocks (``grained``) laid in a herringbone (block L x B, L a multiple of B, W and H multiples of
+    2 L)."""
     w, h = W * S, H * S
-    L, B = brick[0] * S, brick[1] * S
-    n = L // B
+    long, short = brick[0] * S, brick[1] * S
+    n = long // short
     ids = np.zeros((h, w), np.int32)
     e = np.zeros((h, w), np.float32)
     yy, xx = np.mgrid[0:h, 0:w]
-    i, j = xx // B, yy // B
+    i, j = xx // short, yy // short
     k = (i - j) % (2 * n)  # position along the zig-zag: 0..n-1 horizontal, n..2n-1 vertical
     horiz = k < n
-    x0 = np.where(horiz, (i - k) * B, i * B)
-    y0 = np.where(horiz, j * B, (j - (2 * n - 1 - k)) * B)
-    lw, lh = np.where(horiz, L, B), np.where(horiz, B, L)
+    x0 = np.where(horiz, (i - k) * short, i * short)
+    y0 = np.where(horiz, j * short, (j - (2 * n - 1 - k)) * short)
+    lw, lh = np.where(horiz, long, short), np.where(horiz, short, long)
     dx, dy = xx + 0.5 - x0, yy + 0.5 - y0
     e = np.minimum(np.minimum(dx, lw - dx), np.minimum(dy, lh - dy)).astype(np.float32) / S
-    keys = ((x0 % w) // B) * 4096 + ((y0 % h) // B) * 2 + horiz
+    keys = ((x0 % w) // short) * 4096 + ((y0 % h) // short) * 2 + horiz
     _, ids = np.unique(keys, return_inverse=True)
     ids = ids.reshape(h, w)
-    grain = np.where(horiz, N.spectral(rng, h, w, beta=1.7, aniso=(1.0, 8.0)),
-                     N.spectral(rng, h, w, beta=1.7, aniso=(8.0, 1.0)))
-    img = pick(rng, ids, palette) * per_id(rng, ids, 0.88, 1.08)[..., None] * (1.0 + 0.035 * grain[..., None])
-    img = carve(img, C.smoothstep(0.3, 1.6, e), S, depth=1.2, light=0.35)
-    img = C.lerp(np.broadcast_to(C.rgb(joint), img.shape), img, C.smoothstep(0.2, 0.8, e)[..., None])
+    img = B.laid(rng, ids, e, S, palette, joint, joint=0.5, edge=(0.8, 1.2), rough=0.18, cells=6, relief=0.8)
+    if grained:
+        lines = [B.grain(rng, img, S, along, amount=0.11, offset=per_id(rng, ids, 0, 60)) for along in (True, False)]
+        img = np.where(horiz[..., None], *lines)
     return calm(img, value, contrast), S
 
 
@@ -452,6 +434,5 @@ def tread(rng, W, H, *, base, rust=(112, 70, 44), pitch=16, value=0.42, contrast
                             (x + s * b * k, y - b * k)], fill=255)
     m = mask(w, h, lozenges)
     img = stone(rng, w, h, base, 0.22)
-    rm = C.smoothstep(0.45, 0.8, N.fbm(rng, h, w, 4, 5)) * (1.0 - 0.7 * m)
-    img = C.lerp(img, C.rgb(rust), (0.45 * rm)[..., None])
+    img = B.growth(rng, img, S, rust, 0.3 * (1.0 - m), 0.3, 5)
     return calm(carve(img, m, S, depth=1.6, light=0.45), value, contrast), S

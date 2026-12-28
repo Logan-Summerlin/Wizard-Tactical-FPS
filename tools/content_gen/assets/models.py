@@ -756,13 +756,16 @@ def write_skeletal(rel: str, sk: Skeleton, meshes: list[tuple[str, object]], mat
     return _write(g, rel, levels, [(a[0], a[2], a[1]) for a in anims], hitboxes, attachments, events)
 
 
-def write_rigid(rel: str, mesh, material: str, attachments=()) -> list[str]:
-    """Writes models/<rel>.glb and .gqc of an unskinned mesh in inches; attachments sit on "root", the model origin."""
+def write_rigid(rel: str, meshes, material: str, attachments=(), lods=()) -> list[str]:
+    """Writes models/<rel>.glb and .gqc of an unskinned model in inches: one mesh, or one per level of detail with the
+    screen heights (`lods`) at which the later ones take over; attachments sit on "root", the model origin."""
+    meshes = meshes if isinstance(meshes, list) else [meshes]
     name = rel.rsplit("/", 1)[-1]
+    names = [name] + [f"{name}_lod{i}" for i in range(1, len(meshes))]
     g = _new_glb(material)
-    child = g.add_node(name=name, mesh=g.add_mesh(name, _metres(mesh), 0))
-    g.set_scene_nodes([g.add_node(name="root", children=[child])])
-    return _write(g, rel, [(0, name)], attachments=attachments)
+    children = [g.add_node(name=n, mesh=g.add_mesh(n, _metres(m), 0)) for n, m in zip(names, meshes)]
+    g.set_scene_nodes([g.add_node(name="root", children=children)])
+    return _write(g, rel, [(i, n, *lods[i - 1:i]) for i, n in enumerate(names)], attachments=attachments)
 
 
 def _to_engine(v):
@@ -1090,9 +1093,6 @@ VSTAFF_JOINTS = [
     ("staff", "hand_r", (-5.4, -5.2, 12.5)),     # grip point on the staff axis
 ]
 STAFF_DIR = np.array([0.15, 0.42, 1.0]) / np.linalg.norm([0.15, 0.42, 1.0])
-STAFF_R = 0.6
-CRYSTAL_CENTRE_ALONG = 10.4
-CRYSTAL_SCALE = 1.15
 
 
 def around(loop) -> np.ndarray:
@@ -1140,138 +1140,6 @@ def _perp_basis(d, hint):
     o /= np.linalg.norm(o)
     w = np.cross(d, o)
     return o, w
-
-
-def build_v_staff_mesh(sk: Skeleton) -> MeshBuilder:
-    mb = MeshBuilder(L.VSTAFF_SIZE, L.VSTAFF, skinned=True)
-    staff = sk.index["staff"]
-    G = sk.world[staff]
-    d = STAFF_DIR
-    rng = C.rng_for("model/v_staff")
-    # ---- staff shaft: gnarled, tapering, from far behind the camera to the head
-    n_rings = 24
-    s0, s1 = -24.0, 6.8
-    rings = []
-    for i in range(n_rings):
-        a = s0 + (s1 - s0) * i / (n_rings - 1)
-        r = STAFF_R * (1.05 - 0.12 * (a - s0) / (s1 - s0)) + rng.uniform(-0.05, 0.06)
-        rings.append(Ring(tuple(G + d * a), r, r * rng.uniform(0.94, 1.04), 1.0 - i / (n_rings - 1), staff))
-    mb.tube(rings, 20, d, (0, 1, 0), "wood", cap_start="cap_wood", smooth_angle=70)
-    # ---- leather grip wrap
-    rings = [Ring(tuple(G + d * a), r, r, (a + 3.0) / 6.0, staff)
-             for a, r in ((-3.0, 0.62), (-2.8, 0.72), (-1.6, 0.74), (-0.4, 0.72), (0.8, 0.74), (2.0, 0.72),
-                          (2.2, 0.62))]
-    mb.tube(rings, 16, d, (0, 1, 0), "wrap", smooth_angle=60)
-    # ---- metal bands
-    for a0 in (3.3, 5.5):
-        rings = [Ring(tuple(G + d * (a0 + da)), r, r, v, staff)
-                 for da, r, v in ((-0.35, 0.56, 0.0), (-0.25, 0.74, 0.3), (0.25, 0.74, 0.7), (0.35, 0.56, 1.0))]
-        mb.tube(rings, 16, d, (0, 1, 0), "metal", smooth_angle=50)
-    # ---- head socket (flared cup)
-    rings = [Ring(tuple(G + d * a), r, r, v, staff)
-             for a, r, v in ((6.6, 0.58, 0.0), (7.2, 0.72, 0.25), (7.9, 0.98, 0.5), (8.4, 1.1, 0.75),
-                             (8.55, 0.85, 1.0))]
-    mb.tube(rings, 16, d, (0, 1, 0), "metal", cap_end="cap_metal", smooth_angle=55)
-    # ---- crystal: elongated faceted bipyramid
-    cc = CRYSTAL_CENTRE_ALONG
-    prof = ((-2.3, 0.05), (-1.4, 0.62), (-0.3, 0.9), (0.6, 0.86), (1.7, 0.5), (2.6, 0.05))
-    k = CRYSTAL_SCALE
-    rings = [Ring(tuple(G + d * (cc + a * k)), r * k, r * k, i / (len(prof) - 1), staff)
-             for i, (a, r) in enumerate(prof)]
-    mb.tube(rings, 8, d, (0, 1, 0), "crystal", cap_start="crystal", cap_end="crystal", smooth_angle=20,
-            phase=math.pi / 8)
-    # ---- four claw prongs gripping the crystal
-    o, w = _perp_basis(d, np.array([0.0, 1.0, 0.0]))
-    for k in range(4):
-        ang = math.pi / 4 + k * math.pi / 2
-        radial = o * math.cos(ang) + w * math.sin(ang)
-        path = [(-2.3, 0.85, 0.15), (-1.4, 1.2, 0.14), (-0.3, 1.3, 0.12), (0.7, 1.1, 0.1), (1.6, 0.7, 0.08),
-                (2.1, 0.4, 0.05)]
-        pts = [G + d * (cc + a * CRYSTAL_SCALE) + radial * r * CRYSTAL_SCALE for a, r, _ in path]
-        rings = []
-        for i, (p, (_, _, rr)) in enumerate(zip(pts, path)):
-            rings.append(Ring(tuple(p), rr, rr, i / (len(path) - 1), staff))
-        # tube along the average direction; ring centres follow the curve
-        mb.tube(rings, 6, pts[-1] - pts[0], radial, "metal", cap_start="cap_metal", cap_end="cap_metal",
-                smooth_angle=60)
-    # ---- three floating shards orbiting the crystal
-    for k in range(3):
-        ang = k * 2 * math.pi / 3 + 0.4
-        radial = o * math.cos(ang) + w * math.sin(ang)
-        c = G + d * (cc + 0.4 * (k - 1)) + radial * 2.0
-        s = 0.22
-        verts = [c + d * s * 1.6, c - d * s * 1.6, c + radial * s, c - radial * s,
-                 c + np.cross(d, radial) * s, c - np.cross(d, radial) * s]
-        uv = [mb._uv("crystal", 0.5, 0.0), mb._uv("crystal", 0.5, 1.0), mb._uv("crystal", 0.0, 0.5),
-              mb._uv("crystal", 1.0, 0.5), mb._uv("crystal", 0.25, 0.5), mb._uv("crystal", 0.75, 0.5)]
-        tris = [(0, 2, 4), (0, 4, 3), (0, 3, 5), (0, 5, 2), (1, 4, 2), (1, 3, 4), (1, 5, 3), (1, 2, 5)]
-        # fix winding: make every face point away from the shard centre
-        fixed = []
-        for a_, b_, c_ in tris:
-            n = np.cross(verts[b_] - verts[a_], verts[c_] - verts[a_])
-            centre = (verts[a_] + verts[b_] + verts[c_]) / 3 - c
-            fixed.append((a_, b_, c_) if float(n @ centre) > 0 else (a_, c_, b_))
-        mb.triangles(verts, uv, fixed, [(staff, staff, 1.0)] * 6, smooth_angle=10)
-
-    from .viewmodels import glove  # imported here: the viewmodels package builds on this module
-    glove.right_arm(mb, sk, d)
-    return mb
-
-
-def anim_v_idle(sk, t, dur):
-    p = 2 * math.pi * t / dur
-    return ({"root": Q.chain(Q.rx(0.6 * math.sin(p)), Q.ry(0.4 * math.sin(p + 1.1))),
-             "arm_r": Q.rz(0.4 * math.sin(p + 0.5)), "staff": Q.axis_angle(STAFF_DIR, 1.5 * math.sin(p))},
-            {"root": (0.0, 0.12 * math.sin(p), 0.0)})
-
-
-def anim_v_cast(sk, t, dur):
-    rest = ({}, {"root": (0.0, 0.0, 0.0)})
-    thrust = ({"root": Q.rx(-3.0), "arm_r": Q.rx(-4.0), "hand_r": Q.rx(-3.0)}, {"root": (0.15, 0.25, 1.7)})
-    back = ({"root": Q.rx(1.2), "arm_r": Q.rx(1.0)}, {"root": (0.0, -0.1, -0.45)})
-    keys = [(0.0, rest), (0.05, thrust), (0.14, back), (0.35, rest)]
-    return _keyframed(keys, t)
-
-
-def anim_v_draw(sk, t, dur):
-    down = ({"root": Q.chain(Q.rx(38.0), Q.rz(-12.0)), "hand_r": Q.rx(10.0)}, {"root": (-2.0, -14.0, -4.0)})
-    over = ({"root": Q.rx(-1.5)}, {"root": (0.0, 0.35, 0.2)})
-    rest = ({}, {"root": (0.0, 0.0, 0.0)})
-    keys = [(0.0, down), (0.38, over), (0.5, rest)]
-    return _keyframed(keys, t)
-
-
-def anim_v_inspect(sk, t, dur):
-    rest = ({}, {"root": (0.0, 0.0, 0.0)})
-    show = ({"root": Q.chain(Q.ry(8.0), Q.rz(-16.0), Q.rx(-4.0)), "hand_r": Q.rz(-10.0)}, {"root": (1.6, 1.4, 0.6)})
-    keys = [(0.0, rest), (0.45, show), (1.5, show), (2.0, rest)]
-    rot, trans = _keyframed(keys, t)
-    rot = dict(rot)
-    # spin the staff in the hand while it is shown (back to 0 by the end)
-    spin = 0.0
-    if 0.35 < t < 1.75:
-        spin = 180.0 * Q.ease((t - 0.35) / 1.4)
-        if t > 1.6:
-            spin = 180.0 + 180.0 * Q.ease((t - 1.6) / 0.15)
-    rot["staff"] = Q.axis_angle(STAFF_DIR, spin % 360.0)
-    return rot, trans
-
-
-VSTAFF_ANIMS = [
-    ("idle", 2.0, True, anim_v_idle),
-    ("cast", 0.35, False, anim_v_cast),
-    ("draw", 0.5, False, anim_v_draw),
-    ("inspect", 2.0, False, anim_v_inspect),
-]
-
-
-def generate_v_staff() -> list[str]:
-    sk = make_skeleton(VSTAFF_JOINTS)
-    att = [("focus_tip", "staff", _to_engine(STAFF_DIR * CRYSTAL_CENTRE_ALONG)),
-           ("hand_r", "hand_r", _to_engine(sk.world[sk.index["staff"]] - sk.world[sk.index["hand_r"]]))]
-    return write_skeletal("viewmodels/v_staff", sk, [("v_staff", build_v_staff_mesh(sk).build())], "models/v_staff",
-                          VSTAFF_ANIMS, attachments=att, events=[("cast", 1, "cast_release")],
-                          translate_joints=("root",))
 
 
 # ---- Shapes the item viewmodels share ----
@@ -1371,5 +1239,5 @@ def generate_props() -> list[str]:
 def generate() -> list[str]:
     from . import characters, foci, viewmodels    # imported here: they build on this module
     blockout, sk, hit_mesh = generate_blockout()
-    return (blockout + generate_faction_characters(sk, hit_mesh) + characters.generate() + generate_v_staff()
+    return (blockout + generate_faction_characters(sk, hit_mesh) + characters.generate()
             + viewmodels.generate() + generate_props() + foci.generate())

@@ -47,6 +47,7 @@ CLIP_SHEETS = {
 SHEETS = ("turnaround", "face", "clips", "lods", "backgrounds", "foci")
 # The rooms of `backgrounds`; they glow, so the screen shows the albedo at x1.25: dark, mid-grey and bright.
 BACKDROPS = {"dark": (16, 15, 20), "mid": (100, 100, 100), "bright": (188, 186, 176)}
+SUPERSAMPLE = 2               # pictures are rendered this many times larger and scaled down (modelview has no MSAA)
 CARRIER_SHIFT = 56.0          # modelview steps a model spawned on another this far to the camera's right
 MODEL_AT = (128.0, 0.0)       # where mv_model puts the model: 128 units in front of the start camera
 
@@ -90,18 +91,19 @@ def render_sheet(build: Path, out: Path, name: str, size, columns: int, cells, c
     for i, (_, cmds, *_) in enumerate(cells):
         commands += [*cmds, "wait 2", f"screenshot cell{i:03d}", "wait 2"]
     argv = [build / "bin" / "modelview", "-basedir", build / "base", "-game", out / "game", "-userdir", user,
-            "-width", size[0], "-height", size[1]]
+            "-width", size[0] * SUPERSAMPLE, "-height", size[1] * SUPERSAMPLE]
     for c in commands + ["quit"]:
         head, *rest = c.split()
         argv += ["+" + head, *rest]
     if not os.environ.get("DISPLAY"):
-        argv = ["xvfb-run", "-a", "-s", f"-screen 0 {max(size[0], 1280)}x{max(size[1], 720)}x24", *argv]
+        argv = ["xvfb-run", "-a", "-s", f"-screen 0 {max(size[0] * SUPERSAMPLE, 1280)}x{max(size[1] * SUPERSAMPLE, 720)}x24",
+                *argv]
     for line in run(argv, env=dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1"), timeout=600).splitlines():
         if "WARNING" in line and any(w in line for w in ("model", "anim", "texture")):
             print("  modelview:", line.strip())
     tiles = []
     for i, (label, _, *crop) in enumerate(cells):
-        im = Image.open(user / "screenshots" / f"cell{i:03d}.png").convert("RGB")
+        im = Image.open(user / "screenshots" / f"cell{i:03d}.png").convert("RGB").resize(size, Image.BOX)
         cx, cy = im.width // 2, im.height // 2
         if crop:
             im = im.crop((cx - crop[0], cy - crop[0], cx + crop[0], cy + crop[0])).resize((330, 330), Image.NEAREST)
@@ -126,8 +128,9 @@ def preview_viewmodel(args, build: Path, out: Path) -> None:
     rig = kit.make_rig(mod)
     for problem in kit.check(mod, rig):
         print("  CHECK FAILED:", problem)
-    print(f"{mod.NAME}: {kit.build_mesh(mod, rig)[0].triangle_count} triangles, joints {rig.sk.names}")
-    compile_assets(build, out, kit.write(mod, strict=False) + kit.paint_atlas(mod))
+    print(f"{mod.NAME}: {kit.build_mesh(mod, rig)[0].triangle_count} triangles with the ink shell, "
+          f"joints {rig.sk.names}")
+    compile_assets(build, out, kit.write(mod, strict=False) + kit.write_world(mod) + kit.paint_atlas(mod))
     clips = {name: dur for name, dur, _, _ in mod.ANIMS}
     if args.clip and args.clip not in clips:
         raise PreviewError(f"no clip '{args.clip}' (have: {', '.join(clips)})")
@@ -139,6 +142,14 @@ def preview_viewmodel(args, build: Path, out: Path) -> None:
         spawn = f"mv_viewmodel viewmodels/{mod.NAME} {clip}" + (" left" if args.left_handed else "")
         cells = [(f"{clip} {t:.3f}s", [spawn, f"mv_vm_anim {clip} {t:.4f}"]) for t in times]
         render_sheet(build, out, clip, (512, 288), min(4, len(cells)), cells, crosshair=True)
+    if not args.clip or args.world:
+        # What a character holds, from the angles others see: the origin is the fist, the far picture the far mesh.
+        views = {"left": (90, 78.0), "right": (-90, 78.0), "front": (35, 78.0), "back": (145, 78.0),
+                 "above": (60, 60.0, 50.0), "far": (60, 420.0)}
+        render_sheet(build, out, "world", (400, 400), 3, [
+            (name, (["mv_clear", "setpos 0 0 0", "setang 0 0 0", f"mv_model world/w_{args.name} 1", "mv_fov 60"] if i == 0
+                    else []) + camera(v[0], v[1], v[2] if len(v) > 2 else 6.0, 6.0)) for i, (name, v) in
+            enumerate(views.items())])
 
 
 def camera(angle: float, dist: float, height: float, target_z: float, fwd: float = 0.0, left: float = 0.0) -> list[str]:
@@ -247,6 +258,8 @@ def preview_character(args, build: Path, out: Path) -> None:
     sheets = args.sheets.split(",") if args.sheets else SHEETS
     if not set(sheets) <= set(SHEETS):
         raise PreviewError(f"sheets are {', '.join(SHEETS)}")
+    if not {"clips", "foci"} & set(sheets):
+        kit.PREVIEW_CLIPS = {"idle"}
     print("\n".join(kit.report(mod)))
     written = kit.write(mod, strict=False) + kit.paint_atlas(mod) + foci.paint() + write_backdrops()
     for focus in foci.FOCI if "foci" in sheets else [kit.focus(mod)]:
@@ -266,6 +279,7 @@ def main(argv=None) -> int:
     ap.add_argument("--clip", help="viewmodel: only this clip")
     ap.add_argument("--times", help="viewmodel, with --clip: comma-separated times in seconds")
     ap.add_argument("--frames", type=int, help="viewmodel: frames per clip")
+    ap.add_argument("--world", action="store_true", help="viewmodel, with --clip: also the model others see in the hand")
     ap.add_argument("--left-handed", action="store_true", help="viewmodel: mirrored, as with cl_righthand 0")
     ap.add_argument("--sheets", help="character: comma-separated subset of " + ", ".join(SHEETS))
     ap.add_argument("--team", choices=("covenant", "wardens", "none"), help="character: team colour (default: her own)")

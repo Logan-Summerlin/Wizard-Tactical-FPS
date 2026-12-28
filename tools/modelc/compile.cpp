@@ -324,6 +324,7 @@ struct SrcVertex {
     double uv[2] = {0, 0};
     uint8_t bones[2] = {0, 0};
     uint8_t weights[2] = {255, 0};
+    double outline = 0.0;  // _OUTLINE: 0 = surface, else the share of the ink line's thickness
 };
 
 struct Group {
@@ -394,10 +395,11 @@ struct PrimitiveSource {
     const cgltf_accessor* pos = nullptr;
     const cgltf_accessor* nrm = nullptr;
     const cgltf_accessor* uv = nullptr;
+    const cgltf_accessor* outline = nullptr;
     const cgltf_accessor* joints[2] = {nullptr, nullptr};
     const cgltf_accessor* weights[2] = {nullptr, nullptr};
     size_t count = 0;                  // vertices
-    std::vector<double> p, n, t;       // POSITION (3 per vertex), NORMAL (3), TEXCOORD_0 (2)
+    std::vector<double> p, n, t, o;    // POSITION (3 per vertex), NORMAL (3), TEXCOORD_0 (2), _OUTLINE (1)
     std::vector<double> jv[2], wv[2];  // JOINTS_n and WEIGHTS_n (4 per vertex) of a skinned primitive
 };
 
@@ -410,7 +412,7 @@ struct Placement {
     int rigid_bone = 0;         // rigid geometry in a skinned model: the bone it follows
 };
 
-// Finds the accessors of POSITION, NORMAL, TEXCOORD_0 and the first two JOINTS/WEIGHTS sets.
+// Finds the accessors of POSITION, NORMAL, TEXCOORD_0, _OUTLINE and the first two JOINTS/WEIGHTS sets.
 PrimitiveSource find_attributes(const cgltf_primitive& prim) {
     PrimitiveSource src;
     for (size_t i = 0; i < prim.attributes_count; ++i) {
@@ -427,13 +429,16 @@ PrimitiveSource find_attributes(const cgltf_primitive& prim) {
             case cgltf_attribute_type_weights:
                 if (a.index >= 0 && a.index < 2) src.weights[a.index] = a.data;
                 break;
+            case cgltf_attribute_type_custom:
+                if (a.name && std::strcmp(a.name, "_OUTLINE") == 0) src.outline = a.data;
+                break;
             default: break;
         }
     }
     return src;
 }
 
-// Reads the positions and, where present, the normals and texture coordinates.
+// Reads the positions and, where present, the normals, texture coordinates and outline shares.
 void read_geometry(PrimitiveSource& src, const std::string& what) {
     if (!src.pos) throw Error(what + ": primitive has no POSITION");
     src.count = src.pos->count;
@@ -445,6 +450,10 @@ void read_geometry(PrimitiveSource& src, const std::string& what) {
     if (src.uv) {
         if (src.uv->count != src.count) throw Error(what + ": TEXCOORD_0 count mismatch");
         src.t = read_floats(src.uv, 2, what + " TEXCOORD_0");
+    }
+    if (src.outline) {
+        if (src.outline->count != src.count) throw Error(what + ": _OUTLINE count mismatch");
+        src.o = read_floats(src.outline, 1, what + " _OUTLINE");
     }
 }
 
@@ -501,6 +510,7 @@ SrcVertex make_vertex(const PrimitiveSource& src, size_t i, const Placement& pla
         v.uv[0] = src.t[i * 2];
         v.uv[1] = src.t[i * 2 + 1];
     }
+    if (src.outline) v.outline = std::clamp(src.o[i], 0.0, 1.0);
     return v;
 }
 
@@ -1016,6 +1026,7 @@ std::vector<grim::gmdl::Vertex> quantize_vertices(const Group& g, const grim::gm
             *max_err = std::max(*max_err, std::fabs(deq - s.pos[c]));
         }
         encode_oct(s.normal, q.normal_oct);
+        q.outline = static_cast<uint16_t>(std::lround(s.outline * 65535.0));
         q.uv[0] = quantize_u16(s.uv[0], h.uv_offset[0], h.uv_scale[0]);
         q.uv[1] = quantize_u16(s.uv[1], h.uv_offset[1], h.uv_scale[1]);
         q.bones[0] = s.bones[0];

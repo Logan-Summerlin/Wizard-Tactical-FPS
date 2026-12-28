@@ -188,11 +188,12 @@ class _Swing:
         return pos + d * length
 
 
-def bake_clips(mod, rig: Rig, hit_mesh) -> list:
-    """The character's clips as M._export_skeletal wants them: (name, duration, loop, function)."""
+def bake_clips(mod, rig: Rig, hit_mesh, only=None) -> list:
+    """The character's clips as M.write_skeletal wants them: (name, duration, loop, function). `only` limits them to
+    some names (a quick preview)."""
     stance = _stance(mod)
     clips = []
-    for name, dur, loop, func in CL.ANIMS:
+    for name, dur, loop, func in (c for c in CL.ANIMS if only is None or c[0] in only):
         base = _base_frames(rig, hit_mesh, stance, name, dur, loop, func)
         frames = [(dict(r), t) for r, t in base]
         if rig.dangles:

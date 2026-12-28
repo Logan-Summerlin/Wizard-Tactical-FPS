@@ -1,6 +1,6 @@
-"""Atlas layout and painters of the roster characters: flat colours, hard-edged shadows, large painted eyes. A 512 x
-512 albedo and a multipurpose map of the same size (R specular, G self-illumination, B team-colour mask, A detail
-mask), painted at 2x and downsampled."""
+"""Atlas layout and painters of the roster characters: flat colours, hard-edged shadows, large painted eyes. A 1024 x
+1024 albedo and a multipurpose map of the same size (R glint, G self-illumination, B team-colour mask, A where the cel
+shadow falls: 0.5 = as lit, less = in shadow sooner, more = lit longer), painted at 2x and downsampled."""
 
 import math
 from dataclasses import dataclass
@@ -10,8 +10,9 @@ import numpy as np
 from .. import common as C, modeltex as T
 
 S = T.S
-SIZE = 512
-RECTS = {
+SIZE = 1024
+_UNIT = 2    # texels of the atlas per unit of the table below
+_LAYOUT = {
     "face":     (0, 0, 256, 256),      # front of the head, 100 degrees to either side; her left is image right
     "hair":     (256, 0, 128, 256),    # strands run down: roots at the top, tips at the bottom
     "scalp":    (384, 0, 64, 64),      # back of the skull, under the hair
@@ -30,7 +31,8 @@ RECTS = {
     "extra_b":  (320, 384, 96, 96),
     "extra_c":  (416, 384, 96, 96),
 }
-SWATCH_Y, SWATCH_PX, SWATCH_COLUMNS, SWATCH_ROWS = 480, 16, 32, 2
+RECTS = {name: tuple(_UNIT * n for n in rect) for name, rect in _LAYOUT.items()}
+SWATCH_Y, SWATCH_PX, SWATCH_COLUMNS, SWATCH_ROWS = 960, 32, 32, 2
 TEAM_GREY = T.TEAM_GREY  # the albedo under the team mask: the team colour multiplies it
 
 
@@ -147,13 +149,21 @@ def scatter(rng, u, v, count, size, aspect=1.0, shape=star, margin=0.08):
 
 
 def folds(rng, u, v, count, depth=0.75, wobble=0.25):
-    """Hard-edged fold shadows that open toward the bottom of a rect (a skirt, a cloak)."""
-    phase = rng.uniform(0.0, 1.0, count + 1)
-    k = np.clip((u * count).astype(int), 0, count - 1)
-    x = (u * count) % 1.0
-    centre = 0.5 + wobble * (phase[k] - 0.5)
-    width = 0.42 * np.clip((v - (1.0 - depth)) / depth, 0.0, 1.0) * (0.6 + 0.8 * phase[k + 1])
-    return ((x > centre) & (x < centre + width)).astype(np.float32)
+    """Fold shadows that open toward the bottom of a rect (a skirt, a cloak): each a brush stroke that starts as a
+    line, swells and bends a little, with a thin pen line beside every other one."""
+    out = np.zeros_like(u)
+    top = 1.0 - depth
+    for k in range(count):
+        a, b, c = rng.uniform(0.0, 1.0, 3)
+        start = top + 0.22 * depth * a
+        t = np.clip((v - start) / max(1.0 - start, 1e-6), 0.0, 1.0)
+        centre = (k + 0.5 + wobble * (b - 0.5)) / count + 0.10 / count * np.sin(3.0 * t + 6.0 * c)
+        half = (0.10 + 0.14 * c) / count * t ** 0.65
+        out = np.maximum(out, _edge(half - np.abs(u - centre), 0.0, 0.0022) * (v > start))
+        if k % 2:
+            line = (0.0011 + 0.0022 * np.sin(math.pi * np.clip(t * 1.4, 0.0, 1.0))) * (t < 0.71)
+            out = np.maximum(out, 0.8 * _edge(line - np.abs(u - centre + 0.27 / count), 0.0, 0.0016) * (v > start))
+    return out
 
 
 def flat(u, colour):
@@ -193,7 +203,7 @@ class Canvas(T._Atlas):
             sw = sw if isinstance(sw, Swatch) else Swatch(sw)
             u, _ = self.uv(name)
             self.put(name, flat(u, TEAM_GREY if sw.team else sw.colour), spec=sw.spec, illum=sw.illum,
-                     team=1.0 if sw.team else 0.0, detail=0.0)
+                     team=1.0 if sw.team else 0.0)
 
     def uv(self, name):
         """(u, v) of every texel of a rect."""
@@ -203,7 +213,7 @@ class Canvas(T._Atlas):
         _, _, w, h = self.rects[name]
         return w / h
 
-    def put(self, name, layer, spec=0.03, illum=0.0, team=0.0, detail=0.0, body=False):
+    def put(self, name, layer, spec=0.03, illum=0.0, team=0.0, detail=0.5, body=False):
         """Paints a rect. body=True marks it as skin, hair or eyes: the value rule."""
         super().put(name, layer, spec, illum, team, detail)
         self.set_body(name, 1.0 if body else 0.0)
@@ -264,31 +274,62 @@ def paint_bands(canvas: Canvas, name: str, bands, base=None) -> None:
     canvas.body[ys, xs] *= 1.0 - clothed
 
 
-def paint_hair(canvas: Canvas, base, dark, light, name: str = "hair", ring=0.26, streaks=9, rng=None) -> None:
-    """Anime hair: flat base, hard-edged dark streaks that widen toward the tips, and a zigzag highlight ring at v
-    = `ring` (0 = none). Also fills 'scalp' when painting 'hair'."""
+def paint_hair(canvas: Canvas, base, dark, light, name: str = "hair", ring=0.2, tips=None, tips_at=0.62, rng=None,
+               lines=7) -> None:
+    """Anime hair for strands (u runs round a strand, 0.5 on its outside; v from root to tip): a flat base, its flanks
+    in the shadow tone, a few pen lines along it and a broken band of light at v = `ring` (0 = none). tips = (colour,
+    ...) dyes the ends from v = tips_at down, each colour nearer the tip. Also fills 'scalp' when painting 'hair'."""
     rng = rng or C.rng_for("characters/hair")
     u, v = canvas.uv(name)
-    img = flat(u, base)
-    img = mix(img, dark, folds(rng, u, v, streaks, depth=0.85, wobble=0.5))
-    img = mix(img, dark, band(v, 0.9, 1.0) * stripes(u + 0.03, streaks, 0.5))
+    across = np.abs(u - 0.5)
+    img = mix(flat(u, base), dark, _edge(across, 0.335 + 0.02 * np.sin(v * 9.0), 0.012))
     if ring > 0.0:
-        tooth = np.abs(((u * streaks * 1.5) % 1.0) - 0.5) * 2.0
-        img = mix(img, light, band(v, ring + 0.035 * tooth, ring + 0.06 + 0.02 * tooth))
-    canvas.put(name, img, spec=0.1, body=True)
+        tooth = np.abs(((u * 7.0 + 0.25) % 1.0) - 0.5) * 2.0
+        high = np.abs(v - ring - 0.012 * np.sin(u * 17.0)) - 0.034 * (0.25 + 0.75 * (1.0 - tooth) ** 0.7)
+        gleam = _edge(-high, 0.0, 0.003) * _edge(-across, -0.33, 0.01)
+        img = mix(img, light, gleam)
+        low = np.abs(v - ring - 0.075) - 0.008 * (1.0 - tooth)
+        img = mix(img, light, 0.8 * _edge(-low, 0.0, 0.002) * (tooth < 0.7) * _edge(-across, -0.28, 0.01))
+    for k, colour in enumerate(tips or ()):
+        start = tips_at + (1.0 - tips_at) * k / len(tips)
+        tooth = np.abs(((u * 6.0 + 0.3 * k) % 1.0) - 0.5) * 2.0
+        img = mix(img, colour, _edge(v, start + 0.09 * tooth, 0.004))
+        img = mix(img, shade(colour, 0.78), _edge(v, start + 0.09 * tooth, 0.004) * _edge(across, 0.335, 0.012))
+    pen = shade(dark, 0.82)
+    for _ in range(lines):
+        cu, top, length = rng.uniform(0.22, 0.78), rng.uniform(0.02, 0.6), rng.uniform(0.12, 0.35)
+        t = (v - top) / length
+        half = 0.011 * np.sqrt(np.clip(4.0 * t * (1.0 - t), 0.0, 1.0))
+        img = mix(img, pen if tips is None else shade(dark, 0.9), 0.8 * _edge(half - np.abs(u - cu - 0.03 * t), 0.0, 0.004)
+                  * (v < tips_at if tips else 1.0))
+    canvas.put(name, img, spec=0.03, body=True)
     if name == "hair":
         us, _ = canvas.uv("scalp")
-        canvas.put("scalp", flat(us, dark), spec=0.05, body=True)
+        canvas.put("scalp", flat(us, dark), spec=0.03, body=True)
+
+
+def edge(x, at, soft):
+    """0 below `at`, 1 above it, over a width of about 2 * soft."""
+    return np.clip((x - at) / (2.0 * soft) + 0.5, 0.0, 1.0).astype(np.float32)
+
+
+_edge = edge
+
+
+def line(x, at, half, soft=0.003):
+    """1 where x lies within `half` of `at`, with a soft edge: a pen line, a stripe, a piping."""
+    return edge(half - np.abs(x - at), 0.0, soft)
 
 
 # name: (upper lid height, upper lid squareness, lower lid depth, slant of the outer corner (+ = up),
+#        height at which the lid cuts the eye off (9 = never))
 EYE_SHAPES = {
-    "round":  (1.00, 2.2, 0.80, 0.00, 9.0),
-    "sharp":  (0.78, 3.0, 0.55, 0.22, 9.0),
-    "cat":    (0.86, 2.6, 0.60, 0.34, 9.0),
-    "droopy": (0.92, 2.2, 0.74, -0.22, 9.0),
-    "sleepy": (0.95, 2.4, 0.70, -0.06, 0.42),
-    "gentle": (0.90, 2.0, 0.66, -0.10, 9.0),
+    "round":  (1.06, 2.3, 0.92, 0.02, 9.0),
+    "sharp":  (0.86, 2.7, 0.70, 0.17, 9.0),
+    "cat":    (0.94, 2.4, 0.76, 0.24, 9.0),
+    "droopy": (1.00, 2.3, 0.86, -0.15, 9.0),
+    "sleepy": (1.00, 2.4, 0.84, -0.05, 0.58),
+    "gentle": (0.98, 2.1, 0.80, -0.06, 9.0),
 }
 BROWS = {"soft": 0.0, "stern": -0.26, "worried": 0.24, "raised": 0.08, "flat": 0.0}  # tilt of the inner end
 
@@ -320,72 +361,141 @@ class Face:
     marks: tuple = ()                     # mole_l mole_r tear_l tear_r freckles scar_l scar_r stripes fangs sigil
 
 
-def _eye(X, Y, side: float, f: Face):
-    """Masks of one eye in face inches: white, iris tones, pupil, highlights, lashes."""
+FACE_PX = SIZE * S / 2.0 / FACE_ARC    # samples per inch across the face rect
+
+
+def _cover(distance):
+    """Coverage of a shape from its signed distance in inches (negative inside): an edge one sample soft."""
+    return np.clip(0.5 - distance * FACE_PX, 0.0, 1.0).astype(np.float32)
+
+
+def _ellipse(x, y, cx, cy, rx, ry, turn=0.0):
+    a = math.radians(turn)
+    dx, dy = (x - cx) * math.cos(a) + (y - cy) * math.sin(a), (y - cy) * math.cos(a) - (x - cx) * math.sin(a)
+    return _cover((np.hypot(dx / rx, dy / ry) - 1.0) * min(rx, ry))
+
+
+def stroke(x, y, points, widths):
+    """A brush stroke through points, its width (inches) given at each of them."""
+    out = np.full(np.shape(x), 1e9)
+    for (x0, y0), (x1, y1), w0, w1 in zip(points, points[1:], widths, widths[1:]):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((x - x0) * dx + (y - y0) * dy) / max(dx * dx + dy * dy, 1e-9), 0.0, 1.0)
+        out = np.minimum(out, np.hypot(x - x0 - t * dx, y - y0 - t * dy) - 0.5 * (w0 + (w1 - w0) * t))
+    return _cover(out)
+
+
+def _lids(ex, f: Face):
+    """The upper and the lower lid over ex (-1 inner .. 1 outer corner), in half eye heights."""
     lid_h, square, low, slant, cut = EYE_SHAPES[f.eye_shape]
-    hw, hh = 1.14 * f.eye_size, 1.02 * f.eye_size
-    ex = (X - side * 2.1 * f.eye_gap) / hw * side            # -1 inner corner .. +1 outer corner
-    ey = (Y - f.eye_height) / hh                             # +1 up
-    span = np.clip(1.0 - np.abs(ex) ** square, 0.0, 1.0) ** (1.0 / square)
-    upper = np.minimum(lid_h * span, cut) + slant * ex
-    lower = -low * np.clip(1.0 - np.abs(ex) ** 2, 0.0, 1.0) ** 0.6 + 0.4 * slant * ex
-    inside = (np.abs(ex) < 1.0) & (ey < upper) & (ey > lower)
-    ix, iy = ex + 0.06, ey - 0.02
-    iris_r = np.hypot(ix / 0.66, iy / 0.98)
-    iris = inside & (iris_r < 1.0)
-    out = {
-        "white": inside, "white_shade": inside & (ey > upper - 0.3),
-        "iris": iris, "iris_rim": iris & (iris_r > 0.84), "iris_top": iris & (iy > 0.18),
-        "iris_low": iris & (np.hypot(ix / 0.5, (iy + 0.5) / 0.4) < 1.0),
-        "glint": inside & (np.hypot((ix * side + 0.26) / 0.2, (iy - 0.42) / 0.24) < 1.0),
-        "glint_small": inside & (np.hypot((ix * side - 0.3) / 0.1, (iy + 0.42) / 0.12) < 1.0),
-    }
-    pupil_r = {"round": (0.26, 0.4), "slit": (0.09, 0.62), "ring": (0.3, 0.44), "star": (0.3, 0.44)}.get(f.pupil)
-    if pupil_r:
-        d = np.hypot(ix / pupil_r[0], iy / pupil_r[1])
-        pupil = d < 1.0
-        if f.pupil == "ring":
-            pupil &= d > 0.55
-        if f.pupil == "star":
-            pupil = star(ix, iy, 0.0, 0.0, 0.46, points=4) > 0.5
-        out["pupil"] = iris & pupil
-    w = 0.2 * f.lash_weight
-    thick = w * (0.75 + 0.75 * np.clip(ex, -1.0, 1.0) ** 2 + 0.5 * np.clip(ex, 0.0, 1.0))
-    out["lash"] = (np.abs(ex) < 1.06) & (ey >= upper - 0.05) & (ey < upper + thick)
-    wing_x = ex - 1.0
-    out["lash"] |= (wing_x > -0.1) & (wing_x < 0.42) & (np.abs(ey - (upper + 0.1 + (0.5 + slant) * wing_x)) <
-                                                         0.18 * f.lash_weight * (1.0 - wing_x / 0.42))
-    out["lash_low"] = (ex > 0.1) & (ex < 1.0) & (np.abs(ey - lower) < 0.045 * f.lash_weight)
-    out["crease"] = (np.abs(ex) < 0.8) & (np.abs(ey - (upper + thick + 0.2)) < 0.035)
-    out["shadow"] = (np.abs(ex) < 1.05) & (ey >= upper) & (ey < upper + thick + 0.34)
-    return out
+    peak = ex + 0.16 * (1.0 - np.clip(ex, -1.0, 1.0) ** 2)  # the lid is highest a little toward the nose
+    span = np.clip(1.0 - np.abs(peak) ** square, 0.0, 1.0) ** (1.0 / square)
+    upper = np.minimum(lid_h * span, cut + 0.1 * ex) + slant * ex
+    lower = -low * np.clip(1.0 - np.abs(ex) ** 2.4, 0.0, 1.0) ** 0.7 + 0.5 * slant * ex
+    return upper, lower
+
+
+def _paint_eye(img, X, Y, side: float, f: Face, dark, light):
+    """One eye: white, iris (dark under the lid, bright below), pupil, glints, lashes, crease. Returns the image and
+    what of it glows."""
+    hw, hh = 1.2 * f.eye_size, 1.16 * f.eye_size
+    ex, ey = (X - side * 2.12 * f.eye_gap) / hw * side, (Y - f.eye_height) / hh
+    upper, lower = _lids(ex, f)
+    inside = _cover(np.maximum(np.maximum((ey - upper) * hh, (lower - ey) * hh), (np.abs(ex) - 1.0) * hw))
+    if f.eyeshadow:
+        lid = np.exp(-np.clip(ey - upper, 0.0, None) / 0.22) * _cover((np.abs(ex) - 1.1) * hw) * (ey > upper - 0.1)
+        img = mix(img, f.eyeshadow, 0.85 * lid)
+    img = mix(img, (252, 251, 255), inside)
+    img = mix(img, (196, 198, 228), inside * _cover((upper - 0.34 - ey) * hh))
+    # the iris: tall, held by both lids; the same light falls into both eyes, so its glints do not mirror
+    ix, iy = ex + 0.05, ey - 0.02
+    px, wide = ix * side, 0.62
+    iris = inside * _ellipse(ix, iy, 0.0, 0.0, wide, 1.0)
+    tone = np.clip(0.62 - 0.62 * iy, 0.0, 1.0)
+    fill = np.where(tone[..., None] < 0.5, C.rgb(dark) + (C.rgb(f.iris) - C.rgb(dark)) * (tone * 2.0)[..., None],
+                    C.rgb(f.iris) + (C.rgb(light) - C.rgb(f.iris)) * (tone * 2.0 - 1.0)[..., None])
+    img = mix(img, fill, iris)
+    angle, r = np.arctan2(iy, ix / wide), np.hypot(ix / wide, iy)
+    rays = (np.cos(angle * 14.0) > 0.45) & (r > 0.52) & (r < 0.86) & (iy < 0.1)
+    img = mix(img, light, 0.38 * iris * rays)
+    img = mix(img, dark, iris * (1.0 - _ellipse(ix, iy, 0.0, 0.0, wide - 0.085, 0.89)))
+    deep = shade(dark, 0.42, (10, 0, 30))
+    img = mix(img, deep, 0.62 * iris * _cover((0.42 - iy + 0.12 * ix * ix) * hh))
+    if f.pupil != "none":
+        img = mix(img, deep, iris * _pupil(ix, iy, f.pupil))
+    img = mix(img, light, iris * _ellipse(ix, iy, 0.0, -0.62, 0.33, 0.17))
+    glints = np.maximum(_ellipse(px, iy, -0.24, 0.40, 0.19, 0.27, 18.0), _ellipse(px, iy, 0.27, -0.36, 0.10, 0.13))
+    glints = inside * np.maximum(glints, _ellipse(px, iy, -0.02, 0.10, 0.05, 0.06))
+    img = mix(img, (255, 255, 255), glints)
+    return _paint_lashes(img, ex, ey, upper, lower, (hw, hh), f), iris * 0.35 + glints * 0.45
+
+
+def _pupil(ix, iy, kind: str):
+    if kind == "slit":
+        return _cover((np.abs(ix) - 0.12 * np.clip(1.0 - (iy / 0.72) ** 2, 0.0, 1.0)) * 1.1)
+    if kind == "star":
+        return star(ix, iy, 0.0, 0.0, 0.5, points=4)
+    ring = _ellipse(ix, iy, 0.0, 0.0, 0.28, 0.44)
+    return ring * (1.0 - _ellipse(ix, iy, 0.0, 0.0, 0.15, 0.25)) if kind == "ring" else ring
+
+
+def _paint_lashes(img, ex, ey, upper, lower, half, f: Face):
+    """The upper lash as one brush stroke, heavy at the outer corner and drawn out into a wing; a short line under the
+    eye; the fold of the lid."""
+    hw, hh = half
+    slant = EYE_SHAPES[f.eye_shape][3]
+    thick = 0.21 * f.lash_weight * (0.55 + 0.75 * C.smoothstep(-0.8, 0.9, ex))
+    band = _cover(np.maximum(np.abs(ey - upper - thick * 0.42) * hh - thick * 0.58 * hh, (np.abs(ex) - 1.02) * hw))
+    edge, _ = _lids(np.array([0.93]), f)
+    y1, w = float(edge[0]) + 0.05, 0.30 * f.lash_weight
+    wings = [((0.86, y1 + 0.03), (1.22, y1 + 0.12 + 0.5 * slant), (1.50, y1 + 0.34 + slant), (w, 0.62 * w, 0.02)),
+             ((0.90, y1 - 0.16), (1.12, y1 - 0.20 + 0.3 * slant), (1.28, y1 - 0.13 + 0.6 * slant),
+              (0.6 * w, 0.35 * w, 0.01))]
+    lash = band
+    for a, b, c, widths in wings:
+        lash = np.maximum(lash, stroke(ex * hw, ey * hh, [(p[0] * hw, p[1] * hh) for p in (a, b, c)], widths))
+    soft = mix(np.broadcast_to(C.rgb(f.lash), img.shape), shade(f.skin_shade, 0.62, (70, 20, 30)),
+               0.75 * C.smoothstep(-0.45, -1.0, ex))
+    img = mix(img, soft, lash)
+    under = _cover(np.maximum(np.abs(ey - lower + 0.02) * hh - 0.034 * f.lash_weight * (0.5 + ex) * hh,
+                              np.maximum(0.05 - ex, ex - 0.99) * hw))
+    img = mix(img, mix(soft, f.skin_shade, 0.25 * np.ones_like(ex)), 0.85 * under)
+    fold = upper + thick + 0.17 + 0.05 * ex
+    crease = _cover(np.maximum(np.abs(ey - fold) * hh - 0.022, (np.abs(ex - 0.08) - 0.74) * hw))
+    return mix(img, shade(f.skin_shade, 0.86, (120, 40, 50)), 0.8 * crease)
 
 
 def _brow(X, Y, side: float, f: Face):
-    bx = (X - side * 2.1 * f.eye_gap) / (1.25 * f.eye_size) * side
-    tilt = BROWS[f.brow]
-    line = 1.8 * f.eye_size + f.eye_height + tilt * (-bx) + (0.0 if f.brow == "flat" else 0.2 * (1.0 - bx * bx))
-    return (np.abs(bx) < 1.0) & (np.abs(Y - line) < 0.085 * (1.25 - 0.5 * bx))
+    """A tapered stroke, heavy toward the nose."""
+    tilt, arch = BROWS[f.brow], 0.03 if f.brow == "flat" else 0.2
+    base = 2.02 * f.eye_size + f.eye_height
+    at = np.linspace(-0.92, 1.0, 7)
+    points = [(side * (2.12 * f.eye_gap + 1.22 * f.eye_size * b), base - tilt * b + arch * (1.0 - b * b)) for b in at]
+    return stroke(X, Y, points, [0.13 + 0.07 * (1.0 - b) if i else 0.10 for i, b in enumerate(at)][:-1] + [0.02])
 
 
 def _mouth(X, Y, f: Face):
     """(line mask, open-mouth mask, fang mask)."""
-    y0 = -2.42
-    none = np.zeros_like(X, bool)
-    w = {"smile": 0.62, "line": 0.42, "open": 0.5, "smirk": 0.6, "pout": 0.3, "fang": 0.6, "frown": 0.5,
-         "cat": 0.62}[f.mouth]
-    x = X / w
+    y0 = -2.46
+    none = np.zeros_like(X)
+    w = {"smile": 0.58, "line": 0.36, "open": 0.46, "smirk": 0.58, "pout": 0.27, "fang": 0.58, "frown": 0.44,
+         "cat": 0.58}[f.mouth]
+    at = np.linspace(-1.0, 1.0, 13)
     if f.mouth == "open":
-        cavity = (np.abs(x) < 1.0) & (Y < y0 + 0.08) & (Y > y0 - 0.55 * np.sqrt(np.clip(1.0 - x * x, 0.0, 1.0)))
-        return none, cavity, none
-    curve = {"smile": -0.2 * (1.0 - x * x), "line": 0.0 * x, "smirk": -0.1 * (1.0 - x * x) + 0.12 * x,
-             "pout": 0.06 * (1.0 - x * x), "fang": -0.2 * (1.0 - x * x), "frown": 0.16 * (1.0 - x * x),
-             "cat": -0.16 * np.abs(np.sin(x * math.pi))}[f.mouth]
-    line = (np.abs(x) < 1.0) & (np.abs(Y - (y0 + curve)) < 0.05)
-    fang = none
-    if f.mouth == "fang" or "fangs" in f.marks:
-        fang = (np.abs(X - 0.3) < 0.09) & (Y < y0 + curve) & (Y > y0 + curve - 0.2 + np.abs(X - 0.3) * 1.6)
-    return line, none, fang
+        x = X / w
+        top, low = y0 + 0.1 - 0.05 * (1.0 - x * x), y0 - 0.6 * np.sqrt(np.clip(1.0 - np.abs(x) ** 2.2, 0.0, 1.0)) + 0.08
+        cavity = _cover(np.maximum(np.maximum(Y - top, low - Y), np.abs(X) - w))
+        lip = stroke(X, Y, [(w * a, y0 + 0.1 - 0.05 * (1.0 - a * a)) for a in at], [0.05 + 0.03 * abs(a) for a in at])
+        return lip, cavity, none
+    curve = {"smile": lambda a: -0.17 * (1.0 - a * a), "line": lambda a: 0.0,
+             "smirk": lambda a: -0.1 * (1.0 - a * a) + 0.13 * a, "pout": lambda a: 0.06 * (1.0 - a * a),
+             "fang": lambda a: -0.17 * (1.0 - a * a), "frown": lambda a: 0.15 * (1.0 - a * a),
+             "cat": lambda a: -0.15 * abs(math.sin(a * math.pi))}[f.mouth]
+    line = stroke(X, Y, [(w * a, y0 + curve(a)) for a in at], [0.035 + 0.05 * (1.0 - a * a) for a in at])
+    if f.mouth != "fang" and "fangs" not in f.marks:
+        return line, none, none
+    base = y0 + curve(0.3 / w)
+    return line, none, _cover(np.maximum(np.abs(X - 0.3) - 0.11 * np.clip((Y - base + 0.24) / 0.24, 0.0, 1.0), Y - base))
 
 
 def _marks(img, X, Y, f: Face):
@@ -411,6 +521,18 @@ def _marks(img, X, Y, f: Face):
     return img
 
 
+def _paint_cheeks(img, X, Y, side: float, f: Face):
+    """A soft blush with three short pen strokes on it."""
+    cx, cy = side * 2.75 * f.eye_gap, -1.62
+    soft = np.exp(-(((X - cx) / 0.95) ** 2 + ((Y - cy) / 0.46) ** 2) * 1.3)
+    img = mix(img, f.blush_colour, min(1.0, f.blush) * 0.62 * soft)
+    for k in (-1, 0, 1):
+        x = cx + 0.36 * k
+        pen = stroke(X, Y, [(x + 0.1, cy + 0.17), (x - 0.1, cy - 0.17)], [0.03, 0.05])
+        img = mix(img, shade(f.blush_colour, 0.84, (150, 20, 40)), min(1.0, f.blush) * 0.6 * pen)
+    return img
+
+
 def paint_face(canvas: Canvas, f: Face) -> None:
     """Paints 'face' (and 'skin'-toned ears at its edges). Eyes glow a little, so they read in the dark."""
     u, v = canvas.uv("face")
@@ -418,44 +540,31 @@ def paint_face(canvas: Canvas, f: Face) -> None:
     Y = (FACE_TOP - FACE_EYES) - v * FACE_HEIGHT
     img = flat(u, f.skin)
     # cel shadow: under the fringe, down the sides of the face and under the lower lip
-    img = mix(img, f.skin_shade, (Y > f.hairline - 1.15 - 0.05 * X * X) | (np.abs(X) > 4.6 - 0.12 * (Y < -1.5)))
-    img = mix(img, f.skin_shade, (np.abs(X) < 0.3) & (np.abs(Y + 2.86) < 0.06))
-    img = mix(img, f.skin_shade, (np.abs(X - 0.05) < 0.07) & (np.abs(Y + 1.45) < 0.12))  # the nose
+    img = mix(img, f.skin_shade, _cover(f.hairline - 1.0 - 0.05 * X * X - Y))
+    img = mix(img, f.skin_shade, _cover(5.0 - 0.10 * Y - np.abs(X)))
+    img = mix(img, f.skin_shade, stroke(X, Y, [(-0.2, -2.92), (0.0, -2.95), (0.2, -2.92)], [0.02, 0.1, 0.02]))
+    img = mix(img, shade(f.skin_shade, 0.9, (140, 40, 50)), stroke(X, Y, [(0.06, -1.40), (0.10, -1.56)], [0.03, 0.09]))
+    img = mix(img, (255, 252, 246), 0.8 * _ellipse(X, Y, -0.05, -1.32, 0.05, 0.08))  # a dot of light on the nose
     for side in (-1.0, 1.0):  # ears
-        img = mix(img, f.skin_shade, (np.abs(np.abs(X) - 6.75) < 0.5) & (np.abs(Y + 0.4) < 0.9))
+        img = mix(img, f.skin_shade, _ellipse(np.abs(X), Y, 6.75, -0.4, 0.5, 0.9))
         if f.blush > 0.0:
-            cheek = np.hypot((X - side * 2.6 * f.eye_gap) / 0.95, (Y + 1.42) / 0.4) < 1.0
-            img = img + (C.rgb(f.blush_colour) - img) * (cheek * min(1.0, f.blush) * 0.7)[..., None]
-            hatch = cheek & (((X * side + Y) * 4.5) % 1.0 < 0.22)
-            img = mix(img, f.blush_colour, hatch * (f.blush > 0.8))
+            img = _paint_cheeks(img, X, Y, side, f)
     img = _marks(img, X, Y, f)
     glow = np.zeros_like(u)
     dark = f.iris_dark or shade(f.iris, 0.5, (20, 10, 50))
     light = f.iris_light or tuple(int(c + (255 - c) * 0.55) for c in f.iris)
     for side in (-1.0, 1.0):
-        e = _eye(X, Y, side, f)
-        if f.eyeshadow:
-            img = mix(img, f.eyeshadow, e["shadow"])
-        img = mix(img, f.skin_shade, e["crease"])
-        img = mix(img, (250, 250, 255), e["white"])
-        img = mix(img, (206, 208, 232), e["white_shade"])
-        img = mix(img, f.iris, e["iris"])
-        img = mix(img, dark, e["iris_top"])
-        img = mix(img, light, e["iris_low"])
-        img = mix(img, dark, e["iris_rim"])
-        if "pupil" in e:
-            img = mix(img, shade(dark, 0.45, (0, 0, 20)), e["pupil"])
-        img = mix(img, (255, 255, 255), e["glint"] | e["glint_small"])
-        img = mix(img, f.lash, e["lash"] | e["lash_low"])
-        img = mix(img, f.brow_colour or shade(f.hair, 0.8), _brow(X, Y, side, f))
-        glow = np.maximum(glow, e["iris"] * 0.35 + (e["glint"] | e["glint_small"]) * 0.4)
+        img, bright = _paint_eye(img, X, Y, side, f, dark, light)
+        img = mix(img, f.brow_colour or shade(f.hair, 0.8), 0.9 * _brow(X, Y, side, f))
+        glow = np.maximum(glow, bright)
     line, cavity, fang = _mouth(X, Y, f)
-    img = mix(img, f.lip, line)
-    img = mix(img, (120, 40, 60), cavity)
-    img = mix(img, (236, 130, 140), cavity & (Y < -2.72))
+    img = mix(img, (142, 44, 62), cavity)
+    img = mix(img, (240, 134, 142), cavity * _ellipse(X, Y, 0.0, -3.05, 0.36, 0.26))
+    img = mix(img, (255, 255, 255), cavity * _cover(-2.47 - Y))  # the upper teeth
+    img = mix(img, shade(f.lip, 0.8, (120, 20, 40)), line)
     img = mix(img, (255, 255, 255), fang)
     # hair: above the hairline and down the temples
     hairline = f.hairline + 0.035 * X * X
-    img = mix(img, f.hair, (Y > hairline) | (np.abs(X) > 5.9 + 0.5 * np.clip(-Y, 0.0, 1.0)))
+    img = mix(img, f.hair, np.maximum(_cover(hairline - Y), _cover(5.9 + 0.5 * np.clip(-Y, 0.0, 1.0) - np.abs(X))))
     canvas.put("face", img, spec=0.03, body=True)
     canvas.set_glow("face", glow)
