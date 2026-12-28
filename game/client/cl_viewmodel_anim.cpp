@@ -30,6 +30,22 @@ bool recharge_to_show(const ViewmodelClips& clips, f32 recharge_seconds) {
            recharge_seconds > 0.0f;
 }
 
+// Runs up to the pose a channel holds (from the clip's start when the channel was seen without it), then swings round it.
+void channel_pose(ViewmodelAnim& anim, const ViewmodelClips& clips, f32 dt) {
+    const bool casting = anim.clip == ViewmodelClip::Cast || anim.clip == ViewmodelClip::CastAlt;
+    if (!casting) viewmodel_anim_play(anim, clips, ViewmodelClip::Cast);
+    const f32 length = clips.seconds[idx(anim.clip)];
+    const f32 pose = length * kViewmodelChannelHoldShare;
+    if (anim.held == 0.0f && anim.time < pose) {
+        anim.time = grim::min(anim.time + dt * anim.rate, pose);
+        return;
+    }
+    anim.held = std::fmod(anim.held + dt, kViewmodelChannelPeriod);
+    const f32 swing =
+        length * kViewmodelChannelSwing * std::sin(2.0f * grim::kPi * anim.held / kViewmodelChannelPeriod);
+    anim.time = pose + swing;
+}
+
 }  // namespace
 
 const char* viewmodel_clip_name(ViewmodelClip clip) {
@@ -65,13 +81,10 @@ void viewmodel_anim_advance(ViewmodelAnim& anim, const ViewmodelClips& clips, co
     anim.fade = grim::max(anim.fade - frame.dt, 0.0f);
     if (!anim.started) start_idle(anim);
     if (frame.channeling && clips.has(ViewmodelClip::Cast)) {
-        // A channel holds its cast pose (the clip starts when the channel was seen without it).
-        const bool casting = anim.clip == ViewmodelClip::Cast || anim.clip == ViewmodelClip::CastAlt;
-        if (!casting) viewmodel_anim_play(anim, clips, ViewmodelClip::Cast);
-        const f32 hold = clips.seconds[idx(anim.clip)] * kViewmodelChannelHoldShare;
-        anim.time = grim::min(anim.time + frame.dt * anim.rate, grim::max(hold, anim.time));
+        channel_pose(anim, clips, frame.dt);
         return;
     }
+    anim.held = 0.0f;
     anim.time += frame.dt * anim.rate;
     const f32 length = clips.seconds[idx(anim.clip)];
     if (anim.clip != ViewmodelClip::Idle) {

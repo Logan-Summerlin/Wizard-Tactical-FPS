@@ -164,14 +164,14 @@ TEST_CASE("maps: the menu offers the compiled maps in file order and remembers t
 }
 
 TEST_CASE("roster: every team has its own characters, and neighbouring slots differ") {
-    std::set<std::string> models = {roster_team_model(kTeamCovenant), roster_team_model(kTeamWardens)};
+    std::set<std::string> models = {kPlainCharacterModel, kDummyModel};
     for (const u8 team : {u8{kTeamCovenant}, u8{kTeamWardens}}) {
         for (u32 i = 0; i < kRosterPerTeam; ++i) {
             const std::string model = roster_model_at(team, i);
             CHECK(model.starts_with("characters/"));
-            CHECK(models.insert(model).second);  // no two alike, none the team's one model
+            CHECK(models.insert(model).second);  // no two alike
         }
-        CHECK(std::string(roster_model_at(team, kRosterPerTeam)) == roster_team_model(team));  // out of range
+        CHECK(std::string(roster_model_at(team, kRosterPerTeam)) == kPlainCharacterModel);  // out of range
         for (const auto& [first, step] : {std::pair(0u, 1u), std::pair(5u, 1u), std::pair(0u, 2u), std::pair(1u, 2u)}) {
             std::set<std::string> five;
             for (u32 i = 0; i < 5; ++i) five.insert(roster_model(team, first + step * i));
@@ -180,7 +180,7 @@ TEST_CASE("roster: every team has its own characters, and neighbouring slots dif
         CHECK(std::string(roster_model(team, 31)) == roster_model_at(team, 31 % kRosterPerTeam));  // it repeats
     }
     for (const u8 team : {u8{kTeamNone}, u8{200}}) {
-        CHECK(std::string(roster_model(team, 4)) == "characters/blockout");
+        CHECK(std::string(roster_model(team, 4)) == kPlainCharacterModel);
     }
 }
 

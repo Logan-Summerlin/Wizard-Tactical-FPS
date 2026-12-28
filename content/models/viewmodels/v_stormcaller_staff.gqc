@@ -7,8 +7,8 @@ model v_stormcaller_staff {
     anim draw    // 0.5 s
     anim cast    // 0.42 s
     anim recharge    // 2.5 s
-    anim inspect    // 4 s
-    attachment { name focus_tip  bone staff  offset 9.68 1.45 4.07 }
+    anim inspect    // 4.4 s
+    attachment { name focus_tip  bone staff  offset 9.77 1.47 4.1 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 1  name cast_release }
 }

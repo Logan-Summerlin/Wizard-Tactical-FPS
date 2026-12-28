@@ -158,7 +158,8 @@ def _forearm(mb, elbow, wrist, up, arm: int) -> None:
     M.loft(mb, rows, "sleeve")
     rows = [(_section(wrist + along * at, up, side, rf, rs, _SIDES + 4, 2.2), v, skin) for at, rs, rf, v in _GAUNTLET]
     M.loft(mb, rows, "gauntlet")
-    rows = [(_section(wrist + along * at, up, side, 1.55 + out, 1.45 + out, _SIDES + 4, 2.2), i / (len(_STRAP) - 1), skin)
+    rows = [(_section(wrist + along * at, up, side, 1.55 + out, 1.45 + out, _SIDES + 4, 2.2), i / (len(_STRAP) - 1),
+             skin)
             for i, (at, out) in enumerate(_STRAP)]
     M.loft(mb, rows, "glove_strap", smooth=40.0)
     mb.box(wrist - along * 0.57 + up * 1.80, (0.46, 0.10, 0.42), axes=(side, up, -along), rects={"*": "glove_metal"},
@@ -252,13 +253,15 @@ def _paint_digit(u, v, palette, pads, creases, tip: float):
     img = X.mix(X.flat(u, tone.base), tone.dark, X.edge(side, 0.215 + 0.02 * np.sin(v * 19.0), 0.006))
     for at, half in pads:
         r = np.hypot((u - 0.5) / 0.135, (v - at) / half)
-        img = X.mix(img, tone.light, 0.6 * X.edge(-np.hypot((u - 0.44) / 0.036, (v - at + 0.012) / (half * 0.66)), -1.0, 0.08))
+        img = X.mix(img, tone.light,
+                    0.6 * X.edge(-np.hypot((u - 0.44) / 0.036, (v - at + 0.012) / (half * 0.66)), -1.0, 0.08))
         img = _pen(img, tone, np.where(v > at, r - 1.0, 9.0), 0.055, 0.03)
     for at in creases:
         bow = v - at - 0.9 * (u - 0.5) ** 2
         img = _pen(img, tone, np.where(side < 0.17, bow, 9.0), 0.006)
     cap = X.edge(v - 0.35 * (u - 0.5) ** 2, tip, 0.004)
-    img = X.mix(img, X.mix(X.flat(u, palette["glove_dark"].base), palette["glove_dark"].dark, X.edge(side, 0.2, 0.006)), cap)
+    img = X.mix(img, X.mix(X.flat(u, palette["glove_dark"].base), palette["glove_dark"].dark, X.edge(side, 0.2, 0.006)),
+                cap)
     img = _pen(img, tone, v - 0.35 * (u - 0.5) ** 2 - tip, 0.008)
     return _dashes(img, v - 0.35 * (u - 0.5) ** 2 - tip - 0.025, u, 0.006, 0.06, thread)
 

@@ -11,7 +11,7 @@ from .rig import Dangle
 
 NAME = "blood_hexer"
 TEAM = "covenant"
-FOCUS = "wand"
+HOLDS = "hex_wand"
 
 BUILD = kit.Build(bust=1.0, waist=0.92, hips=1.0, head=1.03)
 
@@ -138,7 +138,7 @@ def _arm_tube(fig: kit.Figure, side: str, ts, offset, rect: str, sides: int, upt
     for i, t in enumerate(ts):
         s = i / (len(ts) - 1)
         rs, rf, _ = fig.radius(f"arm_{side}", t)
-        row = kit._lerp_rows(kit.ARM, t)
+        row = kit.row_at(kit.ARM, t)
         skin = (f"{row[4]}_{side}", f"{row[5]}_{side}", row[6])
         off = offset(s)
         rings.append(fig.ring((sgn * t, kit.SHOULDER_Y, 0.0), rs + off, rf + off, s, skin))

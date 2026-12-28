@@ -6,7 +6,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import brushwork as B, common as C, noise as N
+from . import brushwork as B, common as C
 from .brushwork import carve, stone, wood
 from .paint import calm, per_id, running_bond, sheet
 
@@ -31,8 +31,8 @@ def _bands(h, S, edges):
 
 def masonry(rng, W, H, *, palette, rows, widths, mortar, streaks=0.18, moss=None, frost=None, value=0.5,
             contrast=0.07, S=2):
-    """Large wall of dressed blocks: courses of different heights (``rows``, summing to ``H``), some blocks with a chisel
-    margin, weather streaks. Made at 256 so the repeat is hard to see."""
+    """Large wall of dressed blocks: courses of different heights (``rows``, summing to ``H``), some blocks with a
+    chisel margin, weather streaks. Made at 256 so the repeat is hard to see."""
     if sum(rows) != H:
         raise ValueError(f"courses {rows} do not add up to {H}")
     w, h = W * S, H * S
@@ -332,7 +332,8 @@ def star_ceiling(rng, W, H, *, night=(34, 44, 92), gold=(214, 178, 96), value=0.
                          oy + y - q * (1.0 if k % 2 == 0 else 0.24) * math.cos(k * math.pi / 4)) for k in range(8)],
                        fill=255)
         for a, b in ((0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (7, 8)):
-            dr.line([(ox + pts[a][0], oy + pts[a][1]), (ox + pts[b][0], oy + pts[b][1])], fill=110, width=max(1, round(0.4 * S)))
+            dr.line([(ox + pts[a][0], oy + pts[a][1]), (ox + pts[b][0], oy + pts[b][1])], fill=110,
+                    width=max(1, round(0.4 * S)))
     m = mask(w, h, stars)
     return calm(C.lerp(img, C.rgb(gold), (0.9 * m)[..., None]), value, 0.1), S
 
@@ -391,9 +392,10 @@ def hexes(rng, W, H, *, palette, across=4, joint=(54, 50, 50), stud=None, value=
     return calm(img, value, contrast), S
 
 
-def herringbone(rng, W, H, *, palette, brick=(32, 8), joint=(90, 80, 66), grained=False, value=0.5, contrast=0.075, S=2):
-    """Bricks or parquet blocks (``grained``) laid in a herringbone (block L x B, L a multiple of B, W and H multiples of
-    2 L)."""
+def herringbone(rng, W, H, *, palette, brick=(32, 8), joint=(90, 80, 66), grained=False, value=0.5, contrast=0.075,
+                S=2):
+    """Bricks or parquet blocks (``grained``) laid in a herringbone (block L x B, L a multiple of B, W and H multiples
+    of 2 L)."""
     w, h = W * S, H * S
     long, short = brick[0] * S, brick[1] * S
     n = long // short

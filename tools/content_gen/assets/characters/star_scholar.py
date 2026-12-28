@@ -12,7 +12,7 @@ from .rig import Dangle
 
 NAME = "star_scholar"
 TEAM = "wardens"
-FOCUS = "tome"
+HOLDS = "chain_lightning_tome"
 
 BUILD = kit.Build(bust=0.95, waist=0.95, hips=1.0, shoulders=0.97, head=1.05)
 
@@ -35,11 +35,9 @@ SWATCHES = {
     "glint": P.Swatch((255, 255, 255), illum=1.0),
     "sash": P.Swatch((0, 0, 0), team=True),
     "night": NIGHT_DEEP,
-    "cloth": CLOTH,
     "leather": LEATHER,
     "strap": LEATHER_DARK,
     "chart": (246, 236, 208),
-    "lens": P.Swatch((210, 236, 255), spec=0.8, illum=0.3),
     "pencil": (250, 204, 72),
     "eraser": (246, 150, 160),
     "graphite": (70, 64, 80),
@@ -56,6 +54,7 @@ BOARD_Y, BOARD_HALF, BOARD_YAW = 75.4, 6.3, math.radians(38.0)
 
 
 def _cap_point(x: float, y: float, z: float) -> np.ndarray:
+    """A point of the straight cap on the tilted one."""
     return CAP_PIVOT + CAP_ROT @ (np.array([x, y, z]) - CAP_PIVOT)
 
 
@@ -94,6 +93,7 @@ STANCE = {"head": Q.chain(Q.rz(-6.0), Q.rx(4.0))}
 
 
 def _unit(v) -> np.ndarray:
+    """v at length 1."""
     v = np.asarray(v, np.float64)
     return v / np.linalg.norm(v)
 
@@ -128,12 +128,13 @@ ROOT = 70.9  # under the cap
 FRINGE_BACK = [S(az, tip, sweep=sw, width=2.9, thick=0.7, lift=0.35, root=ROOT, base=0.6, sides=4, v_end=0.6, upto=2)
                for az, tip, sw in ((-54, 67.0, -6), (-26, 68.7, -5), (2, 68.8, 4), (30, 68.6, 5), (56, 67.0, 6))]
 # A fringe that has not seen a comb today: strands of every length, some of them the wrong way.
-FRINGE = [S(az, tip, sweep=sw, width=w, thick=0.75, lift=lift, flick=fl, root=ROOT, base=0.6, sides=4, v_end=0.6)
-          for az, tip, sw, w, lift, fl in (
+FRINGE = [S(az, tip, sweep=sw, width=w, thick=0.75, lift=lift, flick=fl, root=ROOT, base=0.6, sides=4, v_end=0.6,
+            upto=2 if k % 3 == 0 else 1)
+          for k, (az, tip, sw, w, lift, fl) in enumerate((
               (-60, 64.8, -9, 2.1, 0.8, 0.4), (-48, 66.6, 6, 2.2, 0.95, 0.15), (-37, 67.5, -10, 2.2, 1.0, 0.1),
               (-24, 67.0, 8, 2.3, 1.05, 0.05), (-13, 67.7, -9, 2.2, 1.1, 0.1), (0, 66.4, -5, 2.2, 1.2, 0.05),
               (9, 67.6, 9, 2.2, 1.1, 0.1), (22, 67.2, -7, 2.3, 1.05, 0.05), (32, 67.6, 10, 2.2, 1.0, 0.1),
-              (45, 66.5, -4, 2.2, 0.95, 0.15), (58, 64.6, 8, 2.1, 0.8, 0.4))]
+              (45, 66.5, -4, 2.2, 0.95, 0.15), (58, 64.6, 8, 2.1, 0.8, 0.4)))]
 SIDE = [S(74, 60.6, sweep=4, width=2.4, thick=1.0, lift=0.9, flick=1.1, root=ROOT, base=0.65, v_end=0.86),
         S(88, 62.6, sweep=6, width=2.2, thick=0.9, lift=1.1, flick=1.7, root=ROOT, base=0.65, sides=4, v_end=0.86)]
 # The bob: jaw-length layers that flick out every way.
@@ -155,6 +156,7 @@ def _stray(fig: kit.Figure) -> None:
 
 
 def _braid_skin(fig: kit.Figure):
+    """The braid leaves the head and swings on its own joints."""
     chain = fig.chain_skin("head", "tail_1", "tail_2")
     return lambda p: fig.skin("head") if p[1] > 63.0 else chain(p)
 
@@ -203,6 +205,7 @@ def _braid(fig: kit.Figure) -> None:
 
 
 def _hair(fig: kit.Figure) -> None:
+    """All of her hair, from the cap outward."""
     fig.hair_cap(thick=0.6, hairline=70.4, temple=57.0, ear=76.0, nape=62.8, flare=0.8, v=(0.0, 0.5))
     for layer in (FRINGE_BACK, FRINGE, BOB, BOB_TOP):
         fig.strands(layer)
@@ -248,7 +251,7 @@ def _cap(fig: kit.Figure) -> None:
     fig.sweep([top + (0, 0.2, 0), top - (0.0, 2.2, 0.0)], 0.14, "gold", skin, sides=4, upto=1)
     fig.ball(top - (0.0, 2.3, 0.0), 0.5, "gold", skin, sides=5, upto=1)
     fig.sweep([top - (0.0, d, 0.0) for d in (2.6, 3.0, 5.2)], [0.42, 0.55, 0.8], "sash", skin, sides=6, upto=1)
-    _star(fig, top - (0.0, TASSEL_LEN - 0.4, 0.0), 1.3, 0.45, "charm", skin, facing=(-0.6, 0.0, 1.0), upto=2)
+    _star(fig, top - (0.0, TASSEL_LEN - 0.4, 0.0), 1.3, 0.45, "charm", skin, facing=(-0.6, 0.0, 1.0))
 
 
 def _spectacles(fig: kit.Figure) -> None:
@@ -284,26 +287,14 @@ GOWN = ((59.2, 4.2, 3.2, 0.0, 40.0, 0.0), (57.2, 7.2, 4.3, 0.1, 34.0, 0.03), (52
         (17.0, 12.7, 10.0, -0.3, 29.0, 0.79), (8.4, 13.9, 11.2, -0.5, 31.0, 1.0))
 GOWN_DROP = 1.6  # the back of the hem hangs this much lower
 # The pleated dress under it: (height, half-width, half-depth, z)
-DRESS = ((43.6, 5.4, 4.1, 0.2), (38.0, 7.7, 5.8, 0.05), (28.0, 9.4, 7.3, 0.0), (15.6, 10.9, 8.7, 0.0))
+DRESS = ((43.6, 5.4, 4.1, 0.2), (38.0, 7.7, 5.8, 0.05), (27.0, 9.4, 7.4, 0.0), (10.0, 11.5, 9.4, 0.0))
 PLEATS = 14
 
 
-def _hang(fig: kit.Figure):
-    """fig.back_skin, but the lower middle front and back blend between the two feet as the hem does."""
-    back = fig.back_skin()
-    top, feet, blend = 36.5, 9.5, 5.0  # the kit's hanging band (models.HANG_TOP, HANG_FEET)
-
-    def skin(p):
-        x, y = float(p[0]), float(p[1])
-        if (top - y) / (top - feet) < 0.55 or abs(x) >= blend:
-            return back(p)
-        return fig.skin("foot_l", "foot_r", float(np.clip(0.5 + x / (2.0 * blend), 0.0, 1.0)))
-    return skin
-
-
 def _gown(fig: kit.Figure) -> None:
+    """The open white gown, its star-chart lining and its gold front edges."""
     n = fig.pick(18, 14, 8)
-    skin = _hang(fig)
+    skin = fig.back_skin()
     rows = []
     for y, rs, rf, z, opening, v in GOWN:
         points = []
@@ -335,20 +326,21 @@ def _dress(fig: kit.Figure) -> None:
             pleat = 1.0 + (0.035 if k % 2 else -0.035) * min(1.0, 3.0 * s)
             points.append((rs * pleat * math.sin(a), y, z + rf * pleat * math.cos(a)))
         rows.append((s, points))
-    skin = _hang(fig)
+    skin = fig.back_skin()
     _halves(fig, rows, "extra_b", skin, (0.0, 30.0, 0.0))
     with fig.no_outline():
         fig.disc((0.0, y_hem + 0.8, 0.0), 0.05, 8.3, "night", skin, normal=(0, -1, 0), squash=1.25)
 
 
 # A bell sleeve: (distance from the body axis, radius up-down, front-back, how far it hangs below the arm, v)
-SLEEVE = ((6.2, 1.8, 2.0, 0.0, 0.0), (11.0, 2.3, 2.5, 0.1, 0.24), (17.5, 2.9, 3.0, 0.5, 0.52),
+SLEEVE = ((7.6, 1.7, 2.0, 0.0, 0.05), (11.0, 2.3, 2.5, 0.1, 0.24), (17.5, 2.9, 3.0, 0.5, 0.52),
           (22.4, 3.8, 3.6, 1.4, 0.76), (26.6, 5.0, 4.3, 2.6, 1.0))
 
 
 def _sleeves(fig: kit.Figure) -> None:
     """Wide bell sleeves lined with the night sky over narrow blue ones."""
     n = fig.pick(14, 10, 6)
+    profile = fig.pick(SLEEVE, SLEEVE, (*SLEEVE[1:3], SLEEVE[-1]))  # far away: from under the mantle, elbow, cuff
     for side, sgn in fig.sides:
         def skin(p, side=side):
             x = abs(float(p[0]))
@@ -356,7 +348,7 @@ def _sleeves(fig: kit.Figure) -> None:
                 return fig.skin(f"upper_arm_{side}", f"clavicle_{side}", float(np.interp(x, [5.4, 8.6], [0.4, 0.95])))
             return fig.skin(f"forearm_{side}", f"upper_arm_{side}", float(np.clip((x - 16.5) / 4.0, 0.0, 1.0)))
         rows = []
-        for x, up, deep, hang, v in SLEEVE:
+        for x, up, deep, hang, v in profile:
             points = []
             for k in range(n):  # u = 0.5 at the front
                 a = 2.0 * math.pi * k / n
@@ -368,8 +360,8 @@ def _sleeves(fig: kit.Figure) -> None:
         rim, x = rows[-1][1], SLEEVE[-1][0]
         inner = [np.array([sgn * (x - 5.0), kit.SHOULDER_Y + (p[1] - kit.SHOULDER_Y) * 0.35, p[2] * 0.4]) for p in rim]
         with fig.no_outline():
-            fig.grid([(1.0, rim), (0.55, inner)], "extra_c", skin, outward=(sgn * 12.0, kit.SHOULDER_Y, 0.0), closed=True,
-                     upto=1)
+            fig.grid([(1.0, rim), (0.55, inner)], "extra_c", skin, outward=(sgn * 12.0, kit.SHOULDER_Y, 0.0),
+                     closed=True, upto=1)
         fig.sweep([*rim, rim[0]], 0.2, "gold", skin, sides=3, up=(sgn, 0, 0), cap_start=False, cap_end=False, upto=0)
         fig.shell(f"arm_{side}", 17.0, 27.4, "arm", offset=0.2, sides=(10, 6, 4), v=(0.0, 0.45))
 
@@ -429,6 +421,7 @@ def _hood(fig: kit.Figure) -> None:
 
 
 def _strap_skin(fig: kit.Figure):
+    """The strap follows the chest above and the pelvis below."""
     def skin(p):
         y = float(p[1])
         if y >= 50.0:
@@ -452,11 +445,12 @@ def _satchel(fig: kit.Figure) -> None:
         fig.sweep(points, (0.55, 0.18), "strap", _strap_skin(fig), sides=4, up=(0, 0, 1), upto=1)
     bag, out = "satchel", (-1.0, 0.0, 0.0)
     fig.sweep([(-11.3, y, 0.6) for y in (32.6, 33.6, 36.6, 39.0)], [(2.6, 0.9), (3.4, 1.45), (3.4, 1.45), (3.0, 1.0)],
-              "leather", bag, sides=8, up=out)
+              "leather", bag, sides=8, up=out, upto=1)
     fig.sweep([(-11.35, y, 0.6) for y in (39.6, 38.4, 36.4, 35.4)], [(2.9, 1.0), (3.6, 1.6), (3.55, 1.62), (2.4, 1.58)],
               "strap", bag, sides=8, up=out, upto=1)  # the flap
     _star(fig, (-13.05, 35.9, 0.6), 0.75, 0.25, "gold", bag, facing=out, upto=0)
-    for base, top, r in (((-11.0, 37.0, -1.9), (-11.7, 45.4, -3.4), 0.8), ((-11.4, 37.0, -0.2), (-11.6, 44.0, -0.6), 0.7),
+    for base, top, r in (((-11.0, 37.0, -1.9), (-11.7, 45.4, -3.4), 0.8),
+                         ((-11.4, 37.0, -0.2), (-11.6, 44.0, -0.6), 0.7),
                          ((-11.2, 37.0, 1.5), (-11.0, 42.6, 2.4), 0.6)):
         base, top = np.array(base), np.array(top)
         fig.sweep([base, top], r, "chart", bag, sides=6, upto=1)  # rolled star charts, their ribbons
@@ -468,7 +462,8 @@ def _instruments(fig: kit.Figure) -> None:
     skin, c = "astrolabe", np.array(ASTRO_C)
     fig.sweep([np.array(ASTRO_TOP), c + (0, 2.1, 0)], 0.13, "gold", skin, sides=3, upto=1)
     fig.sweep([c + (0, 0, -0.2), c + (0, 0, 0.2)], 1.95, "brass", skin, sides=12, up=(0, 1, 0), upto=1)
-    fig.disc(c + (0, 0, 0.22), 0.02, 1.85, "arm", skin, normal=(0, 0, 1), front=(0, 1, 0), sides=14, v=(0.6, 0.46), upto=1)
+    fig.disc(c + (0, 0, 0.22), 0.02, 1.85, "arm", skin, normal=(0, 0, 1), front=(0, 1, 0), sides=14, v=(0.6, 0.46),
+             upto=1)
     a, b = np.array([8.4, 47.6, -4.6]), np.array([12.4, 33.6, -6.4])
     for t0, t1, r, rect in ((0.0, 0.05, 0.95, "gold"), (0.05, 0.42, 0.78, "night"), (0.42, 0.46, 0.92, "gold"),
                             (0.46, 0.72, 0.64, "brass"), (0.72, 0.76, 0.76, "gold"), (0.76, 1.0, 0.5, "brass"),
@@ -486,17 +481,16 @@ def _sash_tails(fig: kit.Figure) -> None:
         fig.lock([top, (top + end) / 2.0 + (0, 0.7, 0.8), end], 1.9, 0.5, "pelvis", rect="sash", sides=4, up=(0, 0, 1),
                  root=0.6, v=(0.5, 0.5), upto=1)
     for dx, length in ((0.9, 1.0), (-0.9, 0.78)):
-        path = [top + (0.2 * dx, -0.3, 0.3), top + (tip - top) * 0.45 * length + (dx, 0, 0.5), top + (tip - top) * length
-                + (dx * 1.4, 0, 0)]
+        path = [top + (0.2 * dx, -0.3, 0.3), top + (tip - top) * 0.45 * length + (dx, 0, 0.5),
+                top + (tip - top) * length + (dx * 1.4, 0, 0)]
         fig.sweep(path, [(0.5, 0.16), (0.95, 0.16), (1.2, 0.12)], "sash", skin, sides=4, up=(0, 0, 1), upto=1)
         _star(fig, np.asarray(path[-1]) - (0.0, 0.6, 0.0), 0.7, 0.25, "charm", skin, upto=0)
 
 
 def _legs(fig: kit.Figure) -> None:
-    """White stockings and laced ankle boots with a turned-down cuff."""
+    """Laced ankle boots with a turned-down cuff; the dress hides the rest."""
     for side, _ in fig.sides:
-        fig.shell(f"leg_{side}", 8.0, 20.0, "leg", sides=(10, 6, 4), v=(0.0, 0.4))
-        fig.shell(f"leg_{side}", 3.4, 10.0, "leg", offset=lambda s: 0.55 - 0.15 * s, sides=(12, 6, 4), v=(0.42, 1.0))
+        fig.shell(f"leg_{side}", 3.4, 12.4, "leg", offset=lambda s: 0.6 - 0.2 * s, sides=(12, 6, 4))
         fig.foot(side, size=0.9, sole=None)
 
 
@@ -559,6 +553,7 @@ def _figure(x, y, figure, cx: float, cy: float, scale: float, turn: float = 0.0,
 
 
 def _figures(x, y, places, soft: float = 0.06) -> tuple:
+    """Constellations at places: (their lines, their stars)."""
     lines, stars = np.zeros_like(x), np.zeros_like(x)
     for figure, cx, cy, scale, turn in places:
         a, b = _figure(x, y, figure, cx, cy, scale, turn, soft)
@@ -619,7 +614,8 @@ def _paint_lining(canvas: P.Canvas) -> None:
     """The night sky inside the gown, the sleeves and the mantle."""
     u, v = canvas.uv("extra_c")
     x, y = u * 24.0, (1.0 - v) * 24.0
-    img = P.mix(P.flat(u, NIGHT), NIGHT_DEEP, P.edge(np.sin(x * 0.55 + 1.2) + np.sin(y * 0.4 + 0.5 * x * 0.3), 0.5, 0.05))
+    drift = np.sin(x * 0.55 + 1.2) + np.sin(y * 0.4 + x * 0.15)  # two tones of blue in broad drifts
+    img = P.mix(P.flat(u, NIGHT), NIGHT_DEEP, P.edge(drift, 0.5, 0.05))
     lines, stars = _figures(x, y, ((WAGON, 6.0, 5.0, 0.6, 10.0), (QUEEN, 17.0, 12.0, 0.62, -30.0),
                                    (SWAN, 7.0, 17.0, 0.55, 70.0)), 0.08)
     img = P.mix(img, (176, 194, 250), 0.8 * lines)
@@ -635,9 +631,9 @@ def _paint_dress(canvas: P.Canvas) -> None:
     pleat = (u * PLEATS / 2.0) % 1.0
     img = P.mix(P.flat(u, TEAM_LIGHT), TEAM_DARK, P.edge(0.44 * np.clip(v / 0.25, 0.0, 1.0) - pleat, 0.0, 0.015))
     img = P.mix(img, (150, 154, 180), P.line(pleat, 0.02, 0.035, 0.015) * (v > 0.05))
-    hem = P.band(v, 0.83, 0.965)
-    gold = np.maximum(P.line(v, 0.825, 0.009), P.line(v, 0.97, 0.009))
-    gold = np.maximum(gold, P.star(pleat, v, 0.55, 0.897, 0.34, 7.0 / PLEATS * 2.0 * 0.11))
+    hem = P.band(v, 0.86, 0.97)
+    gold = np.maximum(P.line(v, 0.855, 0.008), P.line(v, 0.975, 0.008))
+    gold = np.maximum(gold, P.star(pleat, v, 0.55, 0.915, 0.34, 0.09))
     canvas.put("extra_b", img)
     canvas.set_team("extra_b", np.ones_like(u))
     tone = np.clip(canvas.px("extra_b") / P.C.rgb(P.TEAM_GREY), 0.0, 1.0)
@@ -733,18 +729,14 @@ def _paint_cap(canvas: P.Canvas, rng) -> None:
 
 
 def _paint_legs(canvas: P.Canvas) -> None:
-    """Stockings (v 0 to 0.4), then the boots: a cuff, laces up the front."""
+    """The boots: a white cuff between gold lines, laces up the front."""
     u, v = canvas.uv("leg")
-    across, boot = np.abs(u - 0.5), P.edge(v, 0.41, 0.002)
-    img = P.mix(P.flat(u, CLOTH_LIGHT), CLOTH_SHADE, P.edge(across, 0.34, 0.01))
-    img = P.mix(img, P.mix(P.flat(u, SHOE), SHOE_DARK, P.edge(across, 0.33, 0.01)), boot)
-    tongue = P.edge(-across, -0.075, 0.006) * P.edge(v, 0.56, 0.005)
-    img = P.mix(img, SHOE_DARK, tongue)
-    lace = P.line(across, 0.07 * np.abs(((v * 11.0) % 1.0) * 2.0 - 1.0), 0.014, 0.006) * P.edge(v, 0.56, 0.005)
-    img = P.mix(img, CLOTH_LIGHT, lace)
-    cuff = P.band(v, 0.41, 0.55)
-    img = P.mix(img, CLOTH_LIGHT, cuff)
-    img = P.mix(img, GOLD, np.maximum(P.line(v, 0.545, 0.012, 0.004), P.line(v, 0.425, 0.01, 0.004)))
+    across, front = np.abs(u - 0.5), P.edge(v, 0.30, 0.004)
+    img = P.mix(P.flat(u, SHOE), SHOE_DARK, P.edge(across, 0.33, 0.01))
+    img = P.mix(img, SHOE_DARK, P.edge(-across, -0.075, 0.006) * front)
+    img = P.mix(img, CLOTH_LIGHT, P.line(across, 0.07 * np.abs(((v * 7.0) % 1.0) * 2.0 - 1.0), 0.014, 0.006) * front)
+    img = P.mix(img, CLOTH_LIGHT, 1.0 - front)
+    img = P.mix(img, GOLD, np.maximum(P.line(v, 0.29, 0.022, 0.006), P.line(v, 0.03, 0.025, 0.006)))
     canvas.put("leg", img)
     u, v = canvas.uv("foot")
     across = np.abs(u - 0.5)

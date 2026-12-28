@@ -1,625 +1,773 @@
-"""The character clips beyond the blockout's first seven (models.py): directional locomotion, air, upper-body actions
-per focus class, kneeling actions, deaths and end-of-round poses. Every character on the blockout's skeleton plays
-them."""
+"""The thirty clips every character on the blockout's skeleton plays: standing, running in four directions, in the air,
+the upper-body actions of each focus class, kneeling actions, deaths and the end of a round. They are staged like drawn
+animation: a pose with a clear line, a wind-up before the action, the body leading and the hand trailing, a held
+accent, and a settle back into the stance. The server takes its hit boxes from the first frame of idle, run and
+crouch_idle (game/shared/hitbox.cpp), so those frames stay close to an upright body."""
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
 from . import models as M, quat as Q
+from .posing import HOLD, arm, blend, cached, flow, leg, pose, world_arm
 
 FPS = M.FPS
-STAND_L, STAND_R = (4.3, M.ANKLE_HEIGHT, 0.8), (-4.3, M.ANKLE_HEIGHT, -0.6)   # the idle's ankles
-
-
-def _unit(v):
-    v = np.asarray(v, np.float64)
-    n = float(np.linalg.norm(v))
-    return v / n if n > 1e-9 else v
-
-
-def _align(x0, z0, x1, z1) -> np.ndarray:
-    """The rotation taking direction x0 to x1 and the part of z0 square to x0 to that of z1."""
-    def basis(x, z):
-        x = _unit(x)
-        z = _unit(np.asarray(z, np.float64) - x * float(np.dot(z, x)))
-        return np.column_stack([x, np.cross(z, x), z])
-    return Q.from_matrix(basis(x1, z1) @ basis(x0, z0).T)
-
-
-def two_bone(sk, rot: dict, trans: dict, upper: str, lower: str, end: str, target, pole, bend_bind) -> None:
-    """Points upper and lower at `target` (world) with the middle joint toward `pole`."""
-    wr, wp = sk.fk(rot, trans)
-    iu, il, ie = sk.index[upper], sk.index[lower], sk.index[end]
-    parent_q = wr[sk.parents[iu]]
-    root = wp[iu]
-    bind_dir = _unit(sk.world[il] - sk.world[iu])
-    l1 = float(np.linalg.norm(sk.world[il] - sk.world[iu]))
-    l2 = float(np.linalg.norm(sk.world[ie] - sk.world[il]))
-    d = np.asarray(target, np.float64) - root
-    dist = min(max(float(np.linalg.norm(d)), abs(l1 - l2) + 1e-3), (l1 + l2) * 0.999)
-    t = _unit(d)
-    p = np.asarray(pole, np.float64) - t * float(np.dot(pole, t))
-    p = _unit(p) if np.linalg.norm(p) > 1e-6 else _unit(np.cross(t, (0.0, 0.0, 1.0)))
-    a = math.acos(max(-1.0, min(1.0, (l1 * l1 + dist * dist - l2 * l2) / (2.0 * l1 * dist))))
-    elbow = root + l1 * (math.cos(a) * t + math.sin(a) * p)
-    u, f = _unit(elbow - root), _unit(root + t * dist - elbow)
-    bend = f - u * float(np.dot(f, u))
-    bend = _unit(bend) if np.linalg.norm(bend) > 1e-4 else -p
-    upper_w = _align(bind_dir, bend_bind, u, bend)
-    hinge = np.cross(bind_dir, bend_bind)
-    lower_w = _align(bind_dir, hinge, f, Q.rotate(upper_w, hinge))
-    rot[upper] = Q.normalize(Q.mul(Q.conj(parent_q), upper_w))
-    rot[lower] = Q.normalize(Q.mul(Q.conj(upper_w), lower_w))
-
-
-def _in_chest(sk, rot, trans, local):
-    """A chest-frame point (inches from the chest joint) in world space."""
-    wr, wp = sk.fk(rot, trans)
-    c = sk.index["chest"]
-    return wp[c] + Q.rotate(wr[c], np.asarray(local, np.float64)), wr[c]
-
-
-def arm(sk, rot: dict, trans: dict, side: str, wrist, elbow, hand=None) -> None:
-    """Places a wrist at a chest-frame point with the elbow toward a chest-frame direction. hand: None (keeps the
-    hand's rotation), a local quaternion, or ('aim', point, back): the hand points along `point` and the back of
-    the hand faces `back` (chest-frame directions)."""
-    target, cq = _in_chest(sk, rot, trans, wrist)
-    two_bone(sk, rot, trans, f"upper_arm_{side}", f"forearm_{side}", f"hand_{side}", target,
-             Q.rotate(cq, np.asarray(elbow, np.float64)), (0.0, 0.0, 1.0))
-    if hand is None:
-        return
-    if isinstance(hand, tuple) and hand[0] == "aim":
-        wr, _ = sk.fk(rot, trans)
-        sgn = 1.0 if side == "l" else -1.0
-        world = _align((sgn, 0.0, 0.0), (0.0, 1.0, 0.0), Q.rotate(cq, _unit(hand[1])), Q.rotate(cq, _unit(hand[2])))
-        hand = Q.mul(Q.conj(wr[sk.index[f"forearm_{side}"]]), world)
-    rot[f"hand_{side}"] = Q.normalize(hand)
-
-
-def leg(sk, rot: dict, trans: dict, side: str, ankle, pitch: float = 0.0, knee=(0.0, 0.0, 1.0), roll: float = 0.0):
-    """Places an ankle (world) with the knee toward `knee`; the foot's world pitch (+ = toes down) and roll."""
-    two_bone(sk, rot, trans, f"thigh_{side}", f"shin_{side}", f"foot_{side}", ankle, knee, (0.0, 0.0, -1.0))
-    wr, _ = sk.fk(rot, trans)
-    world = Q.chain(wr[sk.index["root"]], Q.rz(roll), Q.rx(pitch))
-    rot[f"foot_{side}"] = Q.normalize(Q.mul(Q.conj(wr[sk.index[f"shin_{side}"]]), world))
-
-
-def plant(sk, rot: dict, trans: dict, left=STAND_L, right=STAND_R, pitch=(0.0, 0.0)) -> tuple:
-    """Feet on the floor at the given ankles (the idle's by default)."""
-    rot = dict(rot)
-    leg(sk, rot, trans, "l", left, pitch[0])
-    leg(sk, rot, trans, "r", right, pitch[1])
-    return rot, trans
-
-
-def _rest(sk) -> tuple:
-    """The idle pose at t = 0: where every action starts and ends."""
-    rot, trans = M._idle_pose(sk)
-    return dict(rot), dict(trans)
-
-
-def pose(base: tuple, sk=None, arm_r=None, arm_l=None, pelvis=None, **joints) -> tuple:
-    """A copy of `base` with joints replaced (local quaternions), the pelvis moved, and arms set by IK."""
-    rot, trans = dict(base[0]), dict(base[1])
-    rot.update(joints)
-    if pelvis is not None:
-        trans["pelvis"] = tuple(pelvis)
-    for side, spec in (("r", arm_r), ("l", arm_l)):
-        if spec is not None:
-            arm(sk, rot, trans, side, *spec)
-    return rot, trans
-
-
-def _cached(fn):
-    """Key poses are solved once per skeleton (they do not depend on time)."""
-    store = {}
-
-    def keys(sk):
-        k = id(sk)
-        if k not in store:
-            store[k] = (sk, fn(sk))
-        return store[k][1]
-    return keys
-
-
-# Directions in the chest frame, reused by the poses below.
+ANKLE = M.ANKLE_HEIGHT
+# Directions, reused by the poses below.
 ELBOW_R_DOWN, ELBOW_L_DOWN = (-0.5, -1.0, -0.4), (0.5, -1.0, -0.4)
 ELBOW_R_OUT, ELBOW_L_OUT = (-1.0, -0.4, -0.3), (1.0, -0.4, -0.3)
-FWD, LEFT, RIGHT = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)
-
-WALK_BACK = M.Gait(stride=7.0, lift=3.0, stance=0.62, height=37.3, bob=0.5, lean=-3.0, twist=4.0, arm_swing=12.0,
-                   elbow=26.0)
-RUN_BACK = M.Gait(stride=8.0, lift=6.5, stance=0.42, height=36.0, bob=0.9, lean=-5.0, twist=5.0, arm_swing=14.0,
-                  elbow=60.0)
-STRAFE = M.Gait(stride=7.5, lift=6.0, stance=0.42, height=36.0, bob=1.0, lean=4.0, twist=3.0, arm_swing=0.0, elbow=0.0)
-CROUCH = M.Gait(stride=6.5, lift=2.6, stance=0.66, height=25.0, bob=0.45, lean=14.0, twist=4.0, arm_swing=0.0,
-                elbow=0.0)  # the arms: _ready_arms
+UP, FWD, LEFT, RIGHT = (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)
 
 
-def _ready_arms(sk, rot, trans, bounce: float = 0.0) -> None:
-    """Both hands in front, the focus ready (strafes, crouch walk)."""
-    arm(sk, rot, trans, "r", (-8.0, -1.5 + bounce, 13.5), ELBOW_R_DOWN, ("aim", (0.1, 0.25, 1.0), RIGHT))
-    arm(sk, rot, trans, "l", (9.5, -5.0 + bounce, 9.0), ELBOW_L_DOWN, ("aim", (-0.4, -0.3, 1.0), LEFT))
+def _wave(t: float, dur: float, late: float = 0.0, times: int = 1) -> float:
+    """A sine over the clip, `late` (a share of its period) behind."""
+    return math.sin(2.0 * math.pi * (times * t / dur - late))
 
 
-def _swing_arms(rot, g: M.Gait, ph: float) -> None:
-    """Arms swinging against the legs, as the forward gaits swing them."""
-    swing_l = -g.arm_swing * math.cos(ph)
-    rot["upper_arm_l"] = Q.chain(Q.rx(-swing_l), Q.rz(-76.0))
-    rot["upper_arm_r"] = Q.chain(Q.rx(swing_l), Q.rz(76.0))
-    rot["forearm_l"] = Q.ry(-(g.elbow + 0.35 * max(0.0, swing_l)))
-    rot["forearm_r"] = Q.ry(g.elbow + 0.35 * max(0.0, -swing_l))
+# ---- Standing ----
+
+STAND_L, STAND_R = (5.0, ANKLE, -3.0), (-4.4, ANKLE, 3.6)   # the ankles: the focus side leads
+TURN_L, TURN_R = 30.0, -6.0                                 # which way the toes point
 
 
-def _gait(sk, t: float, dur: float, g: M.Gait, move: str):
-    """A gait in any direction: move is 'back' (arms swing), 'left' (strafe toward her left), 'right' (both: hands
-    ready) or 'crouch' (forward, low; the caller sets the arms)."""
-    p = (t / dur) % 1.0
-    if move == "back":
-        p = (1.0 - p) % 1.0  # walking backward: the forward gait reversed
-    tracks = [M._foot_track(p, g), M._foot_track((p + 0.5) % 1.0, g)]
-    ph = 2.0 * math.pi * p
-    bob = -g.bob * math.cos(4.0 * math.pi * (p - g.stance / 2.0))
-    side = {"left": 1.0, "right": -1.0}.get(move, 0.0)
+def _plant(sk, rot: dict, trans: dict, pitch: float = 0.0) -> tuple:
+    """Feet on the floor in the stance, the heels raised by `pitch`."""
+    rot = dict(rot)
+    for side, (x, _, z), yaw in (("l", STAND_L, TURN_L), ("r", STAND_R, TURN_R)):
+        leg(sk, rot, trans, side, (x, M.ankle_floor(pitch), z), pitch, yaw)
+    return rot, trans
+
+
+def _stance(sk, breath: float = 0.0, sway: float = 0.0, focus: float = 0.0, free: float = 0.0) -> tuple:
+    """The ready stance: weight on the back leg, the focus shoulder forward, the focus raised, the free hand open at
+    her side. The arguments (-1 .. 1) are the phases of its slow life."""
     rot = {
-        "pelvis": Q.chain(Q.ry(g.twist * math.cos(ph)), Q.rx(g.lean * 0.5), Q.rz(1.5 * math.sin(ph) - side * g.lean)),
-        "spine": Q.chain(Q.rx(g.lean * 0.35), Q.ry(-g.twist * 0.6 * math.cos(ph)), Q.rz(side * g.lean * 0.6)),
-        "chest": Q.chain(Q.rx(g.lean * 0.15), Q.ry(-g.twist * 0.9 * math.cos(ph)), Q.rz(side * g.lean * 0.3)),
-        "neck": Q.rx(-g.lean * 0.4),
-        "head": Q.rx(-g.lean * 0.3),
-        "clavicle_l": Q.ry(-2.0 * math.cos(ph)),
-        "clavicle_r": Q.ry(-2.0 * math.cos(ph)),
+        "pelvis": Q.chain(Q.ry(17.0), Q.rz(-2.0 - 0.8 * sway)),
+        "spine": Q.chain(Q.ry(-6.0), Q.rx(3.0 + 0.8 * breath), Q.rz(1.5 + 0.6 * sway)),
+        "chest": Q.chain(Q.ry(-6.0), Q.rx(-2.5 - 1.6 * breath), Q.rz(1.5)),
+        "neck": Q.chain(Q.ry(-3.0), Q.rx(1.0 + 0.8 * breath)),
+        "head": Q.chain(Q.ry(-2.0 + 1.0 * sway), Q.rx(-1.5), Q.rz(1.5 - 0.8 * sway)),
+        "clavicle_l": Q.rz(1.0 + 1.8 * breath), "clavicle_r": Q.rz(-1.0 - 1.8 * breath),
     }
-    trans = {"pelvis": (0.0, g.height + bob, -2.0 if move == "crouch" else 0.0)}
-    if move == "back":
-        _swing_arms(rot, g, ph)
-    if side:
-        _ready_arms(sk, rot, trans, bounce=-0.4 * bob)
-    for (s, y, pitch), (name, base_x) in zip(tracks, (("l", 4.2), ("r", -4.2))):
-        if side:
-            lead = (base_x > 0.0) == (side > 0.0)  # the foot on the side she moves to
-            swing = y > M.ANKLE_HEIGHT + 0.3
-            z = (-2.2 if lead else 2.6) * min(1.0, (y - M.ANKLE_HEIGHT) / 2.0) if swing else 0.0
-            ankle = (base_x + side * s * 0.95, max(y, M.ankle_floor(pitch * 0.3)), z + (0.6 if lead else -0.4))
-            leg(sk, rot, trans, name, ankle, pitch * 0.3)
-        else:
-            leg(sk, rot, trans, name, (base_x, y, s), pitch)
-    return rot, trans
+    trans = {"pelvis": (0.6 + 0.35 * sway, 37.25 + 0.16 * breath, -0.3)}
+    arm(sk, rot, trans, "r", (-8.2 + 0.2 * sway, -2.4 + 0.55 * focus, 13.2 + 0.2 * breath), ELBOW_R_DOWN,
+        ((0.10, 0.34 + 0.03 * focus, 1.0), (-1.0, 0.10, 0.10)))
+    arm(sk, rot, trans, "l", (12.2 + 0.3 * free, -9.0 + 0.4 * free, 3.4 - 0.3 * free), (0.7, -0.3, -0.7),
+        ((0.18, -1.0, 0.42 + 0.05 * free), (1.0, 0.25, 0.1)))
+    return _plant(sk, rot, trans)
 
 
-def anim_walk_back(sk, t, dur):
-    return _gait(sk, t, dur, WALK_BACK, "back")
+@cached
+def _rest(sk) -> tuple:
+    """The stance at rest: where every action starts and ends."""
+    return _stance(sk)
 
 
-def anim_run_back(sk, t, dur):
-    return _gait(sk, t, dur, RUN_BACK, "back")
+def anim_idle(sk, t, dur):
+    def life(late):  # nothing moves at the start, whatever its delay
+        return _wave(t, dur, late) - _wave(0.0, dur, late)
+    return _stance(sk, life(0.0), life(0.14), 0.7 * life(0.12), 0.7 * life(0.2))
 
 
-def anim_strafe_left(sk, t, dur):
-    return _gait(sk, t, dur, STRAFE, "left")
-
-
-def anim_strafe_right(sk, t, dur):
-    return _gait(sk, t, dur, STRAFE, "right")
-
-
-def anim_crouch_walk(sk, t, dur):
-    rot, trans = _gait(sk, t, dur, CROUCH, "crouch")
-    rot["spine"] = Q.mul(rot["spine"], Q.rx(10.0))
-    rot["chest"] = Q.mul(rot["chest"], Q.rx(6.0))
-    rot["neck"] = Q.rx(-14.0)
-    rot["head"] = Q.rx(-16.0)
-    _ready_arms(sk, rot, trans, bounce=0.0)
-    return rot, trans
-
-
-def anim_fall(sk, t, dur):
-    """Airborne: knees up, arms out for balance, a slow paddle that loops."""
-    ph = 2.0 * math.pi * t / dur
-    s, c = math.sin(ph), math.cos(ph)
-    rot = {
-        "pelvis": Q.rx(4.0 + 2.0 * s), "spine": Q.rx(5.0 + 1.5 * c), "chest": Q.rx(-2.0), "neck": Q.rx(-3.0),
-        "head": Q.rx(-6.0 + 2.0 * s),
-        "clavicle_l": Q.rz(6.0 + 3.0 * s), "clavicle_r": Q.rz(-6.0 - 3.0 * s),
-        "upper_arm_l": Q.chain(Q.rx(-25.0 - 8.0 * s), Q.rz(-38.0 + 6.0 * c)), "forearm_l": Q.ry(-35.0 - 6.0 * c),
-        "upper_arm_r": Q.chain(Q.rx(-30.0 + 8.0 * s), Q.rz(42.0 - 6.0 * c)), "forearm_r": Q.ry(55.0 + 6.0 * c),
-        "hand_l": Q.rz(-12.0), "hand_r": Q.rx(-8.0),
-    }
-    trans = {"pelvis": (0.0, 40.0 + 0.6 * s, 0.0)}
-    leg(sk, rot, trans, "l", (4.6, 19.0 + 2.0 * s, 6.0 + 1.5 * c), -6.0)
-    leg(sk, rot, trans, "r", (-4.4, 15.5 - 2.0 * s, -1.5 - 1.5 * c), 12.0)
-    return rot, trans
-
-
-def anim_land(sk, t, dur):
-    """From the fall pose: the feet hit, the knees take it, she rises into the idle pose."""
+@cached
+def _idle_alt_keys(sk):
     rest = _rest(sk)
-    air = anim_fall(sk, 0.0, 0.6)
-    if t < 0.04:
-        return M._keyframed([(0.0, air), (0.04, plant(sk, *pose(air, pelvis=(0.0, 37.0, 0.0))))], t)
-    dip = pose(rest, sk, pelvis=(0.0, 31.5, -0.8), spine=Q.rx(10.0), chest=Q.rx(4.0), head=Q.rx(-6.0),
-               arm_r=((-10.0, -2.0, 12.0), ELBOW_R_DOWN), arm_l=((11.0, -6.0, 8.0), ELBOW_L_OUT))
-    rot, trans = M._keyframed([(0.04, pose(air, pelvis=(0.0, 37.0, 0.0))), (0.11, dip), (0.3, rest)], t)
-    return plant(sk, rot, trans)
+    # a look round over the shifted hip, then the focus goes to her shoulder and back into the guard
+    glance = pose(rest, sk, pelvis=(1.3, 37.2, -0.6), spine=Q.chain(Q.ry(-2.0), Q.rx(2.0), Q.rz(3.0)),
+                  chest=Q.chain(Q.ry(4.0), Q.rx(-2.0), Q.rz(3.0)), neck=Q.ry(10.0),
+                  head=Q.chain(Q.ry(24.0), Q.rz(-5.0), Q.rx(2.0)),
+                  arm_r=((-8.6, -4.6, 12.4), ELBOW_R_DOWN, ((0.1, 0.1, 1.0), (-1.0, 0.1, 0.1))))
+    swing = pose(rest, sk, pelvis=(-0.4, 37.0, 0.2), chest=Q.chain(Q.ry(-10.0), Q.rx(-3.0)),
+                 head=Q.chain(Q.ry(8.0), Q.rx(3.0)),
+                 arm_r=((-9.5, 2.0, 13.5), ELBOW_R_OUT, ((0.0, 1.0, 0.3), (-1.0, 0.0, 0.0))))
+    shoulder = pose(rest, sk, pelvis=(-1.2, 37.25, -0.2), spine=Q.chain(Q.ry(-6.0), Q.rx(1.0), Q.rz(-2.0)),
+                    chest=Q.chain(Q.ry(-10.0), Q.rx(-4.0), Q.rz(-2.0)), neck=Q.ry(-2.0),
+                    head=Q.chain(Q.ry(4.0), Q.rz(6.0), Q.rx(-3.0)),
+                    arm_r=((-8.8, 5.6, 9.4), (-0.6, -1.0, 0.1), ((-0.1, 1.0, -0.75), (-1.0, 0.0, 0.2))),
+                    arm_l=((9.6, -9.6, -0.6), (1.0, 0.1, -0.6), ((-0.5, -0.6, 0.5), (0.6, 0.1, -0.6))))
+    look = pose(shoulder, sk, pelvis=(-1.2, 37.35, -0.2), head=Q.chain(Q.ry(-20.0), Q.rz(3.0), Q.rx(-1.0)),
+                neck=Q.ry(-8.0))
+    return [(0.0, rest), (0.6, glance, HOLD), (1.15, glance), (1.5, swing), (1.85, shoulder, HOLD), (2.4, look, HOLD),
+            (3.1, look), (3.55, swing), (4.0, rest)]
 
 
 def anim_idle_alt(sk, t, dur):
-    """The idle with a look round: left, then right, a hand to her hair, back to the idle."""
-    keys = _idle_alt_keys(sk)
-    rot, trans = M._keyframed(keys, t)
-    breath = math.sin(2.0 * math.pi * t / 2.0)
+    rot, trans = flow(_idle_alt_keys(sk), t)
     rot = dict(rot)
-    rot["chest"] = Q.mul(rot["chest"], Q.rx(-1.2 * breath))
-    return plant(sk, rot, trans)
+    rot["chest"] = Q.mul(rot["chest"], Q.rx(-1.2 * _wave(t, 2.0)))
+    return _plant(sk, rot, trans)
 
 
-@_cached
-def _idle_alt_keys(sk):
-    rest = _rest(sk)
-    left = pose(rest, sk, pelvis=(1.1, 37.45, 0.0), chest=Q.chain(Q.ry(10.0), Q.rx(-1.0)), neck=Q.ry(12.0),
-                head=Q.chain(Q.ry(26.0), Q.rz(-4.0)))
-    right = pose(rest, sk, pelvis=(-1.0, 37.45, 0.1), chest=Q.chain(Q.ry(-9.0), Q.rx(-1.0)), neck=Q.ry(-10.0),
-                 head=Q.chain(Q.ry(-24.0), Q.rz(3.0)))
-    hair = pose(rest, sk, pelvis=(0.3, 37.5, 0.0), chest=Q.rx(-2.0), neck=Q.rz(-4.0),
-                head=Q.chain(Q.rz(-7.0), Q.rx(2.0)),
-                arm_l=((6.6, 14.6, 1.8), (1.0, 0.1, -0.2), ("aim", (-0.3, 0.6, 0.2), (0.7, 0.2, -0.6))))
-    return [(0.0, rest), (0.7, left), (1.5, left), (2.2, right), (2.7, right), (3.05, hair), (3.45, hair), (4.0, rest)]
+# ---- Gaits ----
+
+@dataclass(frozen=True)
+class Gait:
+    """A cycle of two steps. The path of a foot: planted for `stance` of the cycle from `ahead` to `behind` of the hips,
+    then the heel swings up by `kick` and the knee drives forward."""
+    ahead: float
+    behind: float
+    stance: float
+    kick: float       # height of the ankle as it passes the hips
+    push: float       # degrees the foot rolls over its ball as it leaves
+    height: float     # of the hips
+    bob: float
+    lean: float
+    twist: float      # degrees hips and shoulders turn against each other
+    width: float = 3.4
+
+    def foot(self, phase: float) -> tuple:
+        """Distance ahead of the hips, height of the ankle, pitch of the foot."""
+        q = phase / self.stance
+        if q < 1.0:
+            strike = -16.0 * max(0.0, 1.0 - q / 0.22)
+            pitch = strike + self.push * max(0.0, (q - 0.55) / 0.45) ** 1.6
+            return self.ahead - (self.ahead + self.behind) * q, M.ankle_floor(pitch), pitch
+        q = (phase - self.stance) / (1.0 - self.stance)
+        off, land = M.ankle_floor(self.push), M.ankle_floor(-16.0)
+        keys = [(0.0, (-self.behind, off, self.push)),
+                (0.22, (-self.behind * 0.94, off + 0.72 * (self.kick - off), self.push + 0.34 * self.kick)),
+                (0.50, (-0.05 * self.behind, self.kick, 0.45 * self.push)),
+                (0.78, (0.92 * self.ahead, land + 0.45 * (self.kick - land), -8.0)), (1.0, (self.ahead, land, -16.0))]
+        # the foot arrives and leaves at the speed of the floor
+        floor = -(self.ahead + self.behind) / self.stance * (1.0 - self.stance)
+        times = [k for k, _ in keys]
+        v = [np.asarray(p, np.float64) for _, p in keys]
+        i = next(k for k in range(1, len(times)) if q <= times[k] + 1e-9) - 1
+
+        def slope(k):
+            if k in (0, len(times) - 1):
+                return np.array([0.35 * floor, 0.0, 0.0])
+            return (v[k + 1] - v[k - 1]) / (times[k + 1] - times[k - 1])
+        h = times[i + 1] - times[i]
+        s = (q - times[i]) / h
+        z, y, pitch = ((2 * s**3 - 3 * s**2 + 1) * v[i] + (s**3 - 2 * s**2 + s) * h * slope(i)
+                       + (3 * s**2 - 2 * s**3) * v[i + 1] + (s**3 - s**2) * h * slope(i + 1))
+        return z, max(y, M.ankle_floor(pitch)), pitch
 
 
-def _upper(keys_fn):
-    """A clip of key poses over planted idle legs."""
-    keys = _cached(keys_fn)
-
-    def anim(sk, t, dur):
-        return M._keyframed(keys(sk), t)
-    return anim
-
-
-def _wand_keys(sk):
-    rest = _rest(sk)
-    cock = pose(rest, sk, chest=Q.chain(Q.ry(-10.0), Q.rx(-2.0)), head=Q.rx(-1.5),
-                arm_r=((-9.5, 9.0, 7.0), (-0.8, -0.6, -0.4), ("aim", (0.1, 1.0, 0.3), RIGHT)))
-    flick = pose(rest, sk, spine=Q.rx(3.5), chest=Q.chain(Q.ry(12.0), Q.rx(2.0)), head=Q.chain(Q.ry(-9.0), Q.rx(-3.0)),
-                 arm_r=((-4.5, 7.5, 20.5), (-0.6, -0.8, 0.0), ("aim", (0.15, -0.1, 1.0), RIGHT)),
-                 arm_l=((11.5, -7.5, 5.0), ELBOW_L_OUT))
-    follow = pose(flick, sk, chest=Q.chain(Q.ry(9.0), Q.rx(2.0)),
-                  arm_r=((-4.0, 5.0, 19.0), (-0.6, -0.8, 0.0), ("aim", (0.15, -0.45, 1.0), RIGHT)))
-    return [(0.0, rest), (0.08, cock), (0.14, flick), (0.21, follow), (0.35, rest)]
+WALK = Gait(ahead=11.0, behind=11.0, stance=0.56, kick=7.0, push=34.0, height=36.6, bob=0.7, lean=5.0, twist=7.0)
+RUN = Gait(ahead=12.5, behind=16.5, stance=0.34, kick=15.0, push=52.0, height=36.2, bob=1.4, lean=17.0, twist=11.0,
+           width=2.8)
+WALK_BACK = Gait(ahead=9.5, behind=9.5, stance=0.58, kick=6.5, push=24.0, height=36.4, bob=0.6, lean=2.0, twist=5.0)
+RUN_BACK = Gait(ahead=12.0, behind=12.0, stance=0.38, kick=10.0, push=30.0, height=34.6, bob=1.1, lean=7.0, twist=7.0)
+STRAFE = Gait(ahead=13.0, behind=14.0, stance=0.36, kick=11.0, push=40.0, height=35.0, bob=1.2, lean=8.0, twist=5.0,
+              width=2.6)
+CROUCH = Gait(ahead=9.5, behind=9.5, stance=0.60, kick=6.5, push=26.0, height=20.0, bob=0.5, lean=30.0, twist=4.0,
+              width=4.6)
 
 
-def anim_cast_stream(sk, t, dur):
-    """Both hands braced forward, pushing a stream; a fast tremble on top. Loops."""
-    rot, trans = _stream_pose(sk)
-    rot = dict(rot)
-    ph = 2.0 * math.pi * t / dur
-    tremble = 0.9 * math.sin(7.0 * ph) + 0.5 * math.sin(11.0 * ph + 1.0)
-    rot["chest"] = Q.mul(rot["chest"], Q.chain(Q.rx(0.6 * tremble), Q.ry(0.8 * math.sin(2.0 * ph))))
-    rot["spine"] = Q.mul(rot["spine"], Q.rx(0.8 * math.sin(ph)))
-    rot["head"] = Q.mul(rot["head"], Q.rx(-0.5 * tremble))
-    arm(sk, rot, trans, "r", (-3.6, 6.2 + 0.35 * tremble, 18.6 + 0.6 * math.sin(ph)), (-0.9, -0.6, -0.2),
-        ("aim", (0.05, 0.05, 1.0), (-0.5, 1.0, 0.0)))
-    arm(sk, rot, trans, "l", (3.2, 5.6 - 0.3 * tremble, 17.8 + 0.6 * math.sin(ph)), (0.9, -0.6, -0.2),
-        ("aim", (-0.1, 0.4, 1.0), (0.3, -0.2, 0.4)))
+def _legs(sk, rot: dict, trans: dict, g: Gait, p: float, way: float = 0.0, toes: float = 0.0) -> None:
+    """Both legs at phase p, travelling `way` degrees to the left of where she looks, the toes turned by `toes`."""
+    along = np.array([math.sin(math.radians(way)), 0.0, math.cos(math.radians(way))])
+    across = np.array([along[2], 0.0, -along[0]])  # to the left of the way she goes
+    hips = np.asarray(trans["pelvis"]) * (1.0, 0.0, 1.0)
+    for side, sgn, shift in (("l", 1.0, 0.0), ("r", -1.0, 0.5)):
+        z, y, pitch = g.foot((p + shift) % 1.0)
+        ankle = hips + along * z + across * (sgn * g.width) + (0.0, y, 0.0)
+        leg(sk, rot, trans, side, ankle, pitch * math.cos(math.radians(way - toes)), toes + sgn * 4.0)
+
+
+def _guard(sk, rot, trans, bounce: float = 0.0, pump: float = 0.0) -> None:
+    """The focus held ready before her whatever the body does (directions of the world)."""
+    arm(sk, rot, trans, "r", (-8.4 - 0.3 * pump, -2.2 + bounce, 13.4 + 1.6 * pump), ELBOW_R_DOWN,
+        ((0.12, 0.30 + 0.05 * bounce, 1.0), (-1.0, 0.10, 0.10)), level=True)
+
+
+def _swing_free_arm(sk, rot, trans, swing: float, reach: float) -> None:
+    """The free arm drives against the leg: swing 1 is the elbow thrown back, -1 the fist before her chest."""
+    s = 0.5 + 0.5 * swing
+    front, back = np.array([8.2, -2.0, 9.5 * reach]), np.array([12.6, -6.5, -6.5 * reach])
+    wrist = front + (back - front) * s + np.array([1.6, -2.4, 0.0]) * 4.0 * s * (1.0 - s)
+    arm(sk, rot, trans, "l", wrist, (0.7, -0.6 + 0.5 * s, -0.7),
+        ((-0.25, 0.5 - 0.9 * s, 1.0 - 0.4 * s), (1.0, 0.3, 0.0)))
+
+
+def _stride(sk, t: float, dur: float, g: Gait, reach: float, back: bool = False) -> tuple:
+    """Forward or backward: hips and shoulders turn against each other, the chest leads the lean, the head stays."""
+    p = (t / dur) % 1.0
+    if back:
+        p = (1.0 - p) % 1.0
+    ph = 2.0 * math.pi * p
+    turn, drop = math.cos(ph), math.sin(ph)     # left foot ahead at 1, left hip up while it carries her
+    low = math.cos(4.0 * math.pi * (p - 0.5 * g.stance))
+    rot = {
+        "pelvis": Q.chain(Q.ry(-g.twist * turn), Q.rx(g.lean * 0.45), Q.rz(2.4 * drop)),
+        "spine": Q.chain(Q.rx(g.lean * 0.35 + 1.2 * low), Q.ry(g.twist * 0.8 * turn), Q.rz(-1.6 * drop)),
+        "chest": Q.chain(Q.rx(g.lean * 0.20), Q.ry(g.twist * 0.9 * turn), Q.rz(-1.4 * drop)),
+        "neck": Q.chain(Q.rx(-g.lean * 0.35), Q.ry(-g.twist * 0.4 * turn)),
+        "head": Q.chain(Q.rx(-g.lean * 0.45 - 1.4 * low), Q.ry(-g.twist * 0.3 * turn), Q.rz(0.6 * drop)),
+        "clavicle_l": Q.chain(Q.ry(3.0 * turn), Q.rz(-1.0 * low)), "clavicle_r": Q.chain(Q.ry(3.0 * turn),
+                                                                                      Q.rz(1.0 * low)),
+    }
+    trans = {"pelvis": (0.5 * drop, g.height - g.bob * low, 0.0)}
+    _legs(sk, rot, trans, g, p)
+    late = math.cos(4.0 * math.pi * (p - 0.5 * g.stance) - 0.9)  # the arms come down after the body
+    _guard(sk, rot, trans, bounce=-0.75 * g.bob * late, pump=-turn * reach)
+    _swing_free_arm(sk, rot, trans, turn, reach)
     return rot, trans
 
 
-def _stream_pose(sk):
+def anim_walk(sk, t, dur):
+    return _stride(sk, t, dur, WALK, 0.55)
+
+
+def anim_run(sk, t, dur):
+    return _stride(sk, t, dur, RUN, 1.0)
+
+
+def anim_walk_back(sk, t, dur):
+    return _stride(sk, t, dur, WALK_BACK, 0.4, back=True)
+
+
+def anim_run_back(sk, t, dur):
+    return _stride(sk, t, dur, RUN_BACK, 0.6, back=True)
+
+
+def _strafe(sk, t: float, dur: float, side: float) -> tuple:
+    """Running sideways (side 1: to her left): the hips face half the way she goes, the chest keeps the aim."""
+    g = STRAFE
+    p = (t / dur) % 1.0
+    ph = 2.0 * math.pi * p
+    turn, low = math.cos(ph), math.cos(4.0 * math.pi * (p - 0.5 * g.stance))
+    hips = side * 48.0
+    rot = {
+        "pelvis": Q.chain(Q.rz(-side * g.lean * 0.6), Q.ry(hips - g.twist * turn), Q.rx(4.0)),
+        "spine": Q.chain(Q.ry(-0.42 * hips + 0.6 * g.twist * turn), Q.rx(3.0 + 1.2 * low)),
+        "chest": Q.chain(Q.ry(-0.42 * hips + 0.4 * g.twist * turn), Q.rx(2.0)),
+        "neck": Q.chain(Q.ry(-0.10 * hips), Q.rx(-3.0)),
+        "head": Q.chain(Q.ry(-0.06 * hips), Q.rx(-4.0 - 1.4 * low), Q.rz(side * g.lean * 0.5)),
+        "clavicle_l": Q.ry(2.0 * turn), "clavicle_r": Q.ry(2.0 * turn),
+    }
+    trans = {"pelvis": (0.0, g.height - g.bob * low, 0.0)}
+    _legs(sk, rot, trans, g, p, way=side * 90.0, toes=side * 62.0)
+    late = math.cos(4.0 * math.pi * (p - 0.5 * g.stance) - 0.9)
+    _guard(sk, rot, trans, bounce=-0.75 * g.bob * late, pump=0.3 * turn)
+    arm(sk, rot, trans, "l", (12.4, -4.6 - 0.8 * late, 3.6 - 3.0 * turn), ELBOW_L_OUT,
+        ((0.15, -0.2, 1.0), (1.0, 0.4, 0.0)))
+    return rot, trans
+
+
+def anim_strafe_left(sk, t, dur):
+    return _strafe(sk, t, dur, 1.0)
+
+
+def anim_strafe_right(sk, t, dur):
+    return _strafe(sk, t, dur, -1.0)
+
+
+def anim_crouch_walk(sk, t, dur):
+    """Stalking: folded low over bent knees, the head level, the focus steady."""
+    g = CROUCH
+    p = (t / dur) % 1.0
+    ph = 2.0 * math.pi * p
+    turn, low = math.cos(ph), math.cos(4.0 * math.pi * (p - 0.5 * g.stance))
+    rot = {
+        "pelvis": Q.chain(Q.ry(-g.twist * turn), Q.rx(g.lean * 0.7), Q.rz(2.0 * math.sin(ph))),
+        "spine": Q.chain(Q.rx(g.lean * 0.6), Q.ry(g.twist * 0.8 * turn)),
+        "chest": Q.chain(Q.rx(g.lean * 0.4), Q.ry(g.twist * 0.5 * turn)),
+        "neck": Q.rx(-g.lean * 0.7), "head": Q.chain(Q.rx(-g.lean * 0.85), Q.rz(1.0 * math.sin(ph))),
+        "clavicle_l": Q.ry(2.0 * turn), "clavicle_r": Q.ry(2.0 * turn),
+    }
+    trans = {"pelvis": (0.0, g.height - g.bob * low, -6.0)}
+    _legs(sk, rot, trans, g, p)
+    arm(sk, rot, trans, "r", (-8.4, -5.0 - 0.3 * low, 12.6), ELBOW_R_OUT, ((0.10, 0.34, 1.0), (-1.0, 0.1, 0.1)),
+        level=True)
+    arm(sk, rot, trans, "l", (12.0, -8.6 - 0.3 * low, 5.0 - 2.0 * turn), ELBOW_L_OUT,
+        ((0.1, -0.7, 0.9), (1.0, 0.4, 0.2)),
+        level=True)
+    return rot, trans
+
+
+def anim_crouch_idle(sk, t, dur):
+    """One knee down, hunched forward so the head stays close to the 36-unit crouched hull; the focus on guard."""
+    b = _wave(t, dur)
+    rot = {
+        "pelvis": Q.rx(22.0), "spine": Q.rx(20.0 + 0.8 * b), "chest": Q.rx(16.0 - 1.6 * b), "neck": Q.rx(-24.0),
+        "head": Q.rx(-30.0 + 0.6 * b), "clavicle_l": Q.rz(1.4 * b), "clavicle_r": Q.rz(-1.4 * b),
+    }
+    trans = {"pelvis": (0.0, 12.5 + 0.2 * b, -6.0)}
+    _kneel_legs(sk, rot, trans)
+    late = _wave(t, dur, 0.12) - _wave(0.0, dur, 0.12)
+    arm(sk, rot, trans, "r", (-8.6, -5.6 + 0.35 * late, 11.6), ELBOW_R_OUT, ((0.10, 0.36, 1.0), (-1.0, 0.1, 0.1)),
+        level=True)
+    arm(sk, rot, trans, "l", (9.4, -12.2 + 0.2 * late, 8.0), ELBOW_L_OUT, ((-0.2, -0.5, 1.0), (0.4, 1.0, 0.2)),
+        level=True)
+    return rot, trans
+
+
+@cached
+def _back_ankle(sk) -> float:
+    """How far behind the hips the right ankle is when that knee rests on the floor (its joint 2.8 in up)."""
+    trans = {"pelvis": (0.0, 12.5, -6.0)}
+
+    def height(z):
+        rot = {"pelvis": Q.rx(22.0)}
+        leg(sk, rot, trans, "r", (-4.4, 5.0, float(z)), 13.0)
+        return abs(float(sk.fk(rot, trans)[1][sk.index["shin_r"]][1]) - 2.8)
+    return min(np.linspace(-4.0, -20.0, 65), key=height)
+
+
+def _kneel_legs(sk, rot: dict, trans: dict) -> None:
+    """The left foot planted forward, the right knee on the floor with the toes tucked under."""
+    leg(sk, rot, trans, "l", (4.6, ANKLE, 6.5))
+    leg(sk, rot, trans, "r", (-4.4, 5.0, _back_ankle(sk)), 13.0)
+
+
+# ---- In the air ----
+
+def anim_fall(sk, t, dur):
+    """Airborne: one knee up, the other leg trailing, the arms spread; everything drifts. Loops."""
+    s, c = _wave(t, dur), _wave(t, dur, -0.25)
+    rot = {
+        "pelvis": Q.chain(Q.ry(8.0), Q.rx(6.0 + 2.0 * s)), "spine": Q.chain(Q.ry(-4.0), Q.rx(4.0 + 2.0 * c)),
+        "chest": Q.chain(Q.ry(-4.0), Q.rx(-5.0 - 1.5 * s)), "neck": Q.rx(1.0), "head": Q.rx(-3.0 + 2.5 * s),
+        "clavicle_l": Q.rz(9.0 + 3.0 * s), "clavicle_r": Q.rz(-7.0 - 3.0 * s),
+    }
+    trans = {"pelvis": (0.0, 40.0 + 0.7 * s, 0.0)}
+    leg(sk, rot, trans, "r", (-4.2, 19.5 + 1.6 * s, 7.0 + 1.0 * c), 16.0, -4.0)
+    leg(sk, rot, trans, "l", (4.6, 13.5 - 1.6 * s, -7.0 - 1.2 * c), 42.0, 8.0)
+    arm(sk, rot, trans, "r", (-12.0, 3.4 + 1.0 * s, 12.5), ELBOW_R_OUT, ((0.0, 0.6, 1.0), (-1.0, 0.3, 0.1)))
+    arm(sk, rot, trans, "l", (17.5, 9.5 + 1.4 * s, -1.5 + 0.8 * c), (0.3, -0.6, -0.9),
+        ((1.0, 0.45 + 0.2 * s, -0.1), (-0.3, 1.0, 0.0)))
+    return rot, trans
+
+
+@cached
+def _jump_keys(sk):
     rest = _rest(sk)
-    return pose(rest, sk, spine=Q.rx(4.0), chest=Q.rx(3.0), neck=Q.rx(-2.0), head=Q.rx(-4.0),
-                clavicle_l=Q.ry(6.0), clavicle_r=Q.ry(-6.0))
+    dip = pose(rest, sk, pelvis=(0.2, 32.6, -1.6), spine=Q.chain(Q.ry(-4.0), Q.rx(13.0)), chest=Q.chain(Q.ry(-4.0),
+               Q.rx(7.0)), neck=Q.rx(-6.0), head=Q.rx(-10.0),
+               arm_r=((-9.0, -6.5, 10.0), ELBOW_R_DOWN, ((0.05, 0.1, 1.0), (-1.0, 0.1, 0.1))),
+               arm_l=((11.5, -8.0, -8.0), (0.8, 0.1, -0.8), ((0.3, -0.8, -0.6), (1.0, 0.3, 0.0))))
+    spring = pose(rest, sk, pelvis=(0.0, 41.5, 1.2), spine=Q.rx(-3.0), chest=Q.chain(Q.ry(-6.0), Q.rx(-8.0)),
+                  neck=Q.rx(-2.0), head=Q.rx(-5.0),
+                  arm_r=((-9.5, 3.0, 14.5), ELBOW_R_OUT, ((0.0, 0.8, 1.0), (-1.0, 0.1, 0.1))),
+                  arm_l=((17.0, 9.0, 4.0), (0.6, -0.5, -0.6), ((0.7, 1.0, 0.1), (0.0, 0.4, -1.0))))
+    return [(0.0, rest), (0.07, dip, HOLD), (0.16, spring), (0.4, anim_fall(sk, 0.0, 0.6))]
+
+
+def anim_jump(sk, t, dur):
+    """A quick dip, then she springs off the balls of her feet, one knee driving up."""
+    rot, trans = flow(_jump_keys(sk), t, drag=0.5)
+    if t <= 0.16:
+        return _plant(sk, rot, trans, pitch=46.0 * Q.ease((t - 0.09) / 0.07))
+    return rot, trans
+
+
+@cached
+def _land_keys(sk):
+    rest = _rest(sk)
+    air = anim_fall(sk, 0.0, 0.6)
+    touch = pose(air, sk, pelvis=(0.0, 36.6, 0.0))
+    dip = pose(rest, sk, pelvis=(0.4, 29.0, -2.0), spine=Q.chain(Q.ry(-4.0), Q.rx(15.0)),
+               chest=Q.chain(Q.ry(-6.0), Q.rx(8.0)), neck=Q.rx(-6.0), head=Q.rx(-13.0),
+               arm_r=((-9.5, -5.0, 12.0), ELBOW_R_OUT, ((0.1, 0.1, 1.0), (-1.0, 0.1, 0.1))),
+               arm_l=((15.5, -5.5, 1.5), (0.6, 0.2, -0.8), ((0.8, -0.7, 0.3), (0.4, 1.0, 0.0))))
+    return [(0.0, air), (0.04, touch), (0.11, dip, HOLD), (0.3, rest)]
+
+
+def anim_land(sk, t, dur):
+    """The feet hit, the knees take it, the arms balance, she rises into the stance."""
+    rot, trans = flow(_land_keys(sk), t, drag=0.5)
+    down = _plant(sk, rot, trans)
+    return blend((rot, trans), down, Q.ease(t / 0.04)) if t < 0.04 else down
+
+
+# ---- Actions of the upper body (the legs keep walking under them) ----
+
+def _acted(keys_fn, drag: float = 1.0):
+    """A clip of key poses."""
+    keys = cached(keys_fn)
+
+    def anim(sk, t, dur):
+        return flow(keys(sk), t, drag)
+    return anim
+
+
+def _body(yaw: float, bow: float, tilt: float = 0.0, look: float = 0.0) -> dict:
+    """Spine, chest, neck and head: turned by `yaw` and bowed by `bow` in all, the face kept to the front (plus `look`);
+    `tilt` leans to her right."""
+    return dict(spine=Q.chain(Q.ry(-6.0 + 0.35 * yaw), Q.rx(3.0 + 0.5 * bow), Q.rz(1.5 + 0.5 * tilt)),
+                chest=Q.chain(Q.ry(-6.0 + 0.65 * yaw), Q.rx(-2.5 + 0.5 * bow), Q.rz(1.5 + 0.5 * tilt)),
+                neck=Q.chain(Q.ry(-3.0 - 0.45 * yaw), Q.rx(1.0 - 0.35 * bow)),
+                head=Q.chain(Q.ry(-2.0 - 0.5 * yaw + look), Q.rx(-1.5 - 0.5 * bow), Q.rz(1.5 - 0.6 * tilt)))
+
+
+def _cast_keys(sk):
+    """A staff: swept back over the shoulder, hurled forward with the whole body, held, recovered."""
+    rest = _rest(sk)
+    wind = pose(rest, sk, **_body(-26.0, -7.0, 4.0), clavicle_r=Q.chain(Q.ry(10.0), Q.rz(-8.0)),
+                arm_r=((-13.5, 8.5, 2.0), (-1.0, -0.2, -0.5), ((0.1, 1.0, -0.15), (-1.0, 0.1, 0.3))),
+                arm_l=((6.5, 4.0, 16.0), ELBOW_L_DOWN, ((-0.1, 0.5, 1.0), (0.5, 0.9, 0.0))))
+    thrust = pose(rest, sk, **_body(30.0, 15.0, -4.0), clavicle_r=Q.chain(Q.ry(-14.0), Q.rz(-3.0)),
+                  arm_r=((-3.5, 6.0, 25.5), (-0.8, -0.6, 0.0), ((0.12, -0.62, 1.0), (-1.0, 0.0, 0.1))),
+                  arm_l=((14.5, -2.0, -9.0), (0.6, 0.4, -0.7), ((0.8, -0.2, -0.7), (0.3, 1.0, 0.0))))
+    hold = pose(thrust, sk, **_body(24.0, 11.0, -3.0),
+                arm_r=((-4.2, 7.4, 23.6), (-0.8, -0.6, 0.0), ((0.12, -0.34, 1.0), (-1.0, 0.0, 0.1))),
+                arm_l=((14.2, -4.0, -6.0), (0.6, 0.3, -0.7), ((0.8, -0.5, -0.4), (0.3, 1.0, 0.0))))
+    return [(0.0, rest), (0.1, wind, HOLD), (0.18, thrust, HOLD), (0.34, hold), (0.6, rest)]
+
+
+def _wand_keys(sk):
+    """A wand: cocked beside her ear, whipped forward from the elbow, kicked up by the shot."""
+    rest = _rest(sk)
+    cock = pose(rest, sk, **_body(-14.0, -4.0, 2.0), clavicle_r=Q.rz(-6.0),
+                arm_r=((-9.0, 9.5, 8.0), (-1.0, -0.5, -0.1), ((0.05, 1.0, -0.25), (-1.0, 0.0, 0.1))),
+                arm_l=((10.5, -5.0, 8.0), ELBOW_L_OUT))
+    whip = pose(rest, sk, **_body(18.0, 7.0, -2.0), clavicle_r=Q.ry(-10.0),
+                arm_r=((-4.6, 5.4, 24.0), (-0.8, -0.7, 0.0), ((0.10, -0.30, 1.0), (-1.0, 0.0, 0.1))),
+                arm_l=((13.5, -7.0, -2.0), (0.9, 0.2, -0.6)))
+    kick = pose(whip, sk, **_body(10.0, 1.0, -1.0),
+                arm_r=((-5.2, 8.0, 20.5), (-0.8, -0.7, 0.0), ((0.08, 0.55, 1.0), (-1.0, 0.0, 0.1))))
+    return [(0.0, rest), (0.065, cock, HOLD), (0.13, whip), (0.2, kick), (0.35, rest)]
+
+
+def anim_cast_stream(sk, t, dur):
+    """Braced behind the focus in both hands, pushing the stream out against its shaking. Loops."""
+    shake = 0.8 * _wave(t, dur, 0.0, 7) + 0.5 * _wave(t, dur, 0.17, 11)
+    push = _wave(t, dur, 0.0, 2)
+    b = _body(16.0 + 1.2 * push, 13.0 + 1.2 * _wave(t, dur), -2.0)
+    rot, trans = pose(_rest(sk), clavicle_l=Q.chain(Q.ry(10.0), Q.rz(3.0)), clavicle_r=Q.chain(Q.ry(-10.0), Q.rz(-3.0)),
+                      **b)
+    rot["chest"] = Q.mul(rot["chest"], Q.chain(Q.rx(0.5 * shake), Q.rz(0.4 * shake)))
+    rot["head"] = Q.mul(rot["head"], Q.rx(-0.5 * shake))
+    arm(sk, rot, trans, "r", (-4.0, 3.6 + 0.35 * shake, 19.4 + 0.7 * push), (-1.0, -0.5, -0.2),
+        ((0.10, -0.32 + 0.012 * shake, 1.0), (-0.9, 0.45, 0.0)))
+    arm(sk, rot, trans, "l", (4.4, 2.0 - 0.3 * shake, 18.4 + 0.7 * push), (1.0, -0.5, -0.2),
+        ((-0.55, 0.45, 1.0), (0.6, -0.1, 0.4)))
+    return rot, trans
 
 
 def anim_cast_tome(sk, t, dur):
-    """The right hand (the focus hand: the tome is drawn at her focus attachment) holds the book up and flat in
-    front of her chest, the left sweeps over its pages and back. Loops."""
-    rest = _rest(sk)
-    ph = 2.0 * math.pi * t / dur
-    s = 0.5 - 0.5 * math.cos(ph)  # 0 .. 1 .. 0 over the loop
-    rot, trans = pose(rest, sk, spine=Q.rx(2.0), chest=Q.chain(Q.ry(-4.0 + 6.0 * s), Q.rx(-1.0)),
-                      neck=Q.rx(3.0), head=Q.chain(Q.ry(-4.0 + 8.0 * s), Q.rx(12.0)))
-    arm(sk, rot, trans, "r", (-6.5, 3.0, 10.5), (-1.0, -0.6, -0.3), ("aim", LEFT, (0.0, 1.0, 0.25)))
-    arm(sk, rot, trans, "l", (-4.0 + 8.0 * s, 8.0 + 1.2 * math.sin(ph), 17.5 - 1.5 * s), (1.0, -0.4, -0.3),
-        ("aim", (-0.8 + 0.4 * s, -0.2, 1.0), (0.0, 1.0, 0.2)))
+    """The focus hand holds the book up and flat before her chest; the other sweeps over its pages, turns up at the end
+    of the line and comes back in an arc. Loops."""
+    s, up = 0.5 - 0.5 * math.cos(2.0 * math.pi * t / dur), max(0.0, _wave(t, dur, 0.5))
+    rot, trans = pose(_rest(sk), clavicle_l=Q.chain(Q.ry(6.0), Q.rz(3.0)), **_body(-8.0 + 12.0 * s, 4.0, 3.0 - 5.0 * s))
+    rot["head"] = Q.mul(rot["head"], Q.chain(Q.rx(10.0), Q.ry(-6.0 + 10.0 * s)))
+    arm(sk, rot, trans, "r", (-6.5, 2.6 + 0.4 * _wave(t, dur, 0.1), 11.0), (-1.0, -0.6, -0.3), (LEFT, (0.0, 1.0, 0.25)))
+    arm(sk, rot, trans, "l", (-4.4 + 9.6 * s, 7.6 + 3.4 * up, 18.0 - 2.0 * s - 1.5 * up), (1.0, -0.4 + 0.4 * up, -0.3),
+        ((-0.8 + 0.5 * s, -0.25 + 0.7 * up, 1.0), (0.0, 1.0, 0.2 - 0.6 * up)))
     return rot, trans
 
 
 def _bow_keys(sk):
+    """The focus hand holds the bow out upright; the other nocks, draws past her cheek with the whole back, and springs
+    open behind her at the loose."""
     rest = _rest(sk)
-    # the bow is her focus: the right arm holds it out, upright; the left hand draws the string
-    turn = dict(spine=Q.ry(6.0), chest=Q.chain(Q.ry(18.0), Q.rx(-2.0)), neck=Q.ry(-8.0),
-                head=Q.chain(Q.ry(-14.0), Q.rz(3.0)))
-    bow_arm = ((-3.0, 7.5, 22.0), (-1.0, -0.3, -0.2), ("aim", FWD, RIGHT))
-    nock = pose(rest, sk, **turn, arm_r=bow_arm, arm_l=((-0.5, 8.0, 18.0), (1.0, -0.2, -0.2)))
-    drawn = pose(rest, sk, **turn, clavicle_l=Q.ry(-10.0), arm_r=bow_arm,
-                 arm_l=((4.5, 10.5, 2.5), (1.0, 0.1, -0.8), ("aim", (-0.3, 0.1, 1.0), (0.0, 1.0, 0.0))))
-    loose = pose(drawn, sk, arm_l=((9.5, 10.0, -3.5), (1.0, 0.2, -0.6), ("aim", (0.6, 0.3, -0.3), (0.0, 1.0, 0.0))))
-    return [(0.0, rest), (0.18, nock), (0.45, drawn), (0.6, drawn), (0.66, loose), (0.75, loose), (0.9, rest)]
+    side_on = dict(spine=Q.chain(Q.ry(4.0), Q.rx(1.0)), chest=Q.chain(Q.ry(20.0), Q.rx(-2.0)), neck=Q.ry(-16.0),
+                   head=Q.chain(Q.ry(-24.0), Q.rz(3.0)))
+    open_ = dict(side_on, spine=Q.chain(Q.ry(7.0), Q.rx(-2.0)), chest=Q.chain(Q.ry(27.0), Q.rx(-5.0)),
+                 head=Q.chain(Q.ry(-30.0), Q.rz(4.0)))
+    out = (-1.0, -0.3, -0.2)
+    nock = pose(rest, sk, **side_on, arm_r=((-6.0, 4.0, 18.5), out, (FWD, RIGHT)),
+                arm_l=((-1.5, 4.0, 15.0), (1.0, -0.3, -0.2), ((-0.5, 0.1, 1.0), (0.4, 1.0, 0.0))))
+    drawn = pose(rest, sk, **open_, clavicle_l=Q.ry(-12.0), clavicle_r=Q.ry(-6.0),
+                 arm_r=((-6.5, 7.6, 24.0), out, (FWD, RIGHT)),
+                 arm_l=((3.6, 9.6, 3.0), (1.0, 0.25, -0.8), ((-0.4, 0.1, 1.0), (0.2, 1.0, 0.0))))
+    loose = pose(drawn, sk, chest=Q.chain(Q.ry(31.0), Q.rx(-7.0)), clavicle_l=Q.ry(-16.0),
+                 arm_r=((-7.0, 7.0, 24.5), out, ((0.0, -0.2, 1.0), RIGHT)),
+                 arm_l=((15.5, 11.0, -6.0), (0.8, 0.1, -0.6), ((0.9, 0.4, -0.5), (0.0, 1.0, 0.3))))
+    return [(0.0, rest), (0.17, nock), (0.42, drawn, HOLD), (0.6, drawn, HOLD), (0.655, loose), (0.74, loose),
+            (0.9, rest)]
 
 
 def _throw_keys(sk):
+    """The free arm winds up behind her head, the chest opens, then everything whips over the front."""
     rest = _rest(sk)
-    wind = pose(rest, sk, spine=Q.chain(Q.ry(8.0), Q.rx(-3.0)), chest=Q.chain(Q.ry(18.0), Q.rx(-4.0)),
-                head=Q.ry(-16.0), arm_l=((10.5, 13.0, -7.0), (1.0, 0.3, 0.4), ("aim", (0.2, 0.9, -0.4), LEFT)),
-                arm_r=((-9.0, 1.0, 14.0), ELBOW_R_DOWN))
-    release = pose(rest, sk, spine=Q.chain(Q.ry(-6.0), Q.rx(8.0)), chest=Q.chain(Q.ry(-16.0), Q.rx(6.0)),
-                   head=Q.chain(Q.ry(12.0), Q.rx(-6.0)),
-                   arm_l=((4.5, 13.0, 17.0), (1.0, 0.4, -0.3), ("aim", (-0.1, 0.4, 1.0), (0.0, 1.0, 0.0))),
-                   arm_r=((-11.0, -3.0, 9.0), ELBOW_R_OUT))
-    follow = pose(rest, sk, spine=Q.chain(Q.ry(-8.0), Q.rx(10.0)), chest=Q.chain(Q.ry(-20.0), Q.rx(7.0)),
-                  head=Q.chain(Q.ry(14.0), Q.rx(-8.0)),
-                  arm_l=((-2.0, 0.0, 15.0), (1.0, -0.3, -0.2), ("aim", (-0.6, -0.6, 0.6), (0.0, 1.0, 0.0))),
-                  arm_r=((-11.5, -4.0, 6.0), ELBOW_R_OUT))
-    return [(0.0, rest), (0.2, wind), (0.3, release), (0.4, follow), (0.6, rest)]
+    wind = pose(rest, sk, **_body(30.0, -10.0, -6.0), clavicle_l=Q.chain(Q.ry(-10.0), Q.rz(10.0)),
+                arm_l=((13.0, 14.0, -9.0), (1.0, 0.3, 0.3), ((0.1, 0.9, -0.7), (1.0, 0.2, -0.2))),
+                arm_r=((-8.0, 3.0, 17.0), ELBOW_R_DOWN))
+    release = pose(rest, sk, **_body(-22.0, 14.0, 6.0), clavicle_l=Q.chain(Q.ry(14.0), Q.rz(6.0)),
+                   arm_l=((5.5, 12.5, 20.5), (1.0, 0.3, -0.2), ((-0.1, 0.1, 1.0), (0.1, 1.0, 0.0))),
+                   arm_r=((-13.5, -3.0, 3.0), ELBOW_R_OUT))
+    follow = pose(rest, sk, **_body(-34.0, 20.0, 8.0), clavicle_l=Q.ry(14.0),
+                  arm_l=((-3.5, -5.0, 14.5), (1.0, -0.1, -0.1), ((-0.7, -0.8, 0.4), (0.3, 1.0, 0.3))),
+                  arm_r=((-14.0, -5.0, -3.0), ELBOW_R_OUT))
+    return [(0.0, rest), (0.18, wind, HOLD), (0.29, release), (0.38, follow), (0.6, rest)]
 
 
 def _melee_keys(sk):
+    """A cut from over the shoulder down across the body, the hips first."""
     rest = _rest(sk)
-    raise_ = pose(rest, sk, spine=Q.ry(-6.0), chest=Q.chain(Q.ry(-16.0), Q.rx(-3.0)), head=Q.ry(10.0),
-                  arm_r=((-10.5, 14.0, 4.0), (-1.0, 0.2, -0.4), ("aim", (0.3, 1.0, -0.3), (-1.0, 0.0, 0.0))),
-                  arm_l=((10.0, -2.0, 11.0), ELBOW_L_DOWN))
-    slash = pose(rest, sk, spine=Q.chain(Q.ry(8.0), Q.rx(6.0)), chest=Q.chain(Q.ry(18.0), Q.rx(5.0)),
-                 head=Q.chain(Q.ry(-10.0), Q.rx(-4.0)),
-                 arm_r=((4.5, 1.0, 17.0), (-1.0, -0.3, 0.0), ("aim", (1.0, -0.5, 0.6), (0.0, 1.0, 0.0))),
-                 arm_l=((11.0, -6.0, 4.0), ELBOW_L_OUT))
-    follow = pose(slash, sk, chest=Q.chain(Q.ry(22.0), Q.rx(6.0)),
-                  arm_r=((8.0, -3.0, 11.0), (-1.0, -0.5, 0.2), ("aim", (1.0, -0.7, 0.2), (0.0, 1.0, 0.0))))
-    return [(0.0, rest), (0.1, raise_), (0.18, slash), (0.26, follow), (0.45, rest)]
+    lift = pose(rest, sk, **_body(-28.0, -8.0, 6.0), clavicle_r=Q.chain(Q.ry(10.0), Q.rz(-12.0)),
+                arm_r=((-13.0, 14.5, -1.0), (-1.0, 0.3, 0.2), ((0.0, 0.8, -0.8), (-1.0, 0.3, 0.0))),
+                arm_l=((8.0, 0.5, 14.0), ELBOW_L_DOWN))
+    cut = pose(rest, sk, **_body(18.0, 14.0, -5.0), clavicle_r=Q.ry(-12.0),
+               arm_r=((-1.0, 4.5, 23.0), (-1.0, -0.2, 0.0), ((0.55, -0.15, 1.0), (-0.6, 0.8, 0.4))),
+               arm_l=((14.0, -5.0, -3.0), ELBOW_L_OUT))
+    through = pose(rest, sk, **_body(38.0, 18.0, -9.0), clavicle_r=Q.ry(-12.0),
+                   arm_r=((11.0, -5.5, 14.5), (-0.8, -0.3, 0.6), ((1.0, -0.7, 0.1), (-0.2, 0.7, 0.8))),
+                   arm_l=((14.0, -6.0, -8.0), ELBOW_L_OUT))
+    return [(0.0, rest), (0.09, lift, HOLD), (0.165, cut), (0.235, through, HOLD), (0.45, rest)]
 
 
 def _recharge_keys(sk):
+    """The focus is lifted before her face, the free hand gathers light low, draws it up the shaft in two strokes and
+    sets it with a snap."""
     rest = _rest(sk)
-    raised = dict(arm_r=((-4.0, 9.5, 12.5), (-1.0, -0.6, -0.1), ("aim", (0.05, 0.3, 1.0), (-1.0, 0.0, 0.1))))
-    up = pose(rest, sk, chest=Q.rx(-2.0), head=Q.rx(4.0), **raised, arm_l=((6.0, 2.0, 12.0), ELBOW_L_DOWN))
-    low = pose(up, sk, arm_l=((0.0, 6.0, 15.5), (1.0, -0.6, -0.2), ("aim", (-0.6, 0.6, 0.6), (0.0, 0.2, 1.0))))
-    high = pose(up, sk, head=Q.rx(-2.0),
-                arm_l=((0.0, 17.0, 14.5), (1.0, -0.3, -0.2), ("aim", (-0.6, 0.6, 0.6), (0.0, 0.2, 1.0))))
-    return [(0.0, rest), (0.3, up), (0.55, low), (0.95, high), (1.3, low), (1.6, high), (1.75, up), (2.0, rest)]
+    raised = dict(arm_r=((-4.5, 8.0, 13.0), (-1.0, -0.6, -0.1), ((0.05, 0.75, 0.8), (-1.0, 0.0, 0.1))))
+    gather = pose(rest, sk, **_body(6.0, 4.0, -3.0), **raised,
+                  arm_l=((11.0, -7.0, 10.0), ELBOW_L_OUT, ((-0.2, -0.2, 1.0), (0.3, -1.0, 0.0))))
+    low = pose(rest, sk, **_body(-4.0, 3.0), **raised,
+               arm_l=((0.5, 5.5, 16.0), (1.0, -0.6, -0.2), ((-0.7, 0.6, 0.5), (0.2, 0.0, 1.0))))
+    high = pose(rest, sk, **_body(-10.0, -6.0, 3.0, look=4.0), **raised, clavicle_l=Q.rz(8.0),
+                arm_l=((0.5, 14.0, 16.5), (1.0, -0.5, -0.2), ((-0.5, 0.9, 0.4), (0.2, -0.2, 1.0))))
+    away = pose(rest, sk, **_body(8.0, -4.0, -2.0), **raised,
+                arm_l=((11.0, 12.0, 13.0), (1.0, -0.3, -0.3), ((0.4, 0.6, 0.6), (0.8, 0.2, -0.4))))
+    snap = pose(rest, sk, **_body(16.0, 7.0, -2.0),
+                arm_r=((-6.0, 3.0, 19.0), ELBOW_R_DOWN, ((0.10, 0.20, 1.0), (-1.0, 0.1, 0.1))),
+                arm_l=((13.5, -3.0, 0.0), ELBOW_L_OUT))
+    return [(0.0, rest), (0.28, gather, HOLD), (0.5, low), (0.78, high, HOLD), (0.95, away), (1.12, low),
+            (1.4, high, HOLD), (1.62, snap, HOLD), (2.0, rest)]
 
 
 def _flinch_keys(sk):
     rest = _rest(sk)
-    hit = pose(rest, sk, spine=Q.rx(-6.0), chest=Q.chain(Q.rx(-10.0), Q.rz(4.0)), neck=Q.rx(-6.0),
-               head=Q.chain(Q.rx(-12.0), Q.ry(-8.0)), clavicle_l=Q.rz(6.0), clavicle_r=Q.rz(-6.0),
-               arm_r=((-12.0, 2.0, 9.0), ELBOW_R_OUT), arm_l=((13.0, -2.0, 6.0), ELBOW_L_OUT))
-    recoil = pose(rest, sk, spine=Q.rx(3.0), chest=Q.rx(2.0), head=Q.rx(2.0))
-    return [(0.0, rest), (0.06, hit), (0.17, recoil), (0.3, rest)]
+    hit = pose(rest, sk, **_body(-12.0, -20.0, 7.0), clavicle_l=Q.rz(10.0), clavicle_r=Q.rz(-10.0),
+               arm_r=((-13.0, 1.0, 9.5), ELBOW_R_OUT), arm_l=((14.5, 1.0, 7.5), ELBOW_L_OUT))
+    hit[0]["head"] = Q.chain(Q.rx(-14.0), Q.ry(-10.0), Q.rz(-7.0))
+    curl = pose(rest, sk, **_body(6.0, 9.0, -3.0), arm_l=((9.5, -3.0, 9.0), ELBOW_L_OUT))
+    return [(0.0, rest), (0.05, hit), (0.16, curl), (0.3, rest)]
 
 
-anim_cast_wand = _upper(_wand_keys)
-anim_cast_bow = _upper(_bow_keys)
-anim_cast_throw = _upper(_throw_keys)
-anim_melee = _upper(_melee_keys)
-anim_recharge = _upper(_recharge_keys)
-anim_flinch = _upper(_flinch_keys)
+# ---- Kneeling ----
 
-
-def _kneel(sk, lean: float = 0.0):
-    """crouch_idle's legs (left foot forward, right knee down) under an upright torso."""
-    rot, trans = M.anim_crouch_idle(sk, 0.0, 2.0)
-    rot = {k: v for k, v in rot.items() if k.startswith(("thigh", "shin", "foot"))}
-    rot.update(pelvis=Q.rx(10.0 + lean), spine=Q.rx(8.0 + lean), chest=Q.rx(4.0), neck=Q.rx(-4.0), head=Q.rx(-6.0))
-    return rot, {"pelvis": (0.0, 13.5, -6.0)}
-
-
-def _kneel_legs(sk, rot, trans):
-    z_back = M._kneel_ankle_z(sk, rot, trans)
-    rot = dict(rot)
-    M.solve_leg(sk, rot, trans, "l", (4.6, M.ANKLE_HEIGHT, 6.5), 0.0)
-    M.solve_leg(sk, rot, trans, "r", (-4.4, 5.0, z_back), 13.0)
+def _kneeling(sk, lean: float, breath: float) -> tuple:
+    """On one knee (crouch_idle's legs) under an upright back."""
+    rot = {"pelvis": Q.rx(12.0 + lean), "spine": Q.rx(9.0 + lean), "chest": Q.rx(5.0), "neck": Q.rx(-2.0),
+           "head": Q.rx(8.0)}
+    trans = {"pelvis": (0.0, 13.5 + 0.3 * breath, -6.0)}
+    _kneel_legs(sk, rot, trans)
     return rot, trans
 
 
 def anim_plant(sk, t, dur):
-    """Kneeling, both hands at the ground in front, working at something. Loops."""
-    ph = 2.0 * math.pi * t / dur
-    s = math.sin(ph)
-    rot, trans = _kneel(sk, lean=4.0 + 2.0 * s)
-    rot["neck"], rot["head"] = Q.rx(2.0), Q.chain(Q.rx(10.0), Q.ry(4.0 * math.sin(ph + 0.5)))
-    trans = {"pelvis": (0.0, 13.5 - 0.3 * s, -6.0)}
-    rot, trans = _kneel_legs(sk, rot, trans)
-    for side, sgn in (("r", -1.0), ("l", 1.0)):
-        k = math.sin(2.0 * ph + (0.0 if sgn > 0 else math.pi))
-        wrist = np.array([sgn * 4.0 + 0.8 * k, 5.5 + 0.3 * k, 14.5 + 0.5 * k])
-        _world_arm(sk, rot, trans, side, wrist, (sgn, -0.3, -0.4), ("aim", (sgn * -0.3, -0.8, 0.6), (0.0, 0.5, 1.0)))
+    """Both hands at the ground, pressing the seed in and drawing the ring round it in turn. Loops."""
+    s = _wave(t, dur)
+    rot, trans = _kneeling(sk, 5.0 + 2.5 * s, -s)
+    rot["chest"] = Q.chain(Q.rx(5.0), Q.ry(7.0 * _wave(t, dur, 0.1, 2)))
+    rot["head"] = Q.chain(Q.rx(12.0), Q.ry(-5.0 * _wave(t, dur, 0.15, 2)))
+    for side, sgn, late in (("r", -1.0, 0.0), ("l", 1.0, 0.5)):
+        a = 2.0 * math.pi * (2.0 * t / dur + late)
+        wrist = (sgn * 4.2 + 1.6 * math.cos(a), 6.2 + 1.3 * max(0.0, math.sin(a)), 14.6 + 1.6 * math.sin(a))
+        world_arm(sk, rot, trans, side, wrist, (sgn, -0.2, -0.4), ((sgn * -0.3, -0.8, 0.6), (0.0, 0.5, 1.0)))
     return rot, trans
 
 
 def anim_seal(sk, t, dur):
-    """Kneeling, both hands raised over a point in front, weaving in opposite circles. Loops."""
-    ph = 2.0 * math.pi * t / dur
-    rot, trans = _kneel(sk, lean=4.0)
-    rot["head"] = Q.chain(Q.rx(10.0), Q.ry(3.0 * math.sin(ph)))
-    trans = {"pelvis": (0.0, 13.5 + 0.2 * math.sin(2.0 * ph), -6.0)}
-    rot, trans = _kneel_legs(sk, rot, trans)
-    for side, sgn in (("r", -1.0), ("l", 1.0)):
-        a = ph * 2.0 + (0.0 if sgn > 0 else math.pi)
-        wrist = np.array([sgn * (4.0 + 1.6 * math.cos(a)), 33.0 + 2.0 * math.sin(a), 14.0 + 1.2 * math.cos(a)])
-        _world_arm(sk, rot, trans, side, wrist, (sgn, -0.5, -0.3), ("aim", (sgn * -0.3, 0.2, 1.0), (0.0, 1.0, -0.4)))
+    """Both hands weave a sign over the rift: wide opposite circles, the palms turned down on it. Loops."""
+    rot, trans = _kneeling(sk, 4.0 + 1.0 * _wave(t, dur, 0.0, 2), _wave(t, dur, 0.2, 2))
+    rot["chest"] = Q.chain(Q.rx(5.0), Q.ry(5.0 * _wave(t, dur)), Q.rz(2.0 * _wave(t, dur, 0.25)))
+    rot["head"] = Q.chain(Q.rx(10.0), Q.ry(-4.0 * _wave(t, dur, 0.05)))
+    for side, sgn, late in (("r", -1.0, 0.0), ("l", 1.0, 0.5)):
+        a = 2.0 * math.pi * (2.0 * t / dur + late)
+        wrist = (sgn * (5.4 + 3.2 * math.cos(a)), 32.0 + 4.0 * math.sin(a), 14.5 + 1.6 * math.cos(a))
+        world_arm(sk, rot, trans, side, wrist, (sgn, -0.3, -0.3),
+                  ((sgn * -0.25, 0.25 + 0.3 * math.sin(a), 1.0), (sgn * 0.3, 1.0, -0.4)))
     return rot, trans
 
 
-def _world_arm(sk, rot, trans, side, wrist_world, elbow_chest, hand) -> None:
-    """arm() with the wrist given in world space."""
-    wr, wp = sk.fk(rot, trans)
-    c = sk.index["chest"]
-    local = Q.rotate(Q.conj(wr[c]), np.asarray(wrist_world, np.float64) - wp[c])
-    arm(sk, rot, trans, side, local, elbow_chest, hand)
+# ---- Deaths ----
+
+FALLS = {  # which way she falls: (axis of the fall, direction on the floor)
+    "back": ((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0)), "front": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
+    "left": ((0.0, 0.0, -1.0), (1.0, 0.0, 0.0)), "right": ((0.0, 0.0, 1.0), (-1.0, 0.0, 0.0))}
 
 
-def _death(direction: str):
-    """A fall forward, to her left or to her right: hit, knees buckle, the body drops, a small bounce, still."""
-    axis, away = {"front": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), "left": ((0.0, 0.0, -1.0), (1.0, 0.0, 0.0)),
-                  "right": ((0.0, 0.0, 1.0), (-1.0, 0.0, 0.0))}[direction]
-    away = np.array(away)
+def _lying(way: str) -> dict:
+    """The limbs once she is down: nothing straight, nothing alike."""
+    if way == "front":
+        return dict(upper_arm_l=Q.chain(Q.ry(8.0), Q.rz(26.0)), forearm_l=Q.rz(58.0), hand_l=None,
+                    upper_arm_r=Q.chain(Q.ry(-8.0), Q.rz(30.0)), forearm_r=Q.rz(-24.0), hand_r=None,
+                    thigh_l=Q.rx(2.0), shin_l=Q.rx(6.0), foot_l=Q.rx(62.0), thigh_r=Q.chain(Q.rz(-14.0), Q.rx(-3.0)),
+                    shin_r=Q.rx(34.0), foot_r=Q.rx(48.0), neck=Q.ry(12.0), head=Q.chain(Q.ry(58.0), Q.rx(-10.0)))
+    if way == "back":
+        return dict(upper_arm_l=Q.chain(Q.rx(4.0), Q.ry(12.0), Q.rz(26.0)), forearm_l=Q.ry(-48.0), hand_l=Q.rz(-14.0),
+                    upper_arm_r=Q.chain(Q.rx(4.0), Q.rz(22.0)), forearm_r=Q.ry(30.0), hand_r=Q.rx(10.0),
+                    thigh_l=Q.chain(Q.rz(8.0), Q.rx(-46.0)), shin_l=Q.rx(74.0), foot_l=Q.rx(26.0),
+                    thigh_r=Q.chain(Q.rz(-5.0), Q.rx(-8.0)), shin_r=Q.rx(12.0), foot_r=Q.rx(22.0),
+                    neck=Q.rx(4.0), head=Q.chain(Q.ry(34.0), Q.rx(4.0)))
+    s = 1.0 if way == "left" else -1.0
+    # the arm she falls on reaches past her head along the floor, the other drapes forward
+    under, over = Q.rz(97.0 * s), Q.chain(Q.ry(42.0 * s), Q.rz(-18.0 * s))
+    near, far = ("l", "r") if s > 0.0 else ("r", "l")
+    return {f"upper_arm_{near}": under, f"forearm_{near}": Q.chain(Q.ry(-30.0 * s), Q.rz(4.0 * s)),
+            f"hand_{near}": None,
+            f"upper_arm_{far}": over, f"forearm_{far}": Q.ry(34.0 * s), f"hand_{far}": None,
+            f"thigh_{near}": Q.rx(-14.0), f"shin_{near}": Q.rx(24.0), f"foot_{near}": Q.rx(24.0),
+            f"thigh_{far}": Q.rx(-42.0), f"shin_{far}": Q.rx(66.0), f"foot_{far}": Q.rx(20.0),
+            "neck": Q.rz(-8.0 * s), "head": Q.chain(Q.rz(-14.0 * s), Q.rx(12.0))}
+
+
+def _death_keys(sk, way: str) -> list:
+    axis, away = FALLS[way]
+    away = np.asarray(away)
+    rest = _rest(sk)
 
     def lean(deg):
         return Q.axis_angle(axis, deg)
 
-    @_cached
+    def at(height, along, tilt, base=rest, **joints):
+        p = pose(base, sk, pelvis=np.array([0.0, height, 0.0]) + away * along, **joints)
+        p[0]["pelvis"] = Q.mul(lean(tilt), Q.ry(17.0 * (1.0 - min(1.0, abs(tilt) / 60.0))))
+        return p
+    slack = dict(thigh_l=Q.rx(-52.0), shin_l=Q.rx(88.0), foot_l=Q.rx(-8.0), thigh_r=Q.rx(-40.0), shin_r=Q.rx(78.0),
+                 foot_r=Q.rx(-4.0))
+    thrown = dict(upper_arm_l=Q.chain(Q.rx(-24.0), Q.rz(-8.0)), forearm_l=Q.ry(-50.0), hand_l=Q.rz(30.0),
+                  upper_arm_r=Q.chain(Q.rx(-24.0), Q.rz(10.0)), forearm_r=Q.ry(56.0), hand_r=Q.rz(-30.0))
+    limp = dict(upper_arm_l=Q.chain(Q.rx(24.0), Q.rz(-52.0)), forearm_l=Q.ry(-24.0), hand_l=Q.rz(-34.0),
+                upper_arm_r=Q.chain(Q.rx(24.0), Q.rz(52.0)), forearm_r=Q.ry(30.0), hand_r=Q.rz(34.0))
+    down = dict(_lying(way), spine=None, chest=None, clavicle_l=None, clavicle_r=None)
+    # the blow bends her round it, the head last; the knees go; she tips over them, lands, bounces, lies still
+    hit = at(37.0, -1.0, -7.0, spine=lean(-10.0), chest=lean(-16.0), neck=lean(-8.0), head=lean(-18.0), **thrown)
+    buckle = at(27.0, 2.0, 12.0, spine=lean(10.0), chest=lean(8.0), neck=lean(10.0), head=lean(16.0), **limp, **slack)
+    fall = at(14.5, 11.0, 58.0, spine=lean(9.0), chest=lean(6.0), neck=lean(-4.0), head=lean(-12.0), **slack, **thrown)
+    height = {"front": 6.4, "back": 5.6}.get(way, 6.6)
+    impact = at(height, 17.0, 90.0, **down)
+    bounce = (dict(impact[0]), {"pelvis": np.asarray(impact[1]["pelvis"]) + (0.0, 1.5, 0.0) + away * 0.6})
+    bounce[0]["pelvis"] = lean(85.0)
+    still = (dict(impact[0]), {"pelvis": np.asarray(impact[1]["pelvis"]) + away * 0.8})
+    return [(0.0, rest), (0.09, hit, HOLD), (0.4, buckle), (0.74, fall), (0.94, impact), (1.03, bounce), (1.2, still)]
+
+
+def _death(way: str):
+    """Hit, the knees give, the body tips over them and drops, one small bounce."""
+    @cached
     def keys(sk):
-        rest = _rest(sk)
-        legs_crumple = dict(thigh_l=Q.rx(-30.0), thigh_r=Q.rx(-22.0), shin_l=Q.rx(48.0), shin_r=Q.rx(40.0),
-                            foot_l=Q.rx(-10.0), foot_r=Q.rx(-10.0))
-        if direction == "front":
-            limp_arms = dict(upper_arm_l=Q.chain(Q.ry(-12.0), Q.rz(30.0)), forearm_l=Q.ry(-25.0),
-                             upper_arm_r=Q.chain(Q.ry(10.0), Q.rz(-12.0)), forearm_r=Q.ry(15.0))
-            flat_legs = dict(thigh_l=Q.rx(-8.0), thigh_r=Q.chain(Q.rz(-6.0), Q.rx(-16.0)), shin_l=Q.rx(12.0),
-                             shin_r=Q.rx(30.0), foot_l=Q.rx(60.0), foot_r=Q.rx(50.0))
-            head_last = Q.chain(Q.ry(70.0), Q.rx(-10.0))
-        else:
-            sgn = 1.0 if direction == "left" else -1.0
-            # the arm she falls on reaches past her head along the floor, the other drapes forward
-            under, over = (Q.rz(70.0 * sgn), Q.chain(Q.ry(40.0 * sgn), Q.rz(60.0 * sgn)))
-            limp_arms = dict(upper_arm_l=under if sgn > 0 else over, forearm_l=Q.ry(-20.0 if sgn > 0 else -40.0),
-                             upper_arm_r=over if sgn > 0 else under, forearm_r=Q.ry(40.0 if sgn > 0 else 20.0))
-            flat_legs = dict(thigh_l=Q.rx(-35.0 if sgn > 0 else -15.0), thigh_r=Q.rx(-15.0 if sgn > 0 else -35.0),
-                             shin_l=Q.rx(55.0 if sgn > 0 else 25.0), shin_r=Q.rx(25.0 if sgn > 0 else 55.0),
-                             foot_l=Q.rx(20.0), foot_r=Q.rx(20.0))
-            head_last = Q.chain(Q.rz(-15.0 * sgn), Q.rx(10.0))
-        hit = pose(rest, pelvis=tuple(np.array((0.0, 37.6, 0.0)) - away * 0.8), chest=lean(-12.0), head=lean(-16.0),
-                   neck=lean(-6.0), upper_arm_l=Q.chain(Q.rx(10.0), Q.rz(-40.0)), forearm_l=Q.ry(-30.0),
-                   upper_arm_r=Q.chain(Q.rx(10.0), Q.rz(40.0)), forearm_r=Q.ry(30.0))
-        hit[0]["pelvis"] = lean(-5.0)
-        buckle = pose(rest, pelvis=tuple(np.array((0.0, 31.0, 0.0)) + away * 3.5), spine=lean(6.0), chest=lean(8.0),
-                      neck=lean(4.0), head=lean(10.0), **legs_crumple, upper_arm_l=Q.chain(Q.rx(20.0), Q.rz(-30.0)),
-                      forearm_l=Q.ry(-45.0), upper_arm_r=Q.chain(Q.rx(20.0), Q.rz(30.0)), forearm_r=Q.ry(45.0))
-        buckle[0]["pelvis"] = lean(14.0)
-        fall = pose(rest, pelvis=tuple(np.array((0.0, 16.0, 0.0)) + away * 12.0), spine=lean(6.0), chest=lean(6.0),
-                    neck=lean(-4.0), head=lean(-8.0), **legs_crumple, **limp_arms)
-        fall[0]["pelvis"] = lean(60.0)
-        impact = pose(rest, pelvis=tuple(np.array((0.0, 6.4, 0.0)) + away * 17.0), spine=Q.IDENTITY, chest=Q.IDENTITY,
-                      neck=Q.IDENTITY, head=head_last, clavicle_l=Q.IDENTITY, clavicle_r=Q.IDENTITY,
-                      hand_l=Q.IDENTITY, hand_r=Q.IDENTITY, **flat_legs, **limp_arms)
-        impact[0]["pelvis"] = lean(90.0)
-        bounce = (dict(impact[0]), {"pelvis": tuple(np.array(impact[1]["pelvis"]) + (0.0, 1.4, 0.0))})
-        bounce[0]["pelvis"] = lean(86.0)
-        return [(0.0, rest), (0.12, hit), (0.38, buckle), (0.78, fall), (0.95, impact), (1.04, bounce), (1.2, impact)]
+        return _death_keys(sk, way)
 
     def anim(sk, t, dur):
-        tk = t
-        if 0.38 <= t <= 0.95:  # gravity: faster toward the floor
-            tk = 0.38 + 0.57 * ((t - 0.38) / 0.57) ** 1.6
-        rot, trans = M._keyframed(keys(sk), tk)
-        w = 1.0 - Q.ease((t - 0.6) / 0.22)  # the feet stay planted until the body tips over
+        rot, trans = flow(keys(sk), t, drag=1.3)
+        w = 1.0 - Q.ease((t - 0.5) / 0.24)  # the feet stay planted until the body tips over
         if w > 0.0:
-            ik = plant(sk, rot, trans)[0]
-            rot = dict(rot)
+            planted = _plant(sk, rot, trans, pitch=24.0 * Q.ease((t - 0.2) / 0.3))[0]
             for j in ("thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r"):
-                rot[j] = Q.slerp(rot.get(j, Q.IDENTITY), ik[j], w)
+                rot[j] = Q.slerp(rot.get(j, Q.IDENTITY), planted[j], w)
         return rot, trans
     return anim
 
 
-anim_death_front = _death("front")
-anim_death_left = _death("left")
-anim_death_right = _death("right")
+# ---- The end of a round ----
 
-
+@cached
 def _victory_keys(sk):
     rest = _rest(sk)
-    crouch = pose(rest, sk, pelvis=(0.0, 35.5, -0.4), spine=Q.rx(8.0), chest=Q.rx(5.0), head=Q.rx(6.0),
-                  arm_r=((-8.0, -4.0, 10.0), ELBOW_R_DOWN), arm_l=((9.0, -6.0, 8.0), ELBOW_L_DOWN))
-    up = pose(rest, sk, pelvis=(0.4, 37.9, 0.2), spine=Q.rx(-3.0), chest=Q.chain(Q.rx(-7.0), Q.ry(-6.0)),
-              neck=Q.rx(-4.0), head=Q.chain(Q.rx(-8.0), Q.rz(4.0)),
-              arm_r=((-5.0, 25.0, 5.0), (-1.0, 0.0, -0.2), ("aim", (0.1, 1.0, 0.2), (-1.0, 0.0, 0.0))),
-              arm_l=((9.0, -10.5, -0.5), (1.0, 0.2, -0.6), ("aim", (-0.4, -0.6, 0.6), (0.6, 0.0, -0.6))))
-    settle = pose(up, sk, pelvis=(0.5, 37.6, 0.2), chest=Q.chain(Q.rx(-5.0), Q.ry(-8.0)),
-                  head=Q.chain(Q.rx(-4.0), Q.rz(6.0)),
-                  arm_r=((-5.5, 24.0, 6.0), (-1.0, 0.0, -0.2), ("aim", (0.1, 1.0, 0.25), (-1.0, 0.0, 0.0))))
-    return [(0.0, rest), (0.3, crouch), (0.75, up), (1.1, up), (1.6, settle), (2.5, settle)]
-
-
-_victory_cached = _cached(_victory_keys)
+    crouch = pose(rest, sk, pelvis=(0.4, 31.5, -1.4), **_body(-10.0, 24.0),
+                  arm_r=((-7.0, -5.5, 9.0), ELBOW_R_DOWN, ((0.3, -0.2, 1.0), (-1.0, 0.2, 0.0))),
+                  arm_l=((9.0, -8.0, 7.0), ELBOW_L_DOWN))
+    raised = (-1.0, 0.0, -0.2)
+    leap = pose(rest, sk, pelvis=(0.0, 48.5, 0.5), **_body(-12.0, -14.0, 3.0), clavicle_r=Q.rz(-14.0),
+                arm_r=((-6.0, 24.0, 4.5), raised, ((0.0, 1.0, 0.1), (-1.0, 0.0, 0.0))),
+                arm_l=((13.0, 9.0, 8.0), ELBOW_L_OUT, ((0.2, 1.0, 0.2), (0.7, 0.0, -0.7))),
+                thigh_r=Q.rx(-64.0), shin_r=Q.rx(92.0), foot_r=Q.rx(26.0),
+                thigh_l=Q.chain(Q.rz(4.0), Q.rx(8.0)), shin_l=Q.rx(46.0), foot_l=Q.rx(34.0))
+    down = pose(rest, sk, pelvis=(0.8, 33.0, -0.8), **_body(-6.0, 10.0, 2.0),
+                arm_r=((-6.4, 21.0, 8.0), raised, ((0.1, 1.0, 0.4), (-1.0, 0.0, 0.0))),
+                arm_l=((11.0, -9.0, 2.0), (1.0, 0.1, -0.6)))
+    proud = pose(rest, sk, pelvis=(1.4, 37.4, -0.2), **_body(-8.0, -9.0, 5.0, look=6.0), clavicle_r=Q.rz(-10.0),
+                 arm_r=((-6.0, 24.4, 5.0), raised, ((0.0, 1.0, 0.25), (-1.0, 0.0, 0.0))),
+                 arm_l=((10.0, -9.8, -0.6), (1.0, 0.15, -0.6), ((-0.5, -0.6, 0.6), (0.6, 0.1, -0.6))))
+    breathe = pose(proud, sk, pelvis=(1.5, 37.1, -0.2), **_body(-10.0, -6.0, 6.0, look=6.0), clavicle_r=Q.rz(-8.0),
+                   arm_r=((-6.4, 23.6, 6.0), raised, ((0.0, 1.0, 0.32), (-1.0, 0.0, 0.0))))
+    return [(0.0, rest), (0.22, crouch, HOLD), (0.48, leap), (0.74, down), (1.05, proud), (1.6, breathe, HOLD),
+            (2.5, proud)]
 
 
 def anim_victory(sk, t, dur):
-    rot, trans = M._keyframed(_victory_cached(sk), t)
-    return plant(sk, rot, trans)
+    """She gathers herself, leaps with the focus thrown up, lands and stands proud with a hand on her hip."""
+    rot, trans = flow(_victory_keys(sk), t, drag=0.4)
+    air = Q.ease((t - 0.28) / 0.1) * (1.0 - Q.ease((t - 0.6) / 0.1))
+    if air >= 1.0:
+        return rot, trans
+    ground = _plant(sk, rot, trans, pitch=40.0 * Q.ease((t - 0.24) / 0.08) * (1.0 if t < 0.5 else 0.0))
+    return blend(ground, (rot, trans), air)
 
 
-@_cached
-def _defeat_sag(sk):
+@cached
+def _defeat_keys(sk):
     rest = _rest(sk)
-    sag = pose(rest, sk, pelvis=(0.0, 36.6, -0.6), spine=Q.rx(10.0), chest=Q.rx(12.0), neck=Q.rx(10.0),
-               head=Q.rx(18.0), clavicle_l=Q.rz(-6.0), clavicle_r=Q.rz(6.0),
-               arm_r=((-9.0, -10.0, 5.0), (-0.6, -0.6, -0.6)), arm_l=((9.0, -12.0, 3.0), (0.6, -0.6, -0.6)))
-    return sag
+    sag = pose(rest, sk, pelvis=(0.4, 35.4, -0.8), **_body(4.0, 24.0, -3.0), clavicle_l=Q.rz(-7.0),
+               clavicle_r=Q.rz(7.0), arm_r=((-9.0, -10.5, 6.0), (-0.6, -0.6, -0.6)),
+               arm_l=((9.0, -12.0, 4.0), (0.6, -0.6, -0.6)))
+    sag[0]["head"] = Q.rx(20.0)
+    kneel = _both_knees(sk)
+    drop = blend(_plant(sk, *sag), kneel, 0.55)
+    bowed = (dict(kneel[0], spine=Q.rx(17.0), chest=Q.rx(17.0), head=Q.rx(27.0)), kneel[1])
+    return [(0.0, rest), (0.75, sag, HOLD), (1.15, drop), (1.45, kneel), (1.9, bowed, HOLD), (2.5, bowed)]
 
 
 def anim_defeat(sk, t, dur):
-    """Her shoulders drop, then she sinks to both knees, hands on her thighs, head bowed."""
-    rest = _rest(sk)
-    sag = _defeat_sag(sk)
-    if t <= 0.9:
-        rot, trans = M._keyframed([(0.0, rest), (0.9, sag)], t)
-        return plant(sk, rot, trans)
-    kneel = _defeat_kneel(sk)
-    s = Q.ease((t - 0.9) / 0.9)
-    rot, trans = M._pose_lerp(plant(sk, *sag), kneel, s)
-    return rot, trans
+    """Her shoulders drop, her knees give way, she sits back on her heels with a bowed head."""
+    rot, trans = flow(_defeat_keys(sk), t, drag=0.5)
+    return blend(_plant(sk, rot, trans), (rot, trans), Q.ease((t - 0.7) / 0.35))
 
 
-@_cached
-def _defeat_kneel(sk):
-    """Both knees on the floor, sitting back on her heels."""
-    rot, trans = pose(_rest(sk), sk, pelvis=(0.0, 12.5, -3.0))
+@cached
+def _both_knees(sk) -> tuple:
+    """Both knees on the floor, sitting back on her heels over tucked toes, the hands on her thighs."""
+    rot, trans = pose(_rest(sk), pelvis=(0.0, 14.5, -7.0))
     rot.update(pelvis=Q.rx(-6.0), spine=Q.rx(14.0), chest=Q.rx(14.0), neck=Q.rx(12.0), head=Q.rx(22.0),
                clavicle_l=Q.rz(-6.0), clavicle_r=Q.rz(6.0))
     for side, sgn in (("l", 1.0), ("r", -1.0)):
-        leg(sk, rot, trans, side, (sgn * 4.6, 4.2, -13.0), 62.0, knee=(0.0, -0.3, 1.0))
-    wr, wp = sk.fk(rot, trans)
+        leg(sk, rot, trans, side, (sgn * 4.6, M.ankle_floor(50.0), -10.5), 50.0, knee=(0.0, -0.3, 1.0))
+    _, wp = sk.fk(rot, trans)
     for side, sgn in (("l", 1.0), ("r", -1.0)):
         knee = wp[sk.index[f"shin_{side}"]]
-        _world_arm(sk, rot, trans, side, knee + (sgn * 0.5, 3.4, -4.0), (sgn, -0.4, -0.6),
-                   ("aim", (0.0, -0.5, 1.0), (sgn * 0.3, 1.0, 0.0)))
+        world_arm(sk, rot, trans, side, knee + (sgn * 0.5, 3.4, -4.0), (sgn, -0.4, -0.6),
+                  ((0.0, -0.5, 1.0), (sgn * 0.3, 1.0, 0.0)))
     return rot, trans
 
 
-NEW_ANIMS = [
+# ---- The table ----
+
+ANIMS = [
     # name, duration (s), loop, function
+    ("idle", 2.0, True, anim_idle),
+    ("walk", 0.8, True, anim_walk),
+    ("run", 0.6, True, anim_run),
+    ("crouch_idle", 2.0, True, anim_crouch_idle),
+    ("cast", 0.6, False, _acted(_cast_keys)),
+    ("death", 1.2, False, _death("back")),
+    ("jump", 0.4, False, anim_jump),
     ("idle_alt", 4.0, True, anim_idle_alt),
-    ("walk_back", 1.0, True, anim_walk_back),
-    ("run_back", 0.8, True, anim_run_back),
-    ("strafe_left", 0.8, True, anim_strafe_left),
-    ("strafe_right", 0.8, True, anim_strafe_right),
-    ("crouch_walk", 1.2, True, anim_crouch_walk),
+    ("walk_back", 0.8, True, anim_walk_back),
+    ("run_back", 0.6, True, anim_run_back),
+    ("strafe_left", 0.6, True, anim_strafe_left),
+    ("strafe_right", 0.6, True, anim_strafe_right),
+    ("crouch_walk", 0.9, True, anim_crouch_walk),
     ("fall", 0.6, True, anim_fall),
     ("land", 0.3, False, anim_land),
-    ("cast_wand", 0.35, False, anim_cast_wand),
+    ("cast_wand", 0.35, False, _acted(_wand_keys, drag=0.6)),
     ("cast_stream", 1.0, True, anim_cast_stream),
     ("cast_tome", 1.0, True, anim_cast_tome),
-    ("cast_bow", 0.9, False, anim_cast_bow),
-    ("cast_throw", 0.6, False, anim_cast_throw),
-    ("melee", 0.45, False, anim_melee),
-    ("recharge", 2.0, False, anim_recharge),
-    ("flinch", 0.3, False, anim_flinch),
+    ("cast_bow", 0.9, False, _acted(_bow_keys, drag=0.5)),
+    ("cast_throw", 0.6, False, _acted(_throw_keys)),
+    ("melee", 0.45, False, _acted(_melee_keys)),
+    ("recharge", 2.0, False, _acted(_recharge_keys, drag=0.4)),
+    ("flinch", 0.3, False, _acted(_flinch_keys)),
     ("plant", 2.0, True, anim_plant),
     ("seal", 2.0, True, anim_seal),
-    ("death_front", 1.2, False, anim_death_front),
-    ("death_left", 1.2, False, anim_death_left),
-    ("death_right", 1.2, False, anim_death_right),
+    ("death_front", 1.2, False, _death("front")),
+    ("death_left", 1.2, False, _death("left")),
+    ("death_right", 1.2, False, _death("right")),
     ("victory", 2.5, False, anim_victory),
     ("defeat", 2.5, False, anim_defeat),
 ]
-ANIMS = list(M.BLOCKOUT_ANIMS) + NEW_ANIMS
 DEATHS = ("death", "death_front", "death_left", "death_right")
 KNEELING = ("crouch_idle", "plant", "seal", "defeat")  # a hem may lie on the floor (characters/kit.py)
 
 
-def _contacts(name: str, dur: float, g: M.Gait, reverse: bool = False) -> list:
-    """footstep events where each foot touches down."""
-    first = (1.0 - g.stance) % 1.0 if reverse else 0.0
+def _contacts(name: str, dur: float, back: float = 0.0) -> list:
+    """footstep events where each foot touches down (`back`: the planted share of a gait played backward)."""
+    first = (1.0 - back) % 1.0
     return [(name, round(((first + k * 0.5) % 1.0) * dur * FPS) % round(dur * FPS), "footstep") for k in (0, 1)]
 
 
-NEW_EVENTS = (
-    _contacts("walk_back", 1.0, WALK_BACK, True) + _contacts("run_back", 0.8, RUN_BACK, True)
-    + _contacts("strafe_left", 0.8, STRAFE) + _contacts("strafe_right", 0.8, STRAFE)
-    + _contacts("crouch_walk", 1.2, CROUCH)
-    + [("land", 1, "footstep"),
-       ("cast_wand", 4, "cast_release"), ("cast_stream", 0, "cast_release"), ("cast_tome", 0, "cast_release"),
-       ("cast_bow", 19, "cast_release"), ("cast_throw", 9, "cast_release"), ("melee", 5, "cast_release"),
-       ("death_front", 28, "body_drop"), ("death_left", 28, "body_drop"), ("death_right", 28, "body_drop")]
-)
-EVENTS = list(M.BLOCKOUT_EVENTS) + NEW_EVENTS
+EVENTS = [
+    *_contacts("walk", 0.8), *_contacts("run", 0.6), *_contacts("walk_back", 0.8, WALK_BACK.stance),
+    *_contacts("run_back", 0.6, RUN_BACK.stance), *_contacts("strafe_left", 0.6), *_contacts("strafe_right", 0.6),
+    *_contacts("crouch_walk", 0.9),
+    ("land", 1, "footstep"), ("cast", 6, "cast_release"), ("cast_wand", 4, "cast_release"),
+    ("cast_stream", 0, "cast_release"), ("cast_tome", 0, "cast_release"), ("cast_bow", 19, "cast_release"),
+    ("cast_throw", 9, "cast_release"), ("melee", 5, "cast_release"), *((death, 28, "body_drop") for death in DEATHS)]

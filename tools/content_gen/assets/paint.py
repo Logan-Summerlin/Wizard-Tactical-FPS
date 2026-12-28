@@ -8,7 +8,7 @@ from typing import Callable
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import common as C, noise as N
+from . import common as C
 
 
 @dataclass(frozen=True)

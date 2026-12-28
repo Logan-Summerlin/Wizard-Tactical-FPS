@@ -12,7 +12,7 @@ from .rig import Dangle
 
 NAME = "storm_oni"
 TEAM = "covenant"
-FOCUS = "staff"
+HOLDS = "stormcaller_staff"
 
 BUILD = kit.Build(bust=0.95, waist=1.04, hips=1.0, shoulders=1.06, arms=1.1, legs=1.06, head=1.0)
 

@@ -145,7 +145,8 @@ def scroll(u, v, count: int = 2, width: float = 0.03):
         turns = np.linspace(0.0, 1.0, 26)
         radius = 0.30 * (1.0 - turns) ** 0.8 + 0.03
         angle = math.pi * 0.5 + side * turns * 4.6 * math.pi / 2.0
-        points = [(0.5 + side * 0.10 + r * math.cos(a), cv + r * math.sin(a) / count * 1.5) for r, a in zip(radius, angle)]
+        points = [(0.5 + side * 0.10 + r * math.cos(a), cv + r * math.sin(a) / count * 1.5) for r,
+                  a in zip(radius, angle)]
         out = np.maximum(out, _line(u, v, points, [width * (1.0 - 0.55 * t) for t in turns]))
         leaf = [(0.5 - side * 0.12, cv - 0.18 / count), (0.5 - side * 0.33, cv - 0.02 / count)]
         out = np.maximum(out, _line(u, v, leaf, [width * 2.2, 0.004]))

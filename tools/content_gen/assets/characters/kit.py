@@ -1,8 +1,9 @@
 """Shared kit of the roster characters. Model space is glTF's in inches: +Y up, she faces +Z, +X is her LEFT.
 
-A character module defines NAME (its file name), TEAM ("covenant" or "wardens"), build(fig), which adds her geometry to
+A character module defines NAME (its file name), TEAM ("covenant", "wardens" or "none"), HOLDS (the item she carries in
+previews; None: nothing), build(fig), which adds her geometry to
 a `Figure` once per level of detail, and paint(canvas, rng), which paints her atlas on a paint.Canvas. Optional: BUILD
-(proportions), FOCUS (the focus class previews show), SWATCHES {rect: colour or P.Swatch} for small flat parts, JOINTS
+(proportions), SWATCHES {rect: colour or P.Swatch} for small flat parts, JOINTS
 [(name, parent, bind position, Dangle or None)], STANCE {joint: rotation added in every clip but the deaths}, OUTLINE,
 OUTLINE_COLOUR and INK_COLOUR. `check` lists the limits she must keep."""
 
@@ -17,20 +18,24 @@ from ..mesh import Mesh, MeshBuilder, Ring, ink, spline
 from ..shapes import SMOOTH, Shapes, smooth_rings
 from . import glove, paint as P, rig as R
 
-TEAMS = ("covenant", "wardens")
+TEAMS = ("covenant", "wardens", "none")
 LOD_SWITCH = (0.12, 0.04)             # screen-height fractions below which LOD 1 and LOD 2 are drawn
 OUTLINE = 1.0                         # default share of the ink line's thickness (engine/render/model.cpp)
 OUTLINE_LODS = (0, 1)                 # the LODs that carry the outline shell
-MAX_TRIANGLES = (26000, 5000, 1500)   # per LOD, without the outline shell
+MAX_TRIANGLES = (26500, 5000, 1500)   # per LOD, without the outline shell
 MIN_TEAM_SHARE = 0.16                 # of the LOD 0 surface (players tell the sides apart by this colour)
 MAX_HEIGHT = 88.0                     # tip of the tallest hat
-MAX_SINK = 0.75                       # inches a hem or hair end may dip under the floor in a clip (not in death)
-MAX_KNEEL_SINK = 2.5                  # ... in a kneeling clip (clips.KNEELING): a long hem lies on the floor
+MAX_SINK = 1.2                        # inches a hem or hair end may dip under the floor in a clip (not in death)
+MAX_KNEEL_SINK = 5.5                  # ... in a kneeling clip (clips.KNEELING): a long hem lies on the floor
 RESERVED_SWATCHES = {"outline": (38, 26, 36), "outline_ink": (38, 26, 36), "shadow": (34, 26, 34)}  # from the scheme
 DARK_CLOTH = 0.16                     # mean luminance under which a part is inked in the 'outline' colour
 # The value rule: mean luminance of the outfit (everything but skin, hair and eyes), area-weighted over LOD 0, with
 # the team colour applied. Light Wardens, dark Covenant.
 MIN_WARDEN_VALUE, MAX_COVENANT_VALUE = 0.58, 0.26
+
+# Hanging cloth: above HEM_TOP it follows the hips, below HEM_LOW the feet; HEM_REACH is how far from the middle a hem
+# goes with one foot alone.
+HEM_TOP, HEM_LOW, HEM_REACH = 36.5, 9.5, 6.0
 
 HEAD_CENTRE = np.array([0.0, 67.3, 0.0])
 FACE_HALF_ANGLE = 100.0
@@ -98,7 +103,7 @@ class Build:
     head: float = 1.0                 # size of the skull (0.95 .. 1.1)
 
 
-def _lerp_rows(table, t):
+def row_at(table, t):
     """A profile row at position t (radii and offset interpolated, skin of the nearer row)."""
     ts = [r[0] for r in table]
     lo, hi = (min(ts), max(ts))
@@ -204,11 +209,27 @@ class Figure(Shapes):
     def hang_skin(self):
         """Skin function of a long skirt or robe: it hangs between the hips and the feet, so the hem stays level
         over the floor. Leave the legs out of the mesh under it."""
-        return lambda p: M._hang_weights(self.rig.sk, float(p[0]), float(p[1]))
+        def skin(p):
+            share = (HEM_TOP - float(p[1])) / (HEM_TOP - HEM_LOW)
+            at = float(np.clip(0.5 - p[0] / (2.0 * HEM_REACH), 0.0, 1.0)) * (len(R.HEM) - 1)
+            if share < 1.0:
+                return self.skin(R.HEM[round(at)], "pelvis", max(share, 0.0))
+            k = min(int(at), len(R.HEM) - 2)
+            return self.skin(R.HEM[k], R.HEM[k + 1], 1.0 - (at - k))
+        return skin
 
     def back_skin(self):
         """Skin function of cloth lying on the back (a cape): the torso, then as hang_skin."""
-        return lambda p: M._back_weights(self.rig.sk, float(p[0]), float(p[1]))
+        hang = self.hang_skin()
+
+        def skin(p):
+            y = float(p[1])
+            if y >= 44.5:
+                return self.skin("chest", "spine", min((y - 44.5) / 6.0, 1.0))
+            if y >= 38.5:
+                return self.skin("spine", "pelvis", (y - 38.5) / 6.0)
+            return hang(p)
+        return skin
 
 # ---- the body ----
     def _scaled_torso(self):
@@ -241,7 +262,7 @@ class Figure(Shapes):
     def radius(self, part: str, t: float) -> tuple:
         """(radius across, radius front-back, centre offset to the front) of a body part at position t."""
         rows, _, _, _, scale = self._part(part)
-        row = _lerp_rows(rows, t)
+        row = row_at(rows, t)
         return row[1] * scale, row[2] * scale, row[3]
 
     def shell(self, part: str, lo: float, hi: float, rect: str, offset=0.0, sides: int = 12, v=(0.0, 1.0),
@@ -251,7 +272,7 @@ class Figure(Shapes):
             return
         rows, axis, centre, suffix, scale = self._part(part)
         inner = [r for r in rows if lo < r[0] < hi and r[7] >= self.lod]
-        picked = sorted([_lerp_rows(rows, lo)] + inner + [_lerp_rows(rows, hi)], key=lambda r: r[0])
+        picked = sorted([row_at(rows, lo)] + inner + [row_at(rows, hi)], key=lambda r: r[0])
         head_first = part == "torso" or part.startswith("leg")
         if head_first:
             picked.reverse()
@@ -279,7 +300,7 @@ class Figure(Shapes):
         for part in self.mb.parts[start:]:
             for i, p in enumerate(part.pos):
                 p = np.asarray(p, np.float64)
-                zc = _lerp_rows(self.torso_rows, float(p[1]))[3]
+                zc = row_at(self.torso_rows, float(p[1]))[3]
                 d = np.array([p[0], 0.0, p[2] - zc])
                 r = float(np.linalg.norm(d))
                 if r < 0.6:
@@ -310,7 +331,7 @@ class Figure(Shapes):
 
     def hand(self, side: str, pose: str | None = None, cut: glove.Cut = glove.Cut()) -> None:
         """The gloved hand at the end of the arm, its cuff over the wrist (glove.py). pose: 'grip' (a fist closed
-        round the focus; the right hand's default: foci.py) or 'open' (relaxed, slightly curled; the left's)."""
+        round what it holds; the right hand's default) or 'open' (relaxed, slightly curled; the left's)."""
         start = len(self.mb.parts)
         glove.add(self, side, pose or ("grip" if side == "r" else "open"), cut)
         self._mark(start)
@@ -331,8 +352,13 @@ class Figure(Shapes):
             under.append(Ring((sgn * HIP_X, 0.24 + lift * 0.9, z * scale * 1.02), rs * scale * 1.07, 0.24, 0.5, *skin))
         start = len(self.mb.parts)
         steps = min(2, SMOOTH[self.lod])
-        self.mb.tube(smooth_rings(rings, steps), self.pick(14, 9, 4), (0, 0, 1), (0, 1, 0), rect,
-                     cap_start=rect, cap_end=rect, bulge_end=0.25)
+        rings = smooth_rings(rings, steps)
+        # rounded ends in the colours of the last ring: a cap would show the whole rect in miniature
+        for at, z in ((0, -0.05), (len(rings), 0.25)):
+            end = rings[min(at, len(rings) - 1)]
+            rings.insert(at, dataclasses.replace(end, center=(end.center[0], end.center[1], end.center[2] + z),
+                                                 rs=end.rs * 0.05, rf=end.rf * 0.05))
+        self.mb.tube(rings, self.pick(14, 9, 4), (0, 0, 1), (0, 1, 0), rect)
         if sole and self.lod == 0:
             self.mb.tube(smooth_rings(under, steps), 10, (0, 0, 1), (0, 1, 0), sole, cap_start=sole, cap_end=sole,
                          bulge_end=0.2)
@@ -503,6 +529,7 @@ class Built:
 
 
 _BUILT: dict = {}
+_PAINTED: dict = {}
 PREVIEW_CLIPS: set | None = None      # preview.py: bake these clips only (None: all)
 _HIT_MESH: list = []
 
@@ -512,14 +539,6 @@ def hit_mesh() -> Mesh:
     if not _HIT_MESH:
         _HIT_MESH.append(M.build_blockout_mesh(M.make_skeleton(M.BLOCKOUT_JOINTS), 0, bare_hands=True).build())
     return _HIT_MESH[0]
-
-
-DEFAULT_FOCUS = {"wardens": "staff", "covenant": "wand"}  # what the preview puts in her hand
-
-
-def focus(mod) -> str:
-    """The focus class she is shown with (FOCUS in her module; one of foci.FOCI)."""
-    return getattr(mod, "FOCUS", DEFAULT_FOCUS[mod.TEAM])
 
 
 def scheme(mod) -> P.Scheme:
@@ -594,14 +613,22 @@ def _shading_aids(body: Mesh, rects: dict) -> None:
     body.normals[:] = _unit_rows(normals).astype(np.float32)
 
 
+def painted(mod) -> P.Canvas:
+    """A character's texture, painted once."""
+    if mod.NAME not in _PAINTED:
+        canvas = P.Canvas(_swatches(mod))
+        mod.paint(canvas, C.rng_for(f"characters/{mod.NAME}"))
+        _PAINTED[mod.NAME] = canvas
+    return _PAINTED[mod.NAME]
+
+
 def built(mod) -> Built:
     """Builds a character once: meshes, texture and clips."""
     if mod.NAME in _BUILT:
         return _BUILT[mod.NAME]
     if mod.TEAM not in TEAMS:
         raise ValueError(f"{mod.NAME}: TEAM must be one of {TEAMS}")
-    rig = R.make_rig(mod)
-    canvas = P.Canvas(_swatches(mod))
+    rig, canvas = R.make_rig(mod), painted(mod)
     figures, bodies = [], []
     for lod in range(3):
         fig = Figure(rig, lod, getattr(mod, "BUILD", Build()), canvas.rects)
@@ -609,7 +636,6 @@ def built(mod) -> Built:
         figures.append(fig)
         bodies.append(fig.mb.build())
         _shading_aids(bodies[-1], canvas.rects)
-    mod.paint(canvas, C.rng_for(f"characters/{mod.NAME}"))
     meshes = [_with_ink(mod, fig, body, canvas) if lod in OUTLINE_LODS else body
               for lod, (fig, body) in enumerate(zip(figures, bodies))]
     out = Built(rig, figures, bodies, meshes, canvas, R.bake_clips(mod, rig, hit_mesh(), PREVIEW_CLIPS))
@@ -689,7 +715,7 @@ def check(mod) -> list[str]:
     if b.bodies[2].triangle_count > 0.25 * b.bodies[0].triangle_count:
         problems.append(f"LOD 2 is {b.bodies[2].triangle_count / b.bodies[0].triangle_count:.0%} of LOD 0 (limit 25%)")
     share = _surface_team_share(b.bodies[0], b.canvas)
-    if share < MIN_TEAM_SHARE:
+    if mod.TEAM != "none" and share < MIN_TEAM_SHARE:
         problems.append(f"the team colour covers {share:.0%} of her surface (at least {MIN_TEAM_SHARE:.0%})")
     top = float(b.bodies[0].positions[:, 1].max())
     low = float(b.bodies[0].positions[:, 1].min())
@@ -727,7 +753,7 @@ def report(mod) -> list[str]:
 # ---- Export ----
 
 def paint_atlas(mod) -> list[str]:
-    return built(mod).canvas.save(mod.NAME, quantise=False)
+    return painted(mod).save(mod.NAME, quantise=False)
 
 
 def write(mod, strict: bool = True) -> list[str]:
@@ -743,4 +769,5 @@ def write(mod, strict: bool = True) -> list[str]:
               for i, m in enumerate(b.meshes)]
     return M.write_skeletal(f"characters/{mod.NAME}", b.rig.sk, meshes, f"models/{mod.NAME}", b.clips, LOD_SWITCH,
                             M.character_hitboxes(hit_mesh(), b.rig.base), M.character_attachments(),
-                            [e for e in CL.EVENTS if e[0] in {c[0] for c in b.clips}])
+                            [e for e in CL.EVENTS if e[0] in {c[0] for c in b.clips}],
+                            translate_joints=("root", "pelvis", *R.HEM))

@@ -11,7 +11,7 @@ from .rig import Dangle
 
 NAME = "lantern_knight"
 TEAM = "wardens"
-FOCUS = "lance"
+HOLDS = "arcane_lancet"
 
 BUILD = kit.Build(bust=0.95, waist=0.98, hips=1.0, shoulders=1.02, head=1.02)
 
@@ -24,19 +24,17 @@ GOLD, GOLD_DARK = P.WARDENS.trim, P.WARDENS.trim_shade
 PEN = P.shade(GOLD_DARK, 0.66)  # the thin dark line beside gold
 CLOTH, CLOTH_SHADE = P.WARDENS.cloth, P.WARDENS.cloth_shade
 BLUE = P.WARDENS.second
-LEATHER, LEATHER_DARK = (236, 226, 206), (196, 178, 150)
+LEATHER = (236, 226, 206)
 GLOW = (255, 226, 150)
 IRIS = (34, 176, 168)
 BROW, LIP = (178, 116, 56), (206, 92, 100)
 
 SWATCHES = {
     "gold": P.Swatch(GOLD, spec=0.7),
-    "gold_dark": P.Swatch(GOLD_DARK, spec=0.6),
     "steel": P.Swatch(STEEL, spec=0.7),
     "inside": STEEL_DARK,
     "cloth": CLOTH,
     "leather": LEATHER,
-    "leather_dark": LEATHER_DARK,
     "ribbon": P.Swatch((0, 0, 0), team=True),
     "glow": P.Swatch(GLOW, illum=1.0),
 }
@@ -69,6 +67,7 @@ STANCE = {"chest": Q.rx(-3.0), "head": Q.rx(-2.0)}
 
 
 def _unit(v) -> np.ndarray:
+    """v at length 1."""
     v = np.asarray(v, np.float64)
     return v / np.linalg.norm(v)
 
@@ -190,6 +189,7 @@ def _circlet(fig: kit.Figure) -> None:
 
 
 def _hair(fig: kit.Figure) -> None:
+    """All of her hair, from the cap outward."""
     fig.hair_cap(thick=0.45, hairline=70.9, temple=58.0, ear=74.0, nape=63.4, v=(0.03, 0.5))
     _pulled_up(fig)
     for layer in (FRINGE_BACK, FRINGE, LOOSE):
@@ -206,7 +206,7 @@ def _hair(fig: kit.Figure) -> None:
 def _torso_skin(fig: kit.Figure):
     """Skin of a plate on the torso, as Figure.shell's."""
     def skin(p):
-        row = kit._lerp_rows(fig.torso_rows, float(p[1]))
+        row = kit.row_at(fig.torso_rows, float(p[1]))
         return fig.skin(row[4], row[5], row[6])
     return skin
 
@@ -233,6 +233,7 @@ def _band_plate(fig: kit.Figure, rows, rect: str, off, columns: int, upto: int =
 
 
 def _peak(az: float, width: float) -> float:
+    """A smooth bump round azimuth 0, 1 at the middle."""
     return math.exp(-(az / width) ** 2)
 
 
@@ -305,7 +306,7 @@ def _limbs(fig: kit.Figure) -> None:
         fig.ball(centre, 2.05, "steel", knee, sides=7, squash=(1.05, 1.2, 0.78))
         fig.sweep([centre + (0, -2.9, 0.2), centre + (0, 0, 1.75), centre + (0, 3.0, 0.4)], [0.0, (0.7, 0.3), 0.0],
                   "gold", knee, sides=4, upto=1)
-        for k, up in enumerate((1.7, 0.1)):  # the wing on its outer side
+        for up in (1.7, 0.1):  # the wing on its outer side
             root = centre + (sgn * 1.7, 0.2, -0.3)
             fig.lock([root, root + (sgn * 1.0, up * 0.6, -1.2), root + (sgn * 1.0, up + 0.6, -3.4)], 1.5, 0.4, knee,
                      rect="brim", sides=4, up=(sgn, 0, 0), root=0.6, v=(0.0, 1.0), upto=0)
@@ -328,6 +329,7 @@ def _skirt_at(y: float) -> tuple:
 
 
 def _skirt(fig: kit.Figure) -> None:
+    """The pleated skirt under the tassets."""
     n = fig.pick(2 * PLEATS, 18, 8)
     skin = fig.leg_skin(SKIRT[-1][0], blend=4.0)
     rows = []
@@ -396,7 +398,7 @@ CAPE = ((60.4, 59.3, 8.6, -4.6, 0.9), (55.4, 54.4, 9.6, -5.0, 1.2), (47.0, 47.0,
 def _cape_depth(x: float, y: float) -> float:
     """The z of the outside of her back plates and skirt at (x, y)."""
     if y >= 43.4:
-        row = kit._lerp_rows(kit.TORSO, y)
+        row = kit.row_at(kit.TORSO, y)
         rs, rf, zc = row[1] + 0.9, row[2] + 0.9, row[3]
     else:
         rs, rf, zc = _skirt_at(y)

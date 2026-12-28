@@ -7,8 +7,8 @@ model v_void_lance {
     anim draw    // 0.5 s
     anim cast    // 1.5 s
     anim recharge    // 3.6 s
-    anim inspect    // 4.2 s
-    attachment { name focus_tip  bone staff  offset 22.38 3.36 9.4 }
+    anim inspect    // 4.4 s
+    attachment { name focus_tip  bone staff  offset 17.35 2.6 7.29 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 1  name cast_release }
 }

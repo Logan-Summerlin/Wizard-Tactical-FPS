@@ -11,7 +11,7 @@ from .rig import Dangle
 
 NAME = "frost_oracle"
 TEAM = "wardens"
-FOCUS = "staff"
+HOLDS = "frostshard_staff"
 
 BUILD = kit.Build(bust=0.95, waist=0.92, hips=0.95, shoulders=1.0, arms=0.95, head=1.02)
 
@@ -69,11 +69,13 @@ STANCE = {"head": Q.chain(Q.rz(-3.0), Q.rx(4.0))}
 
 
 def _unit(v) -> np.ndarray:
+    """v at length 1."""
     v = np.asarray(v, np.float64)
     return v / np.linalg.norm(v)
 
 
 def _ellipse(rs: float, rf: float, y: float, z: float, az: float) -> np.ndarray:
+    """A point on an ellipse round the body at height y."""
     a = math.radians(az)
     return np.array([rs * math.sin(a), y, z + rf * math.cos(a)])
 
@@ -130,6 +132,7 @@ LAYERS = [S(az, tip, sweep=sw, width=3.2, thick=1.1, lift=1.15, flick=fl, root=C
 
 
 def _back_skin(fig: kit.Figure):
+    """The long back hair: its own joints down the middle, held by the back to the sides."""
     chain, hang = fig.chain_skin("hair_1", "hair_2"), fig.hang_skin()
 
     def skin(p):
@@ -224,6 +227,7 @@ def _side_locks(fig: kit.Figure) -> None:
 
 
 def _hair(fig: kit.Figure) -> None:
+    """All of her hair, from the cap outward."""
     fig.hair_cap(thick=0.5, hairline=71.2, temple=54.0, ear=74.0, nape=63.2, v=(0.03, 0.6))
     for k in range(8):  # short strands fan out from the crown over the roots of the others
         az = 45.0 * k + 22.0
@@ -287,6 +291,7 @@ def _crown(fig: kit.Figure) -> None:
 
 
 def _earrings(fig: kit.Figure) -> None:
+    """An ice crystal on a gold bead at each ear."""
     for side, sgn in fig.sides:
         top = fig.pos(f"ear_{side}")
         skin = fig.chain_skin("head", f"ear_{side}")
@@ -305,6 +310,7 @@ CAPE_HEM = (50.6, 46.4)  # height of the hem at the front and at the back
 
 
 def _cape_hem(az: float) -> float:
+    """Height of the cape's hem at an azimuth."""
     front, back = CAPE_HEM
     return back + (front - back) * (1.0 + math.cos(math.radians(az))) / 2.0
 
@@ -366,22 +372,9 @@ DRESS = ((41.0, 5.6, 4.2, 0.1), (35.5, 8.0, 5.9, 0.0), (26.0, 9.6, 7.3, 0.0), (1
 DRESS_PLEATS = 12
 
 
-def _hang(fig: kit.Figure):
-    """fig.hang_skin, but the lower middle front and back blend between the two feet as the hem does."""
-    hang = fig.hang_skin()
-    top, feet, blend = 36.5, 9.5, 5.0  # the kit's hanging band (models.HANG_TOP, HANG_FEET)
-
-    def skin(p):
-        x, y = float(p[0]), float(p[1])
-        if (top - y) / (top - feet) < 0.55 or abs(x) >= blend:
-            return hang(p)
-        return fig.skin("foot_l", "foot_r", float(np.clip(0.5 + x / (2.0 * blend), 0.0, 1.0)))
-    return skin
-
-
 def _coat(fig: kit.Figure) -> None:
     """A long white coat, open from the waist, its front edges braided in gold and its hem furred."""
-    skin = _hang(fig)
+    skin = fig.hang_skin()
     n = fig.pick(20, 14, 8)
     y_top, y_hem = COAT[0][0], COAT[-1][0]
     rows = []
@@ -413,7 +406,7 @@ def _dress(fig: kit.Figure) -> None:
             pleat = 1.0 + (0.03 if k % 2 else -0.03) * min(1.0, 3.0 * s)
             points.append(_ellipse(rs * pleat, rf * pleat, y, z, -180.0 + 360.0 * k / n))
         rows.append((s, points))
-    skin = _hang(fig)
+    skin = fig.hang_skin()
     _halves(fig, rows, "brim", skin, (0.0, 25.0, 0.0))
     with fig.no_outline():
         fig.grid([(v, p[::-1]) for v, p in rows[2:]], "lining", skin, upto=1)  # its inside: crossing legs fold it
@@ -519,6 +512,7 @@ def _snowflake(x, y, cx: float, cy: float, r: float, width: float = 0.09):
 
 
 def _flakes(x, y, places, soft: float = 0.07) -> np.ndarray:
+    """Snowflakes at places (x, y, radius)."""
     out = np.zeros_like(x)
     for cx, cy, r in places:
         out = np.maximum(out, _fill(_snowflake(x, y, cx, cy, r), soft))
@@ -697,6 +691,7 @@ def _paint_sleeves(canvas: P.Canvas, rng) -> None:
 
 
 def _paint_boots(canvas: P.Canvas) -> None:
+    """White boots with fur and laces."""
     u, v = canvas.uv("leg")
     side = P.edge(np.abs(u - 0.5), 0.34, 0.01)
     canvas.put("leg", P.mix(P.flat(u, SECOND), SECOND_SHADE, side))

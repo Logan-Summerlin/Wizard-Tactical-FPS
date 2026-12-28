@@ -22,7 +22,7 @@ from common import arguments, binary, main_status, map_list, need_display, parse
 TEST_MAPS = ("gb_box", "lab_movement", "ashford_gb", "ashford_mvp")
 MODELVIEW = ("mv_model characters/blockout 4", "mv_anim run all", "mv_team ember all", "mv_props",
              "mv_fx explosion_fire", "mv_beam", "mv_fireball", "mv_storm", "mv_dlight 1 0.5 0.2 300",
-             "mv_viewmodel viewmodels/v_staff idle", "wait 60", "screenshot shot", "wait 2", "quit")
+             "mv_viewmodel viewmodels/v_fireball_staff idle", "wait 60", "screenshot shot", "wait 2", "quit")
 
 
 def frames(report: Path) -> int:

@@ -1,7 +1,6 @@
 """World textures (content/textures/*.png): the registry of all of them, the gray-box and tool textures, the detail
 texture, a contact sheet, and the entries of the texture sets (texsets/) in materials.gdf."""
 
-import concurrent.futures
 import fnmatch
 
 import numpy as np
@@ -172,8 +171,7 @@ def generate(match: str | None = None) -> list[str]:
     """Every texture, or those whose name fits the pattern ``match``."""
     wanted = [i for i, spec in enumerate(WORLD_TEXTURES) if match is None or fnmatch.fnmatch(spec.file, match)]
     wanted.sort(key=lambda i: -WORLD_TEXTURES[i].width * WORLD_TEXTURES[i].height)     # the slow ones first
-    with concurrent.futures.ProcessPoolExecutor() as pool:
-        written = [f for files in pool.map(_write, wanted) for f in files]
+    written = C.each(_write, wanted)
     rng = C.rng_for("tex/detail_grain")
     path = C.out_path("textures", "detail_grain.png")
     C.save_gray(detail_grain(rng, 128, 128), path)

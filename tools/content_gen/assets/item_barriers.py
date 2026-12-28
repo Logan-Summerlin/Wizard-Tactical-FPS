@@ -41,7 +41,8 @@ def paint_ice():
     u, v = _uv(RECTS["face"])
     h, w = u.shape
     tint, gap, _ = F.facets(rng, w, h, 7, h / 112.0, 0.9)
-    face = C.ramp(np.clip(0.5 + 0.34 * tint, 0, 1), [(0.0, (112, 170, 226)), (0.5, (164, 212, 246)), (1.0, (222, 244, 255))])
+    face = C.ramp(np.clip(0.5 + 0.34 * tint, 0, 1),
+                  [(0.0, (112, 170, 226)), (0.5, (164, 212, 246)), (1.0, (222, 244, 255))])
     face = B.daub(rng, face, 9, 0.05, 3, 0.7)
     lit = B.cut(B.facing(gap)[0], 0.2)
     face = B.over(face, (250, 254, 255), 0.6 * B.cut(1.8 - gap, 0.0) * lit)
@@ -63,7 +64,8 @@ def paint_stone():
     palette = [(126, 122, 122), (112, 110, 114), (138, 132, 126)]
     face = B.laid(rng, ids, dist / unit, unit, palette, (62, 58, 62), joint=1.1, edge=(1.6, 2.4))
     ward = ORN.mask(w, h, lambda dr, ox, oy: dr.ellipse(
-        [w / 2 - 0.13 * w, h / 2 - 0.13 * w * h * 192 / (w * 40), w / 2 + 0.13 * w, h / 2 + 0.13 * w * h * 192 / (w * 40)],
+        [w / 2 - 0.13 * w, h / 2 - 0.13 * w * h * 192 / (w * 40), w / 2 + 0.13 * w,
+         h / 2 + 0.13 * w * h * 192 / (w * 40)],
         outline=255, width=round(3.0 * unit)), wrap=False)
     coping = (v < 0.12).astype(np.float32)
     face = B.carve(face, np.maximum(ward, coping), unit, depth=2.4, light=0.6)

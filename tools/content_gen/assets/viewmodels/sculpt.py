@@ -211,7 +211,8 @@ class Sculpt(Shapes):
         for i, (share, r) in enumerate(levels):
             for k in range(n + 1):
                 t = 2.0 * math.pi * (k + 0.5 * (i % 2)) / n + math.radians(twist) * share
-                pos.append(base + a * (length * share) + (up * math.cos(t) + side * (squash * math.sin(t))) * (r * radius))
+                pos.append(base + a * (length * share) + (up * math.cos(t) + side * (squash * math.sin(t)))
+                           * (r * radius))
                 uvs.append(self.mb._uv(rect, k / n, 1.0 - share))
         for i in range(3):
             for k in range(n):
@@ -219,8 +220,10 @@ class Sculpt(Shapes):
                 tris += [(q, q + n + 1, q + 1), (q + 1, q + n + 1, q + n + 2)]
         mid = np.array(pos)
         t = np.array(tris)
-        out = float((np.cross(mid[t[:, 1]] - mid[t[:, 0]], mid[t[:, 2]] - mid[t[:, 0]]) * (mid[t].mean(axis=1) - c)).sum())
-        self._add(pos, uvs, tris if out > 0 else [(x, z, y) for x, y, z in tris], [self._skin_of(joint, c)] * len(pos), 12.0)
+        out = float((np.cross(mid[t[:, 1]] - mid[t[:, 0]], mid[t[:, 2]] - mid[t[:, 0]])
+                     * (mid[t].mean(axis=1) - c)).sum())
+        self._add(pos, uvs, tris if out > 0 else [(x, z, y) for x, y, z in tris], [self._skin_of(joint, c)] * len(pos),
+                  12.0)
 
     def rivets(self, places, radius: float, rect: str, joint="staff", upto: int = 0) -> None:
         """Round heads: places = [(point, the way it looks), ...]."""

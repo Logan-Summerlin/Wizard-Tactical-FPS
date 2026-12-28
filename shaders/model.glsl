@@ -351,7 +351,10 @@ void main() {
 
     // The colour of the light tints the whole figure, a little washed out: flat colours have to stay themselves.
     float strength = dot(grid_level, vec3(0.299, 0.587, 0.114));
-    vec3 level = mix(max(mix(vec3(strength), grid_level, 0.6), vec3(look.a)), vec3(1.0), params.z);
+    // Full sun shows the painted colour, never more: pale cloth and metal would bleach out.
+    vec3 level = max(mix(vec3(strength), grid_level, 0.6), vec3(look.a));
+    level *= min(1.0, 1.06 / max(max(level.r, level.g), level.b));
+    level = mix(level, vec3(1.0), params.z);
 
     float lit = cel_step(-0.06, dot(n, grid_dir) + (mp.a - 0.5) * 2.0);
     // The shadow tone: darker, more saturated and toward violet, as a colourist picks it.

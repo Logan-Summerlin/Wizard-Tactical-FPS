@@ -285,8 +285,10 @@ def _rim_mesh(builder: MeshBuilder, r: Rim, thickness: float) -> Mesh:
         joints[k, :2] = (j0, 0) if same else (j1, 0) if w0 <= 0.0 else (j0, j1)
         weights[k, :2] = (1.0, 0.0) if same or w0 <= 0.0 else (w0, 1.0 - w0)
     share = np.concatenate([np.full(n, MIN_LINE), np.full(n, thickness)])
-    return Mesh(positions=np.tile(r.points, (2, 1)).astype(np.float32), normals=np.tile(r.out, (2, 1)).astype(np.float32),
-                uvs=np.tile(uv, (2 * n, 1)), indices=np.concatenate([strip, strip[:, ::-1]]).reshape(-1).astype(np.uint32),
+    return Mesh(positions=np.tile(r.points, (2, 1)).astype(np.float32),
+                normals=np.tile(r.out, (2, 1)).astype(np.float32),
+                uvs=np.tile(uv, (2 * n, 1)),
+                indices=np.concatenate([strip, strip[:, ::-1]]).reshape(-1).astype(np.uint32),
                 joints=joints, weights=weights, outline=np.clip(share, MIN_LINE, 1.0).astype(np.float32))
 
 

@@ -11,7 +11,7 @@ from .rig import Dangle
 
 NAME = "grave_warlock"
 TEAM = "covenant"
-FOCUS = "staff"
+HOLDS = "void_lance"
 
 BUILD = kit.Build(bust=0.9, waist=0.95, hips=0.98, shoulders=0.96, head=1.02)
 
@@ -430,7 +430,7 @@ def _boots(fig: kit.Figure) -> None:
         fig.sweep(toe, [(1.66, 0.98), (1.3, 0.86), (0.66, 0.5), (0.0, 0.0)], "foot", f"foot_{side}", sides=8,
                   up=(0, 1, 0), v=(0.66, 1.0), upto=1)
         fig.shell(leg, 3.6, 15.4, "leg", offset=lambda s: 0.6 - 0.3 * s, sides=12, v=(0.5, 1.0))
-        fig.shell(leg, 14.0, 19.5, "leg", offset=0.1, sides=10, v=(0.25, 0.5), upto=1)
+        fig.shell(leg, 14.0, 17.4, "leg", offset=0.1, sides=10, v=(0.35, 0.5), cap_hi="leather", upto=1)
         n = fig.pick(14, 8, 5)
         cuff = []
         for v, y, out in ((TRIM_V, 15.6, 0.62), (0.9, 14.4, 1.05), (1.0, 12.9, 1.3)):
@@ -525,6 +525,7 @@ def _thread(canvas: P.Canvas, name: str, mask, colour=BONE) -> None:
 
 
 def _paint_robe(canvas: P.Canvas, rng) -> None:
+    """The bodice, the skirt with its border of grave marks and the two pairs of sleeves."""
     u, v = canvas.uv("torso")  # bodice: black, a navy placket, seams
     x = np.abs(u - 0.5)
     coat = P.mix(P.flat(u, CLOTH), CLOTH_DARK, P.edge(x, 0.33, 0.004))

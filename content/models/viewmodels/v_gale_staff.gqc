@@ -6,9 +6,11 @@ model v_gale_staff {
     anim idle loop    // 4 s
     anim draw    // 0.5 s
     anim cast    // 0.75 s
+    anim cast_alt    // 1 s
     anim recharge    // 0.55 s
-    anim inspect    // 4.2 s
-    attachment { name focus_tip  bone staff  offset 12.06 1.81 5.06 }
+    anim inspect    // 4.6 s
+    attachment { name focus_tip  bone staff  offset 7.83 1.17 5.9 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 3  name cast_release }
+    event { anim cast_alt  frame 4  name cast_release }
 }

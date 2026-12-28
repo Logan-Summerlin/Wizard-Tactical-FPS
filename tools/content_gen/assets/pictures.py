@@ -1,5 +1,5 @@
-"""Pictures of the texture sets that are shown once on a panel: painted landscapes, shields, dials, maps, rugs, round and
-tall windows, doors, a portcullis. Painters as in surfaces.py."""
+"""Pictures of the texture sets that are shown once on a panel: painted landscapes, shields, dials, maps, rugs, round
+and tall windows, doors, a portcullis. Painters as in surfaces.py."""
 
 import math
 
@@ -130,7 +130,8 @@ def landscape(rng, W, H, *, view, subject="castle", frame=(206, 160, 84), S=2):
     img = C.lerp(img, B.tone(body, -0.26), m[..., None])
     if subject == "castle":                                     # lit windows
         img = B.over(img, light, m * (((xx / S) % 4.4 < 1.0) & ((y % 9.0) < 1.7)) * B.cut(ground - 6 - y, 0.0))
-    img = C.lerp(img, B.tone(body, 0.07 * B.steps(B.cloud(rng, w, h, 6, 2.5, 3), 3)), B.cut(y - hills[None, :], 0.0)[..., None])
+    img = C.lerp(img, B.tone(body, 0.07 * B.steps(B.cloud(rng, w, h, 6, 2.5, 3), 3)),
+                 B.cut(y - hills[None, :], 0.0)[..., None])
     if water is not None:
         shore = _ridge(rng, w, S, W, 0.78 * H, 0.012 * H, 3)
         img = B.over(img, water, B.cut(y - shore[None, :], 0.0))
@@ -175,7 +176,7 @@ def dial(rng, W, H, *, face, ink, hand, ring=(206, 164, 86), kind="clock", S=2):
     """A round instrument on the wall. kind: "clock", "astrolabe", "compass"."""
     w, h, yy, xx = sheet(W, H, S)
     cx, cy, r = w / 2, h / 2, 0.45 * min(w, h)
-    away, a = np.hypot(xx - cx, yy - cy) / r, np.arctan2(xx - cx, cy - yy) / (2 * np.pi)
+    away = np.hypot(xx - cx, yy - cy) / r
     img = B.stone(rng, w, h, tuple(int(c * 0.62) for c in face), 0.25)
     img = C.lerp(img, B.daub(rng, np.broadcast_to(C.rgb(face), img.shape).astype(np.float32), 5, 0.05, 3),
                  B.cut(1.0 - away, 0.0)[..., None])

@@ -217,7 +217,8 @@ def growth(rng, img, S, colour, where, amount=0.6, cells=7):
 
 def planks(rng, W, H, *, stops, plank=16, vertical=False, gap=(40, 26, 22), tones=(0.34, 0.72), nails=True, value=0.45,
            contrast=0.06, S=2, quiet=True):
-    """Wooden boards with drawn grain; ``vertical`` runs them along Y of the image. quiet: floors and walls, kept calm."""
+    """Wooden boards with drawn grain; ``vertical`` runs them along Y of the image. quiet: floors and walls, kept
+    calm."""
     w, h, yy, xx = sheet(W, H, S)
     a, b = (xx, yy) if vertical else (yy, xx)
     span = w if not vertical else h

@@ -176,7 +176,8 @@ class Shapes:
         if self.lod > upto:
             return
         pts = [np.asarray(p, np.float64) for p in path]
-        pts = spline([pts[i] for i in self._thin(list(range(len(pts))))], ({3: 4, 4: 3}.get(len(pts), 2), 2, 1)[self.lod])
+        pts = spline([pts[i] for i in self._thin(list(range(len(pts))))],
+                     ({3: 4, 4: 3}.get(len(pts), 2), 2, 1)[self.lod])
         s = np.linspace(0.0, 1.0, len(pts))
         w = (root + (1.0 - root) * np.sin(math.pi * np.minimum(1.0, s * 2.2) / 2.0)) * (1.0 - s ** 2.2)
         self._swept(pts, np.stack([width * 0.5 * w, thick * 0.5 * w], axis=1), rect, skin, self._sides(sides), up, v,

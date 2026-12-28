@@ -70,7 +70,8 @@ PALETTE = {
 
 def _shaft(s) -> None:
     """Charred oak, knotty above the hand, an iron strip wound round it under a brass collar."""
-    s.lathe([(-24.0, 0.66), (-10.0, 0.64), (-3.4, 0.62), (2.8, 0.60), (3.5, 0.66), (4.1, 0.74), (4.7, 0.66), (5.4, 0.70),
+    s.lathe([(-24.0, 0.66), (-10.0, 0.64), (-3.4, 0.62), (2.8, 0.60), (3.5, 0.66), (4.1, 0.74), (4.7, 0.66),
+             (5.4, 0.70),
              (5.9, 0.78), (6.3, 0.70), (BOWL_START + 0.4, 0.72)], "wood", sides=22, caps=("cap_wood", None))
     s.lathe([(-26.4, 0.0), (-25.2, 0.42), (-24.4, 0.62), (-24.2, 0.84), (-23.4, 0.86), (-23.2, 0.68)], "trim")
     s.wrap(-2.9, 2.7, 0.63)
@@ -89,13 +90,15 @@ def _irons(s) -> None:
     down = np.array([0.0, -1.0, 0.0])
     s.chain([top, top + down * 1.25], 0.17, 0.045, "metal", "irons")
     end = top + down * 1.35
-    s.blade([end, end + down * 0.45, end + down * 1.15], [0.05, 0.30, 0.0], 0.16, "trim", "irons", face=(0.0, 0.0, -1.0))
+    s.blade([end, end + down * 0.45, end + down * 1.15], [0.05, 0.30, 0.0], 0.16, "trim", "irons",
+            face=(0.0, 0.0, -1.0))
     s.cut(end + down * 0.45, down, 0.13, 0.42, "crystal", "irons", sides=5)
 
 
 def _bowl(s) -> None:
     """The brazier: a cast bowl with glowing slits, a brass lip and a crown of short iron flames round it."""
-    s.lathe([(BOWL_START, 0.72), (6.95, 1.00), (7.35, 1.30), (7.9, 1.50), (8.45, 1.54), (COAL_BED, 1.42)], "bowl", sides=28,
+    s.lathe([(BOWL_START, 0.72), (6.95, 1.00), (7.35, 1.30), (7.9, 1.50), (8.45, 1.54), (COAL_BED, 1.42)], "bowl",
+            sides=28,
             v=(1.0, 0.0))
     s.lathe([(COAL_BED - 0.12, 1.44), (COAL_BED - 0.02, 1.62), (COAL_BED + 0.14, 1.64), (COAL_BED + 0.22, 1.48),
              (COAL_BED + 0.10, 1.32)], "trim", sides=28)
@@ -111,9 +114,11 @@ def _bowl(s) -> None:
 def _claws(s) -> None:
     """Three talons from the bowl over the orb, a knuckle of brass on each and a spur on its back."""
     for az in CLAW_AZ:
-        path = [s.at(7.0, 0.85, az), s.at(7.9, 1.66, az), s.at(9.2, 1.95, az), s.at(10.8, 2.22, az), s.at(12.5, 1.92, az), s.at(13.7, 1.02, az),
+        path = [s.at(7.0, 0.85, az), s.at(7.9, 1.66, az), s.at(9.2, 1.95, az), s.at(10.8, 2.22, az),
+                s.at(12.5, 1.92, az), s.at(13.7, 1.02, az),
                 s.at(14.2, 0.30, az)]
-        s.sweep(path, [(0.20, 0.20), (0.36, 0.30), (0.34, 0.30), (0.27, 0.27), (0.22, 0.24), (0.14, 0.16), 0.0], "metal", "staff",
+        s.sweep(path, [(0.20, 0.20), (0.36, 0.30), (0.34, 0.30), (0.27, 0.27), (0.22, 0.24), (0.14, 0.16), 0.0],
+                "metal", "staff",
                 sides=8, up=s.radial(az))
         s.torus(s.at(10.4, 2.17, az), s.rig.d + s.radial(az) * 0.12, 0.36, (0.10, 0.17), "trim", steps=16, upto=1)
         s.blade([s.at(10.9, 2.35, az), s.at(11.9, 2.95, az), s.at(12.8, 3.05, az)], [0.22, 0.16, 0.0], 0.20, "metal",
@@ -167,11 +172,13 @@ def _paint_shaft(atlas) -> None:
     """Cracks in the char that glow toward the head."""
     u, v = K.uv(atlas, "wood")
     crack = np.zeros_like(u)
-    for cu, top, length, bend in ((0.22, 0.01, 0.12, 2.0), (0.48, 0.03, 0.16, 3.1), (0.80, 0.0, 0.10, 4.0), (0.63, 0.12, 0.10, 1.2),
+    for cu, top, length, bend in ((0.22, 0.01, 0.12, 2.0), (0.48, 0.03, 0.16, 3.1), (0.80, 0.0, 0.10, 4.0),
+                                  (0.63, 0.12, 0.10, 1.2),
                                   (0.35, 0.16, 0.08, 5.0)):
         t = (v - top) / length
         zig = cu + 0.035 * np.sin(v * 95.0 + bend) + 0.02 * np.sin(v * 210.0 * bend)
-        crack = np.maximum(crack, X.edge(0.016 * np.sqrt(np.clip(4.0 * t * (1.0 - t), 0.0, 1.0)) - np.abs(u - zig), 0.0, 0.004))
+        crack = np.maximum(crack, X.edge(0.016 * np.sqrt(np.clip(4.0 * t * (1.0 - t), 0.0, 1.0)) - np.abs(u - zig), 0.0,
+                                         0.004))
     img = X.mix(atlas.img[K.T._region(atlas.rects["wood"])], EMBER, crack)
     atlas.put("wood", img, spec=0.0, detail=0.5)
     atlas.masks("wood")[..., 1] = crack

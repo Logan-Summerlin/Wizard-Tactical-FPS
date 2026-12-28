@@ -369,12 +369,13 @@ def paint_atlas(mod) -> list[str]:
 
 STAFF_AXES = ((-1.0, 0.0, 0.5), (0.5, 0.0, 1.0))    # a staff stands steep in the fist
 WAND_AXES = ((-1.0, 0.0, 0.28), (0.28, 0.0, 1.0))   # a wand or a blade points ahead
+MAX_TRIANGLES, MAX_WORLD_TRIANGLES = 34000, 9000    # with the ink: in the own hands; in another's, both meshes
 WORLD_LOD = 0.06                                    # screen height below which its far mesh is drawn
 WORLD_SCALE = 1.35                                  # its head is this much larger, to be known across a room
 _REACH_FROM = 3.0                                   # inches above the grip where a longer shaft is stretched
 
 
-def _world_mesh(mod, rig: Rig, lod: int) -> tuple[Mesh, np.ndarray]:
+def world_mesh(mod, rig: Rig, lod: int) -> tuple[Mesh, np.ndarray]:
     """The object alone in the frame of the character's `focus` attachment, and its tip there; inked at level 1."""
     s = Sculpt(MeshBuilder(L.VSTAFF_SIZE, rects_of(mod), skinned=True), rig, lod)
     tip = np.asarray(mod.build(s), np.float64)
@@ -400,7 +401,7 @@ def _world_mesh(mod, rig: Rig, lod: int) -> tuple[Mesh, np.ndarray]:
 def write_world(mod) -> list[str]:
     """models/world/w_<item>: what a character holds in the third person, and what lies on the ground when dropped."""
     rig, item = make_rig(mod), mod.NAME.removeprefix("v_")
-    meshes = [_world_mesh(mod, rig, lod) for lod in (1, 2)]  # it is never as close as the one in the own hands
+    meshes = [world_mesh(mod, rig, lod) for lod in (1, 2)]  # it is never as close as the one in the own hands
     return M.write_rigid(f"world/w_{item}", [m for m, _ in meshes], f"models/{mod.NAME}",
                          [("tip", "root", M._to_engine(meshes[0][1]))], lods=(WORLD_LOD,))
 

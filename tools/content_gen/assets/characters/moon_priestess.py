@@ -11,7 +11,7 @@ from .rig import Dangle
 
 NAME = "moon_priestess"
 TEAM = "wardens"
-FOCUS = "staff"
+HOLDS = "warden_wand"
 
 BUILD = kit.Build(bust=0.96, waist=0.95, hips=1.0, head=1.03)
 
@@ -60,6 +60,7 @@ LOCK_TIP = (5.0, 48.6, 5.6)
 
 
 def _mirror(p) -> tuple:
+    """The same point on her other side."""
     return (-p[0], p[1], p[2])
 
 
@@ -89,6 +90,7 @@ STANCE = {"head": Q.chain(Q.rz(-5.0), Q.rx(2.5))}
 
 
 def _unit(v) -> np.ndarray:
+    """v at length 1."""
     v = np.asarray(v, np.float64)
     return v / np.linalg.norm(v)
 
@@ -248,6 +250,7 @@ TAIL = ((0.0, 29.5, -10.2, 4.6, 0.0), (2.6, 32.0, -9.6, 3.0, 1.3), (-2.8, 33.6, 
 
 
 def _tail(fig: kit.Figure) -> None:
+    """The long tail down her back: a middle lock and thinner ones that part from it."""
     skin = fig.chain_skin("tail_1", "tail_2", "tail_3")
     tie = np.array(TIE)
     for k, (x, y, z, width, bow) in enumerate(TAIL):
@@ -288,6 +291,7 @@ def _crown(fig: kit.Figure) -> None:
 
 
 def _hair(fig: kit.Figure) -> None:
+    """All of her hair, from the cap outward."""
     fig.hair_cap(thick=0.5, hairline=70.8, temple=58.0, ear=76.0, v=(0.02, 0.6))
     _crown(fig)
     for layer in (FRINGE_BACK, FRINGE, LOOSE):
@@ -305,6 +309,7 @@ MOON_AT, MOON_RADIUS = np.array([0.5, 70.9, -7.4]), 9.0
 
 
 def _moon_at(degrees: float, radius: float = MOON_RADIUS) -> np.ndarray:
+    """A point on the circle of her crescent."""
     a = math.radians(degrees)
     return MOON_AT + radius * np.array([math.cos(a), math.sin(a), 0.0])
 
@@ -376,23 +381,10 @@ PLEATS = 16
 SKIRT_BAND = 16.0  # the lowest inches of the skirt take the lower half of its rect: the pattern of the hem
 
 
-def _hang(fig: kit.Figure):
-    """fig.back_skin, but the lower middle front and back blend between the two feet as the hem does."""
-    back = fig.back_skin()
-    top, feet, blend = 36.5, 9.5, 5.0  # the kit's hanging band (models.HANG_TOP, HANG_FEET)
-
-    def skin(p):
-        x, y = float(p[0]), float(p[1])
-        if (top - y) / (top - feet) < 0.55 or abs(x) >= blend:
-            return back(p)
-        return fig.skin("foot_l", "foot_r", float(np.clip(0.5 + x / (2.0 * blend), 0.0, 1.0)))
-    return skin
-
-
 def _skirt(fig: kit.Figure) -> None:
     """The wide divided skirt: sharp pleats, pinched between the legs toward the hem."""
     n = fig.pick(2 * PLEATS, 24, 12)
-    hang = _hang(fig)
+    hang = fig.back_skin()
 
     def skin(p):
         return hang(p) if p[1] < 38.0 else fig.skin("pelvis")
@@ -423,9 +415,10 @@ ROBE_TAIL = 4.0  # how much longer it is at the back
 
 
 def _robe_rows(fig: kit.Figure) -> list:
+    """The rows of the over-robe, from the shoulders to the hem."""
     n = fig.pick(17, 13, 9)
     rows = []
-    for i, (y, rs, rf, z, opening, v) in enumerate(ROBE):
+    for y, rs, rf, z, opening, v in ROBE:
         points = []
         for k in range(n):
             a = math.radians(opening + (360.0 - 2.0 * opening) * k / (n - 1))
@@ -439,7 +432,7 @@ def _robe_rows(fig: kit.Figure) -> list:
 def _over_robe(fig: kit.Figure) -> None:
     """The dancer's over-robe: white, open at the front, embroidered with the moon over clouds, edged in gold and held
     at the chest by a cord."""
-    skin = _hang(fig)
+    skin = fig.back_skin()
     rows = _robe_rows(fig)
     _halves(fig, rows, "cloak", skin, (0.0, 36.0, 0.0), back_rect="lining")
     for k in (0, -1):
@@ -725,6 +718,7 @@ def _paint_mask(canvas: P.Canvas) -> None:
 
 
 def _paint_limbs(canvas: P.Canvas) -> None:
+    """White under-sleeves and socks, the sandals."""
     P.paint_bands(canvas, "arm", [(0.0, 1.0, WHITE)])
     glove.paint(canvas, GLOVES)
     u, v = canvas.uv("foot")

@@ -1,4 +1,5 @@
-"""What every map shares: team banners, markers and signs, and a plain material of each kind. See texsets/__init__.py."""
+"""What every map shares: team banners, markers and signs, and a plain material of each kind. See
+texsets/__init__.py."""
 
 from .. import ornament as ORN, surfaces as F
 from ..paint import texture as T
@@ -37,7 +38,8 @@ TEXTURES = [
     T("wood_beam1", 64, 128, "trim", F.beam, "wood", stops=WOOD),
     T("metal_plate1", 128, 128, "trim", F.iron, "metal", base=(104, 108, 120)),
     T("{grate1", 64, 64, "grate", F.grating, "metal", base=(104, 102, 112)),
-    T("rock1", 256, 256, "wall", F.rock, extra=GRAIN, stops=[(0.0, (62, 58, 60)), (0.5, (104, 98, 94)), (1.0, (146, 138, 126))],
+    T("rock1", 256, 256, "wall", F.rock, extra=GRAIN,
+      stops=[(0.0, (62, 58, 60)), (0.5, (104, 98, 94)), (1.0, (146, 138, 126))],
       value=0.44),
     T("dirt1", 128, 128, "floor", F.ground, "dirt", extra=GRAIN, value=0.42, pebbles=(150, 138, 122),
       stops=[(0.0, (76, 56, 42)), (0.5, (112, 86, 62)), (1.0, (142, 114, 82))]),

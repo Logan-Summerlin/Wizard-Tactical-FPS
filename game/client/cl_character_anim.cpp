@@ -43,10 +43,10 @@ struct ClipInfo {
 // locomotion.
 constexpr ClipInfo kClips[kCharClipCount] = {
     {"idle", true, CharClip::Count, 0.0f},           {"idle_alt", true, CharClip::Idle, 0.0f},
-    {"walk", true, CharClip::Count, 100.0f},         {"walk_back", true, CharClip::Walk, 100.0f},
-    {"run", true, CharClip::Walk, 240.0f},           {"run_back", true, CharClip::WalkBack, 240.0f},
-    {"strafe_left", true, CharClip::Run, 230.0f},    {"strafe_right", true, CharClip::Run, 230.0f},
-    {"crouch_idle", true, CharClip::Idle, 0.0f},     {"crouch_walk", true, CharClip::CrouchIdle, 85.0f},
+    {"walk", true, CharClip::Count, 90.0f},          {"walk_back", true, CharClip::Walk, 90.0f},
+    {"run", true, CharClip::Walk, 195.0f},           {"run_back", true, CharClip::WalkBack, 190.0f},
+    {"strafe_left", true, CharClip::Run, 190.0f},    {"strafe_right", true, CharClip::Run, 190.0f},
+    {"crouch_idle", true, CharClip::Idle, 0.0f},     {"crouch_walk", true, CharClip::CrouchIdle, 65.0f},
     {"jump", false, CharClip::Count, 0.0f},          {"fall", true, CharClip::Jump, 0.0f},
     {"land", false, CharClip::Count, 0.0f},          {"cast", false, CharClip::Count, 0.0f},
     {"cast_wand", false, CharClip::Cast, 0.0f},      {"cast_stream", true, CharClip::Cast, 0.0f},
@@ -169,16 +169,42 @@ CharClip air_clip(CharacterAnim& anim, const CharacterClips& clips, const Charac
     return CharClip::Count;
 }
 
+// Where a gait clip stands in the cycle of the feet (0..1), or a cycle's place in the clip: the backward clips run
+// through the cycle in reverse.
+f32 mirrored_cycle(CharClip clip, f32 share) {
+    return clip == CharClip::WalkBack || clip == CharClip::RunBack ? 1.0f - share : share;
+}
+
+// A gait that follows another gait takes over its step: the feet do not cross in the cross-fade.
+void keep_step(ClipTrack& track, const ClipTrack& before, const CharacterClips& clips) {
+    if (track.clip >= CharClip::Count || before.clip >= CharClip::Count) return;
+    const f32 length = clips.length(before.clip);
+    if (kClips[idx(track.clip)].design_speed <= 0.0f || kClips[idx(before.clip)].design_speed <= 0.0f) return;
+    if (length <= 0.0f) return;
+    const f32 cycle = mirrored_cycle(before.clip, std::fmod(before.time, length) / length);
+    track.time = mirrored_cycle(track.clip, cycle) * clips.length(track.clip);
+}
+
+// The turn of the hips that is left when the clip shows its quadrant's direction. There is one crouched clip for all
+// directions: her hips turn along the line she moves on, as far as a crouched body can.
+f32 leg_yaw_target(f32 angle, MoveDir dir, bool crouched) {
+    if (!crouched) return wrap_degrees(angle - center_of(dir));
+    const f32 ahead = std::fabs(angle) > 90.0f ? wrap_degrees(angle - 180.0f) : angle;
+    return grim::clamp(ahead, -60.0f, 60.0f);
+}
+
 // Walk / run / crouch / the four directions from the velocity, with hysteresis.
 CharClip locomotion_clip(CharacterAnim& anim, const CharacterInput& in, f32 speed) {
     anim.moving = speed > (anim.moving ? kMoveStop : kMoveStart);
     anim.running = speed > (anim.running ? kRunStop : kRunStart);
     if (!anim.moving) return in.crouched ? CharClip::CrouchIdle : CharClip::Idle;
-    if (in.crouched) return CharClip::CrouchWalk;
     const f32 yaw = grim::deg_to_rad(in.yaw);
     const f32 fwd = in.velocity.x * std::cos(yaw) + in.velocity.y * std::sin(yaw);
     const f32 left = -in.velocity.x * std::sin(yaw) + in.velocity.y * std::cos(yaw);
-    anim.dir = move_dir_quadrant(grim::rad_to_deg(std::atan2(left, fwd)), anim.dir);
+    const f32 angle = grim::rad_to_deg(std::atan2(left, fwd));
+    anim.dir = move_dir_quadrant(angle, anim.dir);
+    anim.leg_yaw_wanted = leg_yaw_target(angle, anim.dir, in.crouched);
+    if (in.crouched) return CharClip::CrouchWalk;
     switch (anim.dir) {
         case MoveDir::Forward: return anim.running ? CharClip::Run : CharClip::Walk;
         case MoveDir::Back: return anim.running ? CharClip::RunBack : CharClip::WalkBack;
@@ -211,6 +237,7 @@ void advance_base(CharacterAnim& anim, const CharacterClips& clips, const Charac
     if (anim.yaw_known && in.dt > 0.0f) turning = std::fabs(wrap_degrees(in.yaw - anim.last_yaw)) / in.dt > kTurnRate;
     anim.last_yaw = in.yaw;
     anim.yaw_known = true;
+    anim.leg_yaw_wanted = 0.0f;
 
     const CharClip over = full_body_override(anim, in);
     if (over != CharClip::Count) {
@@ -232,7 +259,9 @@ void advance_base(CharacterAnim& anim, const CharacterClips& clips, const Charac
     }
     const CharClip clip = loco == CharClip::Idle ? idle_clip(anim, clips, in, turning) : loco;
     if (loco != CharClip::Idle) anim.idle_time = 0.0f;
+    const ClipTrack before = anim.base;
     track_play(anim.base, clip, loco_rate(clip, speed), kCharFadeSeconds);
+    if (clip != before.clip) keep_step(anim.base, before, clips);
 }
 
 f32 recharge_rate(const CharacterClips& clips, f32 seconds_left) {
@@ -353,6 +382,7 @@ void character_anim_advance(CharacterAnim& anim, const CharacterClips& clips, co
     // The Jump event may come a frame before the interpolated state leaves the ground.
     anim.jump_pending = in.jumped ? kJumpPendingSeconds : grim::max(anim.jump_pending - in.dt, 0.0f);
     advance_base(anim, clips, in);
+    anim.leg_yaw = approach(anim.leg_yaw, anim.leg_yaw_wanted, kLegTurnRate * in.dt);
     const bool override_on = full_body_override(anim, in) != CharClip::Count;
     advance_upper(anim, clips, in, override_on);
     const f32 step = in.dt / kCharUpperFadeSeconds;

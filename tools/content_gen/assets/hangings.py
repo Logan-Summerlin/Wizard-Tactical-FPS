@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw
 
 from . import brushwork as B, common as C, noise as N
 from .brushwork import carve, stone
+from .mesh import spline
 from .ornament import mask
 from .paint import per_id, sheet
 
@@ -82,7 +83,35 @@ def _emblem_ship(dr, x, y, r):
                width=max(2, int(r * 0.07)))
 
 
-EMBLEMS = {"tower": _emblem_tower, "tree": _emblem_tree, "star": _emblem_star, "anvil": _emblem_anvil,
+def _bent(points, steps=6):
+    """A closed outline bent smoothly through its points."""
+    return [tuple(p) for p in spline(points, steps, closed=True)]
+
+
+def _emblem_flame(dr, cx, cy, r, fill=255, inner=0):
+    """The Covenant's flame: one body with two licks, hollow round a drop."""
+    body = [(0.0, -1.25), (0.22, -0.78), (0.62, -0.92), (0.50, -0.42), (0.86, 0.02), (0.74, 0.58), (0.34, 0.92),
+            (0.0, 1.0), (-0.34, 0.92), (-0.74, 0.58), (-0.80, 0.0), (-0.44, -0.36), (-0.36, -0.76), (-0.12, -0.70)]
+    drop = [(0.02, -0.34), (0.34, 0.20), (0.32, 0.56), (0.0, 0.78), (-0.32, 0.56), (-0.32, 0.22)]
+    dr.polygon([(cx + r * x, cy + r * y) for x, y in _bent(body)], fill=fill)
+    dr.polygon([(cx + r * x, cy + r * y) for x, y in _bent(drop)], fill=inner)
+
+
+def _emblem_lantern(dr, cx, cy, r, fill=255, inner=0):
+    """The Wardens' lantern: a ring, a cap, a cage with a burning star."""
+    dr.ellipse([cx - 0.24 * r, cy - 1.30 * r, cx + 0.24 * r, cy - 0.82 * r], outline=fill,
+               width=max(1, round(0.10 * r)))
+    dr.polygon([(cx - 0.55 * r, cy - 0.52 * r), (cx, cy - 0.98 * r), (cx + 0.55 * r, cy - 0.52 * r)], fill=fill)
+    dr.polygon([(cx - 0.52 * r, cy - 0.46 * r), (cx + 0.52 * r, cy - 0.46 * r), (cx + 0.66 * r, cy + 0.66 * r),
+                (cx - 0.66 * r, cy + 0.66 * r)], fill=fill)
+    dr.polygon([(cx - 0.36 * r, cy - 0.32 * r), (cx + 0.36 * r, cy - 0.32 * r), (cx + 0.46 * r, cy + 0.52 * r),
+                (cx - 0.46 * r, cy + 0.52 * r)], fill=inner)
+    dr.polygon(star_points(cx, cy + 0.12 * r, 0.40 * r, 0.14 * r, 4), fill=fill)
+    dr.rectangle([cx - 0.74 * r, cy + 0.72 * r, cx + 0.74 * r, cy + 0.92 * r], fill=fill)
+
+
+EMBLEMS = {"flame": _emblem_flame, "lantern": _emblem_lantern, "tower": _emblem_tower, "tree": _emblem_tree,
+           "star": _emblem_star, "anvil": _emblem_anvil,
            "ship": _emblem_ship}
 
 
@@ -145,7 +174,8 @@ def tapestry(rng, W, H, *, field, border, figure, second, emblem, S=2):
     wave = (np.sin(2 * np.pi * phase) + 0.4 * np.sin(4 * np.pi * phase + 1.0)) * (0.35 + 0.65 * y / H)
     img = B.tone(img, 0.13 * B.cut(wave, 0.55) - 0.15 * B.cut(-wave, 0.42) - 0.12 * B.cut(-wave, 0.85))
     strand = (x % 2.0) < 1.35
-    img = C.lerp(img, B.tone(np.broadcast_to(C.rgb(figure), img.shape), -0.55 * (~strand)), B.cut(y, H - 7.0)[..., None])
+    img = C.lerp(img, B.tone(np.broadcast_to(C.rgb(figure), img.shape), -0.55 * (~strand)),
+                 B.cut(y, H - 7.0)[..., None])
     rod = B.tone(np.broadcast_to(C.rgb((112, 80, 54)), img.shape), 0.3 * (y < 2.2) - 0.35 * (y > 3.8))
     return C.lerp(img, rod, B.cut(5.0 - y, 0.0)[..., None]), S
 
@@ -230,7 +260,8 @@ def lit_window(rng, W, H, *, glass=(255, 196, 110), deep=(196, 110, 44), lead=(4
     """A window with lamplight behind lozenge panes (fullbright accent)."""
     w, h, yy, xx = sheet(W, H, S)
     x, y = xx / S, yy / S
-    away = np.hypot((x - W / 2) / (W * 0.46), (y - H * 0.60) / (H * 0.44)) + 0.20 * (B.cloud(rng, w, h, 4, 1.0, 3) - 0.5)
+    away = np.hypot((x - W / 2) / (W * 0.46),
+                    (y - H * 0.60) / (H * 0.44)) + 0.20 * (B.cloud(rng, w, h, 4, 1.0, 3) - 0.5)
     glow = np.round(np.clip(1.25 - away, 0.0, 1.0) * 5.0) / 5.0
     img = C.lerp(np.broadcast_to(C.rgb(deep), (h, w, 3)), C.rgb(glass), glow[..., None])
     img = B.over(img, (255, 246, 206), 0.8 * B.cut(0.34 - away, 0.0))

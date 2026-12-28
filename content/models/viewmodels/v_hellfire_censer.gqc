@@ -3,12 +3,13 @@ model v_hellfire_censer {
     source "models/viewmodels/v_hellfire_censer.glb"
     scale 39.3701
     lod 0 "v_hellfire_censer"
-    anim idle loop    // 2 s
+    anim idle loop    // 4 s
     anim draw    // 0.5 s
     anim cast    // 0.75 s
-    anim recharge    // 0.5 s
-    anim inspect    // 3.6 s
-    attachment { name focus_tip  bone staff  offset 7.3 1.09 -0.68 }
+    anim cast_alt    // 1.15 s
+    anim inspect    // 4 s
+    attachment { name focus_tip  bone staff  offset 8.28 2.98 2.48 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 3  name cast_release }
+    event { anim cast_alt  frame 4  name cast_release }
 }

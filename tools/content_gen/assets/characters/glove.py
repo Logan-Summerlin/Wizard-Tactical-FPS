@@ -72,7 +72,8 @@ def _denser(fig, rows: list) -> list:
         return rows
     loops = spline([np.array(points) for points, _, _ in rows], 2)
     vs = spline([[v] for _, v, _ in rows], 2)[:, 0]
-    return [(list(loop), float(v), rows[min((i + 1) // 2, len(rows) - 1)][2]) for i, (loop, v) in enumerate(zip(loops, vs))]
+    return [(list(loop), float(v), rows[min((i + 1) // 2, len(rows) - 1)][2]) for i,
+            (loop, v) in enumerate(zip(loops, vs))]
 
 
 def _palm(fig, side: str) -> None:

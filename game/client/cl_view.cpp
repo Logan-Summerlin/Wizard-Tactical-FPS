@@ -50,7 +50,7 @@ grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other ch
 
 constexpr const char* kFallbackViewmodel = "viewmodels/v_hex_wand";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
-constexpr u32 kBarrierModels = 4;   // barrier models drawn (the Arcane Barrier, the Ice Wall, the Bulwark)
+constexpr u32 kNamedModels = 6;     // models the server names: the barriers (Arcane, Ice Wall, Bulwark), the minions
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
 // Units ahead of the focus at which the own first-person beam starts, and the scale of its width and jitter: seen along
@@ -109,14 +109,15 @@ struct ViewState {
     // func_wall that leaves the PVS drops its presentation, and must still be shown again when it comes back.
     u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
     u64 frame = 0;
-    // Character models (cl_roster.h): the roster of each team and the one model a team falls
-    // back to. Loaded together when the first character is drawn.
+    // Character models (cl_roster.h): the roster of each team, the training dummy and the model drawn for one that is
+    // missing. Loaded together when the first character is drawn.
     grim::ModelHandle roster[kTeamCount][kRosterPerTeam];
-    grim::ModelHandle team_models[kTeamCount];
+    grim::ModelHandle dummy_model;
+    grim::ModelHandle plain_model;
     bool characters_loaded = false;
-    // Barrier models by config string model id (the Arcane Barrier, the item walls), looked up once.
-    grim::ModelHandle barrier[kBarrierModels];
-    u16 barrier_id[kBarrierModels] = {};
+    // Models by config string model id (barriers, minions), looked up once.
+    grim::ModelHandle named[kNamedModels];
+    u16 named_id[kNamedModels] = {};
     grim::ModelHandle ghost;  // the Wizard's Barrier ghost (by its signature's model name)
     bool ghost_looked_up = false;
     ViewmodelCache viewmodels[kMaxViewmodels];
@@ -153,8 +154,9 @@ bool model_usable(grim::ModelHandle h) { return grim::model_data(h) && !grim::mo
 void load_characters() {
     ViewState& s = vw();
     s.characters_loaded = true;
+    s.plain_model = grim::model_get(kPlainCharacterModel);
+    s.dummy_model = grim::model_get(kDummyModel);
     for (u32 t = 0; t < kTeamCount; ++t) {
-        s.team_models[t] = grim::model_get(roster_team_model(static_cast<u8>(t)));
         if (t == kTeamNone) continue;
         for (u32 i = 0; i < kRosterPerTeam; ++i) {
             s.roster[t][i] = grim::model_get(roster_model_at(static_cast<u8>(t), i));
@@ -162,16 +164,43 @@ void load_characters() {
     }
 }
 
-// The model of the character in `slot` of `team`: one of the team's roster, else the team's one model, else the
-// blockout. All share the blockout's skeleton, animation clips and hit boxes.
-grim::ModelHandle character_model(u8 team, u32 slot) {
+// The model of a file name such as "models/props/barrier" (none when the file is missing).
+grim::ModelHandle load_model_file(std::string_view name) {
+    if (name.empty()) return {};
+    char path[96];
+    const std::string_view rel = grim::str_starts_with(name, "models/") ? name.substr(7) : name;
+    grim::str_format(path, sizeof(path), "models/%.*s.gmdl", static_cast<int>(rel.size()), rel.data());
+    return grim::fs_exists(path) ? grim::model_get(rel) : grim::ModelHandle{};
+}
+
+// A model the server names by its config string id: loaded the first time it is drawn.
+grim::ModelHandle named_model(const ClientFrame& f, u16 model_id) {
+    ViewState& s = vw();
+    if (!model_id || !f.cs) return {};
+    for (u32 i = 0; i < kNamedModels; ++i) {
+        if (s.named_id[i] == model_id) return s.named[i];
+        if (s.named_id[i] != 0) continue;
+        s.named_id[i] = model_id;
+        s.named[i] = load_model_file(f.cs->model_name(model_id));
+        return s.named[i];
+    }
+    return {};
+}
+
+// The model of a player (one of the team's characters, by the slot), a dummy or a minion. All share the blockout's
+// skeleton, animation clips and hit boxes.
+grim::ModelHandle character_model(const ClientFrame& f, const EntityState& es) {
     ViewState& s = vw();
     if (!s.characters_loaded) load_characters();
-    const u32 t = team < kTeamCount ? team : static_cast<u32>(kTeamNone);
-    if (t == kTeamNone) return s.team_models[kTeamNone];
-    const grim::ModelHandle own = s.roster[t][slot % kRosterPerTeam];
-    if (model_usable(own)) return own;
-    return model_usable(s.team_models[t]) ? s.team_models[t] : s.team_models[kTeamNone];
+    grim::ModelHandle own;
+    if (es.type == static_cast<u8>(EntityType::Minion)) {
+        own = named_model(f, es.model_id);
+    } else if (es.type == static_cast<u8>(EntityType::Dummy)) {
+        own = s.dummy_model;
+    } else if (es.team < kTeamCount && es.number > 0) {
+        own = s.roster[es.team][(es.number - 1u) % kRosterPerTeam];
+    }
+    return model_usable(own) ? own : s.plain_model;
 }
 
 // Viewmodel of an item: the item's own model, else the fallback.
@@ -477,13 +506,12 @@ void event(const ClientFrame& f, const GameEvent& e) {
     }
 }
 
-// Draws a character with the model of team `look` (a minion: the blockout, kTeamNone); which of the team's characters
-// follows from the entity number (a player's slot + 1). Animation, pose and the held focus: cl_character.cpp.
-void draw_character(const ClientFrame& f, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
+// Draws a player, a dummy or a minion. Animation, pose and the held item: cl_character.cpp.
+void draw_character(const ClientFrame& f, const EntityState& es, f32 dt, grim::Vec4 color, u32 flags = 0) {
     CharacterLook l;
-    l.model = character_model(look, es.number > 0 ? es.number - 1u : 0u);
+    l.model = character_model(f, es);
     l.team_color = color;
-    l.rim_color = team_rim_color(look);
+    l.rim_color = team_rim_color(es.type == static_cast<u8>(EntityType::Minion) ? u8{kTeamNone} : es.team);
     l.flags = flags;
     character_draw(f, es, dt, l);
 }
@@ -492,29 +520,6 @@ void draw_character(const ClientFrame& f, const EntityState& es, f32 dt, u8 look
 constexpr grim::Vec4 kUndeadTint(0.45f, 0.9f, 0.3f, 1.0f);
 // The colour a Hex Mark gives its target for the marking team (Death school green, seen through walls).
 constexpr grim::Vec4 kMarkedTint(0.55f, 1.0f, 0.35f, 1.0f);
-
-// A barrier's model (the Arcane Barrier's "models/props/barrier", an item wall's), loaded the
-// first time a barrier with that config string model id is drawn (none when the file is missing).
-grim::ModelHandle load_barrier_model(std::string_view name) {
-    if (name.empty()) return {};
-    char path[96];
-    const std::string_view rel = grim::str_starts_with(name, "models/") ? name.substr(7) : name;
-    grim::str_format(path, sizeof(path), "models/%.*s.gmdl", static_cast<int>(rel.size()), rel.data());
-    return grim::fs_exists(path) ? grim::model_get(rel) : grim::ModelHandle{};
-}
-
-grim::ModelHandle barrier_model(const ClientFrame& f, u16 model_id) {
-    ViewState& s = vw();
-    if (!model_id || !f.cs) return {};
-    for (u32 i = 0; i < kBarrierModels; ++i) {
-        if (s.barrier_id[i] == model_id) return s.barrier[i];
-        if (s.barrier_id[i] != 0) continue;
-        s.barrier_id[i] = model_id;
-        s.barrier[i] = load_barrier_model(f.cs->model_name(model_id));
-        return s.barrier[i];
-    }
-    return {};
-}
 
 // How opaque a standing barrier is drawn: the Wizard's Arcane Barrier a little translucent, an item's Frost wall (the
 // Ice Wall) pale and see-through, any other item's (the Bulwark's stone) solid.
@@ -560,7 +565,7 @@ void barrier_phase_fx(EntityPresentation& p, const ClientFrame& f, const EntityS
 // when it goes down), fullbright; a hit flashes it, a dissolving one fades.
 void draw_barrier(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
     if (es.held_item) barrier_phase_fx(p, f, es);
-    const grim::ModelHandle model = barrier_model(f, static_cast<u16>(es.model_id));
+    const grim::ModelHandle model = named_model(f, static_cast<u16>(es.model_id));
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
@@ -587,7 +592,7 @@ void draw_barrier_ghost(const ClientFrame& f, const grim::RenderView& view) {
     ViewState& s = vw();
     if (!s.ghost_looked_up) {
         s.ghost_looked_up = true;
-        s.ghost = load_barrier_model(sig->model.view());
+        s.ghost = load_model_file(sig->model.view());
     }
     const grim::ModelHandle model = s.ghost;
     if (!model.valid()) return;
@@ -935,8 +940,7 @@ void draw_viewmodel(const ClientFrame& f, const ViewedCharacter& viewed, const g
     const ViewmodelOffset offset = viewmodel_motion_advance(s.vm_motion, moved);
     grim::ModelInstance inst;
     inst.model = h;
-    inst.transform =
-        grim::model_transform(view.origin, view.angles) * grim::model_transform(offset.move, offset.turn);
+    inst.transform = grim::model_transform(view.origin, view.angles) * grim::model_transform(offset.move, offset.turn);
     inst.flags = grim::MODEL_VIEWMODEL | (cl_righthand.b() ? 0u : static_cast<u32>(grim::MODEL_MIRROR));
     static grim::Pose pose;
     static grim::Mat4 model_space[grim::kMaxBones];
@@ -981,24 +985,23 @@ void view_shutdown() {
         if (first && s.viewmodels[i].handle.valid()) grim::model_release(s.viewmodels[i].handle);
     }
     s.viewmodel_count = 0;
-    for (u32 t = 0; t < kTeamCount; ++t) {
-        if (s.team_models[t].valid()) grim::model_release(s.team_models[t]);
-        s.team_models[t] = {};
-        for (grim::ModelHandle& c : s.roster[t]) {
-            if (c.valid()) grim::model_release(c);
-            c = {};
-        }
+    const auto release = [](grim::ModelHandle& h) {
+        if (h.valid()) grim::model_release(h);
+        h = {};
+    };
+    for (auto& team : s.roster) {
+        for (grim::ModelHandle& c : team) release(c);
     }
+    release(s.dummy_model);
+    release(s.plain_model);
     s.characters_loaded = false;
     character_shutdown();
     voice_shutdown();
-    for (u32 i = 0; i < kBarrierModels; ++i) {
-        if (s.barrier[i].valid()) grim::model_release(s.barrier[i]);
-        s.barrier[i] = {};
-        s.barrier_id[i] = 0;
+    for (u32 i = 0; i < kNamedModels; ++i) {
+        release(s.named[i]);
+        s.named_id[i] = 0;
     }
-    if (s.ghost.valid()) grim::model_release(s.ghost);
-    s.ghost = {};
+    release(s.ghost);
     s.ghost_looked_up = false;
     s.vm_model = {};
     s.initialized = false;
@@ -1082,7 +1085,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
                 const u8 own_team = frame.has_player ? frame.player.team : static_cast<u8>(kTeamNone);
                 const bool marked = (es.mode_bits & mode_bit_marked_by(own_team)) != 0 && !(es.effect_bits & kEfDead);
                 if (shown) {
-                    draw_character(frame, es, dt, es.team, marked ? kMarkedTint : team_color(es.team),
+                    draw_character(frame, es, dt, marked ? kMarkedTint : team_color(es.team),
                                    marked ? grim::MODEL_DEPTH_HACK | grim::MODEL_FULLBRIGHT : 0u);
                 }
                 // The glint of a zoomed long-range focus, seen by everyone else.
@@ -1094,7 +1097,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
                 break;
             }
             case EntityType::Minion:
-                if (cl_drawothers.b()) draw_character(frame, es, dt, kTeamNone, kUndeadTint);
+                if (cl_drawothers.b()) draw_character(frame, es, dt, kUndeadTint);
                 break;
             case EntityType::Barrier: draw_barrier(p, frame, es); break;
             case EntityType::DroppedItem: draw_dropped_item(p, frame, es); break;
@@ -1126,7 +1129,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
         me.duck_frac = static_cast<u8>(grim::clamp(frame.player.pm.duck_amount, 0.0f, 1.0f) * 255.0f);
         if (frame.player.pm.ground_model != -1) me.effect_bits |= kEfOnGround;
         if (!frame.player.alive) me.effect_bits |= kEfDead;
-        draw_character(frame, me, dt, me.team, team_color(me.team));
+        draw_character(frame, me, dt, team_color(me.team));
         s.ents[frame.own_entity].seen_frame = s.frame;
     }
     // Entities that left the frame.

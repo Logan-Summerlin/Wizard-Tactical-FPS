@@ -71,7 +71,15 @@ COVENANT = Scheme(
     metal=(96, 92, 104), metal_shade=(56, 54, 64),
     outline=(170, 22, 32), outline_glow=0.55, ink=(70, 16, 24),
 )
-SCHEMES = {"wardens": WARDENS, "covenant": COVENANT}
+NEUTRAL = Scheme(  # what fights for neither side by itself: a raised skeleton, a training dummy
+    side="none", team=(1.0, 1.0, 1.0),
+    cloth=(150, 138, 120), cloth_shade=(112, 100, 92), cloth_light=(190, 178, 154),
+    second=(116, 96, 82), second_shade=(84, 70, 66),
+    trim=(170, 120, 62), trim_shade=(124, 84, 50),
+    metal=(150, 150, 156), metal_shade=(104, 104, 116),
+    outline=(44, 34, 46), outline_glow=0.0, ink=(44, 34, 46),
+)
+SCHEMES = {"wardens": WARDENS, "covenant": COVENANT, "none": NEUTRAL}
 
 
 # The face rect in inches on the head: X to her left along the surface, Y up from the eye line.
@@ -159,10 +167,10 @@ def folds(rng, u, v, count, depth=0.75, wobble=0.25):
         t = np.clip((v - start) / max(1.0 - start, 1e-6), 0.0, 1.0)
         centre = (k + 0.5 + wobble * (b - 0.5)) / count + 0.10 / count * np.sin(3.0 * t + 6.0 * c)
         half = (0.10 + 0.14 * c) / count * t ** 0.65
-        out = np.maximum(out, _edge(half - np.abs(u - centre), 0.0, 0.0022) * (v > start))
+        out = np.maximum(out, edge(half - np.abs(u - centre), 0.0, 0.0022) * (v > start))
         if k % 2:
             line = (0.0011 + 0.0022 * np.sin(math.pi * np.clip(t * 1.4, 0.0, 1.0))) * (t < 0.71)
-            out = np.maximum(out, 0.8 * _edge(line - np.abs(u - centre + 0.27 / count), 0.0, 0.0016) * (v > start))
+            out = np.maximum(out, 0.8 * edge(line - np.abs(u - centre + 0.27 / count), 0.0, 0.0016) * (v > start))
     return out
 
 
@@ -282,25 +290,26 @@ def paint_hair(canvas: Canvas, base, dark, light, name: str = "hair", ring=0.2, 
     rng = rng or C.rng_for("characters/hair")
     u, v = canvas.uv(name)
     across = np.abs(u - 0.5)
-    img = mix(flat(u, base), dark, _edge(across, 0.335 + 0.02 * np.sin(v * 9.0), 0.012))
+    img = mix(flat(u, base), dark, edge(across, 0.335 + 0.02 * np.sin(v * 9.0), 0.012))
     if ring > 0.0:
         tooth = np.abs(((u * 7.0 + 0.25) % 1.0) - 0.5) * 2.0
         high = np.abs(v - ring - 0.012 * np.sin(u * 17.0)) - 0.034 * (0.25 + 0.75 * (1.0 - tooth) ** 0.7)
-        gleam = _edge(-high, 0.0, 0.003) * _edge(-across, -0.33, 0.01)
+        gleam = edge(-high, 0.0, 0.003) * edge(-across, -0.33, 0.01)
         img = mix(img, light, gleam)
         low = np.abs(v - ring - 0.075) - 0.008 * (1.0 - tooth)
-        img = mix(img, light, 0.8 * _edge(-low, 0.0, 0.002) * (tooth < 0.7) * _edge(-across, -0.28, 0.01))
+        img = mix(img, light, 0.8 * edge(-low, 0.0, 0.002) * (tooth < 0.7) * edge(-across, -0.28, 0.01))
     for k, colour in enumerate(tips or ()):
         start = tips_at + (1.0 - tips_at) * k / len(tips)
         tooth = np.abs(((u * 6.0 + 0.3 * k) % 1.0) - 0.5) * 2.0
-        img = mix(img, colour, _edge(v, start + 0.09 * tooth, 0.004))
-        img = mix(img, shade(colour, 0.78), _edge(v, start + 0.09 * tooth, 0.004) * _edge(across, 0.335, 0.012))
+        img = mix(img, colour, edge(v, start + 0.09 * tooth, 0.004))
+        img = mix(img, shade(colour, 0.78), edge(v, start + 0.09 * tooth, 0.004) * edge(across, 0.335, 0.012))
     pen = shade(dark, 0.82)
     for _ in range(lines):
         cu, top, length = rng.uniform(0.22, 0.78), rng.uniform(0.02, 0.6), rng.uniform(0.12, 0.35)
         t = (v - top) / length
         half = 0.011 * np.sqrt(np.clip(4.0 * t * (1.0 - t), 0.0, 1.0))
-        img = mix(img, pen if tips is None else shade(dark, 0.9), 0.8 * _edge(half - np.abs(u - cu - 0.03 * t), 0.0, 0.004)
+        img = mix(img, pen if tips is None else shade(dark, 0.9),
+                  0.8 * edge(half - np.abs(u - cu - 0.03 * t), 0.0, 0.004)
                   * (v < tips_at if tips else 1.0))
     canvas.put(name, img, spec=0.03, body=True)
     if name == "hair":
@@ -311,9 +320,6 @@ def paint_hair(canvas: Canvas, base, dark, light, name: str = "hair", ring=0.2, 
 def edge(x, at, soft):
     """0 below `at`, 1 above it, over a width of about 2 * soft."""
     return np.clip((x - at) / (2.0 * soft) + 0.5, 0.0, 1.0).astype(np.float32)
-
-
-_edge = edge
 
 
 def line(x, at, half, soft=0.003):
@@ -495,7 +501,8 @@ def _mouth(X, Y, f: Face):
     if f.mouth != "fang" and "fangs" not in f.marks:
         return line, none, none
     base = y0 + curve(0.3 / w)
-    return line, none, _cover(np.maximum(np.abs(X - 0.3) - 0.11 * np.clip((Y - base + 0.24) / 0.24, 0.0, 1.0), Y - base))
+    return line, none, _cover(np.maximum(np.abs(X - 0.3) - 0.11 * np.clip((Y - base + 0.24) / 0.24, 0.0, 1.0),
+                                         Y - base))
 
 
 def _marks(img, X, Y, f: Face):

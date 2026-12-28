@@ -3,21 +3,21 @@ model moon_priestess {
     source "models/characters/moon_priestess.glb"
     scale 39.3701
     lod 0 "Body_LOD0"
-    lod 1 "Body_LOD1" 0.14
-    lod 2 "Body_LOD2" 0.05
+    lod 1 "Body_LOD1" 0.12
+    lod 2 "Body_LOD2" 0.04
     anim idle loop    // 2 s
-    anim walk loop    // 1 s
-    anim run loop    // 0.8 s
+    anim walk loop    // 0.8 s
+    anim run loop    // 0.6 s
     anim crouch_idle loop    // 2 s
     anim cast    // 0.6 s
     anim death    // 1.2 s
     anim jump    // 0.4 s
     anim idle_alt loop    // 4 s
-    anim walk_back loop    // 1 s
-    anim run_back loop    // 0.8 s
-    anim strafe_left loop    // 0.8 s
-    anim strafe_right loop    // 0.8 s
-    anim crouch_walk loop    // 1.2 s
+    anim walk_back loop    // 0.8 s
+    anim run_back loop    // 0.6 s
+    anim strafe_left loop    // 0.6 s
+    anim strafe_right loop    // 0.6 s
+    anim crouch_walk loop    // 0.9 s
     anim fall loop    // 0.6 s
     anim land    // 0.3 s
     anim cast_wand    // 0.35 s
@@ -58,28 +58,28 @@ model moon_priestess {
     attachment { name chest  bone chest  offset 5.6 0 3 }
     attachment { name overhead  bone head  offset 0 0 11 }
     event { anim walk  frame 0  name footstep }
-    event { anim walk  frame 15  name footstep }
+    event { anim walk  frame 12  name footstep }
     event { anim run  frame 0  name footstep }
-    event { anim run  frame 12  name footstep }
-    event { anim cast  frame 6  name cast_release }
-    event { anim death  frame 28  name body_drop }
-    event { anim walk_back  frame 11  name footstep }
-    event { anim walk_back  frame 26  name footstep }
-    event { anim run_back  frame 14  name footstep }
+    event { anim run  frame 9  name footstep }
+    event { anim walk_back  frame 10  name footstep }
+    event { anim walk_back  frame 22  name footstep }
+    event { anim run_back  frame 11  name footstep }
     event { anim run_back  frame 2  name footstep }
     event { anim strafe_left  frame 0  name footstep }
-    event { anim strafe_left  frame 12  name footstep }
+    event { anim strafe_left  frame 9  name footstep }
     event { anim strafe_right  frame 0  name footstep }
-    event { anim strafe_right  frame 12  name footstep }
+    event { anim strafe_right  frame 9  name footstep }
     event { anim crouch_walk  frame 0  name footstep }
-    event { anim crouch_walk  frame 18  name footstep }
+    event { anim crouch_walk  frame 14  name footstep }
     event { anim land  frame 1  name footstep }
+    event { anim cast  frame 6  name cast_release }
     event { anim cast_wand  frame 4  name cast_release }
     event { anim cast_stream  frame 0  name cast_release }
     event { anim cast_tome  frame 0  name cast_release }
     event { anim cast_bow  frame 19  name cast_release }
     event { anim cast_throw  frame 9  name cast_release }
     event { anim melee  frame 5  name cast_release }
+    event { anim death  frame 28  name body_drop }
     event { anim death_front  frame 28  name body_drop }
     event { anim death_left  frame 28  name body_drop }
     event { anim death_right  frame 28  name body_drop }

@@ -1,13 +1,13 @@
-"""The painters of the plain surfaces and pictures of the texture sets (texsets/): walls, floors, roofs, liquids, glowing
-things, doors, banners. A painter is ``fn(rng, W, H, *, S, options)``: it paints W x H units at S samples per unit and
-returns (image, S). Carved work: ornament.py; hangings, windows, plants: hangings.py; how it is drawn: brushwork.py."""
+"""The painters of the plain surfaces and pictures of the texture sets (texsets/): walls, floors, roofs, liquids,
+glowing things, doors, banners. A painter is ``fn(rng, W, H, *, S, options)``: it paints W x H units at S samples per
+unit and returns (image, S). Carved work: ornament.py; hangings, windows, plants: hangings.py; how it is drawn:
+brushwork.py."""
 
 import numpy as np
 from PIL import Image, ImageDraw
 
 from . import brushwork as B, common as C, hangings as HANG, noise as N, ornament as ORN
 from .brushwork import planks
-from .mesh import spline
 from .paint import calm, grid, per_id, running_bond, sheet
 
 
@@ -57,7 +57,8 @@ def cobbles(rng, W, H, *, palette, cells, gap, frost=None, value=0.5, contrast=0
 def ground(rng, W, H, *, stops, cells=4, pebbles=None, blades=None, value=0.45, contrast=0.06, S=2):
     """Natural ground (mud, snow, grass) in brush patches, with pebbles or tufts of grass."""
     w, h = W * S, H * S
-    t = 0.5 + 0.22 * B.steps(B.cloud(rng, w, h, cells, 1.3, 4), 5) + 0.07 * B.steps(B.cloud(rng, w, h, cells * 4, 1.8), 3)
+    t = 0.5 + 0.22 * B.steps(B.cloud(rng, w, h, cells, 1.3, 4), 5)
+    t = t + 0.07 * B.steps(B.cloud(rng, w, h, cells * 4, 1.8), 3)
     img = C.ramp(np.clip(t, 0, 1), stops)
     if pebbles:
         f1, _, ids = N.worley(rng, h, w, 14, 14, jitter=0.95)
@@ -375,7 +376,8 @@ def _book(img, S, x, y, wide, high, colour, rng) -> None:
     if wide > 7 and rng.random() < 0.7:
         label = (v > 0.26) & (v < 0.44)
         part[np.ix_(label, (u > 0.12) & (u < 0.90))] = C.rgb((226, 208, 170))
-        part[np.ix_((np.abs(v - 0.33) < 0.012) | (np.abs(v - 0.38) < 0.012), (u > 0.25) & (u < 0.75))] = C.rgb((90, 60, 50))
+        part[np.ix_((np.abs(v - 0.33) < 0.012) | (np.abs(v - 0.38) < 0.012), (u > 0.25) & (u < 0.75))] = C.rgb((90, 60,
+                                                                                                                50))
     part[:S] = B.tone(part[:S], -0.35)
 
 
@@ -434,32 +436,6 @@ def _folds(rng, w, h, S, pitch, reach=1.0):
     return B.cut(wave * grow, 0.55) - B.cut(-wave * grow, 0.45) - 0.6 * B.cut(-wave * grow, 0.95)
 
 
-def _flame(dr, cx, cy, r, fill=255, inner=0):
-    """The Covenant's flame: one body with two licks, hollow round a drop."""
-    body = [(0.0, -1.25), (0.22, -0.78), (0.62, -0.92), (0.50, -0.42), (0.86, 0.02), (0.74, 0.58), (0.34, 0.92),
-            (0.0, 1.0), (-0.34, 0.92), (-0.74, 0.58), (-0.80, 0.0), (-0.44, -0.36), (-0.36, -0.76), (-0.12, -0.70)]
-    drop = [(0.02, -0.34), (0.34, 0.20), (0.32, 0.56), (0.0, 0.78), (-0.32, 0.56), (-0.32, 0.22)]
-    dr.polygon([(cx + r * x, cy + r * y) for x, y in smooth_outline(body)], fill=fill)
-    dr.polygon([(cx + r * x, cy + r * y) for x, y in smooth_outline(drop)], fill=inner)
-
-
-def _lantern(dr, cx, cy, r, fill=255, inner=0):
-    """The Wardens' lantern: a ring, a cap, a cage with a burning star."""
-    dr.ellipse([cx - 0.24 * r, cy - 1.30 * r, cx + 0.24 * r, cy - 0.82 * r], outline=fill, width=max(1, round(0.10 * r)))
-    dr.polygon([(cx - 0.55 * r, cy - 0.52 * r), (cx, cy - 0.98 * r), (cx + 0.55 * r, cy - 0.52 * r)], fill=fill)
-    dr.polygon([(cx - 0.52 * r, cy - 0.46 * r), (cx + 0.52 * r, cy - 0.46 * r), (cx + 0.66 * r, cy + 0.66 * r),
-                (cx - 0.66 * r, cy + 0.66 * r)], fill=fill)
-    dr.polygon([(cx - 0.36 * r, cy - 0.32 * r), (cx + 0.36 * r, cy - 0.32 * r), (cx + 0.46 * r, cy + 0.52 * r),
-                (cx - 0.46 * r, cy + 0.52 * r)], fill=inner)
-    dr.polygon(HANG.star_points(cx, cy + 0.12 * r, 0.40 * r, 0.14 * r, 4), fill=fill)
-    dr.rectangle([cx - 0.74 * r, cy + 0.72 * r, cx + 0.74 * r, cy + 0.92 * r], fill=fill)
-
-
-def smooth_outline(points, steps=6):
-    """A closed outline bent smoothly through its points."""
-    return [tuple(p) for p in spline(points, steps, closed=True)]
-
-
 def banner(rng, W, H, cloth, dark, trim_col, emblem, S=2):
     """A team's banner: folds, a double border, the emblem in a ring, a swallow tail."""
     w, h, yy, xx = sheet(W, H, S)
@@ -468,7 +444,7 @@ def banner(rng, W, H, cloth, dark, trim_col, emblem, S=2):
     side = np.minimum(np.minimum(x, W - x), y - 6)
     img = B.over(img, trim_col, B.cut(4.2 - side, 0.0) + B.cut(0.6 - np.abs(side - 6.2), 0.0))
     cx, cy, r = w / 2, h * 0.42, 15.5 * S
-    m = ORN.mask(w, h, lambda dr, ox, oy: (_flame if emblem == "flame" else _lantern)(dr, cx, cy, r), wrap=False)
+    m = ORN.mask(w, h, lambda dr, ox, oy: HANG.EMBLEMS[emblem](dr, cx, cy, r), wrap=False)
     ring = np.abs(np.hypot(xx - cx, yy - cy) / S - 21.0)
     img = B.over(img, dark, np.maximum(m, B.cut(1.0 - ring, 0.0)))
     for k in range(3):                                          # tassel-like darts under the emblem

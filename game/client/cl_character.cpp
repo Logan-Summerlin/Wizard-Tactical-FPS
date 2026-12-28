@@ -38,7 +38,9 @@ struct ModelRig {
     grim::BoneMask upper;
     i32 bend_bones[3] = {-1, -1, -1};  // spine, chest, neck
     grim::BoneMask bend_masks[3];
-    i32 focus = -1;  // attachment index
+    i32 pelvis = -1;
+    grim::BoneMask body;  // the pelvis and all below it: every bone but the root
+    i32 focus = -1;       // attachment index
 };
 
 struct CharacterState {
@@ -91,6 +93,8 @@ const ModelRig* rig_of(grim::ModelHandle h, const grim::Model& m) {
         r.bend_bones[b] = m.find_bone(bend[b]);
         if (r.bend_bones[b] >= 0) r.bend_masks[b] = grim::bone_mask_subtree(m, static_cast<u32>(r.bend_bones[b]));
     }
+    r.pelvis = m.find_bone("pelvis");
+    if (r.pelvis >= 0) r.body = grim::bone_mask_subtree(m, static_cast<u32>(r.pelvis));
     r.focus = m.find_attachment("focus");
     return &r;
 }
@@ -160,18 +164,31 @@ CharacterInput input_of(const ClientFrame& f, const EntityState& es, CharacterVi
     return in;
 }
 
+// Turns the bones of `mask` by `degrees` about `axis` through bone `pivot`.
+void turn_bones(std::span<grim::Mat4> bones, const grim::BoneMask& mask, i32 pivot, Vec3 axis, f32 degrees) {
+    const Vec3 at = bones[static_cast<u32>(pivot)].col(3).xyz();
+    const grim::Mat4 turn = grim::Mat4::translation(at) * grim::Mat4::rotation(axis, grim::deg_to_rad(degrees)) *
+                            grim::Mat4::translation(-at);
+    for (u32 i = 0; i < bones.size(); ++i) {
+        if (mask.test(i)) bones[i] = turn * bones[i];
+    }
+}
+
+// Turns hips and legs to the way she really goes; spine and chest turn back, so that the arms keep their aim.
+void apply_leg_yaw(const ModelRig& rig, f32 yaw, std::span<grim::Mat4> bones) {
+    if (yaw == 0.0f || rig.pelvis < 0 || rig.bend_bones[0] < 0 || rig.bend_bones[1] < 0) return;
+    const Vec3 up(0.0f, 0.0f, 1.0f);
+    turn_bones(bones, rig.body, rig.pelvis, up, yaw);
+    turn_bones(bones, rig.bend_masks[0], rig.bend_bones[0], up, -0.5f * yaw);
+    turn_bones(bones, rig.bend_masks[1], rig.bend_bones[1], up, -0.5f * yaw);
+}
+
 // Bends spine, chest and neck about the character's left axis (+Y of the model) by the aim.
 void apply_aim(const ModelRig& rig, AimBend bend, f32 weight, std::span<grim::Mat4> bones) {
     const f32 angles[3] = {bend.spine * weight, bend.chest * weight, bend.neck * weight};
     for (u32 b = 0; b < 3; ++b) {
         if (rig.bend_bones[b] < 0 || angles[b] == 0.0f) continue;
-        const Vec3 pivot = bones[static_cast<u32>(rig.bend_bones[b])].col(3).xyz();
-        const grim::Mat4 turn = grim::Mat4::translation(pivot) *
-                                grim::Mat4::rotation(Vec3(0.0f, 1.0f, 0.0f), grim::deg_to_rad(angles[b])) *
-                                grim::Mat4::translation(-pivot);
-        for (u32 i = 0; i < bones.size(); ++i) {
-            if (rig.bend_masks[b].test(i)) bones[i] = turn * bones[i];
-        }
+        turn_bones(bones, rig.bend_masks[b], rig.bend_bones[b], Vec3(0.0f, 1.0f, 0.0f), angles[b]);
     }
 }
 
@@ -307,6 +324,7 @@ void character_draw(const ClientFrame& frame, const EntityState& es, f32 dt, con
     character_pose(*m, rig->clips, v.anim, rig->upper, pose);
     const std::span<grim::Mat4> space(model_space, bones);
     grim::compute_model_space(*m, pose, space);
+    apply_leg_yaw(*rig, v.anim.leg_yaw, space);
     apply_aim(*rig, character_aim_bend(es.angles[0]), v.anim.aim_weight, space);
     grim::compute_skin_matrices(*m, space, std::span<grim::SkinMatrix>(skin, bones));
     inst.skin = skin;

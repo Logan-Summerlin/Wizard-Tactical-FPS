@@ -17,8 +17,8 @@ struct Spring {
 };
 
 struct ViewmodelMotion {
-    bool started = false;  // false: the next frame only takes over the view's angles
-    grim::Angles view;     // of the last frame
+    bool started = false;   // false: the next frame only takes over the view's angles
+    grim::Angles view;      // of the last frame
     f32 fall_speed = 0.0f;  // downward speed at the last frame in the air
     f32 bob_phase = 0.0f;
     Spring bob;      // how much of the bob is shown

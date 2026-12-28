@@ -2,12 +2,11 @@
 rubble, tesserae, damask, timber framing, inlaid floors, carpets, vaults, logs, thatch, carved strips. Painters as in
 surfaces.py."""
 
-import math
 
 import numpy as np
 
 from . import brushwork as B, common as C, noise as N, ornament as ORN
-from .paint import calm, grid, per_id, pick, sheet
+from .paint import calm, per_id, sheet
 
 
 def _blend(img, colours, m):
@@ -187,7 +186,8 @@ def logs(rng, W, H, *, stops, chink=(176, 166, 148), row=16, frost=None, value=0
     r = np.floor(yy / S / row).astype(int)
     v = (yy / S - r * row) / row
     img = C.ramp(per_id(rng, r, 0.35, 0.75), stops)
-    img = B.grain(rng, img, S, True, spacing=2.8, amount=0.11, offset=per_id(rng, r, 0, 60), knots=max(3, W * H // 3500))
+    img = B.grain(rng, img, S, True, spacing=2.8, amount=0.11, offset=per_id(rng, r, 0, 60),
+                  knots=max(3, W * H // 3500))
     rough = 0.05 * (B.cloud(rng, w, h, 9, 1.0, 3) - 0.5)
     img = B.tone(img, 0.15 * B.cut(0.09 - np.abs(v + rough - 0.24), 0.0) - 0.11 * B.cut(v + rough, 0.62)
                  - 0.15 * B.cut(v + rough, 0.78))
@@ -256,7 +256,8 @@ def _mosaic_stars(x, y, _w, _h):
     u, v = np.abs(x % 64 - 32), np.abs(y % 64 - 32)
     star = np.minimum(np.maximum(u, v), (u + v) * 0.7071)
     box = np.maximum(u, v)
-    return np.where(np.abs(star - 21) < 2.4, 1, np.where(star < 10, 3, np.where(star < 21, 2, np.where(box > 29, 1, 0))))
+    return np.where(np.abs(star - 21) < 2.4, 1,
+                    np.where(star < 10, 3, np.where(star < 21, 2, np.where(box > 29, 1, 0))))
 
 
 def _mosaic_scales(x, y, _w, _h):
@@ -283,7 +284,8 @@ def parquet(rng, W, H, *, stops, joint=(60, 40, 32), pattern="basket", cell=32, 
         slope = np.where(k % 2 == 0, u, cell - u)
         across = (y + slope) % H
         strip = np.floor(across / half * 2).astype(int)
-        d = np.minimum(np.minimum(u, cell - u), np.minimum(across % (half / 2), half / 2 - across % (half / 2)) * 0.7071)
+        d = np.minimum(np.minimum(u, cell - u),
+                       np.minimum(across % (half / 2), half / 2 - across % (half / 2)) * 0.7071)
         ids, along = strip + 97 * k, None
     else:
         kx, ky = np.floor(x / cell).astype(int), np.floor(y / cell).astype(int)
@@ -347,8 +349,8 @@ def carpet(rng, W, H, *, field, figure, second, design="lattice", value=0.46, co
 # ---- Ceilings and roofs ----
 
 def vault(rng, W, H, *, web, rib, boss=None, star=None, value=0.5, contrast=0.1, S=2):
-    """One bay of a ribbed vault from below: two crossing ribs and the wall ribs, courses of the web between them, a boss
-    where they meet; star: painted stars on the web."""
+    """One bay of a ribbed vault from below: two crossing ribs and the wall ribs, courses of the web between them, a
+    boss where they meet; star: painted stars on the web."""
     w, h, yy, xx = sheet(W, H, S)
     u, v = np.abs(xx / w - 0.5) * 2, np.abs(yy / h - 0.5) * 2
     rise = np.maximum(u, v)                                     # the web climbs to the middle
@@ -417,15 +419,17 @@ def strip(rng, W, H, *, base, motif="rope", gild=None, metal=False, value=0.54, 
     lip = B.cut(np.abs(y - mid), half + 1.5)
     v = (y - mid) / half
     if motif == "rope":
-        t = (x / (H * 0.62) + 0.55 * v) % 1.0
+        t = (x / (W / round(W / (H * 0.62))) + 0.55 * v) % 1.0
         body = B.cut(np.sqrt(np.clip(1.0 - v * v, 0, 1)) - 0.12, 0.0) * B.cut(np.minimum(t, 1 - t), 0.07)
     elif motif == "egg":
         pitch = W / round(W / (H * 0.8))
         u = (x / pitch) % 1.0 - 0.5
-        body = np.maximum(B.cut(0.82 - np.hypot(u * 2.9, v), 0.0), 0.8 * B.cut(0.10 * (1.0 - v) - np.abs(np.abs(u) - 0.5), 0))
+        body = np.maximum(B.cut(0.82 - np.hypot(u * 2.9, v), 0.0),
+                          0.8 * B.cut(0.10 * (1.0 - v) - np.abs(np.abs(u) - 0.5), 0))
         body = np.maximum(body, 0.6 * B.cut(0.07 - np.abs(np.hypot(u * 2.5, v * 0.92) - 1.0), 0.0))
     elif motif == "chevron":
-        body = B.cut(0.30 - np.abs((x / (H * 0.5) + np.abs(v)) % 1.0 - 0.5), 0.0) * B.cut(1.0 - np.abs(v), 0.0)
+        turns = x / (W / round(W / (H * 0.5)))
+        body = B.cut(0.30 - np.abs((turns + np.abs(v)) % 1.0 - 0.5), 0.0) * B.cut(1.0 - np.abs(v), 0.0)
     elif motif == "bead":
         pitch = W / round(W / (H * 0.55))
         u = (x / pitch) % 1.0 - 0.5
@@ -434,7 +438,8 @@ def strip(rng, W, H, *, base, motif="rope", gild=None, metal=False, value=0.54, 
         pitch = W / round(W / (H * 0.9))
         u = np.abs((x / pitch) % 1.0 - 0.5)
         body = B.cut(0.46 * np.sqrt(np.clip(1.0 - np.abs(v) ** 1.6, 0, 1)) - u - 0.04 * np.cos(v * 14), 0.0)
-        body = np.maximum(0.0, body - 0.45 * B.cut(0.022 - np.abs(u - 0.13 * (1.0 - v)), 0.0) - 0.5 * B.cut(0.02 - u, 0))
+        body = np.maximum(0.0,
+                          body - 0.45 * B.cut(0.022 - np.abs(u - 0.13 * (1.0 - v)), 0.0) - 0.5 * B.cut(0.02 - u, 0))
     else:
         raise ValueError(f"unknown strip motif '{motif}'")
     ground = B.metal(rng, w, h, base) if metal else B.stone(rng, w, h, base)

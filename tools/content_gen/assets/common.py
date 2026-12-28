@@ -1,6 +1,7 @@
 """Shared helpers: repository paths, deterministic seeding, colour ramps and PNG finalisation (downsample + palette
 quantisation)."""
 
+import concurrent.futures
 import os
 import zlib
 from pathlib import Path
@@ -33,6 +34,12 @@ def out_path(*parts: str) -> Path:
 def seed_for(name: str) -> int:
     """Stable 64-bit seed derived from an asset name (independent of the order in which assets are generated)."""
     return (zlib.crc32(name.encode("utf-8")) << 20) ^ BASE_SEED
+
+
+def each(fn, names) -> list[str]:
+    """The files fn(name) writes for every name, in the order of the names; one process per processor."""
+    with concurrent.futures.ProcessPoolExecutor() as pool:
+        return [f for files in pool.map(fn, names) for f in files]
 
 
 def rng_for(name: str) -> np.random.Generator:

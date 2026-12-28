@@ -34,7 +34,7 @@ enum ItemSideMask : u8 {
 struct ItemDef {
     grim::FixedString<32> name;          // "fireball_staff"
     grim::FixedString<48> display_name;  // "Fireball Staff"
-    grim::FixedString<64> viewmodel;     // "models/viewmodels/v_staff" (may be empty)
+    grim::FixedString<64> viewmodel;     // "models/viewmodels/v_hex_wand" (may be empty)
     grim::FixedString<64> worldmodel;
     ItemSlot slot = ItemSlot::None;
     u8 sides = kItemSideBoth;      // ItemSideMask

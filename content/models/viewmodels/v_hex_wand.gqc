@@ -8,7 +8,7 @@ model v_hex_wand {
     anim cast    // 0.36 s
     anim recharge    // 2.2 s
     anim inspect    // 3.6 s
-    attachment { name focus_tip  bone staff  offset 10.05 1.51 4.22 }
+    attachment { name focus_tip  bone staff  offset 7.79 4.89 4.47 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 2  name cast_release }
 }

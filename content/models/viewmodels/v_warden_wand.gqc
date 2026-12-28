@@ -8,7 +8,7 @@ model v_warden_wand {
     anim cast    // 0.4 s
     anim recharge    // 2.2 s
     anim inspect    // 4 s
-    attachment { name focus_tip  bone staff  offset 10.23 1.53 4.3 }
+    attachment { name focus_tip  bone staff  offset 7.67 1.75 5.12 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 2  name cast_release }
 }

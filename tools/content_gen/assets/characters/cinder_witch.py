@@ -11,7 +11,7 @@ from .rig import Dangle
 
 NAME = "cinder_witch"
 TEAM = "covenant"
-FOCUS = "staff"
+HOLDS = "fireball_staff"
 
 BUILD = kit.Build(bust=1.0, waist=0.95, hips=1.0, head=1.03)
 
@@ -223,6 +223,7 @@ BRAID_FACE = np.array([0.75, 0.0, 0.66])  # the braid is flat toward here: her l
 
 
 def _braid(fig: kit.Figure) -> None:
+    """The long braid from her left temple: crossing plaits between two red ties, a bow, a tuft like a flame."""
     skin = fig.chain_skin("head", "braid_1", "braid_2", "braid_3", "braid_4")
     # the gathered hair from the side of the head into the tie
     fig.lock([fig.head_point(72, 68.6, 0.3), fig.head_point(96, 67.6, 0.7), np.array(BRAID[0]) + (0.4, -0.6, 0.0)],
@@ -626,6 +627,7 @@ def _paint_hair(canvas: P.Canvas) -> None:
 
 
 def _paint_hat(canvas: P.Canvas, rng) -> None:
+    """The hat: its cone with the ribbon and a stitched patch, and the brim with its burnt edge."""
     u, v = canvas.uv("headgear")
     up = (v - HAT_BAND_V) / (1.0 - HAT_BAND_V)  # from the ribbon to the tip
     crown = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, up, 6, depth=0.95))
