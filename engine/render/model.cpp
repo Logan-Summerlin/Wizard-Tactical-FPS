@@ -1079,16 +1079,14 @@ u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& boun
 }
 
 Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 viewmodel_point, f32 viewmodel_fov_x_deg) {
-    const Vec3 v = transform_point(view.view, viewmodel_point);  // view space: camera looks down -Z
-    const f32 depth = -v.z;
+    Vec3 forward, right, up;
+    angle_vectors(view.angles, &forward, &right, &up);
+    const Vec3 d = viewmodel_point - view.origin;
+    const f32 depth = dot(d, forward);
     if (!(depth > 1e-3f)) return viewmodel_point;
-    const f32 aspect = view.aspect > 0.0f ? view.aspect : 1.0f;
-    const f32 tx_vm = std::tan(clamp(viewmodel_fov_x_deg, 1.0f, 179.0f) * 0.5f * kDegToRad);
-    const f32 ty_vm = tx_vm / aspect;
-    const f32 ty = std::tan(view.fov_y_deg * 0.5f * kDegToRad);
-    const f32 tx = ty * aspect;
-    const Vec3 mapped(v.x / tx_vm * tx, v.y / ty_vm * ty, v.z);
-    return transform_point(inverse_affine(view.view), mapped);
+    const auto half_tan = [](f32 fov_deg) { return std::tan(clamp(fov_deg, 1.0f, 179.0f) * 0.5f * kDegToRad); };
+    const f32 k = half_tan(view.fov_x_deg) / half_tan(viewmodel_fov_x_deg);
+    return view.origin + forward * depth + right * (dot(d, right) * k) + up * (dot(d, up) * k);
 }
 
 // ---- Internal hooks ----

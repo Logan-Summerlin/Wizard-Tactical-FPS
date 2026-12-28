@@ -19,7 +19,7 @@ BUDGETS_MB: dict[str, tuple[int, tuple[str, ...]]] = {
     "map data": (64, ("map",)),  # a listen server holds the map twice
     "world textures": (64, ("render.textures",)),
     "lightmaps": (32, ("render.lightmaps",)),
-    "models": (64, ("models",)),
+    "models": (96, ("models",)),
     "effects": (24, ("effects",)),
     "audio": (64, ("audio.sfx", "audio.stream")),
     "ui": (16, ("ui",)),

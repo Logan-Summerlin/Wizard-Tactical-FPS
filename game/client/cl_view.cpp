@@ -56,10 +56,10 @@ constexpr u32 kMaxTrackedBrushModels = 4096;
 // Units ahead of the focus at which the own first-person beam starts, and the scale of its width and jitter: seen along
 // the view from the focus, a full-width beam would cover the screen; a thin one leaves the focus on screen and runs to
 // the crosshair.
-constexpr f32 kOwnBeamLead = 6.0f;
+constexpr f32 kOwnBeamLead = 1.5f;
 constexpr f32 kOwnBeamScale = 0.3f;
 // Opacity of the viewed player's own stream, which the caster sees along its axis.
-constexpr f32 kOwnStreamAlpha = 0.18f;
+constexpr f32 kOwnStreamAlpha = 0.24f;
 // A field's effect is authored for a field of this radius and drawn at the field's own (scale =
 // radius / this), so one effect marks the edge of fields of several sizes (fx.gdf).
 constexpr f32 kFieldFxRadius = 100.0f;

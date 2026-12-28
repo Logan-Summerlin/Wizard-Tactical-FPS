@@ -19,7 +19,7 @@ enum ParticleFlags : u8 {
     PARTICLE_VIEWMODEL = 1u << 2,  // drawn in the viewmodel layer
     PARTICLE_ADDITIVE = 1u << 3,   // force additive blending (else the sprite's render mode)
     PARTICLE_ALPHA = 1u << 4,      // force alpha blending
-    PARTICLE_NEAR_FADE = 1u << 5,  // the local player's own effect: fades within ~80 units of the camera
+    PARTICLE_NEAR_FADE = 1u << 5,  // the local player's own effect: fades within ~50 units of the camera
 };
 
 struct ParticleSpawn {
