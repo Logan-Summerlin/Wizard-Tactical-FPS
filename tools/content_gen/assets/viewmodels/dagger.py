@@ -57,7 +57,8 @@ PALETTE = {
 # The blade's outline in inches: x to the screen's right, y from the guard; curves that meet in sharp corners.
 TIP = (1.70, 8.9)
 _BELLY = ([(-0.50, 0.50), (-1.36, 0.42)],
-          [(-1.36, 0.42), (-0.98, 1.15), (-0.90, 2.1), (-1.06, 3.3), (-1.16, 4.5), (-0.96, 5.75), (-0.36, 7.0), (0.52, 8.05), TIP])
+          [(-1.36, 0.42), (-0.98, 1.15), (-0.90, 2.1), (-1.06, 3.3), (-1.16, 4.5), (-0.96, 5.75), (-0.36, 7.0),
+           (0.52, 8.05), TIP])
 _SPINE = ([TIP, (1.04, 7.6), (0.66, 6.4), (0.52, 5.3)], [(0.52, 5.3), (1.48, 5.85)],
           [(1.48, 5.85), (1.10, 4.8), (0.70, 4.05), (0.54, 3.0), (0.56, 1.9), (0.46, 0.8), (0.46, -0.5)])
 _MIDDLE = ((0.0, 0.0), (0.0, 1.2), (-0.16, 2.4), (-0.24, 3.6), (-0.20, 4.8), (0.0, 5.9), (0.42, 7.1), (0.95, 8.0))
@@ -78,24 +79,27 @@ def _outline(steps: int = 3) -> np.ndarray:
 def _blade(s) -> None:
     """The forged blade, and the golden sleeve that holds its root."""
     s.plate(_outline(), 0.36, "blade", s.at(BLADE_AT), s.rig.side, s.rig.d, bevel=0.24)
-    s.plate(K.mirrored([(0.0, -0.3), (0.66, -0.3), (0.62, 0.30), (0.30, 0.42), (0.0, 0.92)]), 0.52, "lids", s.at(BLADE_AT), s.rig.side,
-            s.rig.d, bevel=0.10, upto=1)
+    s.plate(K.mirrored([(0.0, -0.3), (0.66, -0.3), (0.62, 0.30), (0.30, 0.42), (0.0, 0.92)]), 0.52, "lids",
+            s.at(BLADE_AT), s.rig.side, s.rig.d, bevel=0.10, upto=1)
 
 
 def _wing(s, sgn: float) -> None:
     """One wing of the guard: four long feathers, short ones over their roots, an arm that ends in a claw."""
     d, up, side = s.rig.d, s.rig.up, s.rig.side * sgn
     root = s.at(GUARD_AT - 0.05) + side * 0.45
-    for k, (angle, length, wide) in enumerate(((50.0, 3.0, 0.42), (70.0, 2.6, 0.40), (90.0, 2.1, 0.36), (110.0, 1.5, 0.30))):
+    long_ones = ((50.0, 3.0, 0.42), (70.0, 2.6, 0.40), (90.0, 2.1, 0.36), (110.0, 1.5, 0.30))
+    for k, (angle, length, wide) in enumerate(long_ones):
         a = math.radians(angle)
         way, bend = d * math.cos(a) + side * math.sin(a), d * math.sin(a) - side * math.cos(a)
         lift = up * (0.10 - 0.09 * k)
-        path = [root + way * (length * t) + bend * (0.55 * t * t) + up * (0.45 * t * t) + lift for t in (0.0, 0.35, 0.72, 1.0)]
+        path = [root + way * (length * t) + bend * (0.55 * t * t) + up * (0.45 * t * t) + lift
+                for t in (0.0, 0.35, 0.72, 1.0)]
         s.blade(path, [0.5 * wide, wide, 0.86 * wide, 0.0], 0.16, "feather", face=up, v=(1.0, 0.0))
     for k, (angle, length) in enumerate(((58.0, 1.6), (82.0, 1.3), (106.0, 1.0))):
         a = math.radians(angle)
         way, bend = d * math.cos(a) + side * math.sin(a), d * math.sin(a) - side * math.cos(a)
-        path = [root + way * (length * t) + bend * (0.25 * t * t) + up * (0.26 - 0.05 * k + 0.12 * t) for t in (0.0, 0.5, 1.0)]
+        path = [root + way * (length * t) + bend * (0.25 * t * t) + up * (0.26 - 0.05 * k + 0.12 * t)
+                for t in (0.0, 0.5, 1.0)]
         s.blade(path, [0.20, 0.30, 0.0], 0.14, "feather", face=up, v=(1.0, 0.0), upto=1)
     arm = [s.at(GUARD_AT + 0.1) + side * 0.35 + up * 0.1, root + d * 0.75 + side * 0.55 + up * 0.2,
            root + d * 1.75 + side * 0.95 + up * 0.35, root + d * 2.75 + side * 0.75 + up * 0.55]
@@ -113,16 +117,17 @@ def _lids(wide: float, high: float) -> list:
 
 def _guard(s) -> None:
     """The collar, the wings and between two golden lids the eye."""
-    s.lathe([(2.45, 0.60), (2.55, 0.72), (2.75, 0.74), (2.9, 0.66), (3.3, 0.70), (3.8, 0.60), (4.1, 0.40), (4.25, 0.0)], "trim",
-            sides=22)
+    s.lathe([(2.45, 0.60), (2.55, 0.72), (2.75, 0.74), (2.9, 0.66), (3.3, 0.70), (3.8, 0.60), (4.1, 0.40), (4.25, 0.0)],
+            "trim", sides=22)
     for sgn in (1.0, -1.0):
         _wing(s, sgn)
     centre, up = _EYE, s.rig.up
     s.lathe([(-0.6, 0.62), (-0.1, 0.60), (0.0, 0.40)], "trim", base=centre, axis=up, sides=22)
-    s.plate(_lids(1.45, 0.92), 0.26, "lids", centre + up * 0.10, s.rig.side, s.rig.d, bevel=0.09, edge="trim", hole=_lids(0.94, 0.62))
+    s.plate(_lids(1.45, 0.92), 0.26, "lids", centre + up * 0.10, s.rig.side, s.rig.d, bevel=0.09, edge="trim",
+            hole=_lids(0.94, 0.62))
     s.plate(_lids(1.08, 0.74), 0.20, "white", centre + up * 0.04, s.rig.side, s.rig.d, bevel=0.10)
-    s.lathe([(0.06, IRIS_R), (0.16, 0.92 * IRIS_R), (0.25, 0.70 * IRIS_R), (0.31, 0.38 * IRIS_R), (0.33, 0.0)], "eye", "eye",
-            base=centre, axis=up, sides=24, v=(1.0, 0.0))
+    s.lathe([(0.06, IRIS_R), (0.16, 0.92 * IRIS_R), (0.25, 0.70 * IRIS_R), (0.31, 0.38 * IRIS_R), (0.33, 0.0)], "eye",
+            "eye", base=centre, axis=up, sides=24, v=(1.0, 0.0))
 
 
 def _hilt(s) -> None:
@@ -140,6 +145,7 @@ def _ribbon(s) -> None:
     s.ball(knot, 0.26, "ribbon", "staff", sides=8)
     for turn, z, length, wide in ((4.0, -0.3, 4.4, 0.40), (-16.0, 0.3, 3.5, 0.34)):
         way = Q.rotate(Q.rz(turn), FLOW)
+
         def skin(p, low=length):
             return ("ribbon_end", "ribbon", float(np.clip((np.linalg.norm(p - knot) - 1.0) / (0.40 * low), 0.0, 1.0)))
         rows, across = [], np.cross(way, fore)
@@ -170,10 +176,12 @@ def paint(atlas, rng) -> None:
     _paint_eye(atlas)
     u, v = K.uv(atlas, "lids")
     img = X.mix(X.flat(u, GOLD.base), GOLD.dark, X.edge(v, 0.52, 0.01))
-    atlas.put("lids", X.mix(img, GOLD.light, X.edge(-np.abs(v - 0.24 - 0.3 * np.abs(u - 0.5)), -0.05, 0.01)), spec=0.5, detail=0.5)
+    atlas.put("lids", X.mix(img, GOLD.light, X.edge(-np.abs(v - 0.24 - 0.3 * np.abs(u - 0.5)), -0.05, 0.01)), spec=0.5,
+              detail=0.5)
     u, v = K.uv(atlas, "white")
     vein = np.abs(np.sin(u * 26.0 + 5.0 * np.sin(v * 9.0)) * np.abs(u - 0.5)) < 0.03
-    atlas.put("white", X.mix(X.mix(X.flat(u, (120, 10, 40)), (70, 4, 32), v < 0.42), (176, 24, 52), vein), illum=0.6, detail=0.5)
+    atlas.put("white", X.mix(X.mix(X.flat(u, (120, 10, 40)), (70, 4, 32), v < 0.42), (176, 24, 52), vein), illum=0.6,
+              detail=0.5)
     u, v = K.uv(atlas, "ribbon")
     img = X.mix(X.flat(u, CRIMSON.base), CRIMSON.dark, X.edge(u + 0.10 * np.sin(v * 14.0), 0.60, 0.01))
     img = X.mix(img, CRIMSON.light, X.edge(-np.abs(u - 0.24 - 0.05 * np.sin(v * 14.0)), -0.05, 0.01))
@@ -200,13 +208,15 @@ def _paint_blade(atlas, rng) -> None:
     img = X.mix(img, SILVER.base, X.edge(rim - depth, 0.0, 0.01))
     img = X.mix(img, SILVER.light, X.edge(0.5 * rim - depth, 0.0, 0.01) * belly)
     along = (y - 0.5) / 6.4
-    half = 0.25 * np.sqrt(np.clip(1.0 - np.clip((along - 0.80) / 0.20, 0.0, 1.0) ** 2, 0.0, 1.0)) * (along > 0.0) * (along < 1.0)
+    end = np.clip((along - 0.80) / 0.20, 0.0, 1.0)
+    half = 0.25 * np.sqrt(1.0 - end ** 2) * (along > 0.0) * (along < 1.0)
     fuller = X.edge(half - np.abs(x - middle), 0.0, 0.01)
     img = X.mix(img, STEEL.pen, X.edge(half + 0.06 * (half > 0.0) - np.abs(x - middle), 0.0, 0.01))
     img = X.mix(img, (92, 10, 44), fuller)
     pitch = (along * 5.0) % 1.0
     dots = X.edge(0.10 - np.abs(x - middle) - 1.28 * np.abs(((pitch + 0.5) % 1.0) - 0.5), 0.0, 0.01)
-    rune = np.maximum(dots, X.runes(rng, 0.5 + (x - middle) / 0.62, 1.0 - along, 5, width=0.11, size=(0.56, 0.56))) * fuller
+    letters = X.runes(rng, 0.5 + (x - middle) / 0.62, 1.0 - along, 5, width=0.11, size=(0.56, 0.56))
+    rune = np.maximum(dots, letters) * fuller
     line = X.edge(0.022 - np.abs(np.abs(x - middle) - half + 0.045), 0.0, 0.008) * fuller
     glow = np.maximum(rune, line)
     img = X.mix(X.mix(img, GLOW, line), (255, 120, 120), rune)
@@ -223,7 +233,8 @@ def _paint_feather(atlas) -> None:
     img = X.mix(X.flat(u, GOLD.base), GOLD.dark, X.edge(x, 0.0, 0.01))
     img = X.mix(img, GOLD.light, X.edge(-np.abs(x + 0.30), -0.06, 0.01) * (v < 0.72))
     barb = (v * 6.0 - np.abs(x) * 2.6) % 1.0
-    img = X.mix(img, GOLD.pen, X.edge(0.10 - barb, 0.0, 0.03) * X.edge(np.abs(x), 0.16 + 0.10 * np.sin(v * 40.0), 0.01) * (v > 0.08))
+    slits = X.edge(0.10 - barb, 0.0, 0.03) * X.edge(np.abs(x), 0.16 + 0.10 * np.sin(v * 40.0), 0.01) * (v > 0.08)
+    img = X.mix(img, GOLD.pen, slits)
     img = X.mix(img, GOLD.pen, X.edge(0.055 - np.abs(x), 0.0, 0.01))
     atlas.put("feather", X.mix(img, GOLD.light, X.edge(0.022 - np.abs(x + 0.01), 0.0, 0.006)), spec=0.5, detail=0.5)
 
@@ -277,7 +288,8 @@ def _draw_arm(rig, t, dur) -> K.Pose:
     rise = K.add(_home(rig), _body(2.0, 5.0, -3.0, (1.1, 0.8, 1.4)))
     snap = _on_home(rig, {"hand_r": Q.chain(Q.rx(-7.0), Q.rz(-5.0))}, {"root": (0.1, 0.35, 0.3)})
     settle = _on_home(rig, {"hand_r": Q.chain(Q.rx(3.0), Q.rz(2.0))}, {"root": (0.0, -0.15, 0.0)})
-    arm = K.keyframed([(0.0, low), (0.2, rise, K.ease_out), (0.3, snap, K.ease_in), (0.4, settle), (dur, _home(rig))], t)
+    arm = K.keyframed([(0.0, low), (0.2, rise, K.ease_out), (0.3, snap, K.ease_in), (0.4, settle),
+                       (dur, _home(rig))], t)
     return K.add(arm, _whirl(rig, arm, 480.0 * (1.0 - K.smooth((t + 0.04) / 0.33))))
 
 
@@ -293,14 +305,20 @@ def _whirl(rig, arm, degrees: float, flight=(0.0, 0.0, 0.0), about: float = 0.0)
 def _cast_arm(rig, t, dur) -> K.Pose:
     """The slash: a frame of wind-up at the shoulder, two of a flat arc across the lower middle, the wrist turns over
     and the knife comes home from below."""
-    cocked = K.held(rig, K.spot(0.70, -0.72, 13.6), (-0.30, 0.84, 0.42), (-0.9, -0.4, 0.2), _body(-2.0, -2.0, -1.0, (-0.2, 0.2, -0.3)))
-    cut = K.held(rig, K.spot(0.44, -0.62, 15.4), (0.36, 0.52, 0.78), (-0.9, 0.45, 0.1), _body(1.0, 1.0, 0.0, (0.2, 0.0, 0.6)))
-    past = K.held(rig, K.spot(0.20, -0.74, 15.0), (0.88, 0.16, 0.44), (-0.2, 0.95, 0.1), _body(3.0, 2.0, 0.0, (0.4, 0.0, 0.7)))
-    wide = K.held(rig, K.spot(0.10, -0.86, 14.6), (0.92, -0.14, 0.34), (0.1, 0.95, 0.0), _body(4.0, 3.0, 0.5, (0.5, -0.1, 0.6)))
-    under = K.held(rig, K.spot(0.50, -1.16, 14.0), (0.55, 0.42, 0.72), (-0.7, 0.6, 0.1), _body(1.0, 1.0, 1.0, (0.0, -0.2, 0.0)))
+    cocked = K.held(rig, K.spot(0.70, -0.72, 13.6), (-0.30, 0.84, 0.42), (-0.9, -0.4, 0.2),
+                    _body(-2.0, -2.0, -1.0, (-0.2, 0.2, -0.3)))
+    cut = K.held(rig, K.spot(0.44, -0.62, 15.4), (0.36, 0.52, 0.78), (-0.9, 0.45, 0.1),
+                 _body(1.0, 1.0, 0.0, (0.2, 0.0, 0.6)))
+    past = K.held(rig, K.spot(0.20, -0.74, 15.0), (0.88, 0.16, 0.44), (-0.2, 0.95, 0.1),
+                  _body(3.0, 2.0, 0.0, (0.4, 0.0, 0.7)))
+    wide = K.held(rig, K.spot(0.10, -0.86, 14.6), (0.92, -0.14, 0.34), (0.1, 0.95, 0.0),
+                  _body(4.0, 3.0, 0.5, (0.5, -0.1, 0.6)))
+    under = K.held(rig, K.spot(0.50, -1.16, 14.0), (0.55, 0.42, 0.72), (-0.7, 0.6, 0.1),
+                   _body(1.0, 1.0, 1.0, (0.0, -0.2, 0.0)))
     over = _on_home(rig, {"hand_r": Q.chain(Q.rx(-4.0), Q.rz(-5.0))}, {"root": (-0.1, 0.25, 0.0)})
     return K.keyframed([(0.0, _home(rig)), (0.033, cocked, K.ease_out), (0.067, cut, K.ease_in), (0.1, past, K.linear),
-                        (0.135, wide, K.ease_out), (0.24, under, K.smooth), (0.33, over, K.ease_out), (dur, _home(rig))], t)
+                        (0.135, wide, K.ease_out), (0.24, under, K.smooth), (0.33, over, K.ease_out),
+                        (dur, _home(rig))], t)
 
 
 def _stab_arm(rig, t, dur) -> K.Pose:
@@ -313,10 +331,12 @@ def _stab_arm(rig, t, dur) -> K.Pose:
     thrust = at(0.44, -0.84, 15.4, (0.10, -0.12, 27.0), (-1.0, 0.2, 0.0), _body(1.0, 2.0, 0.0, (0.1, 0.1, 1.0)))
     lunge = at(0.40, -0.80, 16.4, (0.06, -0.08, 28.0), (-1.0, 0.0, 0.0), _body(1.5, 2.0, 0.0, (0.1, 0.1, 1.3)))
     twist = at(0.42, -0.84, 16.0, (0.08, -0.12, 28.0), (-0.1, 1.0, 0.0), _body(1.5, 4.0, 0.0, (0.1, 0.0, 1.2)))
-    torn = K.held(rig, K.spot(0.74, -1.06, 11.8), (0.02, 0.36, 0.93), (-0.5, 0.9, 0.0), _body(-3.0, -5.0, 2.0, (-0.3, -0.4, -1.0)))
+    torn = K.held(rig, K.spot(0.74, -1.06, 11.8), (0.02, 0.36, 0.93), (-0.5, 0.9, 0.0),
+                  _body(-3.0, -5.0, 2.0, (-0.3, -0.4, -1.0)))
     over = _on_home(rig, {"hand_r": Q.chain(Q.rx(-5.0), Q.rz(4.0))}, {"root": (0.0, 0.3, 0.2)})
-    return K.keyframed([(0.0, _home(rig)), (0.14, hip, K.ease_out), (0.21, thrust, K.ease_in), (0.25, lunge, K.ease_out),
-                        (0.34, twist), (0.43, torn, K.ease_in), (0.54, over, K.ease_out), (dur, _home(rig))], t)
+    return K.keyframed([(0.0, _home(rig)), (0.14, hip, K.ease_out), (0.21, thrust, K.ease_in),
+                        (0.25, lunge, K.ease_out), (0.34, twist), (0.43, torn, K.ease_in), (0.54, over, K.ease_out),
+                        (dur, _home(rig))], t)
 
 
 def _inspect_arm(rig, t, dur) -> K.Pose:
@@ -331,9 +351,9 @@ def _inspect_arm(rig, t, dur) -> K.Pose:
     throw = K.add(ready, _body(0.0, 0.0, -3.0, (0.0, 1.0, 0.2)))
     give = K.add(ready, _body(0.0, 0.0, 3.5, (0.0, -1.1, 0.0)))
     over = _on_home(rig, {"hand_r": Q.chain(Q.rx(-4.0), Q.rz(3.0))}, {"root": (0.0, 0.25, 0.0)})
-    arm = K.keyframed([(0.0, _home(rig)), (0.42, face, K.ease_out), (0.95, nearer), (1.25, across, K.back_out), (1.8, tilt),
-                       (2.1, ready), (2.24, dip, K.ease_out), (2.36, throw, K.ease_in), (2.84, throw), (2.93, give, K.ease_out),
-                       (3.25, over), (dur, _home(rig))], t)
+    arm = K.keyframed([(0.0, _home(rig)), (0.42, face, K.ease_out), (0.95, nearer), (1.25, across, K.back_out),
+                       (1.8, tilt), (2.1, ready), (2.24, dip, K.ease_out), (2.36, throw, K.ease_in), (2.84, throw),
+                       (2.93, give, K.ease_out), (3.25, over), (dur, _home(rig))], t)
     s = K.linear((t - 2.36) / 0.48)
     if not 0.0 < s < 1.0:
         return arm
@@ -364,8 +384,8 @@ STEADY = (0.0, 0.0, 0.0)
 IDLE_LOOK = (STEADY, (1.10, 0.0, 0.0), (1.16, -15.0, 3.0), (1.9, -15.0, 3.0), (1.96, 11.0, 4.0), (2.35, 11.0, 4.0),
              (2.41, 16.0, -1.0), (3.1, 16.0, -1.0), (3.18, 0.0, 0.0))
 INSPECT_LOOK = (STEADY, (0.40, 0.0, 0.0), (0.46, -15.0, 0.0), (0.60, -15.0, 0.0), (0.66, 13.0, 2.0), (0.80, 13.0, 2.0),
-                (0.86, 0.0, -3.0), (1.15, 0.0, -3.0), (1.21, -12.0, 5.0), (1.60, -12.0, 5.0), (1.66, 14.0, 0.0), (2.2, 14.0, 0.0),
-                (2.4, 0.0, 0.0))
+                (0.86, 0.0, -3.0), (1.15, 0.0, -3.0), (1.21, -12.0, 5.0), (1.60, -12.0, 5.0), (1.66, 14.0, 0.0),
+                (2.2, 14.0, 0.0), (2.4, 0.0, 0.0))
 
 
 def _look(rig, keys, t: float) -> K.Pose:

@@ -27,6 +27,7 @@
 #include "game/client/cl_team_colors.h"
 #include "game/client/cl_viewed.h"
 #include "game/client/cl_viewmodel_anim.h"
+#include "game/client/cl_viewmodel_motion.h"
 #include "game/client/cl_voice.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_cast.h"
@@ -42,9 +43,12 @@ grim::Cvar fov_desired("fov_desired", "90", grim::CVAR_ARCHIVE, "Horizontal fiel
 grim::Cvar r_drawviewmodel("r_drawviewmodel", "1", grim::CVAR_ARCHIVE, "Draws the first-person model", 0.0f, 1.0f);
 grim::Cvar cl_righthand("cl_righthand", "1", grim::CVAR_ARCHIVE, "1 right-handed viewmodel, 0 left-handed", 0.0f, 1.0f);
 grim::Cvar cl_bob("cl_bob", "0.6", grim::CVAR_ARCHIVE, "Viewmodel bob while running (0 = off)", 0.0f, 2.0f);
+grim::Cvar cl_viewmodel_sway("cl_viewmodel_sway", "1", grim::CVAR_ARCHIVE,
+                             "How far the held item trails a turn, leans into a strafe and dips on a landing (0 = off)",
+                             0.0f, 2.0f);
 grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other characters (developer)", 0.0f, 1.0f);
 
-constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
+constexpr const char* kFallbackViewmodel = "viewmodels/v_hex_wand";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
 constexpr u32 kBarrierModels = 4;   // barrier models drawn (the Arcane Barrier, the Ice Wall, the Bulwark)
 // Brush models whose visibility the client tracks (indices beyond are always shown).
@@ -127,7 +131,7 @@ struct ViewState {
     u32 vm_fades_seen = 0;  // ViewmodelAnim::fades when vm_offset was captured
     bool vm_pose_valid = false;
     bool inspect_was_down = false;
-    f32 bob_time = 0.0f;
+    ViewmodelMotion vm_motion;
     u32 projectile_fx_pending[kMaxEntities / 32] = {};  // projectile entities whose flight fx came from an event
     grim::FxId projectile_fx_id[kMaxEntities] = {};
     f32 fog_cover = 0.0f;             // 0..1: how deep the camera is inside an unparted fog field this frame
@@ -170,7 +174,7 @@ grim::ModelHandle character_model(u8 team, u32 slot) {
     return model_usable(s.team_models[t]) ? s.team_models[t] : s.team_models[kTeamNone];
 }
 
-// Viewmodel of an item: the item's own model, else the staff (placeholder art).
+// Viewmodel of an item: the item's own model, else the fallback.
 grim::ModelHandle viewmodel_for(std::string_view name) {
     ViewState& s = vw();
     if (name.empty()) name = kFallbackViewmodel;
@@ -729,15 +733,11 @@ void draw_dropped_item(EntityPresentation& p, const ClientFrame& f, const Entity
         set_mode_fx(p, kModeFxSeed, es.origin + Vec3(0.0f, 0.0f, 6.0f));
         return;
     }
-    std::string_view name;
-    if (es.held_item && f.items && es.held_item - 1u < f.items->count()) {
-        name = f.items->at(es.held_item - 1u).viewmodel.view();
-    }
-    const grim::ModelHandle h = viewmodel_for(name);
+    const grim::ModelHandle h = item_model(f, es.held_item);
     if (!h.valid()) return;
     grim::ModelInstance inst;
     inst.model = h;
-    inst.transform = grim::model_transform(es.origin + Vec3(0.0f, 0.0f, 2.0f), Angles(0.0f, es.angles[1], 90.0f));
+    inst.transform = grim::model_transform(es.origin + Vec3(0.0f, 0.0f, 2.0f), Angles(0.0f, es.angles[1], 0.0f));
     inst.flags = grim::MODEL_LIGHT_ORIGIN;
     inst.light_origin = es.origin + Vec3(0.0f, 0.0f, 16.0f);
     grim::render_add_model(inst);
@@ -901,6 +901,7 @@ grim::ModelHandle held_viewmodel(const ClientFrame& f, const ViewedCharacter& vi
     s.vm_anim = ViewmodelAnim{};
     s.vm_fades_seen = 0;
     s.vm_pose_valid = false;
+    s.vm_motion.started = false;
     viewmodel_play(ViewmodelClip::Draw);
     return h;
 }
@@ -924,17 +925,18 @@ void draw_viewmodel(const ClientFrame& f, const ViewedCharacter& viewed, const g
     step.inspect = inspect;
     step.channeling = viewed.channel != nullptr;  // holds the cast pose
     viewmodel_anim_advance(s.vm_anim, s.vm_clips, step);
-    // Bob: a small figure-eight while running on the ground.
-    const f32 speed = grim::length2d(viewed.velocity);
-    const bool ground = viewed.on_ground;
-    const f32 amount = ground ? grim::clamp(speed / 250.0f, 0.0f, 1.2f) * cl_bob.f() : 0.0f;
-    s.bob_time += dt * (ground ? 1.0f : 0.0f) * (0.5f + speed / 320.0f) * 6.0f;
-    const Vec3 bob(0.0f, std::sin(s.bob_time) * 0.6f * amount, -std::fabs(std::cos(s.bob_time)) * 0.8f * amount);
-    grim::Vec3 fwd, right, up;
-    grim::angle_vectors(view.angles, &fwd, &right, &up);
+    ViewmodelMotionFrame moved;
+    moved.dt = dt;
+    moved.view = view.angles;
+    moved.velocity = viewed.velocity;
+    moved.on_ground = viewed.on_ground;
+    moved.bob = cl_bob.f();
+    moved.sway = cl_viewmodel_sway.f();
+    const ViewmodelOffset offset = viewmodel_motion_advance(s.vm_motion, moved);
     grim::ModelInstance inst;
     inst.model = h;
-    inst.transform = grim::model_transform(view.origin + right * bob.y + up * bob.z, view.angles);
+    inst.transform =
+        grim::model_transform(view.origin, view.angles) * grim::model_transform(offset.move, offset.turn);
     inst.flags = grim::MODEL_VIEWMODEL | (cl_righthand.b() ? 0u : static_cast<u32>(grim::MODEL_MIRROR));
     static grim::Pose pose;
     static grim::Mat4 model_space[grim::kMaxBones];

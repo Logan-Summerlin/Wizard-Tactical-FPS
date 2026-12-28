@@ -8,7 +8,7 @@ import numpy as np
 
 from .. import models as M, quat as Q
 from ..mesh import spline
-from . import kit as K, paint as X
+from . import kit as K, motion as V, paint as X
 
 NAME = "v_hand_crossbow"
 CAST_INTERVAL = 1.6         # seconds between casts (content/defs/items.gdf)
@@ -108,11 +108,11 @@ def _stock(s) -> None:
             [(0.52, 0.62), (0.46, 0.62), (0.44, 0.62), (0.42, 0.66)], "wood", "staff", sides=10, up=_UP_D)
     s.lathe([(1.95, 0.62), (2.05, 0.78), (2.25, 0.80), (2.4, 0.60)], "trim", smooth=K.SOFT)
     s.sweep([_at(-0.6, 0.02), _at(0.6, 0.0), _at(2.2, -0.02), _at(3.9, 0.12), _at(5.6, 0.16), _at(7.4, 0.14)],
-            [(0.46, 0.56), (0.52, 0.62), (0.50, 0.60), (0.36, 0.42), (0.36, 0.42), (0.30, 0.36)], "wood", "staff", sides=10,
-            up=UP, v=(1.0, 0.0))
+            [(0.46, 0.56), (0.52, 0.62), (0.50, 0.60), (0.36, 0.42), (0.36, 0.42), (0.30, 0.36)], "wood", "staff",
+            sides=10, up=UP, v=(1.0, 0.0))
     for side in (-0.27, 0.27):
-        s.sweep([_at(0.9, 0.56, side), _at(3.6, 0.52, side), _at(7.9, 0.50, side * 0.9)], [(0.08, 0.11)] * 3, "trim", "staff",
-                sides=4, up=UP, smooth_angle=30.0)
+        s.sweep([_at(0.9, 0.56, side), _at(3.6, 0.52, side), _at(7.9, 0.50, side * 0.9)], [(0.08, 0.11)] * 3, "trim",
+                "staff", sides=4, up=UP, smooth_angle=30.0)
     s.sweep([_at(2.9, -0.45), _at(3.2, -1.05), _at(2.9, -1.55), _at(2.3, -1.75)],
             [(0.13, 0.17), (0.11, 0.15), (0.10, 0.13), 0.0], "trim", "staff", sides=6, up=FWD)
 
@@ -123,8 +123,8 @@ def _lock(s) -> None:
                (3.0, 0.24), (2.2, 0.38), (1.4, 0.34), (0.4, 0.44), (-0.6, 0.36)]
     for side in (-0.52, 0.52):
         s.plate(outline, 0.16, "lock", _at(0.2, 0.0, side), FWD, UP, edge="trim", bevel=0.09)
-    s.rivets([(_at(f, u, side * 0.60), SIDE * side) for f, u in ((-0.45, 0.0), (3.35, 0.03)) for side in (-1.0, 1.0)], 0.12,
-             "trim")
+    s.rivets([(_at(f, u, side * 0.60), SIDE * side) for f, u in ((-0.45, 0.0), (3.35, 0.03)) for side in (-1.0, 1.0)],
+             0.12, "trim")
     s.lathe([(-0.40, 0.0), (-0.40, 0.26), (-0.28, 0.33), (0.28, 0.33), (0.40, 0.26), (0.40, 0.0)], "trim", sides=12,
             base=_at(NUT_F - 0.30, 0.48), axis=SIDE, smooth=30.0)
 
@@ -135,8 +135,10 @@ def _owl(s) -> None:
     s.sweep([_face(0.0, 0.0, out) for out, *_ in skull], [(a * HEAD_SIZE, b * HEAD_SIZE) for _, a, b in skull], "skull",
             "staff", sides=16, up=FACE_Y, v=(1.0, 0.0))
     disc = K.mirrored([(x * HEAD_SIZE, y * HEAD_SIZE) for x, y in
-                       ((0.0, -0.98), (0.42, -0.86), (0.84, -0.50), (1.08, 0.02), (1.02, 0.48), (0.66, 0.76), (0.0, 0.52))])
-    s.plate(spline(np.array(disc), s.pick(3, 1, 1), closed=True), 0.22, "face", _face(0.0, 0.0), FACE_X, FACE_Y, edge="trim", bevel=0.10)
+                       ((0.0, -0.98), (0.42, -0.86), (0.84, -0.50), (1.08, 0.02), (1.02, 0.48), (0.66, 0.76),
+                        (0.0, 0.52))])
+    s.plate(spline(np.array(disc), s.pick(3, 1, 1), closed=True), 0.22, "face", _face(0.0, 0.0), FACE_X, FACE_Y,
+            edge="trim", bevel=0.10)
     s.sweep([_face(0.0, 0.16, 0.08), _face(0.0, -0.06, 0.40), _face(0.0, -0.34, 0.46), _face(0.0, -0.62, 0.26)],
             [(0.11, 0.10), (0.18, 0.20), (0.14, 0.17), 0.0], "trim", "staff", sides=6, up=LOOK, smooth_angle=40.0)
     for x in (-1.0, 1.0):
@@ -157,7 +159,8 @@ def _lid(s, eye) -> None:
     rows = []
     for k in range(6):
         b = math.radians(58.0 + 20.0 * k)
-        ring = [eye + (EYE_R + 0.045) * (FACE_X * math.cos(a) + (LOOK * math.cos(b) + FACE_Y * math.sin(b)) * math.sin(a))
+        front = LOOK * math.cos(b) + FACE_Y * math.sin(b)
+        ring = [eye + (EYE_R + 0.045) * (FACE_X * math.cos(a) + front * math.sin(a))
                 for a in (math.pi * i / 6.0 for i in range(7))]
         rows.append((1.0 - k / 5.0, ring))
     s.grid(rows, "skull", "lids", outward=eye, upto=0)
@@ -174,8 +177,8 @@ def _wing(s, name: str, sign: float) -> None:
     shoulder feathers. All of it hangs a little under the string's plane."""
     limb, wing = f"limb_{name}", f"wing_{name}"
     path = [_at(PROD_F + f, u, side * sign) for side, f, u, *_ in LIMB]
-    s.sweep(path, [(a, b) for *_, a, b in LIMB], "metal", lambda p: (limb, "staff", min(1.0, abs(float((p - PIVOT) @ SIDE)) / 0.9)),
-            sides=8, up=UP)
+    s.sweep(path, [(a, b) for *_, a, b in LIMB], "metal",
+            lambda p: (limb, "staff", min(1.0, abs(float((p - PIVOT) @ SIDE)) / 0.9)), sides=8, up=UP)
     trail = -FWD * 0.80 - UP * 0.46
 
     def feather(t, spread, length, width, rect, joint, lift=0.0, upto=2):
@@ -184,11 +187,13 @@ def _wing(s, name: str, sign: float) -> None:
         root = _at(PROD_F + f - 0.06, u - 0.14 + lift, side * sign)
         way = Q.normalize(trail * (1.0 - spread) + (SIDE * sign * 1.05 - FWD * 0.30 - UP * 0.02) * spread)
         bend = (SIDE * sign * 0.10 - FWD * 0.12) * length
-        spine = [root, root + way * length * 0.35 - bend * 0.35, root + way * length * 0.75 - bend * 0.30, root + way * length]
-        s.blade(spine, [0.5 * width, width, 0.92 * width, 0.0], 0.10, rect, joint, face=UP * 0.8 - FWD * 0.5 + SIDE * sign * 0.1,
-                upto=upto)
+        spine = [root, root + way * length * 0.35 - bend * 0.35, root + way * length * 0.75 - bend * 0.30,
+                 root + way * length]
+        s.blade(spine, [0.5 * width, width, 0.92 * width, 0.0], 0.10, rect, joint,
+                face=UP * 0.8 - FWD * 0.5 + SIDE * sign * 0.1, upto=upto)
     for k in range(5):
-        feather(0.98 - 0.12 * k, 0.90 - 0.17 * k, 1.85 + 0.30 * k - 0.05 * k * k, 0.33 + 0.02 * k, "feather", wing, 0.03 * k)
+        feather(0.98 - 0.12 * k, 0.90 - 0.17 * k, 1.85 + 0.30 * k - 0.05 * k * k, 0.33 + 0.02 * k, "feather", wing,
+                0.03 * k)
     for k in range(3):
         feather(0.38 - 0.13 * k, 0.14 - 0.06 * k, 2.10 - 0.18 * k, 0.43, "feather", limb, 0.02 * k, 1)
     for k in range(5):
@@ -201,14 +206,15 @@ def _wing(s, name: str, sign: float) -> None:
 
 def _prod(s) -> None:
     """The yoke that carries the wings and the talons under it, which stand on the ground when the bow is spanned."""
-    s.lathe([(5.95, 0.40), (6.05, 0.56), (6.25, 0.60), (6.45, 0.52), (6.55, 0.56), (7.05, 0.62), (7.45, 0.56), (7.55, 0.60),
-             (7.75, 0.56), (7.85, 0.36)], "trim", sides=16, base=_at(0.0, 0.14), axis=FWD)
+    s.lathe([(5.95, 0.40), (6.05, 0.56), (6.25, 0.60), (6.45, 0.52), (6.55, 0.56), (7.05, 0.62), (7.45, 0.56),
+             (7.55, 0.60), (7.75, 0.56), (7.85, 0.36)], "trim", sides=16, base=_at(0.0, 0.14), axis=FWD)
     for side in (-1.0, 1.0):
         for out, reach, drop in ((0.42, 1.0, 0.0), (0.12, 0.86, 0.30)):
             claw = [_at(7.2, -0.20 - drop, out * side), _at(7.8, -0.42 - drop, 1.5 * out * side),
                     _at(7.7 + reach, -0.62 - drop, 1.7 * out * side), _at(7.9 + reach, -1.15 - drop, 1.5 * out * side),
                     _at(7.6 + reach, -1.55 - drop, 1.2 * out * side)]
-            s.sweep(claw, [(0.18, 0.18), (0.16, 0.18), (0.15, 0.17), (0.09, 0.11), 0.0], "trim", "staff", sides=6, up=UP)
+            s.sweep(claw, [(0.18, 0.18), (0.16, 0.18), (0.15, 0.17), (0.09, 0.11), 0.0], "trim", "staff", sides=6,
+                    up=UP)
     s.cut(_at(6.75, -0.55), UP, 0.24, 0.5, "crystal", "staff", sides=6, squash=0.9, upto=1)
 
 
@@ -228,24 +234,25 @@ def _bolt(s) -> None:
     s.sweep([_at(nock, BOLT_U), _at(head, BOLT_U)], 0.11, "ash", skin, sides=8, up=UP, smooth_angle=40.0)
     for side in (-1.0, 1.0):
         out = Q.normalize(UP * 0.62 + SIDE * side * 0.78)
-        s.blade([_at(nock + 0.3, BOLT_U) + out * 0.24, _at(nock + 1.2, BOLT_U) + out * 0.34, _at(nock + 2.6, BOLT_U) + out * 0.10],
+        s.blade([_at(nock + 0.3, BOLT_U) + out * 0.24, _at(nock + 1.2, BOLT_U) + out * 0.34,
+                 _at(nock + 2.6, BOLT_U) + out * 0.10],
                 [0.22, 0.30, 0.0], 0.06, "vane", skin, face=np.cross(out, FWD), upto=1)
-    s.lathe([(-0.60, 0.13), (-0.42, 0.24), (-0.05, 0.22), (0.18, 0.36), (0.40, 0.24)], "trim", skin, sides=10, base=_at(head, BOLT_U),
-            axis=FWD)
+    s.lathe([(-0.60, 0.13), (-0.42, 0.24), (-0.05, 0.22), (0.18, 0.36), (0.40, 0.24)], "trim", skin, sides=10,
+            base=_at(head, BOLT_U), axis=FWD)
     s.cut(_at(head + 1.40, BOLT_U), FWD, 0.46, 2.6, "crystal", skin, sides=6, waist=0.26, crown=0.36)
     for side in (-1.0, 1.0):
-        barb = [_at(head + 0.10, BOLT_U, 0.24 * side), _at(head + 0.40, BOLT_U + 0.05, 0.66 * side), _at(head - 0.60, BOLT_U + 0.05, 1.0 * side)]
+        barb = [_at(head + 0.10, BOLT_U, 0.24 * side), _at(head + 0.40, BOLT_U + 0.05, 0.66 * side),
+                _at(head - 0.60, BOLT_U + 0.05, 1.0 * side)]
         s.blade(barb, [0.16, 0.20, 0.0], 0.10, "trim", skin, face=UP, upto=1)
 
 
 def _charm(s) -> None:
-    """A down feather and a bead on a cord under the lock plate."""
-    down = np.array([0.0, -1.0, 0.0])
+    """A down feather and a bead on a cord under the lock plate (straight down in the bind pose: motion.swinging)."""
     s.torus(CHARM, FWD, 0.14, 0.045, "trim", "charm", sides=4, steps=12, upto=0)
-    s.sweep([CHARM + down * 0.12, CHARM + down * 0.62], 0.035, "string", "charm", sides=4, up=FWD, upto=1)
-    s.ball(CHARM + down * 0.70, 0.15, "crystal", "charm", sides=6, upto=1)
-    s.blade([CHARM + down * 0.80, CHARM + down * 1.25 + SIDE * 0.05, CHARM + down * 2.15 - SIDE * 0.10], [0.10, 0.24, 0.0], 0.07, "feather", "charm",
-            face=-FWD - SIDE * 0.5, upto=1)
+    s.sweep([CHARM + V.DOWN * 0.12, CHARM + V.DOWN * 0.62], 0.035, "string", "charm", sides=4, up=FWD, upto=1)
+    s.ball(CHARM + V.DOWN * 0.70, 0.15, "crystal", "charm", sides=6, upto=1)
+    s.blade([CHARM + V.DOWN * 0.80, CHARM + V.DOWN * 1.25 + SIDE * 0.05, CHARM + V.DOWN * 2.15 - SIDE * 0.10],
+            [0.10, 0.24, 0.0], 0.07, "feather", "charm", face=-FWD - SIDE * 0.5, upto=1)
 
 
 def build(s):
@@ -281,7 +288,8 @@ def paint(atlas, rng) -> None:
     u2, v2 = K.uv(atlas, "vane")
     core = 1.0 - np.abs(u2 - 0.5) * 2.0
     barb = (v2 * 7.0 + 1.6 * core) % 1.0
-    vane = X.mix(X.mix(X.flat(u2, (214, 132, 10)), GLOW, X.edge(core, 0.22, 0.02)), (166, 84, 8), (barb < 0.16) * (core < 0.86))
+    vane = X.mix(X.mix(X.flat(u2, (214, 132, 10)), GLOW, X.edge(core, 0.22, 0.02)), (166, 84, 8),
+                 (barb < 0.16) * (core < 0.86))
     vane = X.mix(vane, HOT, X.edge(core, 0.86, 0.02))
     atlas.put("vane", vane, illum=1.0, detail=0.5)
     for at, half in ((0.40, 0.035), (0.48, 0.015), (0.90, 0.02)):
@@ -306,7 +314,8 @@ def _paint_feathers(atlas) -> None:
     img = X.mix(X.flat(u, NIGHT.base), NIGHT.dark, X.edge(u, 0.5, 0.006))
     img = X.mix(img, NIGHT.light, X.edge(v + 0.30 * x * x, 0.62, 0.01))
     img = X.mix(img, CREAM.base, X.edge(v + 0.30 * x * x, 0.78, 0.01))
-    atlas.put("covert", X.mix(img, NIGHT.pen, X.edge(0.035 - np.abs(u - 0.5), 0.0, 0.008) * (v < 0.70)), spec=0.15, detail=0.5)
+    atlas.put("covert", X.mix(img, NIGHT.pen, X.edge(0.035 - np.abs(u - 0.5), 0.0, 0.008) * (v < 0.70)), spec=0.15,
+              detail=0.5)
 
 
 def _paint_face(atlas) -> None:
@@ -362,9 +371,9 @@ def _bolt_pose(rot=Q.IDENTITY, at=BOLT_PIVOT, fold: float = 0.0) -> K.Pose:
             {"bolt_a": move, "bolt_b": move})
 
 
-def _small(lids: float, charm: float = 0.0, sway: float = 0.0) -> K.Pose:
-    """The owl's lids turned down by `lids` degrees (0 wide open, SHUT closed) and the charm swung along and across."""
-    return K.pose({"lids": Q.axis_angle(FACE_X, lids), "charm": Q.chain(Q.axis_angle(SIDE, charm), Q.axis_angle(FWD, sway))})
+def _lids(down: float) -> K.Pose:
+    """The owl's lids turned down by some degrees: 0 wide open, SHUT closed."""
+    return K.pose({"lids": Q.axis_angle(FACE_X, down)})
 
 
 CALM, SHUT = 14.0, 104.0                # the lids at rest and closed
@@ -441,7 +450,7 @@ def idle(rig, t, dur):
     """Held canted and ready; a slow breath, the primaries stir, the owl blinks twice in a loop."""
     blink = max(math.exp(-((t - at) / 0.07) ** 2) for at in (1.6, 1.95))
     parts = K.merge(_string_pose(NUT_F, flutter=1.6 * K.wave(t, dur / 2.0)), _bolt_pose(),
-                    _small(CALM + (SHUT - CALM) * blink, 3.0 * K.wave(t, dur / 2.0, 0.8), 4.0 * K.wave(t, dur, 0.9)))
+                    _lids(CALM + (SHUT - CALM) * blink))
     return K.merge(K.add(HOLD_POSE, _breath(t, dur)), parts)
 
 
@@ -475,15 +484,8 @@ def draw(rig, t, dur):
             (0.38, _body(root=(0.7, -0.2, -1.6), at=(0.0, -0.14, 0.0), hand=(1.4, 0.0, -1.6))), (dur, None)]
     flap = K.track([(0.0, -24.0), (0.2, -20.0), (0.34, 7.0, K.back_out), (0.43, -2.0), (dur, 0.0)], t)
     lids = K.track([(0.0, SHUT), (0.26, SHUT), (0.36, 0.0, K.ease_out), (dur, CALM)], t)
-    charm = K.track([(0.0, 40.0), (0.24, 30.0), (0.36, -18.0), (0.45, 6.0), (dur, _idle_charm(0))], t)
-    parts = K.merge(_string_pose(NUT_F, flap=flap, flutter=1.2 * flap), _bolt_pose(),
-                    _small(lids, charm, _idle_charm(1)))
+    parts = K.merge(_string_pose(NUT_F, flap=flap, flutter=1.2 * flap), _bolt_pose(), _lids(lids))
     return K.merge(_keyed(keys, t), parts)
-
-
-def _idle_charm(axis: int) -> float:
-    """The swing of the charm on idle's first frame, along (0) and across (1)."""
-    return 3.0 * K.wave(0.0, 1.0, 0.8) if axis == 0 else 4.0 * K.wave(0.0, 1.0, 0.9)
 
 
 def cast(rig, t, dur):
@@ -492,7 +494,8 @@ def cast(rig, t, dur):
     del rig
     f1 = 1.0 / K.FPS
     keys = [(0.0, None), (f1, _body(root=(-0.6, 0.0, -0.6), at=(0.0, 0.05, -0.75), hand=(-3.0, 0.0, -1.0)), K.linear),
-            (0.09, _body(root=(-1.6, -0.6, -1.4), at=(-0.1, 0.35, -1.15), arm=(-1.0, 0.0, 0.0), hand=(-7.0, 1.0, -4.0)), K.ease_out),
+            (0.09, _body(root=(-1.6, -0.6, -1.4), at=(-0.1, 0.35, -1.15), arm=(-1.0, 0.0, 0.0), hand=(-7.0, 1.0, -4.0)),
+             K.ease_out),
             (0.24, _body(root=(0.6, 0.2, 0.6), at=(0.0, -0.22, 0.15), hand=(1.6, 0.0, 1.6))),
             (0.40, _body(at=(0.0, 0.03, 0.0), hand=(-0.5, 0.0, -0.4))),
             (0.78, _body(at=(0.5, -0.5, 0.4), hand=(-1.5, 5.0, 2.0), spin=-16.0)),
@@ -502,9 +505,9 @@ def cast(rig, t, dur):
                          _decay(t, f1, 20.0, 0.30, 0.14))
     ahead = K.track([(0.0, 0.0), (f1, 16.0, K.linear), (2.0 * f1, 60.0, K.linear), (3.0 * f1, 0.0, K.linear)], t)
     bolt = _bolt_pose(at=BOLT_PIVOT + FWD * ahead, fold=K.track([(f1, 0.0), (2.0 * f1, 90.0, K.linear)], t))
-    lids = K.track([(0.0, CALM), (f1, 0.0, K.linear), (0.45, 4.0), (0.70, 60.0), (0.80, 48.0), (1.05, SHUT, K.ease_in)], t)
-    charm = _decay(t, f1, 34.0, 0.62, 0.32) + _idle_charm(0)
-    return K.merge(_keyed(keys, t), parts, bolt, _small(lids, charm, _idle_charm(1) + _decay(t, 0.5, 14.0, 0.7, 0.4)))
+    lids = K.track([(0.0, CALM), (f1, 0.0, K.linear), (0.45, 4.0), (0.70, 60.0), (0.80, 48.0), (1.05, SHUT, K.ease_in)],
+                   t)
+    return K.merge(_keyed(keys, t), parts, bolt, _lids(lids))
 
 
 # Recharge (authored at 1.6 s): the hand's keys and the windows in which it holds the string or the bolt.
@@ -514,7 +517,7 @@ _LH_BELOW = _lh(_G + np.array([7.0, -12.0, -2.0]), REACH, 0.0)
 _STOWED = K.pose(move={"arm_l": K.LEFT_STOWED})
 _LH_KEYS = [
     (0.0, _LH_BELOW),
-    (0.22, _lh(_at(REST_F - 1.0, 1.2, -3.2), REACH), K.ease_out),
+    (0.22, _lh(_at(REST_F - 1.0, 1.2, -3.2), Q.slerp(REACH, HOOK, 0.6)), K.ease_out),
     (HOOK_ON, _on_string(REST_F)),
     (0.44, _on_string(REST_F - 0.6), K.ease_in),
     (HOOK_OFF - 0.04, _on_string(NUT_F + 0.1), K.ease_out),
@@ -537,7 +540,8 @@ def _recharge_body(t) -> K.Pose:
     click = _body(at=(1.5, -1.1, 3.7), arm=(-1.5, 4.0, 0.0), hand=(-6.5, 7.0, 11.0), spin=-21.0)
     load = _body(at=(1.0, -2.3, 3.2), arm=(-1.0, 4.0, 0.0), hand=(-3.5, 7.0, 9.0), spin=-24.0)
     press = _body(at=(1.0, -2.7, 3.4), arm=(-1.0, 4.0, 0.0), hand=(0.5, 7.0, 9.0), spin=-22.0)
-    return _keyed([(0.0, None), (0.26, tilt), (0.42, K.blend(tilt, pulled, -0.25)), (HOOK_OFF - 0.04, pulled, K.ease_out),
+    return _keyed([(0.0, None), (0.26, tilt), (0.42, K.blend(tilt, pulled, -0.25)),
+                   (HOOK_OFF - 0.04, pulled, K.ease_out),
                    (HOOK_OFF + 0.05, click, K.ease_out), (0.86, tilt), (1.12, load), (CARRY_OFF, press, K.ease_out),
                    (1.44, _body(root=(-0.8, 0.0, -1.0), at=(0.0, 0.25, 0.1), hand=(-3.0, 0.0, -3.0))),
                    (RECHARGE_SECONDS, None)], t)
@@ -570,11 +574,10 @@ def recharge(rig, t, dur):
     del dur
     body = _recharge_body(t)
     lh = K.keyframed(_LH_KEYS, t)
-    lids = K.track([(0.0, SHUT), (HOOK_OFF, SHUT), (HOOK_OFF + 0.05, 30.0, K.ease_out), (0.9, 70.0), (CARRY_OFF - 0.03, 60.0),
+    lids = K.track([(0.0, SHUT), (HOOK_OFF, SHUT), (HOOK_OFF + 0.05, 30.0, K.ease_out), (0.9, 70.0),
+                    (CARRY_OFF - 0.03, 60.0),
                     (CARRY_OFF + 0.04, 0.0, K.ease_out), (1.45, 0.0), (RECHARGE_SECONDS, CALM)], t)
-    charm = _decay(t, 0.1, -16.0, 0.6, 0.4) + _decay(t, HOOK_OFF, 24.0, 0.55, 0.3) + _decay(t, CARRY_OFF, 12.0, 0.4, 0.12)
-    return K.merge(body, _recharge_string(t, lh), _recharge_bolt(t, lh),
-                   _small(lids, charm + _idle_charm(0), _idle_charm(1)), _left_arm(rig, body, lh))
+    return K.merge(body, _recharge_string(t, lh), _recharge_bolt(t, lh), _lids(lids), _left_arm(rig, body, lh))
 
 
 # Inspect: face to face with the owl, which stretches its wings; then rolled over, and the string is flicked.
@@ -606,9 +609,11 @@ def _inspect_body(rig, t, dur) -> K.Pose:
     lock = _placed(rig, (0.80, 0.18, 0.62), (0.18, 1.0, -0.20), _at(3.0), (-2.2, -2.6, 13.5))
     lock2 = _placed(rig, (0.74, 0.22, 0.68), (0.26, 1.0, -0.24), _at(3.0), (-2.3, -2.5, 13.3))
     return _keyed([(0.0, None), (0.12, _body(root=(1.0, 0.0, 1.0), at=(-0.1, -0.35, -0.1), hand=(2.0, 0.0, 2.0))),
-                   (0.62, gaze, K.back_out), (1.15, K.blend(gaze, tilt, 0.35)), (1.5, tilt), (2.0, lock), (dur - 1.05, lock2),
+                   (0.62, gaze, K.back_out), (1.15, K.blend(gaze, tilt, 0.35)), (1.5, tilt), (2.0, lock),
+                   (dur - 1.05, lock2),
                    (dur - 0.42, _body(root=(-1.0, 0.0, -2.0), at=(0.0, 0.3, 0.1), hand=(-3.0, 0.0, -5.0))),
-                   (dur - 0.2, _body(root=(0.4, 0.0, 0.6), at=(0.0, -0.12, 0.0), hand=(0.8, 0.0, 1.2))), (dur, None)], t)
+                   (dur - 0.2, _body(root=(0.4, 0.0, 0.6), at=(0.0, -0.12, 0.0), hand=(0.8, 0.0, 1.2))), (dur, None)],
+                   t)
 
 
 def inspect(rig, t, dur):
@@ -619,13 +624,15 @@ def inspect(rig, t, dur):
     shake = _decay(t, PLUCK, 9.0, 0.2, 0.16)
     lids = K.track([(0.0, CALM), (0.4, 0.0), (0.62, 0.0), (0.7, SHUT), (0.8, 0.0), (1.7, 24.0), (PLUCK, 40.0),
                     (PLUCK + 0.05, 0.0, K.ease_out), (3.1, 0.0), (3.5, CALM)], t)
-    charm = _decay(t, 0.15, 20.0, 0.7, 0.45) + _decay(t, 1.7, -26.0, 0.7, 0.4) + _decay(t, dur - 0.9, 20.0, 0.6, 0.25)
     parts = _string_pose(NUT_F, _decay(t, PLUCK, 2.4, 0.1, 0.18), flap + 0.3 * shake, late + shake)
-    settle = K.track([(0.0, 1.0), (dur - 0.3, 1.0), (dur, 0.0)], t)
-    return K.merge(body, parts, _bolt_pose(), _small(lids, settle * charm + _idle_charm(0), _idle_charm(1)),
-                   _left_arm(rig, body, K.keyframed(_LH_INSPECT, t)))
+    return K.merge(body, parts, _bolt_pose(), _lids(lids), _left_arm(rig, body, K.keyframed(_LH_INSPECT, t)))
 
 
-ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast),
-                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
+def _hung(clip):
+    """A clip with the feather charm swinging after the bow."""
+    return V.swinging(clip, "charm", length=1.8)
+
+
+ANIMS = K.clips(idle=(IDLE_SECONDS, _hung(idle)), draw=_hung(draw), cast=(CAST_SECONDS, _hung(cast)),
+                recharge=(RECHARGE_SECONDS, _hung(recharge)), inspect=(INSPECT_SECONDS, _hung(inspect)))
 EVENTS = [("cast", 1, "cast_release")]

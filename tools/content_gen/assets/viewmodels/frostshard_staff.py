@@ -77,7 +77,8 @@ def _shaft(s) -> None:
     """Birch, slim above the hand, an icicle in a silver shoe at its lower end."""
     s.lathe([(-24.0, 0.62), (-14.0, 0.60), (-8.0, 0.63), (-3.0, 0.58), (2.9, 0.55)], "wood", sides=20)
     s.wrap(-2.9, 2.5, 0.62)
-    s.lathe([(2.9, 0.54), (3.0, 0.53), (4.0, 0.50), (4.5, 0.55), (5.0, 0.50), (5.5, 0.52), (CALYX + 0.3, 0.62)], "neck", sides=22)
+    s.lathe([(2.9, 0.54), (3.0, 0.53), (4.0, 0.50), (4.5, 0.55), (5.0, 0.50), (5.5, 0.52), (CALYX + 0.3, 0.62)],
+            "neck", sides=22)
     s.lathe([(2.38, 0.62), (2.46, 0.86), (2.62, 0.90), (2.72, 0.74), (2.84, 0.80), (2.94, 0.68), (3.0, 0.52)], "metal")
     s.lathe([(-25.6, 0.30), (-25.0, 0.66), (-24.4, 0.70), (-24.0, 0.84), (-23.3, 0.86), (-23.1, 0.62)], "metal")
     s.cut(s.at(-26.6), -s.rig.d, 0.50, 3.4, "crystal", sides=6, waist=0.25, crown=0.35)
@@ -89,9 +90,11 @@ def _shaft(s) -> None:
 
 def _calyx(s) -> None:
     """The cup the flower grows from, on its joint, and six silver sepals that run down the shaft as roots."""
-    s.lathe([(CALYX, 0.58), (6.3, 0.78), (6.8, 0.98), (7.4, 1.08), (8.0, 1.04), (HUB, 0.94)], "calyx", "flower", sides=24)
-    s.lathe([(HUB - 0.08, 0.92), (HUB + 0.02, 1.10), (HUB + 0.14, 1.08), (HUB + 0.16, 0.90), (HUB - 0.20, 0.50),
-             (HUB - 0.25, 0.0)], "metal", "flower", sides=24)
+    s.lathe([(CALYX, 0.58), (6.3, 0.78), (6.8, 0.98), (7.4, 1.08), (8.0, 1.04), (HUB, 0.94)], "calyx", "flower",
+            sides=24)
+    s.lathe([(HUB - 0.08, 0.92), (HUB + 0.02, 1.10), (HUB + 0.14, 1.08), (HUB + 0.16, 0.90)], "metal", "flower",
+            sides=24)
+    s.lathe([(HUB + 0.16, 0.90), (HUB - 0.20, 0.50), (HUB - 0.25, 0.0)], "trim", "flower", sides=16)
     for k in range(PETALS):
         az = _petal_az(k) + NOTCH / 2.0
         path = [s.at(6.0, 0.72, az), s.at(6.8, 1.04, az), s.at(7.7, 1.16, az), s.at(8.5, 1.34, az), s.at(9.1, 1.86, az)]
@@ -108,11 +111,13 @@ def _petal(s, k: int) -> None:
     az, joint, out = _petal_az(k), f"petal_{k}", _petal_dir(k)
     foot = _HUB + _radial(az) * PETAL_FOOT
     path = [foot, foot + out * (0.52 * PETAL_LEN), foot + out * PETAL_LEN + _D * 0.35]
-    s.blade([path[0], path[1], path[2]], [0.22, 0.84, 0.0], 0.46, "ice", joint, face=_radial(az), v=(1.0, 0.0), curve=False)
+    s.blade([path[0], path[1], path[2]], [0.22, 0.84, 0.0], 0.46, "ice", joint, face=_radial(az), v=(1.0, 0.0),
+            curve=False)
     side = np.cross(_D, _radial(az))
     for sign, long, turn in ((1.0, 1.75, 0.50), (-1.0, 1.35, 0.62)):
         way = Q.normalize(out + side * (sign * turn) + _D * 0.35)
-        s.cut(foot + way * (0.5 * long + 0.1), way, 0.17, long, "crystal", joint, sides=5, waist=0.5, crown=0.62, upto=0)
+        s.cut(foot + way * (0.5 * long + 0.1), way, 0.17, long, "crystal", joint, sides=5, waist=0.5, crown=0.62,
+              upto=0)
 
 
 def _spike(s) -> None:
@@ -164,7 +169,8 @@ def _paint_birch(atlas, rng) -> None:
         for _ in range(dashes):
             cu, cv, half = rng.uniform(0.0, 0.95), rng.uniform(0.0, 1.0), rng.uniform(0.03, 0.10)
             t = np.abs(u - cu) / half
-            img = X.mix(img, BIRCH.pen, X.edge(np.sqrt(np.clip(1.0 - t, 0.0, 1.0)) * 0.10 - np.abs(v - cv) * rows, 0.0, 0.02))
+            img = X.mix(img, BIRCH.pen,
+                        X.edge(np.sqrt(np.clip(1.0 - t, 0.0, 1.0)) * 0.10 - np.abs(v - cv) * rows, 0.0, 0.02))
         for _ in range(3):
             cu, cv = rng.uniform(0.1, 0.9), rng.uniform(0.45, 0.95)
             r = np.hypot((u - cu) / 0.07, (v - cv) * rows / 0.22) + 0.5 * np.clip((v - cv) * rows, 0.0, 1.0)
@@ -205,8 +211,8 @@ def _paint_ice(atlas) -> None:
     girdle = 0.52 + 0.16 * (1.0 - np.abs(x)) * np.where(left, 1.0, -1.0)
     upper = y > girdle
     img = X.flat(u, (92, 186, 246))
-    for where, colour in ((left & upper, (190, 238, 255)), (~left & upper, (104, 198, 252)), (left & ~upper, (84, 174, 246)),
-                          (~left & ~upper, (42, 118, 220))):
+    for where, colour in ((left & upper, (190, 238, 255)), (~left & upper, (104, 198, 252)),
+                          (left & ~upper, (84, 174, 246)), (~left & ~upper, (42, 118, 220))):
         img = X.mix(img, colour, where.astype(np.float32))
     img = X.mix(img, (26, 76, 180), X.edge(0.24 + 0.10 * np.where(left, x, -0.6 * x) - y, 0.0, 0.006))
     img = X.mix(img, (232, 251, 255), X.edge(y + 0.35 * x, 0.80, 0.006) * left)
@@ -339,20 +345,23 @@ def _calyx_hand(rig, p, t: float) -> K.Pose:
 def _recharge(rig, t, dur):
     """The spent petals shiver and sink; the staff is stood up and the left hand winds the calyx on three times, two
     petals springing out with every notch; then the spike shoots up and the staff is swung home."""
-    kick = [k for at in STROKES for k in ((at, (0.0, 0.0)), (at + 0.07, (-7.0, -0.16)), (at + STROKE + 0.08, (0.0, 0.0)))]
+    kick = [k for at in STROKES for k in ((at, (0.0, 0.0)), (at + 0.07, (-7.0, -0.16)),
+                                          (at + STROKE + 0.08, (0.0, 0.0)))]
     roll, sag = V.flow(kick, t)
     grip, aim = PLANT
     keys = [(0.0, *HOME), (0.09, *_near(0.0, -0.25, 0.2, (0.02, -0.09, 0.0), -6.0)),
             (0.24, *_near(0.7, 0.7, 0.2, (-0.02, 0.38, 0.0), 14.0)), (0.52, grip, aim, 0.0), (1.53, grip, aim, 6.0),
-            (1.68, (-2.3, -5.7, 13.4), (0.0, 0.93, 0.30), 16.0), (1.95, (-4.9, -5.4, 12.2), (-0.16, 0.80, 0.62), -36.0),
-            (2.17, *_near(0.35, 0.40, 0.3, (0.08, 0.05, 0.0), 6.0)), (2.36, *_near(-0.04, -0.17, -0.1, (0.0, -0.02, 0.0), -3.0)),
-            (dur, *HOME)]
+            (1.68, (-2.3, -5.7, 13.4), (0.0, 0.93, 0.30), 16.0),
+            (1.95, (-4.9, -5.4, 12.2), (-0.16, 0.80, 0.62), -36.0),
+            (2.17, *_near(0.35, 0.40, 0.3, (0.08, 0.05, 0.0), 6.0)),
+            (2.36, *_near(-0.04, -0.17, -0.1, (0.0, -0.02, 0.0), -3.0)), (dur, *HOME)]
     body = K.add(_body(rig, keys, t), K.pose({"staff": K.spin(rig, roll)}, {"root": (0.0, sag, 0.0)}))
     grown = []
     for k in range(PETALS):
         out = STROKES[k // 2] + 0.05 + 0.05 * (k % 2)
-        grown.append(K.track([(0.10 + 0.02 * k, 1.0), (0.20 + 0.02 * k, 0.45, K.ease_in), (0.32 + 0.02 * k, 0.0), (out, 0.0),
-                              (out + 0.05, 0.4, K.ease_in), (out + 0.12, 1.22, K.ease_out), (out + 0.22, 1.0)], t))
+        grown.append(K.track([(0.10 + 0.02 * k, 1.0), (0.20 + 0.02 * k, 0.45, K.ease_in), (0.32 + 0.02 * k, 0.0),
+                              (out, 0.0), (out + 0.05, 0.4, K.ease_in), (out + 0.12, 1.22, K.ease_out),
+                              (out + 0.22, 1.0)], t))
     spike = K.track([(0.08, 0.0), (0.26, -SUNK, K.ease_in), (1.50, -SUNK), (1.61, 1.0, K.ease_out), (1.78, 0.0)], t)
     shiver = 5.0 * math.sin(t * 2.0 * math.pi * 13.0) * max(0.0, 1.0 - abs(t - 0.14) / 0.14)
     splay = shiver + V.flow([(1.5, 0.0), (1.62, 15.0), (1.8, -8.0), (1.98, 3.0), (2.15, 0.0)], t)[0]
@@ -364,11 +373,14 @@ def _recharge(rig, t, dur):
 def _inspect(rig, t, dur):
     """The flower raised to the light and its face turned to the player; the left hand sets it spinning, it opens wide
     as it whirls and clicks to a stop; home."""
-    keys = [(0.0, *HOME), (0.14, *_near(0.0, -0.3, 0.1, (0.0, -0.06, 0.0), 8.0)), (0.62, (-5.6, -6.6, 17.0), (0.36, 0.86, 0.12), -40.0),
-            (1.25, (-5.0, -6.2, 18.0), (0.44, 0.72, -0.52), 15.0), (1.80, (-4.9, -6.1, 17.8), (0.46, 0.70, -0.56), 24.0),
-            (1.95, (-5.1, -6.3, 18.0), (0.40, 0.74, -0.50), 20.0), (2.75, (-5.6, -6.6, 16.6), (0.40, 0.84, -0.12), 46.0),
-            (3.30, *_near(0.8, 0.9, 1.0, (0.10, 0.34, 0.0), 24.0)), (3.66, *_near(0.0, -0.25, 0.0, (0.0, -0.05, 0.0), -5.0)),
-            (dur, *HOME)]
+    keys = [(0.0, *HOME), (0.14, *_near(0.0, -0.3, 0.1, (0.0, -0.06, 0.0), 8.0)),
+            (0.62, (-5.6, -6.6, 17.0), (0.36, 0.86, 0.12), -40.0),
+            (1.25, (-5.0, -6.2, 18.0), (0.44, 0.72, -0.52), 15.0),
+            (1.80, (-4.9, -6.1, 17.8), (0.46, 0.70, -0.56), 24.0),
+            (1.95, (-5.1, -6.3, 18.0), (0.40, 0.74, -0.50), 20.0),
+            (2.75, (-5.6, -6.6, 16.6), (0.40, 0.84, -0.12), 46.0),
+            (3.30, *_near(0.8, 0.9, 1.0, (0.10, 0.34, 0.0), 24.0)),
+            (3.66, *_near(0.0, -0.25, 0.0, (0.0, -0.05, 0.0), -5.0)), (dur, *HOME)]
     body = _body(rig, keys, t)
     turn = V.flow([(1.80, 0.0), (1.88, 50.0), (2.3, 490.0), (2.9, 655.0), (3.15, 660.0)], t)[0]
     splay = V.flow([(1.84, 0.0), (2.05, 17.0), (2.4, 12.0), (2.9, -9.0), (3.1, 3.0), (3.3, 0.0)], t)[0]
@@ -376,7 +388,8 @@ def _inspect(rig, t, dur):
     seen = K.track([(1.30, 0.0), (1.70, 1.0, K.ease_out), (1.92, 1.0), (2.25, 0.0, K.ease_in)], t)
     if seen <= 0.0:
         return body
-    sweep, off = V.flow([(1.4, (-62.0, 1.8)), (1.74, (-48.0, 0.3)), (1.80, (-40.0, 0.0)), (1.90, (-4.0, 0.1)), (2.06, (6.0, 1.6))], t)
+    sweep, off = V.flow([(1.4, (-62.0, 1.8)), (1.74, (-48.0, 0.3)), (1.80, (-40.0, 0.0)), (1.90, (-4.0, 0.1)),
+                         (2.06, (6.0, 1.6))], t)
     staff, _ = rig.frame(body)
     side = Q.rotate(staff, _radial(270.0 + sweep))
     tip = rig.at(body, "flower", _HUB + _D * 1.7) + side * (2.5 + off)

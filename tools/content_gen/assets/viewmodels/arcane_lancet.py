@@ -1,6 +1,6 @@
-"""Arcane Lancet, the Lantern Wardens' rifle: a slender staff of pale wood with a pair of silver wings, and a long needle
-of violet crystal in three rings, the first a star to sight through. A little lantern hangs under one wing. It moves
-like a fencer: straight, quick and exact."""
+"""Arcane Lancet, the Lantern Wardens' rifle: a slender staff of pale wood with a pair of silver wings, and a long
+needle of violet crystal in three rings, the first a star to sight through. A little lantern hangs under one wing. It
+moves like a fencer: straight, quick and exact."""
 
 import math
 
@@ -47,7 +47,8 @@ def _on(along: float, out: float = 0.0, az: float = 0.0) -> np.ndarray:
 _EYE = _on(MOUNT[0] + 0.55, 1.28, 262.0)     # the lantern's hook on the mount, under the left wing
 JOINTS = [("needle", "staff", tuple(_on(NEEDLE[0]))), *[(name, "staff", tuple(_on(a))) for name, a, _ in RINGS],
           *[(f"wing_{w}", "staff", tuple(_on(WINGS, HINGE, az))) for w, az in SIDES],
-          *[(f"feather_{w}{k}", f"wing_{w}", tuple(_on(WINGS, HINGE, az))) for w, az in SIDES for k in range(len(FEATHERS))],
+          *[(f"feather_{w}{k}", f"wing_{w}", tuple(_on(WINGS, HINGE, az)))
+            for w, az in SIDES for k in range(len(FEATHERS))],
           ("lantern", "staff", tuple(_EYE))]
 
 RECTS = {
@@ -66,9 +67,10 @@ VIOLET = X.Gem((104, 44, 214), (176, 112, 255), (240, 222, 255))
 WHITE = (255, 255, 255)
 
 PALETTE = {
-    "wood": ASH, "wrap": X.Tone((78, 64, 152)), "metal": SILVER, "trim": GOLD, "crystal": VIOLET, "sleeve": X.Tone((52, 48, 92)),
-    "glove": X.Tone((108, 104, 152)), "glove_trim": X.Tone((74, 56, 156)), "glove_metal": GOLD, "glove_gem": VIOLET,
-    "stitch": (246, 224, 178), "ink": (40, 28, 72), "ink_glow": (122, 92, 196), "dark": (44, 30, 84),
+    "wood": ASH, "wrap": X.Tone((78, 64, 152)), "metal": SILVER, "trim": GOLD, "crystal": VIOLET,
+    "sleeve": X.Tone((52, 48, 92)), "glove": X.Tone((108, 104, 152)), "glove_trim": X.Tone((74, 56, 156)),
+    "glove_metal": GOLD, "glove_gem": VIOLET, "stitch": (246, 224, 178), "ink": (40, 28, 72),
+    "ink_glow": (122, 92, 196), "dark": (44, 30, 84),
 }
 
 
@@ -87,12 +89,14 @@ def _shaft(s) -> None:
 def _mount(s) -> None:
     """The vase of enamel, three silver leaves round its foot and the collar the needle leaves."""
     lo, hi = MOUNT
-    s.lathe([(lo, 0.46), (lo + 0.35, 0.68), (lo + 1.2, 0.88), (lo + 2.0, 0.80), (hi - 0.55, 0.56), (hi, 0.44)], "mount", sides=24)
+    s.lathe([(lo, 0.46), (lo + 0.35, 0.68), (lo + 1.2, 0.88), (lo + 2.0, 0.80), (hi - 0.55, 0.56), (hi, 0.44)],
+            "mount", sides=24)
     for at, r in ((lo + 0.08, 0.56), (hi - 0.30, 0.54)):
         s.torus(s.at(at), s.rig.d, r, (0.09, 0.12), "trim", steps=24)
     for k in range(3):
         az = 120.0 * k + 30.0
-        path = [s.at(lo - 0.45, 0.50, az), s.at(lo + 0.35, 0.80, az), s.at(lo + 1.25, 1.02, az), s.at(lo + 2.05, 1.22, az)]
+        path = [s.at(lo - 0.45, 0.50, az), s.at(lo + 0.35, 0.80, az), s.at(lo + 1.25, 1.02, az),
+                s.at(lo + 2.05, 1.22, az)]
         s.blade(path, [0.0, 0.34, 0.27, 0.0], 0.18, "metal", face=s.radial(az), upto=1)
     s.lathe([(hi - 0.05, 0.42), (hi + 0.05, 0.56), (hi + 0.18, 0.55), (hi + 0.22, 0.30)], "metal", sides=18)
 
@@ -106,12 +110,15 @@ def _wing(s, name: str, az: float) -> None:
         path = []
         for share in (0.0, 0.30, 0.62, 0.86, 1.0):
             a = math.radians(rise + 16.0 * share * share)
-            path.append(root + (side * math.cos(a) + up * math.sin(a)) * (long * share) + ahead * (0.60 * long * share + 0.09 * k))
-        s.blade(path, [0.13, 0.85 * wide, wide, 0.62 * wide, 0.0], 0.14, "feather", f"feather_{name}{k}", face=-ahead, v=(1.0, 0.0))
+            path.append(root + (side * math.cos(a) + up * math.sin(a)) * (long * share)
+                        + ahead * (0.60 * long * share + 0.09 * k))
+        s.blade(path, [0.13, 0.85 * wide, wide, 0.62 * wide, 0.0], 0.14, "feather", f"feather_{name}{k}", face=-ahead,
+                v=(1.0, 0.0))
     arm = [s.at(WINGS - 0.35) + side * 0.6, root - ahead * 0.12, root + side * 0.85 + up * 0.35 + ahead * 0.18,
            root + side * 1.0 + up * 1.05 + ahead * 0.42]
     s.sweep(arm, [0.22, 0.25, 0.15, 0.0], "trim", f"wing_{name}", sides=7, up=up)
-    s.cut(root + side * 0.10 + up * 0.05 - ahead * 0.24, -ahead, 0.25, 0.42, "crystal", f"wing_{name}", sides=6, waist=0.5, crown=0.6)
+    s.cut(root + side * 0.36 + up * 0.10 - ahead * 0.20, -ahead, 0.24, 0.42, "crystal", f"wing_{name}", sides=6,
+          waist=0.5, crown=0.6)
 
 
 def _needle(s) -> None:
@@ -133,8 +140,9 @@ def _ring(s, name: str, along: float, radius: float) -> None:
         if star:
             for turn, long, wide in ((0.0, 1.0, 0.28), (45.0, 0.55, 0.22)):
                 ray = s.radial(90.0 * k + turn)
-                s.blade([centre + ray * (radius - 0.02), centre + ray * (radius + 0.24 * long), centre + ray * (radius + long)],
-                        [0.5 * wide, wide, 0.0], 0.16, "metal", name, face=-d, curve=False)
+                s.blade([centre + ray * (radius - 0.02), centre + ray * (radius + 0.24 * long),
+                         centre + ray * (radius + long)], [0.5 * wide, wide, 0.0], 0.16, "metal", name, face=-d,
+                        curve=False)
         else:
             s.cut(centre + out * (radius + 0.14), out, 0.13, 0.56, "crystal", name, sides=5, upto=1)
 
@@ -142,7 +150,8 @@ def _ring(s, name: str, along: float, radius: float) -> None:
 def _lantern(s) -> None:
     """The Wardens' sign: a six-sided lantern under a pointed roof, on a short chain."""
     down, joint = V.DOWN, "lantern"
-    hook = [s.at(MOUNT[0] + 0.05, 0.60, 262.0), s.at(MOUNT[0] + 0.10, 0.98, 262.0), s.at(MOUNT[0] + 0.45, 1.24, 262.0), _EYE - down * 0.12]
+    hook = [s.at(MOUNT[0] + 0.05, 0.60, 262.0), s.at(MOUNT[0] + 0.10, 0.98, 262.0), s.at(MOUNT[0] + 0.45, 1.24, 262.0),
+            _EYE - down * 0.12]
     s.sweep(hook, [0.09, 0.07, 0.06, 0.05], "trim", "staff", sides=5, upto=0)
     s.chain([_EYE, _EYE + down * 0.72], 0.12, 0.034, "trim", joint, upto=0)
     top = _EYE + down * 0.74
@@ -190,9 +199,10 @@ def _paint_neck(atlas, rng) -> None:
     pitch = 20.0
     major = np.floor(v * pitch) % 5 == 2
     ticks = X.edge(-np.abs((v * pitch) % 1.0 - 0.5), -0.15, 0.03) * (x < np.where(major, 0.40, 0.24))
-    lozenge = X.edge(-(x * 1.7 + np.abs(((v * pitch / 5.0) % 1.0) - 0.5) * 5.0), -0.62, 0.03)
+    lozenge = x * 1.7 + np.abs(((v * pitch / 5.0) % 1.0) - 0.5) * 5.0
     img = X.mix(img, NIGHT.base, np.maximum(ticks, X.edge(-x, -0.055, 0.01)))
-    img = X.mix(X.mix(img, NIGHT.base, lozenge), GOLD.base, X.edge(-(x * 1.7 + np.abs(((v * pitch / 5.0) % 1.0) - 0.5) * 5.0), -0.38, 0.03))
+    for tone, size in ((NIGHT.base, 0.62), (GOLD.base, 0.38)):
+        img = X.mix(img, tone, X.edge(-lozenge, -size, 0.03))
     atlas.put("neck", img, spec=0.0, detail=0.5)
 
 
@@ -221,7 +231,8 @@ def _paint_feather(atlas) -> None:
     glow = X.edge(chevron, 0.72, 0.005) - X.edge(chevron, 0.755, 0.005) + X.edge(chevron, 0.79, 0.005)
     img = X.mix(img, VIOLET.mid, glow)
     img = X.mix(img, VIOLET.light, X.edge(chevron, 0.88, 0.005))
-    img = X.mix(X.mix(img, GOLD.pen, X.edge(-np.abs(x), -0.12, 0.01) * (y < 0.72)), GOLD.base, X.edge(-np.abs(x), -0.075, 0.01) * (y < 0.72))
+    img = X.mix(X.mix(img, GOLD.pen, X.edge(-np.abs(x), -0.12, 0.01) * (y < 0.72)), GOLD.base,
+                X.edge(-np.abs(x), -0.075, 0.01) * (y < 0.72))
     atlas.put("feather", img, spec=0.3, detail=0.5)
     atlas.masks("feather")[..., 1] = glow
 
@@ -230,11 +241,13 @@ def _paint_needle(atlas) -> None:
     """Long facets in three violets with white edges, a white-hot core toward the point."""
     u, v = K.uv(atlas, "needle")
     k, x = np.floor(u * 6.0), (u * 6.0) % 1.0
-    steps = np.array([X.C.rgb(c) for c in ((112, 50, 224), (152, 86, 252), (194, 142, 255), (232, 208, 255))], np.float32)
+    steps = np.array([X.C.rgb(c) for c in ((112, 50, 224), (152, 86, 252), (194, 142, 255), (232, 208, 255))],
+                     np.float32)
     tone = np.array([1, 2, 0, 2, 1, 3])[np.minimum(k.astype(int), 5)]
     tone = np.clip(tone + (v + 0.05 * (k % 2) < 0.34) - (v > 0.80 - 0.05 * (k % 3)), 0, 3)
     img = X.mix(steps[tone], WHITE, X.edge(-np.minimum(x, 1.0 - x), -0.06, 0.012))
-    img = X.mix(img, WHITE, X.edge(0.16 - np.abs(x - 0.5) - 0.8 * np.abs(((v * 3.0 + 0.37 * k) % 1.0) - 0.5), 0.0, 0.01))
+    img = X.mix(img, WHITE, X.edge(0.16 - np.abs(x - 0.5) - 0.8 * np.abs(((v * 3.0 + 0.37 * k) % 1.0) - 0.5), 0.0,
+                                   0.01))
     atlas.put("needle", img, spec=0.0, illum=1.0, detail=0.5)
 
 
@@ -291,7 +304,8 @@ def _idle(rig, t, dur):
     def beat(late):
         return 4.0 * K.wave(t, dur / 2.0), 3.0 * (K.wave(t - late, dur / 2.0, 0.2) - K.wave(-late, dur / 2.0, 0.2)), 0.0
     s = t / dur
-    return K.merge(K.add(V.path(rig, [(0.0, *HOME)], t), _breath(t)), _wings(beat), _light(0.0, (90.0 * s, -180.0 * s, 270.0 * s)))
+    return K.merge(K.add(V.path(rig, [(0.0, *HOME)], t), _breath(t)), _wings(beat),
+                   _light(0.0, (90.0 * s, -180.0 * s, 270.0 * s)))
 
 
 def _draw(rig, t, dur):
@@ -301,8 +315,8 @@ def _draw(rig, t, dur):
             (0.42, *_near(-0.02, 0.03, 0.0, (0.0, 0.01), 1.0)), (dur, *HOME)]
 
     def beat(late):
-        return V.flow([(0.16, (-72.0, -10.0, 1.0)), (0.29, (22.0, 18.0, -0.25)), (0.38, (-6.0, -5.0, 0.08)), (0.47, (0.0, 0.0, 0.0))],
-                      t - late * K.linear((0.5 - t) / 0.03))
+        return V.flow([(0.16, (-72.0, -10.0, 1.0)), (0.29, (22.0, 18.0, -0.25)), (0.38, (-6.0, -5.0, 0.08)),
+                       (0.47, (0.0, 0.0, 0.0))], t - late * K.linear((0.5 - t) / 0.03))
     spin = (1.0 - K.linear(t / 0.46)) ** 2.5
     out = 1.0 - K.back_out((t - 0.18) / 0.26)
     needle = SHEATHED * (1.0 - K.back_out((t - 0.17) / 0.17))
@@ -313,18 +327,22 @@ def _draw(rig, t, dur):
 def _cast(rig, t, dur):
     """A lunge and a straight recoil along the needle: the wings draw in and are blown open, the needle darts out, the
     rings run up it and click on by a quarter one after the other."""
-    keys = [(0.0, *HOME), (0.033, *_near(thrust=-0.45, aim=(0.01, 0.02))), (0.067, *_near(thrust=1.25, aim=(0.0, -0.05))),
-            (0.105, *_near(thrust=-1.55, dy=0.10, aim=(0.01, 0.075), roll=2.0)), (0.17, *_near(thrust=-0.25, aim=(0.0, 0.015))),
-            (0.235, *_near(thrust=0.22, aim=(0.0, -0.012))), (0.32, *_near(thrust=-0.04)), (dur, *HOME)]
+    keys = [(0.0, *HOME), (0.033, *_near(thrust=-0.45, aim=(0.01, 0.02))),
+            (0.067, *_near(thrust=1.25, aim=(0.0, -0.05))),
+            (0.105, *_near(thrust=-1.55, dy=0.10, aim=(0.01, 0.075), roll=2.0)),
+            (0.17, *_near(thrust=-0.25, aim=(0.0, 0.015))), (0.235, *_near(thrust=0.22, aim=(0.0, -0.012))),
+            (0.32, *_near(thrust=-0.04)), (dur, *HOME)]
 
     def beat(late):
-        return V.flow([(0.0, (0.0, 0.0, 0.0)), (0.035, (30.0, -9.0, 0.7)), (0.085, (-34.0, 20.0, -0.40)), (0.18, (13.0, -8.0, 0.18)),
-                       (0.29, (-4.0, 3.0, -0.05)), (0.40, (0.0, 0.0, 0.0))], t - late * K.linear((dur - t) / 0.05))
+        return V.flow([(0.0, (0.0, 0.0, 0.0)), (0.035, (30.0, -9.0, 0.7)), (0.085, (-34.0, 20.0, -0.40)),
+                       (0.18, (13.0, -8.0, 0.18)), (0.29, (-4.0, 3.0, -0.05)), (0.40, (0.0, 0.0, 0.0))],
+                      t - late * K.linear((dur - t) / 0.05))
     turns, slides = [], []
     for i, quarter in enumerate((90.0, -90.0, 90.0)):
         lag = 0.022 * i
         turns.append(quarter * K.back_out((t - 0.05 - lag) / 0.12))
-        slides.append(V.flow([(0.033, -0.25), (0.085 + lag, 0.75), (0.20 + lag, -0.12), (0.30 + lag, 0.0)], t)[0] * K.linear(t / 0.033))
+        slides.append(V.flow([(0.033, -0.25), (0.085 + lag, 0.75), (0.20 + lag, -0.12), (0.30 + lag, 0.0)], t)[0]
+                      * K.linear(t / 0.033))
     needle = V.flow([(0.0, 0.0), (0.033, -0.8), (0.067, 1.7), (0.13, -0.5), (0.21, 0.12), (0.30, 0.0)], t)[0]
     return K.merge(_body(rig, keys, t), _wings(beat), _light(needle, turns, slides))
 
@@ -354,14 +372,17 @@ def _recharge(rig, t, dur):
     keys = [(0.0, *HOME), (0.08, *_near(0.0, 0.15, -0.3, (0.0, 0.04))), (0.46, grip, aim, -8.0)]
     for i, (a, b) in enumerate(TWISTS):
         low = np.array([-0.10, -0.30, 0.10]) * i
-        keys += [(a, grip + low, aim, -9.0), (b - 0.05, grip + low + (-0.10, -0.06, 0.0), aim + (-0.02, 0.0, 0.02), -3.0)]
-    keys += [(1.60, grip + (0.1, -1.0, 0.3), aim + (0.0, 0.0, -0.05), -10.0), (1.74, grip + (0.2, 0.5, 0.2), (0.12, 0.95, 0.25), 8.0),
-             (2.02, *_near(-0.35, 0.45, 0.0, (-0.05, 0.22), 12.0)), (2.16, *_near(0.08, -0.15, 0.5, (0.01, -0.05), -3.0)),
-             (2.28, *_near(0.0, 0.03, 0.0)), (dur, *HOME)]
+        keys += [(a, grip + low, aim, -9.0),
+                 (b - 0.05, grip + low + (-0.10, -0.06, 0.0), aim + (-0.02, 0.0, 0.02), -3.0)]
+    keys += [(1.60, grip + (0.1, -1.0, 0.3), aim + (0.0, 0.0, -0.05), -10.0),
+             (1.74, grip + (0.2, 0.5, 0.2), (0.12, 0.95, 0.25), 8.0),
+             (2.02, *_near(-0.35, 0.45, 0.0, (-0.05, 0.22), 12.0)),
+             (2.16, *_near(0.08, -0.15, 0.5, (0.01, -0.05), -3.0)), (2.28, *_near(0.0, 0.03, 0.0)), (dur, *HOME)]
 
     def beat(late):
-        return V.flow([(0.05, (0.0, 0.0, 0.0)), (0.36, (-74.0, -12.0, 1.0)), (1.58, (-78.0, -14.0, 1.0)), (1.72, (48.0, 26.0, -0.35)),
-                       (1.88, (10.0, -18.0, 0.10)), (2.04, (-8.0, 8.0, -0.05)), (2.22, (0.0, 0.0, 0.0))], t - late * K.linear((2.3 - t) / 0.05))
+        return V.flow([(0.05, (0.0, 0.0, 0.0)), (0.36, (-74.0, -12.0, 1.0)), (1.58, (-78.0, -14.0, 1.0)),
+                       (1.72, (48.0, 26.0, -0.35)), (1.88, (10.0, -18.0, 0.10)), (2.04, (-8.0, 8.0, -0.05)),
+                       (2.22, (0.0, 0.0, 0.0))], t - late * K.linear((2.3 - t) / 0.05))
     loose = K.smooth((t - 0.08) / 0.32)
     turns, slides = [], []
     for (a, b), slip, sag in zip(TWISTS, SLIPPED, SAG):
@@ -377,16 +398,18 @@ def _recharge(rig, t, dur):
 def _inspect(rig, t, dur):
     """Sighted along the needle through the star; then upright before the face, the wings raised like a coat of arms and
     the rings whirling; a cut through the air and back on guard."""
-    keys = [(0.0, *HOME), (0.12, *_near(0.0, -0.2, -0.2, (0.0, -0.03))), (0.55, (-1.3, -4.7, 11.6), (0.02, 0.23, 1.0), 0.0),
-            (1.15, (-1.2, -4.6, 11.8), (0.01, 0.22, 1.0), 0.0), (1.80, (-2.6, -7.3, 14.2), (0.10, 0.88, 0.46), 8.0),
-            (2.65, (-2.7, -7.1, 14.0), (0.13, 0.87, 0.48), -10.0), (2.93, (-3.2, -6.2, 15.0), (-0.42, 0.88, 0.22), -30.0),
-            (3.22, *_near(1.4, 0.1, 2.4, (0.65, 0.10), 20.0)), (3.50, *_near(-0.3, 0.05, 0.2, (-0.08, 0.05), -4.0)),
-            (3.75, *_near(0.03, -0.05, 0.0, (0.01, -0.01), 1.0)), (dur, *HOME)]
+    keys = [(0.0, *HOME), (0.12, *_near(0.0, -0.2, -0.2, (0.0, -0.03))),
+            (0.55, (-1.3, -4.7, 11.6), (0.02, 0.23, 1.0), 0.0), (1.15, (-1.2, -4.6, 11.8), (0.01, 0.22, 1.0), 0.0),
+            (1.80, (-2.6, -7.3, 14.2), (0.10, 0.88, 0.46), 8.0), (2.65, (-2.7, -7.1, 14.0), (0.13, 0.87, 0.48), -10.0),
+            (2.93, (-3.2, -6.2, 15.0), (-0.42, 0.88, 0.22), -30.0), (3.22, *_near(1.4, 0.1, 2.4, (0.65, 0.10), 20.0)),
+            (3.50, *_near(-0.3, 0.05, 0.2, (-0.08, 0.05), -4.0)), (3.75, *_near(0.03, -0.05, 0.0, (0.01, -0.01), 1.0)),
+            (dur, *HOME)]
 
     def beat(late):
-        return V.flow([(0.0, (0.0, 0.0, 0.0)), (0.5, (-6.0, -4.0, 0.0)), (0.80, (10.0, 9.0, -0.2)), (1.15, (-4.0, -5.0, 0.0)),
-                       (1.72, (24.0, 22.0, -0.30)), (2.05, (4.0, -16.0, 0.12)), (2.32, (22.0, 17.0, -0.25)), (2.66, (12.0, 3.0, -0.05)),
-                       (2.95, (30.0, -10.0, 0.6)), (3.25, (-22.0, 14.0, -0.3)), (3.50, (6.0, -4.0, 0.05)), (3.75, (0.0, 0.0, 0.0))],
+        return V.flow([(0.0, (0.0, 0.0, 0.0)), (0.5, (-6.0, -4.0, 0.0)), (0.80, (10.0, 9.0, -0.2)),
+                       (1.15, (-4.0, -5.0, 0.0)), (1.72, (24.0, 22.0, -0.30)), (2.05, (4.0, -16.0, 0.12)),
+                       (2.32, (22.0, 17.0, -0.25)), (2.66, (12.0, 3.0, -0.05)), (2.95, (30.0, -10.0, 0.6)),
+                       (3.25, (-22.0, 14.0, -0.3)), (3.50, (6.0, -4.0, 0.05)), (3.75, (0.0, 0.0, 0.0))],
                       t - late * K.linear((dur - t) / 0.2))
     whirl = V.flow([(0.4, 0.0), (1.2, 30.0), (2.2, 420.0), (3.2, 720.0)], t)[0]
     return K.merge(_body(rig, keys, t), _wings(beat), _light(0.0, (whirl, -whirl, 1.5 * whirl)))

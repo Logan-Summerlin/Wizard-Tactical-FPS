@@ -183,8 +183,8 @@ def _crown(s, sign: float) -> None:
 def _riser(s) -> None:
     """The grip, its gold collars, a stone in a setting on each, and the shelf the arrow lies on."""
     s.wrap(-2.6, 2.3, 0.62)
-    collar = ((2.15, 0.60), (2.25, 0.80), (2.45, 0.82), (2.6, 0.66), (3.0, 0.62), (3.4, 0.74), (3.7, 0.84), (3.95, 0.80),
-              (4.3, 0.50))
+    collar = ((2.15, 0.60), (2.25, 0.80), (2.45, 0.82), (2.6, 0.66), (3.0, 0.62), (3.4, 0.74), (3.7, 0.84),
+              (3.95, 0.80), (4.3, 0.50))
     s.lathe(list(collar), "trim", sides=18)
     s.lathe([(-a, r) for a, r in reversed(collar)], "trim", sides=18)
     for sign in (1.0, -1.0):
@@ -192,7 +192,8 @@ def _riser(s) -> None:
         s.lathe([(0.0, 0.46), (0.22, 0.50), (0.32, 0.40)], "trim", sides=14, base=seat, axis=-BF, upto=1)
         s.lathe([(0.20, 0.38), (0.42, 0.30), (0.52, 0.0)], "crystal", sides=8, base=seat, axis=-BF, smooth=20.0, upto=1)
         for x, high in ((-0.42, 5.6), (0.42, 5.6), (0.0, 6.6)):
-            sepal = [bowp(sign * 3.7, -0.62, x * 0.8), bowp(sign * 4.6, -0.52, x * 1.5), bowp(sign * high, -0.42 - 0.02 * high, x * 1.9)]
+            sepal = [bowp(sign * 3.7, -0.62, x * 0.8), bowp(sign * 4.6, -0.52, x * 1.5),
+                     bowp(sign * high, -0.42 - 0.02 * high, x * 1.9)]
             s.blade(sepal, [0.24, 0.36, 0.0], 0.22, "trim", face=-BF + BS * x * 0.6, upto=1)
         _crown(s, sign)
     s.blade([bowp(2.10, 0.15, 0.35), bowp(1.98, 0.20, 1.05), bowp(2.25, 0.35, 1.75)], [0.50, 0.42, 0.0], 0.22, "leaf",
@@ -216,7 +217,8 @@ def _arrow(s, nock, direction, roll, joint: str) -> None:
     roll = Q.normalize(roll - a * float(np.dot(roll, a)))
     flat = np.cross(a, roll)
     s.lathe([(-0.15, 0.13), (0.0, 0.20), (0.5, 0.20), (0.7, 0.14)], "trim", joint, sides=8, base=nock, axis=a, upto=0)
-    s.sweep([nock + a * 0.6, nock + a * (ARROW_LEN - 2.9)], 0.14, "ash", joint, sides=8, up=roll, smooth_angle=40.0, upto=0)
+    s.sweep([nock + a * 0.6, nock + a * (ARROW_LEN - 2.9)], 0.14, "ash", joint, sides=8, up=roll, smooth_angle=40.0,
+            upto=0)
     for k in range(3):
         ang = 2.0 * math.pi * k / 3.0
         out = roll * math.cos(ang) + flat * math.sin(ang)
@@ -243,7 +245,8 @@ def _charm(s) -> None:
     across, face = np.array([-1.0, 0.0, 0.0]), np.array([0.25, 0.1, -1.0])
     for side, length in ((-1.0, 2.5), (1.0, 1.9)):
         root = CHARM0 + V.DOWN * 1.05 + across * 0.08 * side
-        s.blade([root, root + V.DOWN * length * 0.45 + across * 0.32 * side, root + V.DOWN * length + across * 0.42 * side],
+        s.blade([root, root + V.DOWN * length * 0.45 + across * 0.32 * side,
+                 root + V.DOWN * length + across * 0.42 * side],
                 [0.10, 0.34, 0.0], 0.07, "plume", "charm", face=face + across * 0.3 * side, upto=0)
 
 
@@ -270,7 +273,8 @@ def paint(atlas, rng) -> None:
     img = X.mix(X.flat(u, ANTLER.base), ANTLER.dark, X.edge(u + 0.02 * np.sin(v * 25.0), 0.60, 0.01))
     img = X.mix(img, ANTLER.dark, X.edge(0.22 + 0.08 * np.cos(u * 6.0 * math.pi) - v, 0.0, 0.01))
     img = X.mix(img, ANTLER.light, X.edge(u, 0.16, 0.01) * X.edge(-u, -0.30, 0.01) * (v > 0.12))
-    for cu, start, end in ((0.10, 0.16, 0.55), (0.40, 0.08, 0.42), (0.50, 0.40, 0.85), (0.74, 0.12, 0.66), (0.90, 0.30, 0.74)):
+    for cu, start, end in ((0.10, 0.16, 0.55), (0.40, 0.08, 0.42), (0.50, 0.40, 0.85), (0.74, 0.12, 0.66),
+                           (0.90, 0.30, 0.74)):
         t = np.clip((v - start) / (end - start), 0.0, 1.0)
         line = 0.022 * np.sin(math.pi * t) - np.abs(u - cu - 0.02 * np.sin(v * 18.0))
         img = X.mix(img, ANTLER.pen, 0.85 * X.edge(line, 0.0, 0.006))
@@ -336,7 +340,7 @@ def _bow(turn=Q.IDENTITY, shift=(0.0, 0.0, 0.0), root=None, root_move=(0.0, 0.0,
 
 
 def _shown(rig, at, up, forward) -> K.Pose:
-    """The bow arm with the grip at the view-space point `at`, the bow's top toward `up` and its back toward `forward`."""
+    """The bow arm with the grip at the view-space point `at`, the bow's top toward `up`, its back toward `forward`."""
     turned = Q.turn(BU, BF, up, forward)
     return K.held(rig, at, up, Q.rotate(turned, rig.side))
 
@@ -500,7 +504,8 @@ def cast(rig, t, dur):
     flick, down = Q.axis_angle(_U, 16.0), Q.axis_angle(_S, -50.0)
     keys = [
         (0.0, _drawn(rig, _bow(), 0.35)),
-        (f1, _beat(leap, _left_on(rig, leap, REST_S - 0.2, -TIP_BACK - DRAW_IDLE - 1.6, -0.6, flick), arrow=0.0), K.linear),
+        (f1, _beat(leap, _left_on(rig, leap, REST_S - 0.2, -TIP_BACK - DRAW_IDLE - 1.6, -0.6, flick), arrow=0.0),
+         K.linear),
         (0.09, _beat(over, _left_view((-10.0, -5.0, 11.0), flick), arrow=0.0), K.ease_out),
         (0.20, _beat(turned, _left_view((-11.5, -8.0, 7.5), Q.axis_angle(_S, -20.0)), arrow=0.0), K.ease_out),
         (0.34, _beat(relax, _left_view((-9.5, -15.0, 4.0), down), arrow=0.0)),

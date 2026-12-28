@@ -59,7 +59,8 @@ def _blade_outline() -> np.ndarray:
     n = BLADE_LENGTH
     root = [(0.72, -0.4), (0.74, 0.9)]
     lug = [(0.80, 1.0), (1.72, 1.55), (1.06, 2.5)]
-    edge = spline([(1.06, 2.5), (0.98, 4.5), (1.02, 8.0), (1.12, 12.0), (1.08, 0.74 * n), (0.72, 0.89 * n), (0.0, n)], 2)
+    edge = spline([(1.06, 2.5), (0.98, 4.5), (1.02, 8.0), (1.12, 12.0), (1.08, 0.74 * n), (0.72, 0.89 * n),
+                   (0.0, n)], 2)
     return np.array(K.mirrored(root + lug + [tuple(p) for p in edge[1:]]))
 
 
@@ -75,7 +76,8 @@ def _cross_outline() -> np.ndarray:
 def _arch(wide: float, low: float, shoulder: float, top: float) -> list:
     """A gothic window: straight sides from `low` to `shoulder`, two arcs that meet in a point at `top`."""
     rise = top - shoulder
-    arcs = spline([(wide, shoulder), (0.90 * wide, shoulder + 0.36 * rise), (0.60 * wide, shoulder + 0.68 * rise), (0.0, top)], 4)
+    arcs = spline([(wide, shoulder), (0.90 * wide, shoulder + 0.36 * rise), (0.60 * wide, shoulder + 0.68 * rise),
+                   (0.0, top)], 4)
     return K.mirrored([(wide, low)] + [tuple(p) for p in arcs])
 
 
@@ -89,10 +91,11 @@ def _guard(s) -> None:
     s.plate(_cross_outline(), 0.46, "guard", s.at(GUARD_AT), side, d, bevel=0.14, edge="metal")
     for face in (1.0, -1.0):
         up = s.rig.up * face
-        s.plate(_arch(1.12, -1.35, 0.3, 2.35), 0.34, "window", s.at(GUARD_AT) + up * 0.36, side, d, bevel=0.10, edge="trim",
-                hole=_arch(0.70, -0.90, 0.20, 1.50))
+        s.plate(_arch(1.12, -1.35, 0.3, 2.35), 0.34, "window", s.at(GUARD_AT) + up * 0.36, side, d, bevel=0.10,
+                edge="trim", hole=_arch(0.70, -0.90, 0.20, 1.50))
         s.plate(_arch(0.80, -1.00, 0.25, 1.62), 0.12, "hearth", s.at(GUARD_AT) + up * 0.26, side, d, bevel=0.03)
-        s.lathe([(0.0, 0.34), (0.14, 0.32), (0.20, 0.18)], "trim", base=s.at(GUARD_AT - 1.14) + up * 0.45, axis=up, sides=14, upto=1)
+        s.lathe([(0.0, 0.34), (0.14, 0.32), (0.20, 0.18)], "trim", base=s.at(GUARD_AT - 1.14) + up * 0.45, axis=up,
+                sides=14, upto=1)
     for sgn in (1.0, -1.0):
         ridge = [s.at(GUARD_AT + y) + side * (sgn * x) + s.rig.up * 0.26 for x, y in
                  ((1.05, 0.05), (2.0, 0.06), (2.9, 0.30), (3.6, 0.86), (3.98, 1.75))]
@@ -105,7 +108,8 @@ def _flame(s) -> None:
     side, d, up = s.rig.side, s.rig.d, s.rig.up
     with s.no_outline():
         for x, low, high, wide in ((0.0, -0.15, 1.72, 0.40), (0.24, -0.05, 1.10, 0.24), (-0.26, -0.05, 0.92, 0.22)):
-            path = [_FLAME + d * (low + (high - low) * t) + side * (x + 0.10 * math.sin(4.0 * t + 3.0 * x)) + up * (0.06 - 0.04 * abs(x))
+            root = _FLAME + up * (0.06 - 0.04 * abs(x))
+            path = [root + d * (low + (high - low) * t) + side * (x + 0.10 * math.sin(4.0 * t + 3.0 * x))
                     for t in (0.0, 0.3, 0.65, 1.0)]
             s.blade(path, [0.4 * wide, wide, 0.6 * wide, 0.0], 0.16, "flame", "flame", face=up, v=(1.0, 0.0))
 
@@ -115,8 +119,8 @@ def _hilt(s) -> None:
     s.wrap(-2.9, 2.5, 0.60)
     s.lathe([(-3.2, 0.40), (-3.1, 0.62), (-2.95, 0.70), (-2.75, 0.60)], "trim", sides=20)
     centre = s.at(-4.05)
-    s.lathe([(-0.42, 0.55), (-0.34, 0.86), (-0.16, 1.08), (0.16, 1.08), (0.34, 0.86), (0.42, 0.55)], "metal", base=centre, axis=s.rig.up,
-            sides=24, caps=("cap_metal", "cap_metal"))
+    s.lathe([(-0.42, 0.55), (-0.34, 0.86), (-0.16, 1.08), (0.16, 1.08), (0.34, 0.86), (0.42, 0.55)], "metal",
+            base=centre, axis=s.rig.up, sides=24, caps=("cap_metal", "cap_metal"))
     s.torus(centre, s.rig.up, 1.08, (0.09, 0.15), "trim", steps=28)
     for face in (1.0, -1.0):
         s.lathe([(0.40, 0.56), (0.50, 0.52), (0.52, 0.42)], "trim", base=centre, axis=s.rig.up * face, sides=18, upto=1)
@@ -129,9 +133,10 @@ def _tassel(s) -> None:
     s.torus(_EYELET + DOWN * 0.14, s.rig.d, 0.20, 0.05, "trim", "tassel", steps=16, sides=5, upto=1)
     s.sweep([_EYELET + DOWN * 0.3, _EYELET + DOWN * 0.7, _EYELET + DOWN * 1.15], 0.06, "trim", "tassel", sides=5)
     top = _EYELET + DOWN * 1.1
-    s.lathe([(0.0, 0.08), (0.08, 0.20), (0.20, 0.17), (0.28, 0.26), (0.46, 0.27)], "trim", "tassel_end", base=top, axis=DOWN, sides=12)
-    s.lathe([(0.40, 0.23), (0.9, 0.30), (1.6, 0.36), (2.15, 0.30), (2.1, 0.0)], "tassel", "tassel_end", base=top, axis=DOWN, sides=12,
-            v=(0.0, 0.98))
+    s.lathe([(0.0, 0.08), (0.08, 0.20), (0.20, 0.17), (0.28, 0.26), (0.46, 0.27)], "trim", "tassel_end", base=top,
+            axis=DOWN, sides=12)
+    s.lathe([(0.40, 0.23), (0.9, 0.30), (1.6, 0.36), (2.15, 0.30), (2.1, 0.0)], "tassel", "tassel_end", base=top,
+            axis=DOWN, sides=12, v=(0.0, 0.98))
 
 
 def build(s):
@@ -193,9 +198,10 @@ def _paint_blade(atlas, rng) -> None:
     img = X.mix(img, STEEL.pen, X.edge(half + 0.05 * (half > 0.0) - np.abs(x), 0.0, 0.01))
     img = X.mix(X.mix(img, BLUE.base, band), BLUE.dark, band * (x > 0.12))
     letters = X.runes(rng, 0.5 + x / 0.78, 1.0 - (y - 1.4) / (top - 2.6), 11, width=0.10, size=(0.50, 0.58)) * band
-    ray = X.edge(0.30 * np.clip(1.0 - y / 7.0, 0.0, 1.0) ** 0.7 + 0.05 * np.sin(y * 9.0) * (y < 6.0) - np.abs(x), 0.0, 0.02) * band
+    reach = 0.30 * np.clip(1.0 - y / 7.0, 0.0, 1.0) ** 0.7 + 0.05 * np.sin(y * 9.0) * (y < 6.0)
+    ray = X.edge(reach - np.abs(x), 0.0, 0.02) * band
     img = X.mix(X.mix(img, GOLD.base, letters), GOLD.light, letters * (x < 0.0))
-    img = X.mix(X.mix(img, AMBER, ray), HOT, X.edge(ray * 1.0 - letters * 0.0 - np.abs(x) / 0.12 - y / 7.0, 0.0, 0.03))
+    img = X.mix(X.mix(img, AMBER, ray), HOT, X.edge(ray - np.abs(x) / 0.12 - y / 7.0, 0.0, 0.03))
     atlas.put("blade", X.mix(img, (150, 62, 20), letters * ray), spec=0.5, detail=0.5)
     masks = atlas.masks("blade")
     masks[..., 0] = 0.5 * (1.0 - band)
@@ -208,7 +214,7 @@ def _paint_guard(atlas) -> None:
     img = X.mix(X.flat(x, STEEL.base), STEEL.light, X.edge(-np.abs(depth - 0.09), -0.03, 0.01))
     field = X.edge(depth, 0.24, 0.01)
     img = X.mix(X.mix(img, STEEL.pen, X.edge(depth, 0.20, 0.01)), BLUE.base, field)
-    img = X.mix(img, BLUE.light, field * X.band((np.abs(x) * 1.0 + 0.8 * y) % 1.9, 0.2, 0.55))
+    img = X.mix(img, BLUE.light, field * X.band((np.abs(x) + 0.8 * y) % 1.9, 0.2, 0.55))
     atlas.put("guard", img, spec=0.5, detail=0.5)
 
 
@@ -221,7 +227,8 @@ READY = ((0.74, -1.02, 15.0), (0.02, 0.46, 0.89), (-1.0, 0.06, 0.1), (0.0, 0.0, 
 
 def _sway(t: float) -> K.Pose:
     """The weight of the sword in a calm hand; its first frame lies under every clip."""
-    wrist = K.pose({"hand_r": Q.chain(Q.rx(0.9 * K.wave(t, IDLE_SECONDS, 0.3)), Q.rz(0.7 * K.wave(t, IDLE_SECONDS / 2.0)))})
+    wrist = K.pose({"hand_r": Q.chain(Q.rx(0.9 * K.wave(t, IDLE_SECONDS, 0.3)),
+                                      Q.rz(0.7 * K.wave(t, IDLE_SECONDS / 2.0)))})
     return K.add(K.breathe(t, IDLE_SECONDS, lift=0.10, pitch=0.5, yaw=0.3), wrist)
 
 

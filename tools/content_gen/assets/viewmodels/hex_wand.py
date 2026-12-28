@@ -36,7 +36,8 @@ def _on_skull(ahead: float, up: float = 0.0, cheek: float = 0.0) -> np.ndarray:
 
 
 # The shaft's bends: (distance along the grip axis, up, to the right).
-SHAFT = ((2.4, 0.0, 0.0), (3.3, 0.10, -0.12), (4.2, -0.10, -0.30), (5.1, 0.06, 0.05), (6.0, 0.14, 0.34), (6.9, 0.10, 0.22), (7.8, 0.20, 0.05))
+SHAFT = ((2.4, 0.0, 0.0), (3.3, 0.10, -0.12), (4.2, -0.10, -0.30), (5.1, 0.06, 0.05), (6.0, 0.14, 0.34),
+         (6.9, 0.10, 0.22), (7.8, 0.20, 0.05))
 _NECK = _G + _D * 6.4 + _UP * 0.1 - _SIDE * 0.25    # where the talisman's cord is tied
 JOINTS = [("jaw", "staff", tuple(_on_skull(0.05, -0.48))), ("crystal", "staff", tuple(_on_skull(2.5, -0.42))),
           ("crest", "staff", tuple(_on_skull(-0.55, 0.62))),
@@ -77,40 +78,46 @@ def _shaft(s) -> None:
     for along, az, long in ((3.6, 60.0, 1.0), (4.3, 215.0, 1.1), (5.2, 20.0, 0.9), (5.7, 130.0, 1.1)):
         out = s.radial(az)
         root = _shaft_at(along) + out * 0.30
-        s.sweep([root, root + out * (0.45 * long) + _D * (0.12 * long), root + out * (0.80 * long) + _D * (0.62 * long)],
+        s.sweep([root, root + out * (0.45 * long) + _D * (0.12 * long),
+                 root + out * (0.80 * long) + _D * (0.62 * long)],
                 [0.21, 0.13, 0.0], "wood", "staff", sides=6, up=_D, v=(0.5, 0.3))
-    twig = [_shaft_at(5.0) + _SIDE * 0.1, s.at(5.9, 1.10, 78.0), s.at(7.2, 1.95, 74.0), s.at(8.8, 2.30, 66.0), s.at(10.2, 1.85, 58.0),
-            s.at(11.0, 1.05, 50.0)]
+    twig = [_shaft_at(5.0) + _SIDE * 0.1, s.at(5.9, 1.10, 78.0), s.at(7.2, 1.95, 74.0), s.at(8.8, 2.30, 66.0),
+            s.at(10.2, 1.85, 58.0), s.at(11.0, 1.05, 50.0)]
     s.sweep(twig, [0.30, 0.25, 0.21, 0.17, 0.11, 0.0], "wood", "staff", sides=8, up=_D, v=(0.6, 0.0))
     for along, out, az, way in ((6.6, 1.65, 76.0, 0.9), (8.2, 2.25, 69.0, 0.8), (9.5, 2.15, 62.0, 0.6)):
         root = s.at(along, out, az)
-        s.sweep([root, root + s.radial(az + 20.0) * (0.4 * way) + _D * 0.05, root + s.radial(az + 30.0) * way + _D * 0.45], [0.15, 0.09, 0.0],
+        s.sweep([root, root + s.radial(az + 20.0) * (0.4 * way) + _D * 0.05,
+                 root + s.radial(az + 30.0) * way + _D * 0.45], [0.15, 0.09, 0.0],
                 "wood", "staff", sides=5, up=_D, upto=1)
     s.wrap(-2.8, 2.5, 0.60)
     s.lathe([(-3.6, 0.30), (-3.4, 0.62), (-3.1, 0.70), (-2.8, 0.62), (-2.6, 0.54)], "wood", sides=14, v=(1.0, 0.9))
     for az in (30.0, 150.0, 270.0):
-        s.sweep([s.at(-3.2, 0.45, az), s.at(-3.9, 0.78, az), s.at(-4.7, 0.66, az), s.at(-5.2, 0.10, az)], [0.24, 0.20, 0.13, 0.0], "metal",
-                "staff", sides=6, up=s.radial(az))
+        s.sweep([s.at(-3.2, 0.45, az), s.at(-3.9, 0.78, az), s.at(-4.7, 0.66, az), s.at(-5.2, 0.10, az)],
+                [0.24, 0.20, 0.13, 0.0], "metal", "staff", sides=6, up=s.radial(az))
     s.cut(s.at(-4.2), _D, 0.40, 1.0, "crystal")
 
 
 def _skull(s) -> None:
     """The brain case, the beak on it, brows, the sockets with their light, the jaw on its hinge."""
-    case = ((-1.18, -0.10, 0.0, 0.0), (-1.05, -0.06, 0.46, 0.44), (-0.70, 0.04, 0.82, 0.80), (-0.15, 0.10, 0.96, 0.92), (0.40, 0.08, 0.84, 0.80),
-            (0.85, 0.02, 0.60, 0.56), (1.10, 0.0, 0.46, 0.44))
-    s.sweep([_on_skull(a, u) for a, u, _, _ in case], [(w, h) for _, _, w, h in case], "bone", "staff", sides=16, up=CROWN)
-    beak = ((0.62, 0.06, 0.62, 0.52), (0.95, 0.12, 0.58, 0.50), (1.5, 0.16, 0.45, 0.42), (2.1, 0.10, 0.33, 0.34), (2.65, -0.06, 0.20, 0.24),
-            (2.98, -0.34, 0.10, 0.12), (3.05, -0.62, 0.0, 0.0))
-    s.sweep([_on_skull(a, u) for a, u, _, _ in beak], [(w, h) for _, _, w, h in beak], "beak", "staff", sides=12, up=CROWN)
+    case = ((-1.18, -0.10, 0.0, 0.0), (-1.05, -0.06, 0.46, 0.44), (-0.70, 0.04, 0.82, 0.80), (-0.15, 0.10, 0.96, 0.92),
+            (0.40, 0.08, 0.84, 0.80), (0.85, 0.02, 0.60, 0.56), (1.10, 0.0, 0.46, 0.44))
+    s.sweep([_on_skull(a, u) for a, u, _, _ in case], [(w, h) for _, _, w, h in case], "bone", "staff", sides=16,
+            up=CROWN)
+    beak = ((0.62, 0.06, 0.62, 0.52), (0.95, 0.12, 0.58, 0.50), (1.5, 0.16, 0.45, 0.42), (2.1, 0.10, 0.33, 0.34),
+            (2.65, -0.06, 0.20, 0.24), (2.98, -0.34, 0.10, 0.12), (3.05, -0.62, 0.0, 0.0))
+    s.sweep([_on_skull(a, u) for a, u, _, _ in beak], [(w, h) for _, _, w, h in beak], "beak", "staff", sides=12,
+            up=CROWN)
     for sign in (1.0, -1.0):
         out = Q.normalize(_CHEEK * (0.92 * sign) + CROWN * 0.22 + BEAK * 0.20)
         socket = _on_skull(0.30, 0.16, 0.70 * sign)
-        s.lathe([(0.0, 0.52), (0.18, 0.50), (0.26, 0.42), (0.22, 0.34)], "metal", base=socket, axis=out, sides=16, v=(0.6, 0.5))
+        s.lathe([(0.0, 0.52), (0.18, 0.50), (0.26, 0.42), (0.22, 0.34)], "metal", base=socket, axis=out, sides=16,
+                v=(0.6, 0.5))
         s.lathe([(0.12, 0.40), (0.17, 0.22), (0.20, 0.0)], "socket", base=socket, axis=out, sides=16)
-        brow = [_on_skull(1.05, 0.30, 0.34 * sign), _on_skull(0.70, 0.62, 0.72 * sign), _on_skull(0.15, 0.80, 0.78 * sign),
-                _on_skull(-0.45, 0.86, 0.62 * sign)]
+        brow = [_on_skull(1.05, 0.30, 0.34 * sign), _on_skull(0.70, 0.62, 0.72 * sign),
+                _on_skull(0.15, 0.80, 0.78 * sign), _on_skull(-0.45, 0.86, 0.62 * sign)]
         s.sweep(brow, [0.05, 0.16, 0.15, 0.0], "metal", "staff", sides=6, up=out, v=(0.6, 0.5), upto=1)
-    jaw = ((-0.15, -0.60, 0.40, 0.14), (0.45, -0.80, 0.52, 0.17), (1.2, -0.88, 0.36, 0.17), (1.9, -0.84, 0.22, 0.13), (2.45, -0.70, 0.0, 0.0))
+    jaw = ((-0.15, -0.60, 0.40, 0.14), (0.45, -0.80, 0.52, 0.17), (1.2, -0.88, 0.36, 0.17), (1.9, -0.84, 0.22, 0.13),
+           (2.45, -0.70, 0.0, 0.0))
     s.sweep([_on_skull(a, u) for a, u, _, _ in jaw], [(w, h) for _, _, w, h in jaw], "beak", "jaw", sides=10, up=CROWN)
 
 
@@ -118,7 +125,8 @@ def _crystal(s) -> None:
     """The crystal in the beak, two splinters beside it."""
     s.cut(_on_skull(2.55, -0.42), BEAK - CROWN * 0.10, 0.44, 2.7, "crystal", "crystal", sides=6, waist=0.30, crown=0.52)
     for up, cheek, length in ((-0.12, 0.34, 1.3), (-0.62, 0.24, 1.0)):
-        s.cut(_on_skull(2.0, up, cheek), BEAK + _CHEEK * 0.42 + CROWN * (0.4 * (up + 0.4)), 0.20, length, "crystal", "crystal", sides=5, upto=1)
+        s.cut(_on_skull(2.0, up, cheek), BEAK + _CHEEK * 0.42 + CROWN * (0.4 * (up + 0.4)), 0.20, length, "crystal",
+              "crystal", sides=5, upto=1)
 
 
 def _feathers(s) -> None:
@@ -127,15 +135,16 @@ def _feathers(s) -> None:
     for k in range(11):
         az = 360.0 * k / 11 + 12.0
         out, long = s.radial(az), 1.75 + 0.45 * math.sin(2.4 * k)
-        path = [base + out * 0.30 + _D * 0.35, base + out * (0.45 * long) - _D * 0.02, base + out * (0.80 * long) - _D * (0.28 * long),
-                base + out * (0.95 * long) - _D * (0.62 * long)]
+        path = [base + out * 0.30 + _D * 0.35, base + out * (0.45 * long) - _D * 0.02,
+                base + out * (0.80 * long) - _D * (0.28 * long), base + out * (0.95 * long) - _D * (0.62 * long)]
         s.blade(path, [0.22, 0.42, 0.34, 0.0], 0.10, "feather", face=out + _D, v=(1.0, 0.0), upto=1 if k % 2 else 2)
     for k, (turn, long) in enumerate(((-26.0, 2.1), (-9.0, 2.9), (8.0, 3.2), (25.0, 2.5), (42.0, 1.8))):
         a = math.radians(turn + 118.0)
         way = BEAK * math.cos(a) + CROWN * math.sin(a)
         bend = -BEAK * math.sin(a) + CROWN * math.cos(a)
         root = _on_skull(-0.45 - 0.08 * k, 0.62 - 0.14 * k, 0.10 * (k % 2))
-        path = [root + way * (long * t) + bend * (0.42 * long * t * t) + _CHEEK * (0.18 * (k % 2) + 0.25 * t) for t in (0.0, 0.35, 0.72, 1.0)]
+        path = [root + way * (long * t) + bend * (0.42 * long * t * t) + _CHEEK * (0.18 * (k % 2) + 0.25 * t)
+                for t in (0.0, 0.35, 0.72, 1.0)]
         s.blade(path, [0.16, 0.36, 0.30, 0.0], 0.12, "feather", "crest", face=_CHEEK, v=(1.0, 0.0))
 
 
@@ -144,7 +153,8 @@ def _charm(s) -> None:
     s.torus(_shaft_at(6.3), _D, 0.52, 0.11, "trim", steps=20, sides=5)
     s.torus(_shaft_at(6.5), _D + _UP * 0.2, 0.50, 0.10, "trim", steps=20, sides=5)
     end = _NECK - _SIDE * 0.55
-    s.sweep([_NECK - _SIDE * 0.15, end + DOWN * 0.10, end + DOWN * 0.50, end + DOWN * 0.95], 0.06, "trim", "charm", sides=5)
+    s.sweep([_NECK - _SIDE * 0.15, end + DOWN * 0.10, end + DOWN * 0.50, end + DOWN * 0.95], 0.06, "trim", "charm",
+            sides=5)
     top = end + DOWN * 0.85
     s.ball(top + DOWN * 0.02, 0.20, "metal", "charm", sides=8)
     left, fore = np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0])
@@ -156,7 +166,8 @@ def _charm(s) -> None:
         t = i / 5
         mid = top + DOWN * (0.12 + 2.75 * t) + fore * (0.14 * math.sin(4.0 * t))
         tear = (0.10, -0.16, 0.12, -0.08, 0.16) if i == 5 else (0.0,) * 5
-        rows.append((t, [mid + left * (0.62 * x) + DOWN * tear[k] + fore * (0.06 * x * x) for k, x in enumerate((-1.0, -0.5, 0.0, 0.5, 1.0))]))
+        rows.append((t, [mid + left * (0.62 * x) + DOWN * tear[k] + fore * (0.06 * x * x)
+                         for k, x in enumerate((-1.0, -0.5, 0.0, 0.5, 1.0))]))
     s.grid(rows, "paper", skin, outward=top + fore * 60.0, back_rect="paper")
 
 
@@ -175,7 +186,8 @@ def build(s):
 def paint(atlas, rng) -> None:
     """Bone with cracks, the horn of the beak, plumes, the light in the sockets, the hex on its paper."""
     u, v = K.uv(atlas, "bone")
-    img = X.mix(X.flat(u, BONE.base), BONE.dark, np.maximum(X.edge(np.abs(u - 0.5), 0.40, 0.006), X.edge(-v, -0.13, 0.01)))
+    under = np.maximum(X.edge(np.abs(u - 0.5), 0.40, 0.006), X.edge(-v, -0.13, 0.01))
+    img = X.mix(X.flat(u, BONE.base), BONE.dark, under)
     img = X.mix(img, BONE.light, X.edge(-np.hypot((u - 0.42) / 0.13, (v - 0.42) / 0.10), -1.0, 0.05))
     atlas.put("bone", _cracked(img, u, v, ((0.60, 0.25, 0.25), (0.36, 0.55, 0.22), (0.52, 0.62, 0.15))), detail=0.5)
     u, v = K.uv(atlas, "beak")
@@ -228,8 +240,8 @@ def _paint_paper(atlas, rng) -> None:
     glow = X.edge(0.20 - r, 0.0, 0.02)
     img = X.mix(X.mix(img, GREEN, glow), ink, X.edge(0.05 - np.abs(x), 0.0, 0.02) * glow)
     for column in (0.32, 0.68):
-        marks = X.runes(rng, u, (v - 0.50) / 0.40, 4, across=column, width=0.05, size=(0.20, 0.62)) * X.band(v, 0.50, 0.90)
-        img = X.mix(img, ink, marks)
+        marks = X.runes(rng, u, (v - 0.50) / 0.40, 4, across=column, width=0.05, size=(0.20, 0.62))
+        img = X.mix(img, ink, marks * X.band(v, 0.50, 0.90))
     img = X.mix(img, (92, 58, 56), X.edge(v + 0.02 * np.sin(u * 23.0), 0.955, 0.006))
     atlas.put("paper", img, detail=0.5)
     atlas.masks("paper")[..., 1] = glow
@@ -269,11 +281,12 @@ def _bird(keys, t: float) -> K.Pose:
 def _idle_arm(rig, t, _dur) -> K.Pose:
     """Low and loose; now and then the bird cocks its head, quick as birds are."""
     cocked = ((0.80, -1.10, 13.8), (0.90, 0.24, 0.36), (-0.34, 0.92, 0.12), *STILL)
-    return _through(rig, [(0.0, *READY), (1.30, *READY), (1.42, *cocked), (2.30, *cocked), (2.44, *READY), (IDLE_SECONDS, *READY)], t, t)
+    return _through(rig, [(0.0, *READY), (1.30, *READY), (1.42, *cocked), (2.30, *cocked), (2.44, *READY),
+                          (IDLE_SECONDS, *READY)], t, t)
 
 
-IDLE_BIRD = ((0.0, SHUT), (1.28, SHUT), (1.42, (0.0, 13.0, 0.0)), (1.8, (0.0, 5.0, 0.0)), (2.5, SHUT), (3.05, SHUT), (3.13, (13.0, 6.0, 0.0)),
-             (3.20, SHUT), (3.28, (9.0, 5.0, 0.0)), (3.36, SHUT), (IDLE_SECONDS, SHUT))
+IDLE_BIRD = ((0.0, SHUT), (1.28, SHUT), (1.42, (0.0, 13.0, 0.0)), (1.8, (0.0, 5.0, 0.0)), (2.5, SHUT), (3.05, SHUT),
+             (3.13, (13.0, 6.0, 0.0)), (3.20, SHUT), (3.28, (9.0, 5.0, 0.0)), (3.36, SHUT), (IDLE_SECONDS, SHUT))
 
 
 def _draw_arm(rig, t, dur) -> K.Pose:
@@ -286,8 +299,8 @@ def _draw_arm(rig, t, dur) -> K.Pose:
         (dur, *READY)], t)
 
 
-DRAW_BIRD = ((0.0, (0.0, -8.0, -0.6)), (0.15, (6.0, -14.0, -0.5)), (0.27, (34.0, 30.0, 0.2)), (0.33, SHUT), (0.38, (0.0, 12.0, 0.0)),
-             (K.DEPLOY_SECONDS, SHUT))
+DRAW_BIRD = ((0.0, (0.0, -8.0, -0.6)), (0.15, (6.0, -14.0, -0.5)), (0.27, (34.0, 30.0, 0.2)), (0.33, SHUT),
+             (0.38, (0.0, 12.0, 0.0)), (K.DEPLOY_SECONDS, SHUT))
 
 
 def _cast_arm(rig, t, dur) -> K.Pose:
@@ -303,8 +316,8 @@ def _cast_arm(rig, t, dur) -> K.Pose:
         (dur, *READY)], t)
 
 
-CAST_BIRD = ((0.0, SHUT), (0.034, (8.0, -12.0, -0.5)), (0.067, (36.0, 30.0, 0.5)), (0.10, (38.0, 40.0, 0.35)), (0.17, (22.0, 24.0, -0.1)),
-             (0.225, (0.0, 10.0, 0.0)), (0.29, (4.0, 4.0, 0.0)), (0.36, SHUT))
+CAST_BIRD = ((0.0, SHUT), (0.034, (8.0, -12.0, -0.5)), (0.067, (36.0, 30.0, 0.5)), (0.10, (38.0, 40.0, 0.35)),
+             (0.17, (22.0, 24.0, -0.1)), (0.225, (0.0, 10.0, 0.0)), (0.29, (4.0, 4.0, 0.0)), (0.36, SHUT))
 
 
 def _recharge_arm(rig, t, dur) -> K.Pose:
@@ -322,16 +335,19 @@ def _recharge_arm(rig, t, dur) -> K.Pose:
     for k, roll in enumerate((0.42, -0.36, 0.28, -0.18)):       # it shakes itself: the crown to and fro
         keys.append((1.47 + 0.085 * k, (0.45, -1.06, 14.5), (0.95, 0.12, 0.0), (-0.10, 0.95, roll), *STILL))
     keys += [(1.95, (0.76, -0.98, 13.9), (0.90, 0.36, 0.22), (-0.38, 0.90, 0.12), (0.0, 0.5, -0.8), (0.0, 0.15, 0.0)),
-             (2.07, (0.80, -1.12, 13.8), (0.93, 0.13, 0.32), (-0.13, 0.96, 0.22), (0.0, 0.0, 0.3), (0.0, -0.05, 0.0)), (dur, *READY)]
+             (2.07, (0.80, -1.12, 13.8), (0.93, 0.13, 0.32), (-0.13, 0.96, 0.22), (0.0, 0.0, 0.3), (0.0, -0.05, 0.0)),
+             (dur, *READY)]
     return _through(rig, keys, t)
 
 
 RECHARGE_BIRD = (
-    (0.0, SHUT), (0.24, (4.0, -10.0, 0.0)), (0.34, (32.0, 16.0, 0.35)), (0.46, (26.0, -8.0, -2.7)), (0.54, (0.0, -14.0, -2.7)),
-    (1.12, (0.0, -14.0, -2.7)), (1.24, (9.0, -16.0, -2.5)), (1.33, (40.0, 40.0, 0.7)), (1.44, (20.0, 34.0, -0.15)), (1.52, (0.0, 26.0, 0.0)),
-    (1.60, (8.0, 34.0, 0.0)), (1.68, (0.0, 22.0, 0.0)), (1.95, (0.0, 4.0, 0.0)), (RECHARGE_SECONDS, SHUT))
+    (0.0, SHUT), (0.24, (4.0, -10.0, 0.0)), (0.34, (32.0, 16.0, 0.35)), (0.46, (26.0, -8.0, -2.7)),
+    (0.54, (0.0, -14.0, -2.7)), (1.12, (0.0, -14.0, -2.7)), (1.24, (9.0, -16.0, -2.5)), (1.33, (40.0, 40.0, 0.7)),
+    (1.44, (20.0, 34.0, -0.15)), (1.52, (0.0, 26.0, 0.0)), (1.60, (8.0, 34.0, 0.0)), (1.68, (0.0, 22.0, 0.0)),
+    (1.95, (0.0, 4.0, 0.0)), (RECHARGE_SECONDS, SHUT))
 RECHARGE_RAISED = ((0.0, 0.0), (0.38, 0.0), (0.66, 1.0, K.ease_out), (1.27, 1.0), (1.52, 0.0, K.ease_in))
-RECHARGE_STROKE = ((0.0, 0.1), (0.66, 0.1), (0.78, 1.0), (0.89, 0.1), (1.01, 1.1), (1.12, 0.1), (1.24, 0.8))      # inches toward the beak
+# Where the fingers scratch: inches toward the beak.
+RECHARGE_STROKE = ((0.0, 0.1), (0.66, 0.1), (0.78, 1.0), (0.89, 0.1), (1.01, 1.1), (1.12, 0.1), (1.24, 0.8))
 
 
 def _stroking(rig, p, t: float) -> K.Pose:
@@ -340,8 +356,11 @@ def _stroking(rig, p, t: float) -> K.Pose:
     if w <= 0.0:
         return p
     ahead = K.track(RECHARGE_STROKE, t)
+    world = rig.frame(p)[0]
+    aside = Q.chain(Q.conj(world), Q.rz(-34.0 * w), world, p[0]["charm"])
+    p = K.set_joints(p, {"charm": aside})       # the hand pushes the talisman out of its way
     point = rig.at(p, "staff", _on_skull(ahead, -0.92 - 0.5 * K.smooth((t - 1.3) / 0.1)))
-    out = Q.rotate(rig.frame(p)[0], -CROWN)
+    out = Q.rotate(world, -CROWN)
     return K.raise_left(p, V.left_on(rig, p, point, out, np.array([-0.62, 0.42, 0.66]), reach=6.3), w)
 
 
@@ -353,7 +372,8 @@ def _inspect_arm(rig, t, dur) -> K.Pose:
     arm = _through(rig, [
         (0.0, *READY),
         (0.15, (0.82, -1.16, 13.6), (0.92, 0.0, 0.40), (0.0, 0.98, 0.10), (0.0, 0.5, 0.8), (0.0, -0.1, 0.0)),
-        (0.48, *stare(-0.10)), (0.80, *stare(-0.08)), (0.90, *stare(0.46)), (1.18, *stare(0.44)), (1.28, *stare(-0.52)), (1.62, *stare(-0.50)),
+        (0.48, *stare(-0.10)), (0.80, *stare(-0.08)), (0.90, *stare(0.46)), (1.18, *stare(0.44)),
+        (1.28, *stare(-0.52)), (1.62, *stare(-0.50)),
         (1.80, *stare(-0.05, (0.60, 0.26, -0.75), (0.36, -1.08, 15.8))),
         (1.89, *stare(0.0, (0.42, -0.22, -0.88), (0.26, -1.16, 12.4))),
         (2.02, *stare(-0.08, (0.62, 0.05, -0.78), (0.31, -1.10, 14.4))),
@@ -365,9 +385,10 @@ def _inspect_arm(rig, t, dur) -> K.Pose:
 
 
 INSPECT_BIRD = (
-    (0.0, SHUT), (0.50, (0.0, 12.0, 0.0)), (0.80, SHUT), (0.92, (0.0, 14.0, 0.0)), (1.18, (0.0, 4.0, 0.0)), (1.30, (0.0, 16.0, 0.0)),
-    (1.62, (0.0, 4.0, 0.0)), (1.80, (38.0, -10.0, -0.2)), (1.90, (30.0, 40.0, 0.1)), (1.94, SHUT), (2.02, (0.0, 22.0, 0.0)),
-    (2.12, (12.0, 10.0, 0.0)), (2.18, SHUT), (2.8, (0.0, -12.0, 0.0)), (3.2, (0.0, 8.0, 0.0)), (3.6, SHUT))
+    (0.0, SHUT), (0.50, (0.0, 12.0, 0.0)), (0.80, SHUT), (0.92, (0.0, 14.0, 0.0)), (1.18, (0.0, 4.0, 0.0)),
+    (1.30, (0.0, 16.0, 0.0)), (1.62, (0.0, 4.0, 0.0)), (1.80, (38.0, -10.0, -0.2)), (1.90, (30.0, 40.0, 0.1)),
+    (1.94, SHUT), (2.02, (0.0, 22.0, 0.0)), (2.12, (12.0, 10.0, 0.0)), (2.18, SHUT), (2.8, (0.0, -12.0, 0.0)),
+    (3.2, (0.0, 8.0, 0.0)), (3.6, SHUT))
 
 
 def _loose(rig, arm, t: float, dur: float) -> K.Pose:
@@ -379,7 +400,8 @@ def _loose(rig, arm, t: float, dur: float) -> K.Pose:
         def drag(clip, x, length, loops):
             far = gain * K.lag(rig, clip, "charm", x, length, seconds, loops)
             size = float(np.linalg.norm(far))
-            return far * (1.1 * math.tanh(size / 1.1) / max(size, 1e-6)) + np.array([0.07 * K.wave(x, period), 0.0, 0.10 * K.wave(x, period, 0.3)])
+            flutter = np.array([0.07 * K.wave(x, period), 0.0, 0.10 * K.wave(x, period, 0.3)])
+            return far * (1.1 * math.tanh(size / 1.1) / max(size, 1e-6)) + flutter
         way = DOWN + drag(_idle_arm, 0.0, IDLE_SECONDS, True) * fade + drag(arm, t, dur, loop) * (1.0 - fade)
         turned = Q.chain(Q.between(Q.rotate(world, DOWN), Q.normalize(way)), world)
         rot[joint] = Q.chain(Q.conj(world), turned)
@@ -395,7 +417,9 @@ def _clip(arm, bird, left=None):
     return clip
 
 
-ANIMS = K.clips(idle=(IDLE_SECONDS, _clip(_idle_arm, IDLE_BIRD)), draw=_clip(_draw_arm, DRAW_BIRD), cast=(0.36, _clip(_cast_arm, CAST_BIRD)),
-                recharge=(RECHARGE_SECONDS, _clip(_recharge_arm, RECHARGE_BIRD, _stroking)),
-                inspect=(3.6, _clip(_inspect_arm, INSPECT_BIRD)))
+ANIMS = K.clips(
+    idle=(IDLE_SECONDS, _clip(_idle_arm, IDLE_BIRD)), draw=_clip(_draw_arm, DRAW_BIRD),
+    cast=(0.36, _clip(_cast_arm, CAST_BIRD)),
+    recharge=(RECHARGE_SECONDS, _clip(_recharge_arm, RECHARGE_BIRD, _stroking)),
+    inspect=(3.6, _clip(_inspect_arm, INSPECT_BIRD)))
 EVENTS = [("cast", 2, "cast_release")]

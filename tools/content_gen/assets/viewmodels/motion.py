@@ -49,7 +49,7 @@ def path(rig, keys, t: float) -> K.Pose:
 
 def swinging(body, joint: str, length: float = 1.6, loose: float = 0.14, breeze: float = 0.0):
     """The clip `body` with a joint that hangs straight down in the bind pose: a pendulum `length` inches long, dragged
-    along by the hand and at rest again at the clip's end. breeze: degrees it sways in a draught (for idle: it loops)."""
+    along by the hand and at rest again at the clip's end. breeze: degrees it sways in a draught (idle: loops)."""
     swung: dict = {}
 
     def way(rig, dur) -> np.ndarray:
@@ -75,9 +75,9 @@ def swinging(body, joint: str, length: float = 1.6, loose: float = 0.14, breeze:
         p = body(rig, t, dur)
         now = swung[dur][min(round(t * 120.0), len(swung[dur]) - 1)]
         rest = K.smooth((t - 0.6 * dur) / (0.4 * dur))
-        wind = math.radians(breeze) * np.array([math.sin(4.0 * math.pi * t / dur) + 0.4 * math.sin(6.0 * math.pi * t / dur), 0.0,
-                                                0.6 * math.sin(2.0 * math.pi * t / dur)])
-        now = Q.normalize(now + (DOWN - now) * rest + wind)
+        turn = 2.0 * math.pi * t / dur
+        wind = np.array([math.sin(2.0 * turn) + 0.4 * math.sin(3.0 * turn), 0.0, 0.6 * math.sin(turn)])
+        now = Q.normalize(now + (DOWN - now) * rest + math.radians(breeze) * wind)
         carrier = rig.frame(p, rig.sk.names[rig.sk.parents[rig.j(joint)]])[0]
         return K.merge(p, K.pose({joint: Q.mul(Q.conj(carrier), Q.between(DOWN, now))}))
     return clip

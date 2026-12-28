@@ -118,8 +118,8 @@ TEST_CASE("held: items map to focus classes; an item the file lacks is held by i
     CHECK(focus_class_by_slot(ItemSlot::Utility) == FocusClass::Thrown);
     CHECK(focus_class_by_slot(ItemSlot::Objective) == FocusClass::None);
 
-    CHECK(std::string(focus_world_model(FocusClass::Staff)) == "world/w_staff");
-    CHECK(std::string(focus_world_model(FocusClass::Thrown)).empty());
+    CHECK((focus_in_hand(FocusClass::Staff) && !focus_in_hand(FocusClass::Thrown) && !focus_in_hand(FocusClass::None)));
+    CHECK(item_world_model("hex_wand").view() == "world/w_hex_wand");
     CHECK(std::string(focus_draw_sound(FocusClass::Dagger)) == "player/draw_blade");
     for (u32 i = 0; i < kFocusClassCount; ++i) {
         const FocusClass c = static_cast<FocusClass>(i);

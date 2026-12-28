@@ -39,7 +39,7 @@ BONE = X.Tone((236, 218, 186), dark=(186, 150, 130), light=(255, 248, 226), pen=
 EMBER, HOT, DEEP = (255, 128, 28), (255, 240, 158), (214, 44, 18)
 
 PALETTE = {
-    "wrap": X.Tone((64, 50, 58)), "metal": IRON, "trim": GOLD, "wood": X.Tone((58, 40, 46)),
+    "wrap": X.Tone((64, 50, 58)), "metal": IRON, "trim": GOLD,
     "crystal": X.Gem(DEEP, EMBER, HOT), "sleeve": X.Tone((52, 42, 50)),
     "glove": X.Tone((104, 92, 98), light=(146, 132, 136)), "glove_trim": X.Tone((150, 28, 36)),
     "glove_metal": GOLD, "glove_gem": X.Gem(DEEP, EMBER, HOT), "stitch": (226, 178, 140),

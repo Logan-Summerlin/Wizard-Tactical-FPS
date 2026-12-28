@@ -1,5 +1,5 @@
 // Third-person characters: animation input from state and events, the layered pose with the aim
-// bend, and the held focus (see cl_character.h).
+// bend, and the held item (see cl_character.h).
 #include "game/client/cl_character.h"
 
 #include "engine/audio/audio.h"
@@ -9,7 +9,6 @@
 #include "engine/fs/fs.h"
 #include "engine/render/render.h"
 #include "game/client/cl_held.h"
-#include "game/client/cl_school_colors.h"
 #include "game/shared/effect_events.h"
 
 namespace game {
@@ -49,8 +48,8 @@ struct CharacterState {
     HeldTable held;
     bool held_loaded = false;
     grim::u64 held_reported[4] = {};
-    grim::ModelHandle foci[kFocusClassCount];
-    bool foci_loaded = false;
+    grim::ModelHandle items[kMaxItemDefs];  // world models by item
+    bool items_loaded = false;
 };
 
 CharacterState& cs_state() {
@@ -96,24 +95,23 @@ const ModelRig* rig_of(grim::ModelHandle h, const grim::Model& m) {
     return &r;
 }
 
-grim::ModelHandle focus_model(FocusClass focus) {
+// Loads the world models of all items at once (the first character drawn pays for all, so a player who draws another
+// item costs no load).
+void load_item_models(const ItemTable& items) {
     CharacterState& s = cs_state();
-    if (!s.foci_loaded) {
-        s.foci_loaded = true;
-        for (u32 i = 0; i < kFocusClassCount; ++i) {
-            const char* name = focus_world_model(static_cast<FocusClass>(i));
-            if (!*name) continue;
-            char path[96];
-            grim::str_format(path, sizeof(path), "models/%s.gmdl", name);
-            if (grim::fs_exists(path)) {
-                s.foci[i] = grim::model_get(name);
-            } else {
-                grim::log_warn("client: %s is missing; characters hold no %s", path,
-                               focus_class_name(static_cast<FocusClass>(i)));
-            }
+    s.items_loaded = true;
+    for (u32 i = 0; i < items.count(); ++i) {
+        const ItemDef& item = items.at(i);
+        if (!focus_in_hand(held_focus_of(held_table(), item, s.held_reported))) continue;
+        const grim::FixedString<64> name = item_world_model(item.name.view());
+        char path[96];
+        grim::str_format(path, sizeof(path), "models/%s.gmdl", name.c_str());
+        if (grim::fs_exists(path)) {
+            s.items[i] = grim::model_get(name.view());
+        } else {
+            grim::log_warn("client: %s is missing; nobody is seen holding a %s", path, item.name.c_str());
         }
     }
-    return s.foci[static_cast<u32>(focus)];
 }
 
 // The recharge's length: the event's, else the item's resource.
@@ -179,24 +177,26 @@ void apply_aim(const ModelRig& rig, AimBend bend, f32 weight, std::span<grim::Ma
 
 void draw_focus(const ClientFrame& f, const EntityState& es, const ModelRig& rig, const grim::Model& m,
                 std::span<const grim::Mat4> bones, const grim::ModelInstance& body) {
-    if (rig.focus < 0 || !es.held_item || (es.effect_bits & kEfDead)) return;
-    const FocusClass focus = focus_of(f, es.held_item);
-    if (!*focus_world_model(focus)) return;
-    const grim::ModelHandle h = focus_model(focus);
+    if (rig.focus < 0 || (es.effect_bits & kEfDead)) return;
+    const grim::ModelHandle h = item_model(f, es.held_item);
     if (!grim::model_data(h)) return;
-    const ItemSpellDef* def = f.items ? cl_spells(*f.items).item(es.held_item - 1u) : nullptr;
     grim::ModelInstance inst = body;
     inst.model = h;
     inst.skin = nullptr;
     inst.skin_count = 0;
     inst.transform = body.transform * grim::attachment_transform(m, bones, static_cast<u32>(rig.focus));
-    inst.team_color = grim::Vec4(school_color(def ? def->school : SpellSchool::None), 1.0f);
     grim::render_add_model(inst);
 }
 
 grim::ProfileCounter g_counter_characters("client.characters");
 
 }  // namespace
+
+grim::ModelHandle item_model(const ClientFrame& f, u32 item_plus_one) {
+    if (!item_plus_one || !f.items || item_plus_one - 1u >= f.items->count()) return {};
+    if (!cs_state().items_loaded) load_item_models(*f.items);
+    return cs_state().items[item_plus_one - 1u];
+}
 
 CharacterClips character_clips_of(const grim::Model& model) {
     CharacterClips c;
@@ -326,11 +326,11 @@ void character_reset() {
 void character_shutdown() {
     CharacterState& s = cs_state();
     character_reset();
-    for (grim::ModelHandle& h : s.foci) {
+    for (grim::ModelHandle& h : s.items) {
         if (h.valid()) grim::model_release(h);
         h = {};
     }
-    s.foci_loaded = false;
+    s.items_loaded = false;
     s.rig_count = 0;
     s.held.clear();
     s.held_loaded = false;

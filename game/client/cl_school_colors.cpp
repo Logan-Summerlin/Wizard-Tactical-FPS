@@ -17,9 +17,4 @@ grim::Rgba8 school_ui_color(SpellSchool school) {
     return grim::rgba8(230, 220, 190);
 }
 
-grim::Vec3 school_color(SpellSchool school) {
-    const grim::Rgba8 c = school_ui_color(school);
-    return grim::Vec3(static_cast<f32>(c.r) / 255.0f, static_cast<f32>(c.g) / 255.0f, static_cast<f32>(c.b) / 255.0f);
-}
-
 }  // namespace game

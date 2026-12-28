@@ -85,8 +85,8 @@ PALETTE = {
 
 def _shaft(s) -> None:
     """Knotted, fire-blackened wood; an iron spike on a copper shoe at its lower end."""
-    s.lathe([(-24.0, 0.70), (-19.0, 0.74), (-15.5, 0.66), (-11.0, 0.72), (-7.0, 0.64), (-3.0, 0.60), (2.9, 0.58)], "wood",
-            sides=18)
+    s.lathe([(-24.0, 0.70), (-19.0, 0.74), (-15.5, 0.66), (-11.0, 0.72), (-7.0, 0.64), (-3.0, 0.60), (2.9, 0.58)],
+            "wood", sides=18)
     s.wrap(-2.9, 2.5, 0.62)
     s.lathe([(2.9, 0.56), (3.0, 0.56), (4.0, 0.62), (4.4, 0.58)], "neck", sides=20)
     s.lathe([(2.36, 0.62), (2.44, 0.88), (2.62, 0.92), (2.76, 0.88), (2.86, 0.70), (3.0, 0.58)], "metal")
@@ -104,8 +104,10 @@ def _coil(s) -> None:
         profile += [(lo + pitch * (k + 0.12), 0.70), (lo + pitch * (k + 0.5), 0.84), (lo + pitch * (k + 0.88), 0.70)]
     s.lathe([*profile, (hi, 0.58)], "coil", sides=22)
     for at in (lo - 0.05, hi + 0.05):
-        s.lathe([(at - 0.10, 0.60), (at - 0.08, 0.96), (at + 0.08, 0.96), (at + 0.10, 0.60)], "metal", sides=20, smooth=K.CRISP)
-    loose = [s.at(4.4, 0.80, 300.0), s.at(4.2, 1.05, 312.0), s.at(4.5, 1.32, 322.0), s.at(4.95, 1.30, 326.0), s.at(5.0, 1.08, 324.0)]
+        s.lathe([(at - 0.10, 0.60), (at - 0.08, 0.96), (at + 0.08, 0.96), (at + 0.10, 0.60)], "metal", sides=20,
+                smooth=K.CRISP)
+    loose = [s.at(4.4, 0.80, 300.0), s.at(4.2, 1.05, 312.0), s.at(4.5, 1.32, 322.0), s.at(4.95, 1.30, 326.0),
+             s.at(5.0, 1.08, 324.0)]
     s.sweep(loose, 0.055, "trim", "staff", sides=5, upto=0)
 
 
@@ -116,7 +118,8 @@ def _rotor(s) -> None:
     s.torus(s.at(ROTOR), s.rig.d, 1.24, (0.10, 0.14), "trim", "rotor", sides=6, steps=30)
     for k in range(3):
         az = 120.0 * k
-        path = [s.at(ROTOR, 0.75, az - 34.0), s.at(ROTOR, 1.20, az - 20.0), s.at(ROTOR, 1.58, az - 2.0), s.at(ROTOR, 1.98, az + 26.0)]
+        path = [s.at(ROTOR, 0.75, az - 34.0), s.at(ROTOR, 1.20, az - 20.0), s.at(ROTOR, 1.58, az - 2.0),
+                s.at(ROTOR, 1.98, az + 26.0)]
         s.blade(path, [0.26, 0.30, 0.26, 0.0], 0.20, "metal", "rotor", face=s.rig.d)
         s.torus(s.at(ROTOR, VANE, az), s.rig.d, 0.27, 0.07, "trim", "rotor", steps=14, upto=1)
         s.cut(s.at(ROTOR, VANE, az), s.rig.d, 0.24, 0.62, "crystal", "rotor", sides=6)
@@ -137,7 +140,8 @@ def _horn(s, az: float) -> None:
     a thorn on its back."""
     path = [s.at(a, r, az + turn) for a, r, turn, _ in HORN]
     curve = spline([(*p, w) for p, (*_, w) in zip(path, HORN)], s.pick(1, 2, 2))   # the far levels thin it out again
-    s.sweep(curve[:, :3], [(w * 0.92, w) for w in np.maximum(curve[:, 3], 0.0)], "horn", "staff", sides=9, up=s.radial(az), v=(1.0, 0.0))
+    s.sweep(curve[:, :3], [(w * 0.92, w) for w in np.maximum(curve[:, 3], 0.0)], "horn", "staff", sides=9,
+            up=s.radial(az), v=(1.0, 0.0))
     s.sweep([s.at(6.95, 0.80, az), s.at(7.75, 1.40, az + 4.5), s.at(8.15, 1.66, az + 9.0)],
             [(0.44, 0.47), (0.57, 0.60), (0.60, 0.63)], "trim", "staff", sides=9, up=s.radial(az))
     a, r, turn, w = HORN[3]
@@ -157,13 +161,14 @@ def _storm(s) -> None:
             across = Q.normalize(np.cross(way, s.rig.d))
             path = [centre + way * r + across * off for r, off in
                     ((0.60, 0.0), (1.25, 0.26), (1.34, -0.14), (1.72, 0.28), (1.80, -0.10), (2.45, 0.0))]
-            s.blade(path, [0.14, 0.26, 0.22, 0.19, 0.15, 0.0], 0.14, "bolt", f"arc_{k}", face=-s.rig.d, curve=False, upto=1)
+            s.blade(path, [0.14, 0.26, 0.22, 0.19, 0.15, 0.0], 0.14, "bolt", f"arc_{k}", face=-s.rig.d, curve=False,
+                    upto=1)
 
 
 def _charm(s) -> None:
     """A strip of paper with a seal, tied to the left horn with a red cord; it bends in the middle."""
-    s.torus(_EYE - _radial(HORN_AZ[2] + 24.0) * 0.44, s.at(10.4, 2.42, HORN_AZ[2] + 44.0) - s.at(9.0, 2.16, HORN_AZ[2] + 20.0), 0.52, 0.07, "wrap",
-            steps=16, upto=0)
+    s.torus(_EYE - _radial(HORN_AZ[2] + 24.0) * 0.44, s.at(10.4, 2.42, HORN_AZ[2] + 44.0)
+            - s.at(9.0, 2.16, HORN_AZ[2] + 20.0), 0.52, 0.07, "wrap", steps=16, upto=0)
     s.sweep([_EYE - V.DOWN * 0.12, _EYE + V.DOWN * 0.35, _EYE + V.DOWN * 0.62], 0.05, "wrap", "charm", sides=5, upto=0)
     s.ball(_EYE + V.DOWN * 0.62, 0.13, "wrap", "charm", sides=6, upto=0)
     left, near = np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, -1.0])
@@ -172,7 +177,8 @@ def _charm(s) -> None:
         return "charm", "charm_low", 1.0 - K.smooth((float((p - _EYE) @ V.DOWN) - 1.45) / 0.6)
     rows = []
     for at, bow in ((0.70, 0.0), (1.20, 0.05), (1.75, 0.0), (2.25, -0.06), (2.75, 0.04)):
-        rows.append(((at - 0.70) / 2.05, [_EYE + V.DOWN * at - left * x + near * (bow - 0.10 * x * x) for x in (-0.46, 0.0, 0.46)]))
+        rows.append(((at - 0.70) / 2.05,
+                     [_EYE + V.DOWN * at - left * x + near * (bow - 0.10 * x * x) for x in (-0.46, 0.0, 0.46)]))
     s.grid(rows, "tag", skin, outward=_EYE - near * 50.0, back_rect="tag", upto=0)
 
 
@@ -199,7 +205,8 @@ def paint(atlas, rng) -> None:
     _paint_coil(atlas)
     _paint_tag(atlas)
     u, _ = K.uv(atlas, "bolt")
-    atlas.put("bolt", X.mix(X.flat(u, SKY), WHITE, X.edge(-np.abs(u - 0.5), -0.24, 0.02)), spec=0.0, illum=1.0, detail=0.5)
+    atlas.put("bolt", X.mix(X.flat(u, SKY), WHITE, X.edge(-np.abs(u - 0.5), -0.24, 0.02)), spec=0.0, illum=1.0,
+              detail=0.5)
 
 
 def _bolt(u, v, points, width: float, aspect: float = 1.0):
@@ -225,7 +232,8 @@ def _forked(rng, u, v, x: float, y: float, long: float, width: float):
     for k in range(3):
         side, twig = (1.0 if k % 2 else -1.0), [points[1 + k]]
         for _ in range(3):
-            twig.append((twig[-1][0] + side * rng.uniform(0.04, 0.08) * abs(long), twig[-1][1] + rng.uniform(0.04, 0.12) * long))
+            twig.append((twig[-1][0] + side * rng.uniform(0.04, 0.08) * abs(long),
+                         twig[-1][1] + rng.uniform(0.04, 0.12) * long))
         out = np.maximum(out, _bolt(u, v, twig, width * 0.6, 2.0))
     return out
 
@@ -244,8 +252,10 @@ def _paint_horn(atlas) -> None:
     back = 1.0 - np.abs(u - 0.5) * 2.0                 # 1 on the outer side, 0 on the inner
     img = X.mix(X.flat(u, HORN_TONE.base), HORN_TONE.dark, X.edge(-back, -0.50, 0.01))
     ring = ((1.0 - v) ** 0.75 * 15.0 + 0.35 * np.cos((u - 0.5) * 2.0 * math.pi)) % 1.0
-    img = X.mix(img, HORN_TONE.light, X.edge(back - 0.35 * np.abs(ring - 0.45), 0.72, 0.01) * X.edge(-ring, -0.72, 0.03))
-    img = X.mix(img, HORN_TONE.pen, X.edge(v, 0.16, 0.01) * np.maximum(X.edge(ring, 0.90, 0.03), X.edge(-ring, -0.05, 0.02)))
+    img = X.mix(img, HORN_TONE.light, X.edge(back - 0.35 * np.abs(ring - 0.45), 0.72, 0.01)
+                * X.edge(-ring, -0.72, 0.03))
+    img = X.mix(img, HORN_TONE.pen,
+                X.edge(v, 0.16, 0.01) * np.maximum(X.edge(ring, 0.90, 0.03), X.edge(-ring, -0.05, 0.02)))
     glow, tip = X.edge(-back, -0.20 - 0.10 * (1.0 - v), 0.01), X.edge(-v, -0.05, 0.004)
     img = X.mix(X.mix(img, (64, 88, 214), glow), SKY, glow * X.edge(-ring, -0.30, 0.03) * X.edge(-back, -0.09, 0.01))
     atlas.put("horn", X.mix(img, SKY, tip), spec=0.3, detail=0.5)
@@ -302,8 +312,9 @@ def _paint_tag(atlas) -> None:
     img = X.mix(img, SEAL, X.edge(-np.abs(frame - 0.10), -0.026, 0.008))
     img = X.mix(img, SEAL, X.edge(-np.hypot(u - 0.5, (v - 0.23) * 2.0), -0.27, 0.012))
     img = X.mix(img, PAPER.base, _bolt(u, 2.0 * v, [(0.64, 0.26), (0.38, 0.48), (0.62, 0.46), (0.36, 0.70)], 0.17))
-    brush = [((0.52, 0.80), (0.50, 1.40), (0.46, 1.86), (0.36, 1.72)), ((0.24, 0.98), (0.78, 0.92)), ((0.30, 1.20), (0.72, 1.15)),
-             ((0.20, 1.44), (0.82, 1.37)), ((0.48, 1.44), (0.22, 1.74)), ((0.54, 1.42), (0.80, 1.72))]
+    brush = [((0.52, 0.80), (0.50, 1.40), (0.46, 1.86), (0.36, 1.72)), ((0.24, 0.98), (0.78, 0.92)),
+             ((0.30, 1.20), (0.72, 1.15)), ((0.20, 1.44), (0.82, 1.37)), ((0.48, 1.44), (0.22, 1.74)),
+             ((0.54, 1.42), (0.80, 1.72))]
     for line in brush:
         img = X.mix(img, INK, _bolt(u, 2.0 * v, list(line), 0.13))
     atlas.put("tag", img, spec=0.0, detail=0.5)
@@ -328,7 +339,8 @@ def _body(rig, keys, t: float) -> K.Pose:
 
 def _tremble(t: float, amount: float) -> np.ndarray:
     """The nervous jitter of the storm: loops over IDLE_SECONDS, zero at its start."""
-    x, y, z = (K.wave(t, IDLE_SECONDS / a) + 0.6 * K.wave(t, IDLE_SECONDS / b) for a, b in ((11, 29), (17, 37), (13, 23)))
+    x, y, z = (K.wave(t, IDLE_SECONDS / a) + 0.6 * K.wave(t, IDLE_SECONDS / b)
+               for a, b in ((11, 29), (17, 37), (13, 23)))
     return amount * np.array([x, y, 0.6 * z])
 
 
@@ -348,7 +360,8 @@ def _strikes(t: float, times) -> list:
     """The arcs at time t from [(arc, start, seconds), ...]: each leaps out within a frame."""
     out = [0.0, 0.0, 0.0]
     for k, start, seconds in times:
-        out[k] = max(out[k], K.track([(start, 0.0), (start + 0.03, 1.1), (start + seconds, 0.9), (start + seconds + 0.03, 0.0)], t))
+        out[k] = max(out[k], K.track([(start, 0.0), (start + 0.03, 1.1), (start + seconds, 0.9),
+                                      (start + seconds + 0.03, 0.0)], t))
     return out
 
 
@@ -377,10 +390,13 @@ def _cast(rig, t, dur):
     """A rifle's shot: levelled in one frame, a whip back with a twist, a rattle that dies down; the storm is squeezed
     against its cup, every arc strikes, the flywheel jumps a third of a turn."""
     keys = [(0.0, *HOME), (0.033, *_near(0.30, 0.50, 1.50, (-0.05, -0.17), -5.0)),
-            (0.070, *_near(-0.05, 0.60, -1.15, (0.03, 0.17), 9.0)), (0.110, *_near(-0.22, 0.22, -1.30, (-0.01, 0.07), -7.0)),
-            (0.160, *_near(0.12, -0.10, -0.40, (0.01, -0.03), 4.0)), (0.230, *_near(-0.05, -0.12, 0.10, (0.0, -0.01), -2.0)),
-            (0.310, *_near(0.02, 0.03, 0.0, (0.0, 0.0), 0.7)), (dur, *HOME)]
-    rise = V.flow([(0.0, 0.0), (0.033, 1.0), (0.075, -1.25), (0.13, 0.40), (0.19, -0.15), (0.26, 0.04), (dur, 0.0)], t)[0]
+            (0.070, *_near(-0.05, 0.60, -1.15, (0.03, 0.17), 9.0)),
+            (0.110, *_near(-0.22, 0.22, -1.30, (-0.01, 0.07), -7.0)),
+            (0.160, *_near(0.12, -0.10, -0.40, (0.01, -0.03), 4.0)),
+            (0.230, *_near(-0.05, -0.12, 0.10, (0.0, -0.01), -2.0)), (0.310, *_near(0.02, 0.03, 0.0, (0.0, 0.0), 0.7)),
+            (dur, *HOME)]
+    rise = V.flow([(0.0, 0.0), (0.033, 1.0), (0.075, -1.25), (0.13, 0.40), (0.19, -0.15), (0.26, 0.04), (dur, 0.0)],
+                  t)[0]
     arcs = _strikes(t, ((0, 0.0, 0.14), (1, 0.0, 0.10), (2, 0.0, 0.20), (1, 0.20, 0.07)))
     return K.merge(_body(rig, keys, t), _weather(t, rise, 360.0 * K.ease_out(t / dur), 0.06 * (1.0 - t / dur), arcs,
                                                  120.0 * K.back_out((t - 0.02) / 0.28)))
@@ -394,9 +410,10 @@ RIP = 1.36                                          # when it rips down the coil
 def _crank_hand(rig, p, t: float) -> K.Pose:
     """The left palm pushes the rim of the flywheel round twice, then takes the coil and rips down it."""
     a, b = CRANKS
-    keys = [(a - 0.1, (330.0, 0.7, ROTOR, 1.62)), (a, (318.0, 0.0, ROTOR, 1.62)), (a + PUSH, (238.0, 0.0, ROTOR, 1.62)),
-            (a + 0.27, (270.0, 0.7, ROTOR, 1.62)), (b, (318.0, 0.0, ROTOR, 1.62)), (b + PUSH, (238.0, 0.0, ROTOR, 1.62)),
-            (1.18, (285.0, 0.5, COIL[1], 1.0)), (1.27, (292.0, 0.0, COIL[1] - 0.2, 0.84)), (RIP, (292.0, 0.0, COIL[1] - 0.3, 0.84)),
+    keys = [(a - 0.1, (330.0, 0.7, ROTOR, 1.62)), (a, (318.0, 0.0, ROTOR, 1.62)),
+            (a + PUSH, (238.0, 0.0, ROTOR, 1.62)), (a + 0.27, (270.0, 0.7, ROTOR, 1.62)),
+            (b, (318.0, 0.0, ROTOR, 1.62)), (b + PUSH, (238.0, 0.0, ROTOR, 1.62)), (1.18, (285.0, 0.5, COIL[1], 1.0)),
+            (1.27, (292.0, 0.0, COIL[1] - 0.2, 0.84)), (RIP, (292.0, 0.0, COIL[1] - 0.3, 0.84)),
             (RIP + 0.10, (296.0, 0.0, COIL[0] - 0.2, 0.84)), (RIP + 0.22, (300.0, 1.6, COIL[0] - 3.0, 0.84))]
     az, gap, along, radius = V.flow(keys, t)
     out = Q.rotate(rig.frame(p)[0], _radial(az))
@@ -404,15 +421,16 @@ def _crank_hand(rig, p, t: float) -> K.Pose:
 
 
 def _recharge_weather(t: float, dur: float) -> K.Pose:
-    """The storm goes down in its cup; the flywheel is cranked up twice; the rip lights it, it stutters and leaps out."""
+    """The storm goes down in its cup, the flywheel is cranked up twice; the rip lights it, it stutters and leaps."""
     a, b = CRANKS
-    rise = K.track([(0.05, 0.0), (0.30, -SUNK, K.ease_in), (RIP + 0.04, -SUNK), (RIP + 0.10, -1.2, K.ease_out), (RIP + 0.17, -1.9),
-                    (RIP + 0.25, -0.5, K.ease_out), (RIP + 0.31, -1.0), (RIP + 0.44, 0.85, K.ease_out), (RIP + 0.62, -0.2),
-                    (RIP + 0.80, 0.0)], t)
+    rise = K.track([(0.05, 0.0), (0.30, -SUNK, K.ease_in), (RIP + 0.04, -SUNK), (RIP + 0.10, -1.2, K.ease_out),
+                    (RIP + 0.17, -1.9), (RIP + 0.25, -0.5, K.ease_out), (RIP + 0.31, -1.0),
+                    (RIP + 0.44, 0.85, K.ease_out), (RIP + 0.62, -0.2), (RIP + 0.80, 0.0)], t)
     rotor = V.flow([(a, 0.0), (a + PUSH, -80.0), (b, -130.0), (b + PUSH, -235.0), (RIP, -300.0), (RIP + 0.1, -330.0),
                     (RIP + 0.5, -960.0), (dur, -1200.0)], t)[0]
-    arcs = _strikes(t, ((0, 0.08, 0.10), (2, 0.02, 0.07), (0, RIP + 0.06, 0.07), (2, RIP + 0.20, 0.07), (1, RIP + 0.34, 0.24),
-                        (0, RIP + 0.38, 0.14), (2, RIP + 0.42, 0.24), (0, RIP + 0.66, 0.10), (1, RIP + 0.86, 0.07)))
+    arcs = _strikes(t, ((0, 0.08, 0.10), (2, 0.02, 0.07), (0, RIP + 0.06, 0.07), (2, RIP + 0.20, 0.07),
+                        (1, RIP + 0.34, 0.24), (0, RIP + 0.38, 0.14), (2, RIP + 0.42, 0.24), (0, RIP + 0.66, 0.10),
+                        (1, RIP + 0.86, 0.07)))
     fizz = 0.13 * max(0.0, 1.0 - abs(t - RIP - 0.35) / 0.4)
     return _weather(t, rise, 720.0 * K.ease_out((t - RIP) / (dur - RIP)), 0.02 + fizz, arcs, rotor)
 
@@ -422,11 +440,14 @@ def _recharge(rig, t, dur):
     grip, aim = np.array([-3.3, -6.9, 14.2]), np.array([0.10, 0.88, 0.40])
     keys = [(0.0, *HOME), (0.09, *_near(0.0, 0.25, -0.5, (0.02, 0.08), 6.0)), (0.40, grip, aim, -6.0)]
     for at in CRANKS:
-        keys += [(at + 0.02, grip, aim, -8.0), (at + PUSH - 0.04, grip + (-0.18, -0.10, 0.25), aim + (-0.06, 0.0, 0.05), 5.0)]
-    keys += [(RIP - 0.04, grip + (0.0, 0.18, 0.0), aim, 0.0), (RIP + 0.09, grip + (0.10, -0.85, -0.3), aim + (0.07, 0.0, 0.0), -9.0),
-             (RIP + 0.24, grip + (-0.1, 0.35, 0.2), aim + (-0.05, 0.0, -0.10), 8.0), (RIP + 0.46, grip + (-0.4, 0.1, 0.0), aim, 14.0),
-             (2.05, *_near(-0.30, 0.55, -0.4, (-0.02, 0.24), 22.0)), (2.23, *_near(0.18, -0.28, 0.7, (0.0, -0.08), -5.0)),
-             (2.36, *_near(-0.02, 0.06, 0.0, (0.0, 0.01), 1.0)), (dur, *HOME)]
+        keys += [(at + 0.02, grip, aim, -8.0),
+                 (at + PUSH - 0.04, grip + (-0.18, -0.10, 0.25), aim + (-0.06, 0.0, 0.05), 5.0)]
+    keys += [(RIP - 0.04, grip + (0.0, 0.18, 0.0), aim, 0.0),
+             (RIP + 0.09, grip + (0.10, -0.85, -0.3), aim + (0.07, 0.0, 0.0), -9.0),
+             (RIP + 0.24, grip + (-0.1, 0.35, 0.2), aim + (-0.05, 0.0, -0.10), 8.0),
+             (RIP + 0.46, grip + (-0.4, 0.1, 0.0), aim, 14.0), (2.05, *_near(-0.30, 0.55, -0.4, (-0.02, 0.24), 22.0)),
+             (2.23, *_near(0.18, -0.28, 0.7, (0.0, -0.08), -5.0)), (2.36, *_near(-0.02, 0.06, 0.0, (0.0, 0.01), 1.0)),
+             (dur, *HOME)]
     body = K.merge(_body(rig, keys, t), _recharge_weather(t, dur))
     seen = K.track([(0.14, 0.0), (0.42, 1.0, K.ease_out), (RIP + 0.12, 1.0), (RIP + 0.40, 0.0, K.ease_in)], t)
     return K.raise_left(body, _crank_hand(rig, body, t), seen) if seen > 0.0 else body
@@ -457,14 +478,19 @@ def _struck(rig, p, spot, amount: float) -> K.Pose:
 def _inspect(rig, t, dur):
     """The horns are turned to the player to look into the storm; the left hand comes too near and is struck; the staff
     is rolled over once and thrown forward."""
-    keys = [(0.0, *HOME), (0.14, *_near(0.0, -0.3, 0.1, (0.0, -0.06), -6.0)), (0.62, (-5.2, -7.4, 18.0), (0.34, 0.86, 0.15), 35.0),
-            (1.25, (-5.9, -7.0, 19.5), (0.42, 0.72, -0.50), SHOW), (ZAP - 0.03, (-5.8, -6.9, 19.3), (0.44, 0.70, -0.54), SHOW - 8.0),
-            (ZAP + 0.06, (-6.3, -7.2, 19.7), (0.34, 0.76, -0.50), SHOW), (ZAP + 0.20, (-5.8, -6.9, 19.4), (0.43, 0.72, -0.50), SHOW - 6.0),
+    keys = [(0.0, *HOME), (0.14, *_near(0.0, -0.3, 0.1, (0.0, -0.06), -6.0)),
+            (0.62, (-5.2, -7.4, 18.0), (0.34, 0.86, 0.15), 35.0),
+            (1.25, (-5.9, -7.0, 19.5), (0.42, 0.72, -0.50), SHOW),
+            (ZAP - 0.03, (-5.8, -6.9, 19.3), (0.44, 0.70, -0.54), SHOW - 8.0),
+            (ZAP + 0.06, (-6.3, -7.2, 19.7), (0.34, 0.76, -0.50), SHOW),
+            (ZAP + 0.20, (-5.8, -6.9, 19.4), (0.43, 0.72, -0.50), SHOW - 6.0),
             (3.05, (-6.0, -7.4, 17.8), (0.46, 0.80, 0.10), 70.0), (3.55, *_near(0.5, 0.7, 0.6, (0.06, 0.34), 30.0)),
-            (3.86, *_near(0.1, -0.28, 0.5, (0.0, -0.07), -6.0)), (4.08, *_near(0.0, 0.06, 0.0, (0.0, 0.01), 1.0)), (dur, *HOME)]
-    arcs = _strikes(t, ((1, 0.45, 0.13), (2, 0.95, 0.10), (0, 1.35, 0.13), (1, 1.62, 0.07), (2, 1.85, 0.07), (0, ZAP + 0.18, 0.17),
-                        (1, 2.65, 0.10), (0, 3.10, 0.17), (2, 3.70, 0.10)))
-    turn, rotor = V.flow([(0.0, (0.0, 0.0)), (ZAP, (200.0, 160.0)), (ZAP + 0.6, (460.0, 420.0)), (dur, (720.0, 480.0))], t)
+            (3.86, *_near(0.1, -0.28, 0.5, (0.0, -0.07), -6.0)), (4.08, *_near(0.0, 0.06, 0.0, (0.0, 0.01), 1.0)),
+            (dur, *HOME)]
+    arcs = _strikes(t, ((1, 0.45, 0.13), (2, 0.95, 0.10), (0, 1.35, 0.13), (1, 1.62, 0.07), (2, 1.85, 0.07),
+                        (0, ZAP + 0.18, 0.17), (1, 2.65, 0.10), (0, 3.10, 0.17), (2, 3.70, 0.10)))
+    turn, rotor = V.flow([(0.0, (0.0, 0.0)), (ZAP, (200.0, 160.0)), (ZAP + 0.6, (460.0, 420.0)),
+                          (dur, (720.0, 480.0))], t)
     hit = K.track([(ZAP - 0.04, 0.0), (ZAP, 1.2), (ZAP + 0.10, 1.2), (ZAP + 0.13, 0.0)], t)
     body = K.merge(_body(rig, keys, t), _weather(t, 0.0, turn, 0.03 + 0.10 * hit, arcs, rotor))
     seen = K.track([(1.15, 0.0), (1.70, 1.0, K.ease_out), (ZAP + 0.42, 1.0), (ZAP + 0.75, 0.0, K.ease_in)], t)

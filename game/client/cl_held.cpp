@@ -3,13 +3,14 @@
 
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
+#include "engine/core/string_util.h"
 
 namespace game {
 namespace {
 
 struct FocusInfo {
     const char* name;
-    const char* world_model;
+    bool in_hand;
     CharClip cast;
     CharClip channel;
     const char* draw_sound;
@@ -17,15 +18,15 @@ struct FocusInfo {
 
 // The one table of the focus classes (the clips table).
 constexpr FocusInfo kFoci[kFocusClassCount] = {
-    {"none", "", CharClip::Cast, CharClip::CastStream, ""},
-    {"wand", "world/w_wand", CharClip::CastWand, CharClip::CastStream, "player/draw_wand"},
-    {"staff", "world/w_staff", CharClip::Cast, CharClip::CastStream, "player/draw_staff"},
-    {"bow", "world/w_bow", CharClip::CastBow, CharClip::CastStream, "player/draw_staff"},
-    {"lance", "world/w_lance", CharClip::Cast, CharClip::CastStream, "player/draw_staff"},
-    {"dagger", "world/w_dagger", CharClip::Melee, CharClip::CastStream, "player/draw_blade"},
-    {"tome", "world/w_tome", CharClip::CastTome, CharClip::CastTome, "player/draw_tome"},
-    {"censer", "world/w_censer", CharClip::CastStream, CharClip::CastStream, "player/draw_staff"},
-    {"thrown", "", CharClip::CastThrow, CharClip::CastStream, ""},
+    {"none", false, CharClip::Cast, CharClip::CastStream, ""},
+    {"wand", true, CharClip::CastWand, CharClip::CastStream, "player/draw_wand"},
+    {"staff", true, CharClip::Cast, CharClip::CastStream, "player/draw_staff"},
+    {"bow", true, CharClip::CastBow, CharClip::CastStream, "player/draw_staff"},
+    {"lance", true, CharClip::Cast, CharClip::CastStream, "player/draw_staff"},
+    {"dagger", true, CharClip::Melee, CharClip::CastStream, "player/draw_blade"},
+    {"tome", true, CharClip::CastTome, CharClip::CastTome, "player/draw_tome"},
+    {"censer", true, CharClip::CastStream, CharClip::CastStream, "player/draw_staff"},
+    {"thrown", false, CharClip::CastThrow, CharClip::CastStream, ""},
 };
 
 const FocusInfo& info(FocusClass focus) { return kFoci[focus < FocusClass::Count ? static_cast<u32>(focus) : 0u]; }
@@ -44,7 +45,7 @@ bool focus_class_from_name(std::string_view name, FocusClass* out) {
     return false;
 }
 
-const char* focus_world_model(FocusClass focus) { return info(focus).world_model; }
+bool focus_in_hand(FocusClass focus) { return info(focus).in_hand; }
 CharClip focus_cast_clip(FocusClass focus) { return info(focus).cast; }
 CharClip focus_channel_clip(FocusClass focus) { return info(focus).channel; }
 const char* focus_draw_sound(FocusClass focus) { return info(focus).draw_sound; }
@@ -91,6 +92,12 @@ bool HeldTable::find(std::string_view item, FocusClass* out) const {
         }
     }
     return false;
+}
+
+grim::FixedString<64> item_world_model(std::string_view item) {
+    char name[64];
+    grim::str_format(name, sizeof(name), "world/w_%.*s", static_cast<int>(item.size()), item.data());
+    return grim::FixedString<64>(name);
 }
 
 FocusClass held_focus_of(const HeldTable& table, const ItemDef& item, grim::u64 reported[4]) {
