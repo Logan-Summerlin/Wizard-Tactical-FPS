@@ -300,10 +300,10 @@ void draw_batch(const RenderFrame& frame, const WorldBatch& b, const Mat4& model
 // ---- Stages ----
 
 void stage_lightstyles(const RenderFrame& frame, void* user) {
-    GRIM_UNUSED(frame);
     GRIM_UNUSED(user);
-    if (!ws().map) return;
-    lightmaps_update(false);
+    const WorldState& s = ws();
+    if (!s.map || !frame.view) return;
+    lightmaps_update(s.vis.visible_faces(), s.vis.visible_model_faces());
 }
 
 void stage_visibility(const RenderFrame& frame, void* user) {
@@ -610,10 +610,10 @@ bool world_init() {
         sky_shutdown();
         return false;
     }
-    s.stages[0] = render_register_stage("world.lightstyles", kRenderStageUploads, stage_lightstyles, nullptr,
+    s.stages[0] = render_register_stage("world.lightstyles", kRenderStageUploads + 1, stage_lightstyles, nullptr,
                                         RenderPhase::PrePass);
-    s.stages[1] = render_register_stage("world.visibility", kRenderStageUploads + 1, stage_visibility, nullptr,
-                                        RenderPhase::PrePass);
+    s.stages[1] =
+        render_register_stage("world.visibility", kRenderStageUploads, stage_visibility, nullptr, RenderPhase::PrePass);
     s.stages[2] = render_register_stage("world.opaque", kRenderStageWorldOpaque, stage_opaque, nullptr);
     s.stages[3] = render_register_stage("world.brush", kRenderStageBrushEntities, stage_brush, nullptr);
     s.stages[4] = render_register_stage("world.sky", kRenderStageSky, stage_sky, nullptr);

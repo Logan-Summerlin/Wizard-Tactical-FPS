@@ -89,6 +89,7 @@ struct RenderState {
     bool debug_groups = true;  // r_debug_groups, sampled per frame so push/pop stay balanced
     u32 vsync_modified = 0;
     bool vsync = true;
+    bool device_lost = false;
     StageSlot stages[kRenderMaxStages];
     u8 sorted[kRenderMaxStages] = {};
     u32 sorted_count = 0;
@@ -610,7 +611,7 @@ void render_end_frame() {
         if (screenshot_pending()) screenshot_capture(s.width, s.height);
     }
     sg_commit();
-    if (drawable) backend_present(s.vsync);
+    if (drawable && !s.device_lost) s.device_lost = !backend_present(s.vsync);
     backend_poll_validation();
 
     // sokol's counters for the frame that was just committed.
@@ -629,6 +630,7 @@ void render_end_frame() {
 }
 
 bool render_in_frame() { return rs().in_frame; }
+bool render_device_lost() { return rs().device_lost; }
 
 bool render_time_frozen(f64* seconds) {
     const f32 t = r_fixed_time.f();

@@ -30,6 +30,8 @@
 #include "game/client/cl_viewmodel_anim.h"
 #include "game/client/cl_viewmodel_motion.h"
 #include "game/client/cl_voice.h"
+#include "game/server/minion_defs.h"
+#include "game/server/sv_minions.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_cast.h"
 
@@ -51,7 +53,8 @@ grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other ch
 
 constexpr const char* kFallbackViewmodel = "viewmodels/v_hex_wand";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
-constexpr u32 kNamedModels = 6;     // models the server names: the barriers (Arcane, Ice Wall, Bulwark), the minions
+constexpr u32 kMaxSummonedModels = 16;
+constexpr u32 kNamedModels = 6;  // models the server names: the barriers (Arcane, Ice Wall, Bulwark), the minions
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
 // Units ahead of the focus at which the own first-person beam starts, and the scale of its width and jitter: seen along
@@ -119,6 +122,8 @@ struct ViewState {
     // Models by config string model id (barriers, minions), looked up once.
     grim::ModelHandle named[kNamedModels];
     u16 named_id[kNamedModels] = {};
+    grim::ModelHandle summoned[kMaxSummonedModels];  // see load_summoned_models
+    u32 summoned_count = 0;
     grim::ModelHandle ghost;  // the Wizard's Barrier ghost (by its signature's model name)
     bool ghost_looked_up = false;
     ViewmodelCache viewmodels[kMaxViewmodels];
@@ -158,7 +163,6 @@ void load_characters() {
     ViewState& s = vw();
     s.characters_loaded = true;
     s.plain_model = grim::model_get(kPlainCharacterModel);
-    s.dummy_model = grim::model_get(kDummyModel);
     for (u32 t = 0; t < kTeamCount; ++t) {
         if (t == kTeamNone) continue;
         for (u32 i = 0; i < kRosterPerTeam; ++i) {
@@ -177,17 +181,50 @@ grim::ModelHandle load_model_file(std::string_view name) {
 }
 
 // A model the server names by its config string id: loaded the first time it is drawn.
-grim::ModelHandle named_model(const ClientFrame& f, u16 model_id) {
+grim::ModelHandle named_model(const ConfigStrings* strings, u16 model_id) {
     ViewState& s = vw();
-    if (!model_id || !f.cs) return {};
+    if (!model_id || !strings) return {};
     for (u32 i = 0; i < kNamedModels; ++i) {
         if (s.named_id[i] == model_id) return s.named[i];
         if (s.named_id[i] != 0) continue;
         s.named_id[i] = model_id;
-        s.named[i] = load_model_file(f.cs->model_name(model_id));
+        s.named[i] = load_model_file(strings->model_name(model_id));
         return s.named[i];
     }
     return {};
+}
+
+// The models a spell can put into the world. The server names one when it first appears; held here, it is in memory then.
+void load_summoned_models(const ItemTable& items) {
+    ViewState& s = vw();
+    const auto keep = [&s](std::string_view name) {
+        if (s.summoned_count == kMaxSummonedModels) return;
+        const grim::ModelHandle h = load_model_file(name);
+        if (h.valid()) s.summoned[s.summoned_count++] = h;
+    };
+    for (u32 i = 0; i < items.count(); ++i) {
+        const ItemSpellDef* def = cl_spells(items).item(i);
+        if (!def) continue;
+        for (const CastDef& cast : def->cast) keep(cast.barrier.model.view());
+    }
+    const MinionTable& minions = sv_minion_defs();
+    for (u32 i = 0; i < minions.count(); ++i) keep(minions.at(i).model.view());
+}
+
+// The model of the Barrier's ghost: only the Wizard has one.
+grim::ModelHandle ghost_model(const SignatureDef& sig) {
+    ViewState& s = vw();
+    if (!s.ghost_looked_up) {
+        s.ghost_looked_up = true;
+        s.ghost = load_model_file(sig.model.view());
+    }
+    return s.ghost;
+}
+
+grim::ModelHandle dummy_model() {
+    ViewState& s = vw();
+    if (!s.dummy_model.valid()) s.dummy_model = grim::model_get(kDummyModel);
+    return s.dummy_model;
 }
 
 // The model of a player (one of the team's characters, by the slot), a dummy or a minion. All share the blockout's
@@ -197,9 +234,9 @@ grim::ModelHandle character_model(const ClientFrame& f, const EntityState& es) {
     if (!s.characters_loaded) load_characters();
     grim::ModelHandle own;
     if (es.type == static_cast<u8>(EntityType::Minion)) {
-        own = named_model(f, es.model_id);
+        own = named_model(f.cs, es.model_id);
     } else if (es.type == static_cast<u8>(EntityType::Dummy)) {
-        own = s.dummy_model;
+        own = dummy_model();
     } else if (es.team < kTeamCount && es.number > 0) {
         const RosterPick pick = roster_pick(es.team, es.number - 1u);
         own = s.roster[pick.team][pick.index];
@@ -569,7 +606,7 @@ void barrier_phase_fx(EntityPresentation& p, const ClientFrame& f, const EntityS
 // when it goes down), fullbright; a hit flashes it, a dissolving one fades.
 void draw_barrier(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
     if (es.held_item) barrier_phase_fx(p, f, es);
-    const grim::ModelHandle model = named_model(f, static_cast<u16>(es.model_id));
+    const grim::ModelHandle model = named_model(f.cs, static_cast<u16>(es.model_id));
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
@@ -593,12 +630,7 @@ void draw_barrier_ghost(const ClientFrame& f, const grim::RenderView& view) {
     if (!sig || sig->delivery != SignatureDelivery::Barrier) return;
     BarrierPlacement place;
     if (!barrier_placement(*f.collision, *sig, 0.7f, view.origin, grim::angles_forward(view.angles), &place)) return;
-    ViewState& s = vw();
-    if (!s.ghost_looked_up) {
-        s.ghost_looked_up = true;
-        s.ghost = load_model_file(sig->model.view());
-    }
-    const grim::ModelHandle model = s.ghost;
+    const grim::ModelHandle model = ghost_model(*sig);
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
@@ -985,10 +1017,28 @@ void view_shutdown() {
     s.characters_loaded = false;
     character_shutdown();
     voice_shutdown();
+    for (u32 i = 0; i < s.summoned_count; ++i) release(s.summoned[i]);
+    s.summoned_count = 0;
     release(s.ghost);
     s.ghost_looked_up = false;
     s.vm_model = {};
     s.initialized = false;
+}
+
+void view_preload(const ItemTable& items, std::string_view map_entities) {
+    ViewState& s = vw();
+    if (!s.characters_loaded) load_characters();
+    if (map_entities.find("\"info_target_dummy\"") != std::string_view::npos) dummy_model();
+    character_preload(items);
+    viewmodel_for({});
+    for (u32 i = 0; i < items.count(); ++i) viewmodel_for(items.at(i).viewmodel.view());
+    const ArchetypeTable& t = cl_archetypes();
+    for (u32 i = 0; i < t.count(); ++i) {
+        const SignatureDef* sig = t.signature_of(static_cast<i32>(i));
+        if (sig && sig->delivery == SignatureDelivery::Barrier) ghost_model(*sig);
+    }
+    if (s.summoned_count == 0) load_summoned_models(items);
+    grim::log_debug("client: models of the map are loaded");
 }
 
 void view_reset() {

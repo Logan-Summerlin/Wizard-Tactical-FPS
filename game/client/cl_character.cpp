@@ -337,6 +337,10 @@ void character_forget(u32 entity) {
     if (entity < kMaxEntities) cs_state().views[entity] = CharacterView{};
 }
 
+void character_preload(const ItemTable& items) {
+    if (!cs_state().items_loaded) load_item_models(items);
+}
+
 void character_reset() {
     for (CharacterView& v : cs_state().views) v = CharacterView{};
 }

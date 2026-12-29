@@ -8,6 +8,7 @@
   modelview_bench  the stress scene
   two_worlds       ten bots on one map, then on another in the same process, then a restart: nothing of the old world may
                    be used in the new one
+  items            every item is held once; no model may be read from the disk after the map is ready
   server           spellstrike_ds on a loopback port for 5 s
   timedemo         the first demo of base/demos
 """
@@ -19,12 +20,16 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from common import arguments, binary, main_status, map_list, need_display, parse, run, shipped_maps
+from common import CONTENT, arguments, binary, main_status, map_list, need_display, parse, run, shipped_maps
 
 TEST_MAPS = ("gb_box", "lab_movement", "ashford_gb", "ashford_mvp")
 MODELVIEW = ("mv_model characters/blockout 4", "mv_anim run all", "mv_team ember all", "mv_props",
              "mv_fx explosion_fire", "mv_beam", "mv_fireball", "mv_storm", "mv_dlight 1 0.5 0.2 300",
              "mv_viewmodel viewmodels/v_fireball_staff idle", "wait 60", "screenshot shot", "wait 2", "quit")
+
+
+# The client logs this when the models of a map are in memory.
+MODELS_READY = "client: models of the map are loaded"
 
 
 def frames(report: Path) -> int:
@@ -53,6 +58,7 @@ def main() -> int:
     maps = map_list(a.maps, [base])
     client = [binary(a.build, "spellstrike"), "-windowed", "-nomessagebox"]
     modelview = [binary(a.build, "modelview")]
+    items = re.findall(r"^item (\w+)", (CONTENT / "defs" / "items.gdf").read_text(encoding="utf-8"), re.M)
     demo = min((base / "demos").glob("*.gdem")).stem
     match = "+mp_mode sunder +mp_bots 1 +mp_archetypes 1 +mp_match_countdown 0 +mp_freezetime 0".split()
     scene = [w for c in MODELVIEW for w in ("+" + c).split()]
@@ -63,6 +69,8 @@ def main() -> int:
         "modelview_bench": [*modelview, "-bench", "120"],
         "two_worlds": [*client, "-nosound", *match, "+map", maps[0], "+wait", "150", "+map", maps[-1], "+wait", "150",
                        "+map_restart", "+wait", "100", "+screenshot", "shot", "+wait", "2", "+quit"],
+        "items": [*client, "-nosound", "+developer", "1", "+sv_cheats", "1", "+map", maps[0], "+wait", "30",
+                  *(w for i in items for w in ("+give", i, "+wait", "4")), "+quit"],
         "server": [binary(a.build, "spellstrike_ds"), "-ip", "127.0.0.1", "-port", "0", "-ticks", "320", "+map",
                    maps[0]],
         "timedemo": [*client, "+timedemo", demo],
@@ -88,6 +96,11 @@ def main() -> int:
             n = frames(user / "benchmarks" / result)
             note = f", {n} frames"
             problems += [] if n > 0 else ["no benchmark with frames > 0"]
+        if name == "items":
+            _, ready, after = p.log.partition(MODELS_READY)
+            late = re.findall(r"models: loaded (\S+)", after)
+            problems += [] if ready else ["the client did not say that the models are loaded"]
+            problems += [f"{m} was loaded in the round" for m in late]
         if name == "modelview_bench" and not re.search(r"modelview bench: \d+ frames", p.log):
             problems.append("no benchmark summary")
         if p.rss_mb and p.rss_mb > a.max_rss_mb and name not in ("server", "two_worlds"):

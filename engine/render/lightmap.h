@@ -1,6 +1,7 @@
 // World lightmap pages on the GPU.
 #pragma once
 
+#include "engine/core/array.h"
 #include "engine/core/cvar.h"
 #include "engine/core/result.h"
 #include "engine/core/types.h"
@@ -42,9 +43,9 @@ void lightmaps_unload();
 // Texture of a page; invalid for -1 or an index out of range.
 TextureHandle lightmap_page_texture(i32 page);
 
-// Recomposites and uploads dynamic pages when the light styles changed. Called by the world's PrePass stage (outside
-// any pass). `force` rebuilds every dynamic face (used after load and for tests).
-void lightmaps_update(bool force = false);
+// Recomposites and uploads the faces in view whose light styles changed: faces of the world and of drawn brush models
+// (map face indices). Called once per frame outside any pass, after the visibility step.
+void lightmaps_update(Span<const u32> world_faces, Span<const u32> model_faces);
 
 const LightmapStats& lightmap_stats();
 void lightmap_stats_reset_timing();

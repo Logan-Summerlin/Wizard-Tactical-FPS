@@ -48,7 +48,7 @@ new result is right, in words a reviewer can check.
 |---|---|
 | `tests/golden/pmove`: movement paths | `grim_tests_pmove --update-goldens` |
 | `tests/golden/spells`: spread and drift | `grim_tests_spells -tc="spread and drift*" --update-goldens` |
-| `game/shared/hitbox_builtin.h`: hit boxes of the blockout model | `grim_tests_spells -tc="hitbox builtin table*" --update-goldens` |
+| `game/shared/hitbox_builtin.h`: hit boxes of the blockout model | `grim_tests_modelc -tc="hitbox builtin table*" --update-goldens` |
 | `tests/golden/replay`: replays | `python3 tools/ci/replay.py --update --reason "why"` |
 | `tests/golden/render`: screenshots | `python3 tools/ci/render_check.py --update --cases <pattern>` |
 

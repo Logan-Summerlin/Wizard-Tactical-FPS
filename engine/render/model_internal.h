@@ -21,7 +21,6 @@ struct MeshRange {
 struct ShadowCaster {
     sg_buffer vertex_buffer{};
     sg_buffer index_buffer{};
-    bool index32 = false;
     const MeshRange* meshes = nullptr;  // meshes of the selected LOD
     u32 mesh_count = 0;
     Vec4 world[3];  // object -> world rows
@@ -30,6 +29,7 @@ struct ShadowCaster {
     const Vec4* bones = nullptr;  // 144 rows (48 bones x 3)
     Vec3 origin;                  // instance origin (translation)
     f32 radius = 16.0f;           // horizontal radius of the world bounds
+    f32 height = 72.0f;           // of the world bounds over the origin
     Vec3 light_dir;               // light grid direction (toward the light)
     bool mirrored = false;
 };

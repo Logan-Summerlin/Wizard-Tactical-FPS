@@ -177,6 +177,7 @@ void bind_map(const grim::SharedBspMap& map, const grim::CollisionWorld* collisi
     // The light style patterns of defs/lightstyles.gdf (world_load loaded them):
     // a config string "" means "back to the default".
     for (u32 i = 0; i < kCsMaxLightStyles; ++i) s.default_styles[i].assign(grim::render_lightstyle_pattern(i));
+    view_preload(sv_items(), map->entities_text());
     const f64 ms = static_cast<f64>(grim::time_nanoseconds() - t0) * 1e-6;
     const grim::FixedString<64> name(map->name());
     freecam_map_loaded(*map, name.c_str(), ms);

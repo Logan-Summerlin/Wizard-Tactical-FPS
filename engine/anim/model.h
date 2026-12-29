@@ -72,7 +72,6 @@ public:
     // ---- Geometry ----
     u32 vertex_count() const { return header_.num_vertices; }
     u32 index_count() const { return header_.num_indices; }
-    u32 index_size() const { return header_.index_size; }  // 2 or 4
     std::span<const gmdl::Vertex> vertices() const { return vertices_.span(); }
     // Index `i` of the whole index buffer (mesh-local: add Mesh::base_vertex).
     // Requires geometry (asserts i < index_count()).

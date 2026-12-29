@@ -17,5 +17,8 @@ f32 shadow_blob_alpha(f32 height);
 // Projection direction for planar shadows: the light direction (toward the light) bent so that it is at least 30
 // degrees above the plane with normal `n` (pure, tested). Returns a unit vector with dot(result, n) >= 0.5.
 Vec3 shadow_planar_direction(Vec3 light_dir, Vec3 n);
+// `l`, a result of shadow_planar_direction, raised so far that something `height` over the plane throws its shadow no
+// further than `reach` along it (pure, tested).
+Vec3 shadow_shorten(Vec3 l, Vec3 n, f32 height, f32 reach);
 
 }  // namespace grim

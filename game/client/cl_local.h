@@ -70,6 +70,10 @@ void view_init();
 void view_shutdown();
 // Forgets everything that belongs to the world shown: the state per entity and what was looked up by a config string id.
 void view_reset();
+// Loads every model a round can need, so that none is read from the disk while someone fights: the characters, the items
+// in their hands and in the player's, barriers, minions, and the straw dummies when
+// the map has any. A model that is new later loads when it is first drawn.
+void view_preload(const ItemTable& items, std::string_view map_entities);
 // Builds the RenderView for the frame (player eye or free camera).
 grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 width, i32 height);
 // Plays the frame's events (sounds, effects, lights, decals) and updates the

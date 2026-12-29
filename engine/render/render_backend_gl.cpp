@@ -291,9 +291,10 @@ bool backend_swapchain(i32 width, i32 height, sg_swapchain* out) {
     return true;
 }
 
-void backend_present(bool vsync) {
+bool backend_present(bool vsync) {
     GRIM_UNUSED(vsync);  // the swap interval is set through window_set_vsync
     gl_swap_window();
+    return true;
 }
 
 void backend_set_vsync(bool vsync) { window_set_vsync(vsync); }

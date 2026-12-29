@@ -51,7 +51,7 @@ void dump_model(const std::string& path, std::ostream& out) {
     }
     const grim::gmdl::Header& h = m.header();
     out << path << ": " << bytes.size() << " bytes, " << (m.skinned() ? "skinned" : "rigid") << ", " << h.num_vertices
-        << " vertices, " << h.num_indices / 3 << " triangles, " << h.index_size * 8 << "-bit indices\n";
+        << " vertices, " << h.num_indices / 3 << " triangles\n";
     out << std::fixed << std::setprecision(2);
     out << "  bounds (" << h.bounds_min[0] << ", " << h.bounds_min[1] << ", " << h.bounds_min[2] << ") - ("
         << h.bounds_max[0] << ", " << h.bounds_max[1] << ", " << h.bounds_max[2] << ")\n";
@@ -101,9 +101,8 @@ void print_report(const CompileReport& r, std::ostream& out) {
         if (l > 0) out << ", below " << r.lods[l].screen_height << " of the screen";
         out << "\n";
     }
-    out << "  " << r.vertices << " vertices, " << r.indices / 3 << " triangles, " << r.index_size * 8
-        << "-bit indices, max position quantisation error " << std::setprecision(3) << r.max_position_error
-        << " units\n";
+    out << "  " << r.vertices << " vertices, " << r.indices / 3 << " triangles" << ", max position quantisation error "
+        << std::setprecision(3) << r.max_position_error << " units\n";
     out << "  bones " << r.bones << ", anims " << r.anims.size() << ", hitboxes " << r.hitboxes << ", attachments "
         << r.attachments << ", events " << r.events << "\n";
     for (const AnimReport& a : r.anims) {

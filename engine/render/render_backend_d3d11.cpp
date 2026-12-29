@@ -53,7 +53,6 @@ struct D3dState {
     bool flip_model = false;
     bool tearing = false;
     bool vsync = true;
-    bool device_lost_logged = false;
     D3D_FEATURE_LEVEL feature_level = D3D_FEATURE_LEVEL_11_0;
     ID3D11InfoQueue* info_queue = nullptr;            // debug layer only
     ID3DUserDefinedAnnotation* annotation = nullptr;  // debug groups (D3D11.1 runtime)
@@ -426,19 +425,15 @@ bool backend_swapchain(i32 width, i32 height, sg_swapchain* out) {
     return true;
 }
 
-void backend_present(bool vsync) {
-    if (!g_d3d.swapchain) return;
+bool backend_present(bool vsync) {
+    if (!g_d3d.swapchain) return true;
     const UINT interval = vsync ? 1u : 0u;
     const UINT flags = (!vsync && g_d3d.tearing) ? DXGI_PRESENT_ALLOW_TEARING : 0u;
     const HRESULT hr = g_d3d.swapchain->Present(interval, flags);
-    if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
-        if (!g_d3d.device_lost_logged) {
-            g_d3d.device_lost_logged = true;
-            const HRESULT reason = g_d3d.device->GetDeviceRemovedReason();
-            log_error("render: D3D11 device lost (0x%08lx, reason 0x%08lx); restart the game",
-                      static_cast<unsigned long>(hr), static_cast<unsigned long>(reason));
-        }
-    }
+    if (hr != DXGI_ERROR_DEVICE_REMOVED && hr != DXGI_ERROR_DEVICE_RESET) return true;
+    log_error("render: D3D11 device lost (0x%08lx, reason 0x%08lx)", static_cast<unsigned long>(hr),
+              static_cast<unsigned long>(g_d3d.device->GetDeviceRemovedReason()));
+    return false;
 }
 
 void backend_set_vsync(bool vsync) { g_d3d.vsync = vsync; }

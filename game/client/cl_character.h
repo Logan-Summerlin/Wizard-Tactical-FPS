@@ -26,6 +26,8 @@ void character_event(const ClientFrame& frame, const GameEvent& e);
 void character_draw(const ClientFrame& frame, const EntityState& es, f32 dt, const CharacterLook& look);
 // The entity's presentation was dropped (it left the frame or is a new entity).
 void character_forget(u32 entity);
+// Loads the world models of all items if they are not loaded yet.
+void character_preload(const ItemTable& items);
 // Forgets every character (map change, demo start/stop).
 void character_reset();
 // Releases the items' world models and the held.gdf table.

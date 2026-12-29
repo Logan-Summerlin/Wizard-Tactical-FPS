@@ -23,7 +23,6 @@ struct PresetRow {
     const char* values[static_cast<int>(GraphicsPreset::Count)];
 };
 
-// Cvars owned by modules that do not exist yet are only set when registered.
 constexpr PresetRow kRows[] = {
     {"r_texture_filter", {"nearest", "bilinear", "trilinear", "trilinear"}},
     {"r_anisotropy", {"1", "1", "8", "16"}},
@@ -35,13 +34,8 @@ constexpr PresetRow kRows[] = {
     {"r_sky_size", {"256", "256", "0", "0"}},
     {"r_model_lod_bias", {"1", "1", "0", "0"}},
     {"r_model_lighting", {"0", "0", "1", "2"}},
-    {"r_env_reflections", {"0", "0", "1", "1"}},
-    {"r_normal_maps", {"0", "0", "0", "1"}},
     {"r_shadows", {"0", "0", "1", "1"}},
     {"r_particle_density", {"0.5", "0.5", "1", "1"}},
-    {"r_soft_particles", {"0", "0", "1", "1"}},
-    {"r_glow", {"0", "0", "0", "1"}},
-    {"r_palette_mode", {"1", "0", "0", "0"}},
 };
 
 constexpr const char* kNames[] = {"classic", "low", "medium", "high"};
@@ -96,16 +90,13 @@ const char* preset_name(GraphicsPreset preset) {
 void preset_apply(GraphicsPreset preset) {
     const int i = static_cast<int>(preset);
     if (i < 0 || i >= static_cast<int>(GraphicsPreset::Count)) return;
-    u32 applied = 0;
     for (const PresetRow& row : kRows) {
-        Cvar* c = cvar_find(row.cvar);
-        // Skip names nobody registered (user-created cvars from configs are
-        // set too: a later module may read them by name).
-        if (!c) continue;
-        c->set(row.values[i]);
-        ++applied;
+        if (Cvar* c = cvar_find(row.cvar)) {
+            c->set(row.values[i]);
+        } else {
+            log_error("r_preset: the table names '%s', which does not exist", row.cvar);
+        }
     }
-    log_debug("r_preset %s: %u cvars set", kNames[i], applied);
 }
 
 bool preset_matching(GraphicsPreset* out) {

@@ -53,6 +53,7 @@ Cvar fps_max("fps_max", "0", CVAR_ARCHIVE, "Frame rate cap (0 = uncapped)", 0.0f
 Cvar con_font_size("con_font_size", "16", CVAR_ARCHIVE, "Console font size in pixels (restart)", 8.0f, 64.0f);
 
 bool g_quit = false;
+bool g_failed = false;  // the program ends because of an error
 
 void cmd_quit(const CmdArgs& args) {
     GRIM_UNUSED(args);
@@ -519,6 +520,10 @@ void run_frame(ConsoleHost* console, FrameLoop* loop, FrameTimes* bench) {
 
     console->update(static_cast<f32>(dt));
     draw_frame(frame_start, loop->smoothed_ms);
+    if (render_device_lost()) {
+        fatal("The graphics driver stopped or was updated. Please start the game again.");
+        g_failed = g_quit = true;
+    }
     game::cl_update_audio();
     profile_counters_end_frame();
     game::cl_end_frame(dt * 1000.0);
@@ -547,7 +552,7 @@ int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
     game::demo_stop();  // a benchmark that still runs has changed settings; config.cfg must not keep them
     write_config();
     mem_free(bench->samples);
-    const int client_exit = game::cl_exit_code();  // 1: a command-line timedemo could not start
+    const int client_exit = g_failed ? 1 : game::cl_exit_code();  // 1: a command-line timedemo could not start
     game::cl_shutdown();
     audio_shutdown();
     world_shutdown();

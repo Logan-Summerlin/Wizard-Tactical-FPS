@@ -22,6 +22,9 @@ Cvar r_anisotropy("r_anisotropy", "1", CVAR_ARCHIVE, "Anisotropic filtering 1..1
                   16.0f);
 Cvar r_lightmap_filter("r_lightmap_filter", "1", CVAR_ARCHIVE,
                        "Lightmap filtering: 0 nearest (chunky luxels), 1 bilinear", 0.0f, 1.0f);
+Cvar r_max_texture_size(
+    "r_max_texture_size", "0", CVAR_ARCHIVE,
+    "Textures are loaded no larger than this (0 = full size; applies to textures loaded from now on)", 0.0f, 16384.0f);
 
 namespace {
 
@@ -225,10 +228,12 @@ Handle load_gtex(const char* key, const Blob& blob, u32 flags, MemTag tag) {
     }
     const RenderCaps& caps = render_caps();
     const i32 limit = img.face_count == 6 ? caps.max_cube_size : caps.max_texture_size;
-    // Skip top mips that exceed the device limit (when the file has them).
+    // Skip top mips that exceed the device limit or r_max_texture_size (when the file has them). Skies have r_sky_size.
+    const i32 wanted = img.face_count == 6 || r_max_texture_size.i() <= 0 ? limit : r_max_texture_size.i();
+    const i32 largest = limit > 0 ? min(limit, wanted) : wanted;
     i32 first_mip = 0;
-    while (limit > 0 && first_mip + 1 < img.mip_count &&
-           ((img.width >> first_mip) > limit || (img.height >> first_mip) > limit)) {
+    while (largest > 0 && first_mip + 1 < img.mip_count &&
+           ((img.width >> first_mip) > largest || (img.height >> first_mip) > largest)) {
         ++first_mip;
     }
     const i32 w0 = (img.width >> first_mip) > 0 ? (img.width >> first_mip) : 1;

@@ -70,8 +70,7 @@ Status validate_header(const gmdl::Header& h) {
     if ((h.flags & ~static_cast<u32>(gmdl::kFlagSkinned)) != 0) {
         return make_error(ErrorCode::Corrupt, "gmdl: unknown header flags 0x%x", h.flags);
     }
-    if (h.index_size != 2 && h.index_size != 4)
-        return make_error(ErrorCode::Corrupt, "gmdl: index size %u", h.index_size);
+    if (h.index_size != 2) return make_error(ErrorCode::Corrupt, "gmdl: index size %u", h.index_size);
     if (h.num_indices % 3 != 0)
         return make_error(ErrorCode::Corrupt, "gmdl: %u indices is not a triangle list", h.num_indices);
     if (h.num_bones > gmdl::kMaxBones) {
@@ -395,14 +394,9 @@ usize Model::memory_bytes() const {
 // ---- Accessors ----
 
 u32 Model::index(u32 i) const {
-    GRIM_ASSERT(static_cast<usize>(i) * header_.index_size < indices_.size());
-    if (header_.index_size == 2) {
-        u16 v;
-        std::memcpy(&v, indices_.data() + static_cast<usize>(i) * 2, 2);
-        return v;
-    }
-    u32 v;
-    std::memcpy(&v, indices_.data() + static_cast<usize>(i) * 4, 4);
+    GRIM_ASSERT(static_cast<usize>(i) * 2 < indices_.size());
+    u16 v;
+    std::memcpy(&v, indices_.data() + static_cast<usize>(i) * 2, 2);
     return v;
 }
 

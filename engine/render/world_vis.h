@@ -124,6 +124,10 @@ public:
     }
     // World faces drawn this frame (every kind), in collection order.
     Span<const u32> visible_faces() const { return Span<const u32>(visible_faces_.data(), visible_count_); }
+    // Faces of the drawn brush models, the same way.
+    Span<const u32> visible_model_faces() const {
+        return Span<const u32>(model_visible_faces_.data(), model_visible_count_);
+    }
     const WorldVisStats& stats() const { return stats_; }
 
     // ---- static data (tests, tools) ----

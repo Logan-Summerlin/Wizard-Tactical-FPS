@@ -68,6 +68,8 @@ sg_pixel_format render_depth_format();
 bool render_begin_frame();
 void render_end_frame();
 bool render_in_frame();  // between begin and end
+// The graphics device is gone (its driver crashed or was updated, D3D11 only). Nothing can be drawn again in this process.
+bool render_device_lost();
 // True while r_fixed_time >= 0 (cheat; reference screenshots, render tests): RenderFrame::time is then that value,
 // RenderFrame::dt is 0 and the light style clock is pinned to it as well (it wins over render_set_lightstyle_time), so
 // every time-driven render effect is frozen.

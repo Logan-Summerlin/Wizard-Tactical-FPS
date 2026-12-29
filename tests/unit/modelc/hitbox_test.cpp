@@ -1,9 +1,8 @@
-// The built-in hit box table equals the compiled blockout model's boxes. --update-goldens rewrites the rows of
+// The built-in hit box table equals the boxes of the blockout model, compiled here from its source. --update-goldens rewrites the rows of
 // game/shared/hitbox_builtin.h from the model (run clang-format on it afterwards).
 #include <doctest.h>
 
 #include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -12,20 +11,11 @@
 #include "engine/core/string_util.h"
 #include "game/shared/hitbox.h"
 #include "test_support.h"
+#include "tools/modelc/modelc.h"
 
 using namespace game;
 
 namespace {
-
-// A blockout.gmdl built by the content pipeline into build/<preset>/base (empty when none exists).
-std::vector<char> compiled_blockout() {
-    for (const char* preset : {"linux-gcc", "linux-clang", "dev", "linux-release", "windows-msvc"}) {
-        const std::string path = std::string("build/") + preset + "/base/models/characters/blockout.gmdl";
-        std::ifstream in(grim_test::source_path(path.c_str()), std::ios::binary);
-        if (in) return {std::istreambuf_iterator<char>(in), {}};
-    }
-    return {};
-}
 
 void append_vec(grim::TextBuilder& out, grim::Vec3 v, int digits) {
     out.appendf("{%.*ff, %.*ff, %.*ff}, ", digits, static_cast<double>(v.x), digits, static_cast<double>(v.y), digits,
@@ -60,13 +50,13 @@ void write_builtin_rows(const CharacterHitboxModel& m) {
 }  // namespace
 
 TEST_CASE("hitbox builtin table matches the compiled blockout model") {
-    const std::vector<char> bytes = compiled_blockout();
-    if (bytes.empty()) {
-        MESSAGE("no compiled blockout.gmdl under build/: skipping the comparison");
-        return;
-    }
+    modelc::CompileOptions options;
+    options.content_root = grim_test::source_path("content");
+    options.gqc_path = options.content_root + "/models/characters/blockout.gqc";
+    modelc::CompileReport report;
+    const std::vector<u8> bytes = modelc::compile_model(options, &report);
     grim::Model model;
-    REQUIRE(model.load(std::span<const u8>(reinterpret_cast<const u8*>(bytes.data()), bytes.size())).ok());
+    REQUIRE(model.load(std::span<const u8>(bytes)).ok());
     CharacterHitboxModel from_model;
     REQUIRE(from_model.load_from_model(model).ok());
     CHECK(from_model.from_model());

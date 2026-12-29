@@ -130,8 +130,8 @@ class Tasks:
                  self.a.jobs, *(f"^{re.escape(str(ROOT / f))}$" for f in files))
 
     def validate(self) -> None:
-        self.build(targets=("defc", "grimc", "grim_tests_bots"))
-        step(PY, "tools/content_gen/build_maps.py", "--if-stale")
+        self.build(targets=("defc", "grimc", "texc", "modelc", "grim_tests_bots"))
+        self.content()
         bins = self.dir(self.a.preset) / "bin"
         for name, content, fgd, maps in PROJECTS:
             schema = f"{content}/defs/entities.gdf"
@@ -142,11 +142,8 @@ class Tasks:
             step(bins / "grimc", "entities", "--schema", schema, *files, "--werror")
         step(bins / "defc", "defs", DEFSCHEMA, *definitions(), "--werror", "--content", "content")
         base = self.dir(self.a.preset) / "base"
-        if (base / "maps").is_dir():
-            step(bins / "grim_tests_bots", "-tc=map rules*", "--no-intro",
-                 env={"GRIM_MAP_RULES_BASE": str(base), "GRIM_MAP_RULES_REQUIRED": "1"})
-        else:
-            print(f"dev: skipped the map rules: no compiled maps in {base}")
+        step(bins / "grim_tests_bots", "-tc=map rules*", "--no-intro",
+             env={"GRIM_MAP_RULES_BASE": str(base), "GRIM_MAP_RULES_REQUIRED": "1"})
 
     # --- tests with content ---
 

@@ -31,8 +31,8 @@ void backend_resize(i32 width, i32 height);
 // Fills the swapchain description for this frame's pass. Returns false when
 // the swapchain cannot be rendered to (lost device, zero size).
 bool backend_swapchain(i32 width, i32 height, sg_swapchain* out);
-// Presents the frame (GL: swap buffers; D3D11: IDXGISwapChain::Present).
-void backend_present(bool vsync);
+// Presents the frame (GL: swap buffers; D3D11: IDXGISwapChain::Present). False when the device is lost.
+bool backend_present(bool vsync);
 // Applies the vsync preference (GL: swap interval; D3D11: next Present).
 void backend_set_vsync(bool vsync);
 // Reads the just-rendered swapchain image as RGBA8, rows top first, into `out` (width * height * 4 bytes). Called after
