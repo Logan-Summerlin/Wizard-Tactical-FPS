@@ -8,6 +8,7 @@
 #include "engine/core/fixed_string.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/net/enet_transport.h"
@@ -18,6 +19,8 @@
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
 #include "engine/render/world.h"
+#include "game/client/cl_clock.h"
+#include "game/client/cl_debug.h"
 #include "game/client/cl_demo.h"
 #include "game/client/cl_freecam.h"
 #include "game/client/cl_hud.h"
@@ -25,6 +28,7 @@
 #include "game/client/cl_local.h"
 #include "game/client/cl_map_fx.h"
 #include "game/client/cl_menu.h"
+#include "game/client/cl_reload.h"
 #include "game/client_net/cl_net.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_main.h"
@@ -89,7 +93,8 @@ struct ClientState {
     u32 bound_cs_serial = 0xFFFFFFFFu;
     grim::FixedString<grim::kMaxLightStyleLength + 1> default_styles[kCsMaxLightStyles];
     // Clocks.
-    bool paused = false;  // the local world stood still last frame
+    bool paused = false;     // the local world stood still last frame
+    f64 clock_offset = 0.0;  // now_seconds() - time_seconds(): what `pause` and `timescale` took away or added
     f64 client_time = 0.0;
     f32 frame_dt = 0.0f;
     bool quit = false;
@@ -100,7 +105,8 @@ ClientState& cs() {
     return s;
 }
 
-f64 now_seconds() { return grim::time_seconds(); }
+// The local network connection runs on world time, so that a slow or held world does not look like a slow network.
+f64 now_seconds() { return grim::time_seconds() + cs().clock_offset; }
 
 // Shares the map of the listen server with the client: nothing changes in it after loading.
 class LocalMapProvider final : public VfsMapProvider {
@@ -186,6 +192,10 @@ void bind_map(const grim::SharedBspMap& map, const grim::CollisionWorld* collisi
 }
 
 }  // namespace
+
+void cl_forget_world() { forget_world(); }
+
+void cl_rebind_map() { unbind_map(); }  // sync_map_binding binds it again in this frame's update
 
 void cl_demo_world_released(const GameWorld& world) {
     if (&*cs().bound_map == &world.bsp()) unbind_map();
@@ -509,6 +519,8 @@ bool cl_init(const ClientConfig& config) {
     menu_init(menu);
     view_init();
     demo_init();
+    clock_init();
+    reload_init();
     s.net = grim::mem_new<NetClient>(grim::MemTag::Network);
     if (grim::Status st = s.net->init(net_config()); !st) {
         grim::log_error("client: %s", st.error().message);
@@ -539,6 +551,7 @@ bool cl_init(const ClientConfig& config) {
 void cl_shutdown() {
     ClientState& s = cs();
     if (!s.initialized) return;
+    reload_shutdown();
     demo_shutdown();
     disconnect_all("quit");
     music_shutdown();
@@ -591,9 +604,13 @@ void cl_update_audio() {
 bool cl_wants_mouse() { return grim::world_loaded() && !demo_active() && !buymenu_is_open() && !menu_is_open(); }
 
 void cl_update(f64 dt) {
+    GRIM_PROFILE_SCOPE("client update");
     ClientState& s = cs();
     if (!s.initialized) return;
-    s.frame_dt = static_cast<f32>(dt > 0.25 ? 0.25 : (dt > 0.0 ? dt : 0.0));
+    const f64 real_dt = dt > 0.25 ? 0.25 : (dt > 0.0 ? dt : 0.0);
+    dt = clock_advance(real_dt, demo_active() || (s.listen && sv_cheats.b()));
+    s.clock_offset += dt - real_dt;
+    s.frame_dt = static_cast<f32>(dt);
     // A frozen render clock (render tests) or an open menu in a local game stops the world.
     const bool paused = grim::render_time_frozen(nullptr) || (menu_is_open() && !s.remote);
     // The world resumes: the client's clock ran on meanwhile, so it re-syncs from the next snapshot.
@@ -713,6 +730,7 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
     grim::render_set_view(view);
     view_play_events(frame, view);
     view_draw_scene(frame, view, s.frame_dt);
+    debug_draw_views(frame, view);
     music_update(&frame);
 
     grim::FixedString<160> status;
@@ -723,11 +741,16 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
     } else if (s.net->state() != NetClientState::Active) {
         status.format("%s ...", net_client_state_name(s.net->state()));
     }
+    if (const char* speed = clock_status(); speed[0]) {
+        if (!status.empty()) status.append("  ");
+        status.append(speed);
+    }
     if (freecam_active()) {
         freecam_draw_status(width, height, smoothed_ms);
     } else {
         hud_draw(frame, from_demo ? HudNet{} : hud_net(), width, height, smoothed_ms, s.frame_dt, status.view());
     }
+    debug_draw_text();
 }
 
 void cl_draw_menu(i32 width, i32 height) { menu_draw(width, height); }

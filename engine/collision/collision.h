@@ -104,6 +104,9 @@ public:
     // box_contents() and models_touching_box() (trace_model() ignores it).
     void set_model_solid(u32 model, bool solid);
 
+    // Changes whenever a query may give another answer than before: a model moved or changed its solidity.
+    u64 change_serial() const { return change_serial_; }
+
     u32 model_count() const { return static_cast<u32>(models_.size()); }
     bool model_solid(u32 model) const;
     Vec3 model_offset(u32 model) const;
@@ -196,6 +199,7 @@ private:
     Array<RtBrush> brushes_;  // reordered: contiguous per model, then per BVH leaf
     Array<RtNode> nodes_;
     Array<RtModel> models_;
+    u64 change_serial_ = 0;
     CollisionStats stats_;
     bool built_ = false;
 };

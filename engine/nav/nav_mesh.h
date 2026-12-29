@@ -70,6 +70,9 @@ public:
     Vec3 poly_center(u32 index) const;
     // The bounds of polygon `index`'s vertices (empty when out of range). For tools and tests.
     Bounds poly_bounds(u32 index) const;
+    // Polygon `index`'s corners in order around it. Returns how many (0 when out of range). For debug views.
+    static constexpr u32 kMaxPolyCorners = 6;
+    u32 poly_corners(u32 index, Vec3 (&out)[kMaxPolyCorners]) const;
     // Whether queries use polygon `index`: false for the polygons the bake cut off from the spawn points (roofs, the
     // tops of walls).
     bool poly_usable(u32 index) const;

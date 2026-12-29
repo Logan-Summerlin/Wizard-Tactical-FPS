@@ -72,6 +72,9 @@ struct Bench {
     usize mem_peak = 0;  // highest mem_total_current() seen in a measured frame
     BenchCounter counters[kMaxCounters];
     u32 counter_count = 0;
+    RenderStageTime gpu[kRenderMaxStages + 1];  // sums over gpu_frames
+    u32 gpu_count = 0;
+    u32 gpu_frames = 0;
     // Restored afterwards.
     i32 saved_vsync = 1;
     FixedString<32> saved_fps_max;
@@ -263,6 +266,8 @@ void bench_start(f64 seconds) {
     b.solid_frames = 0;
     b.mem_peak = 0;
     b.counter_count = 0;
+    b.gpu_count = b.gpu_frames = 0;
+    render_gpu_timing(true);
     for (ProfileCounter* c = profile_counter_first(); c && b.counter_count < kMaxCounters; c = c->next()) {
         b.counters[b.counter_count].counter = c;
         b.counters[b.counter_count].sum_ms = 0.0;
@@ -304,6 +309,7 @@ void bench_finish() {
     CamState& s = vs();
     Bench& b = s.bench;
     b.active = false;
+    render_gpu_timing(false);
     r_vsync.set_i(b.saved_vsync);
     if (Cvar* fps = cvar_find("fps_max")) fps->set(b.saved_fps_max.view());
 
@@ -390,6 +396,13 @@ void bench_finish() {
         if (avg < 0.0005) continue;
         j.appendf("%s\"%s\": %.4f", first ? "" : ", ", b.counters[i].counter->name(), avg);
         first = false;
+    }
+    j.append("},\n");
+    // Empty where the driver has no time stamps.
+    const f64 gpu_inv = b.gpu_frames > 0 ? 1.0 / static_cast<f64>(b.gpu_frames) : 0.0;
+    j.append("  \"gpu_ms_avg\": {");
+    for (u32 i = 0; i < b.gpu_count; ++i) {
+        j.appendf("%s\"%s\": %.4f", i ? ", " : "", b.gpu[i].name, b.gpu[i].ms * gpu_inv);
     }
     j.append("}\n}\n");
 
@@ -715,6 +728,12 @@ void freecam_end_frame(f64 frame_ms) {
     const usize mem_now = mem_total_current();
     if (mem_now > b.mem_peak) b.mem_peak = mem_now;
     for (u32 i = 0; i < b.counter_count; ++i) b.counters[i].sum_ms += b.counters[i].counter->last_ms();
+    const Span<const RenderStageTime> gpu = render_gpu_times();
+    if (!gpu.empty() && (b.gpu_frames == 0 || b.gpu_count == gpu.size())) {
+        b.gpu_count = min(static_cast<u32>(gpu.size()), kRenderMaxStages + 1);
+        for (u32 i = 0; i < b.gpu_count; ++i) b.gpu[i] = {gpu[i].name, (b.gpu_frames ? b.gpu[i].ms : 0.0) + gpu[i].ms};
+        ++b.gpu_frames;
+    }
     if (b.elapsed >= b.seconds || b.frames >= b.capacity) bench_finish();
 }
 

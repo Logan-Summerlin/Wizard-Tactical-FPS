@@ -6,6 +6,7 @@
 
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 #include "engine/core/rng.h"
 #include "engine/render/beam.h"
 #include "engine/render/decal.h"
@@ -562,6 +563,7 @@ void fx_stop_all() {
 u32 fx_active_count() { return fs().active; }
 
 void fx_update(f32 dt, const RenderView& view) {
+    GRIM_PROFILE_SCOPE("effects");
     FxState& s = fs();
     GRIM_UNUSED(view);
     if (!s.instances) return;

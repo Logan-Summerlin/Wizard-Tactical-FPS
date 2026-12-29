@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 
 namespace grim {
 
@@ -133,6 +134,7 @@ bool NavMesh::find_nearest(Vec3 p, Vec3 extents, Vec3* out, NavPolyRef* ref) con
 }
 
 NavPath NavMesh::find_path(Vec3 start, Vec3 goal, Span<Vec3> out) const {
+    GRIM_PROFILE_SCOPE("find path");
     NavPath result;
     NavPolyRef start_ref = 0;
     NavPolyRef goal_ref = 0;
@@ -283,12 +285,20 @@ Vec3 NavMesh::poly_center(u32 index) const {
     return poly.vertCount ? sum * (1.0f / static_cast<f32>(poly.vertCount)) : sum;
 }
 
-Bounds NavMesh::poly_bounds(u32 index) const {
-    Bounds b;
-    if (!loaded() || index >= poly_count()) return b;
+u32 NavMesh::poly_corners(u32 index, Vec3 (&out)[kMaxPolyCorners]) const {
+    static_assert(kMaxPolyCorners == DT_VERTS_PER_POLYGON);
+    if (!loaded() || index >= poly_count()) return 0;
     const dtMeshTile* tile = static_cast<const dtNavMesh*>(mesh_)->getTile(0);
     const dtPoly& poly = tile->polys[index];
-    for (u32 i = 0; i < poly.vertCount; ++i) b.add_point(from_dt(&tile->verts[poly.verts[i] * 3]));
+    for (u32 i = 0; i < poly.vertCount; ++i) out[i] = from_dt(&tile->verts[poly.verts[i] * 3]);
+    return poly.vertCount;
+}
+
+Bounds NavMesh::poly_bounds(u32 index) const {
+    Vec3 corners[kMaxPolyCorners];
+    const u32 n = poly_corners(index, corners);
+    Bounds b;
+    for (u32 i = 0; i < n; ++i) b.add_point(corners[i]);
     return b;
 }
 

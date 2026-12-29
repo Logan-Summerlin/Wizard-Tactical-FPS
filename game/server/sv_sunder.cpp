@@ -422,6 +422,17 @@ void run_round_rules(GameWorld& w) {
 // The scoreboard part of the player config strings ("\kills\deaths\assists\mvps\alive") and the gold, which only
 // the own team may read.
 void write_player_strings(GameWorld& w) {
+    // Ten formatted strings per tick for numbers that change a few times per round: only when one of them changed, or
+    // any config string did (set_player_info clears the scores of a player who joins or changes sides).
+    grim::Hasher64 key;
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* p = w.player(slot);
+        if (!p) continue;
+        const u32 numbers[] = {slot, p->team, p->kills, p->deaths, p->assists, p->mvps, p->alive ? 1u : 0u, p->gold};
+        key.update(numbers, sizeof(numbers));
+    }
+    SunderScratch& sc = sunder_scratch(w);
+    if (key.digest() == sc.scores_key && w.config_strings().serial() == sc.scores_serial) return;
     grim::FixedString<kConfigStringLength> gold[kTeamCount];
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         const PlayerComponent* p = w.player(slot);
@@ -433,6 +444,8 @@ void write_player_strings(GameWorld& w) {
         if (playing_team(p->team)) sunder_gold_append(gold[p->team], slot, p->gold);
     }
     for (u32 team = 0; team < kTeamCount; ++team) w.config_strings().set(team_gold_string(team), gold[team].view());
+    sc.scores_key = key.digest();
+    sc.scores_serial = w.config_strings().serial();
 }
 
 void write_hud_string(GameWorld& w) {

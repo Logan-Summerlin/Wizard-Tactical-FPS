@@ -4,6 +4,7 @@
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
@@ -521,6 +522,7 @@ GameWorld* sv_world() { return sv_running() ? state().world : nullptr; }
 // ---- Tick ----
 
 void sv_frame() {
+    GRIM_PROFILE_SCOPE("server frame");
     ServerState& s = state();
     if (!sv_running()) return;
     GameWorld& w = *s.world;

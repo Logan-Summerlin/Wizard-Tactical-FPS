@@ -47,6 +47,11 @@ public:
     BotDifficulty difficulty() const { return difficulty_; }
     BotGoal goal() const { return goal_; }
     Vec3 goal_pos() const { return goal_pos_; }
+    // The corners the bot still has to walk to.
+    grim::Span<const Vec3> path() const {
+        const u32 next = corner_ < corner_count_ ? corner_ : corner_count_;
+        return grim::Span<const Vec3>(corners_ + next, have_path_ ? corner_count_ - next : 0u);
+    }
     i32 target() const { return target_; }
     const BotRunStats& stats() const { return stats_; }
     // Ticks the bot has wanted to move without moving (0 when moving).

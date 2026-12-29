@@ -9,6 +9,7 @@
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/net/connection.h"
@@ -998,6 +999,7 @@ const SvFrame* choose_base(const SvClient& c, u32 tick, u64 new_pos) {
 }
 
 void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
+    GRIM_PROFILE_SCOPE("send snapshot");
     const u32 tick = w.tick();
     NetServerClientInfo& st = c.info;
     // Rate (token bucket refilled every tick in after_tick).
@@ -1281,6 +1283,7 @@ void NetServer::on_map_unloading(GameWorld& world) {
 }
 
 void NetServer::before_tick(GameWorld& world) {
+    GRIM_PROFILE_SCOPE("receive commands");
     if (!s_ || !s_->running) return;
     NetServerState& s = *s_;
     s.frame_start = grim::time_seconds();
@@ -1290,6 +1293,7 @@ void NetServer::before_tick(GameWorld& world) {
 }
 
 void NetServer::after_tick(GameWorld& world) {
+    GRIM_PROFILE_SCOPE("send snapshots");
     if (!s_ || !s_->running) return;
     NetServerState& s = *s_;
     const f64 t0 = grim::time_seconds();

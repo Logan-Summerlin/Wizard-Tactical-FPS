@@ -3,6 +3,7 @@
 
 #include <sokol_gfx.h>
 
+#include "engine/core/array.h"
 #include "engine/core/cvar.h"
 #include "engine/core/math.h"
 #include "engine/core/types.h"
@@ -156,12 +157,21 @@ struct RenderStats {
     u32 particles = 0;  // visible particles (effects module)
     u32 surfaces = 0;   // visible world surfaces (world module)
     f64 cpu_ms = 0.0;   // render_begin_frame .. present
+    f64 gpu_ms = 0.0;   // of a frame or so earlier; 0 unless measured (render_gpu_times)
 };
 
 // Counters of the frame being built (stages add to these).
 RenderStats& render_stats();
 // Final counters of the last completed frame (what the overlay shows).
 const RenderStats& render_stats_last();
+// GPU time of the render stages of a recent frame, in drawing order, while render_gpu_timing(true) or r_speeds 2 is on.
+// Empty when the driver has no time stamps. "present" is what follows the last stage: the MSAA resolve.
+struct RenderStageTime {
+    const char* name = "";
+    f64 ms = 0.0;
+};
+Span<const RenderStageTime> render_gpu_times();
+void render_gpu_timing(bool on);
 // Draw helper: sg_draw + triangle accounting for triangle lists.
 void render_draw(i32 base_element, i32 num_elements, i32 num_instances = 1);
 

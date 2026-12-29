@@ -111,6 +111,34 @@ struct FieldState {
     u32 healed = 0;        // player slots this field has healed (bit per slot: a Heal event on the first)
 };
 
+// What the last hitscan, melee and stream shots tested, for the debug views (game/client/cl_debug.h). Not simulation
+// state: nothing reads it back, and it is not hashed.
+struct ShotTrace {
+    Vec3 from, to;
+    f64 seen_time = 0.0;   // ticks: the moment the lag compensation showed the shooter
+    bool rewound = false;  // false: the shot saw the characters where they are
+    u32 caster = 0;
+    u32 tick = 0;
+};
+
+class ShotLog {
+public:
+    void clear() { count_ = 0; }
+    void add(const ShotTrace& shot) { shots_[count_++ % kCapacity] = shot; }
+    // Where the shot added last ended after all.
+    void ended_at(Vec3 to) { shots_[(count_ - 1) % kCapacity].to = to; }
+    const ShotTrace* newest() const { return count_ ? &shots_[(count_ - 1) % kCapacity] : nullptr; }
+    template <typename F>
+    void for_each(const F& f) const {
+        for (u32 i = 0; i < count_ && i < kCapacity; ++i) f(shots_[i]);
+    }
+
+private:
+    static constexpr u32 kCapacity = 64;
+    ShotTrace shots_[kCapacity];
+    u32 count_ = 0;
+};
+
 struct SpellWorld {
     GameWorld* world = nullptr;
     SpellTable spells;
@@ -118,6 +146,7 @@ struct SpellWorld {
     const CharacterHitboxModel* hitboxes = nullptr;  // process-wide (sv_spell)
     LagCompHistory history;
     LagCompensator lagcomp;
+    ShotLog shots;
     ServerSpellTraceWorld trace;
     bool live_dirty = true;  // the live character table must be rebuilt
     BurnState burns[kMaxEntities];

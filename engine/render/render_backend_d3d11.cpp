@@ -61,6 +61,33 @@ struct D3dState {
 
 D3dState g_d3d;
 
+struct GpuClock {
+    ID3D11Query* marks[kGpuFrames][kMaxGpuMarks] = {};
+    ID3D11Query* disjoint[kGpuFrames] = {};  // the clock's frequency, and whether it held for the whole frame
+    u32 used[kGpuFrames] = {};
+    u32 ring = 0;
+};
+GpuClock g_clock;
+
+bool create_queries(u32 ring) {
+    D3D11_QUERY_DESC desc{};
+    desc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
+    if (FAILED(g_d3d.device->CreateQuery(&desc, &g_clock.disjoint[ring]))) return false;
+    desc.Query = D3D11_QUERY_TIMESTAMP;
+    for (ID3D11Query*& q : g_clock.marks[ring]) {
+        if (FAILED(g_d3d.device->CreateQuery(&desc, &q))) return false;
+    }
+    return true;
+}
+
+void release_queries() {
+    for (u32 ring = 0; ring < kGpuFrames; ++ring) {
+        safe_release(g_clock.disjoint[ring]);
+        for (ID3D11Query*& q : g_clock.marks[ring]) safe_release(q);
+    }
+    g_clock = GpuClock{};
+}
+
 void release_targets() {
     safe_release(g_d3d.rtv);
     safe_release(g_d3d.msaa_rtv);
@@ -380,6 +407,7 @@ void backend_shutdown() {
         g_d3d.context->Flush();
     }
     drain_info_queue();
+    release_queries();
     safe_release(g_d3d.annotation);
     safe_release(g_d3d.info_queue);
     release_targets();
@@ -434,6 +462,40 @@ bool backend_present(bool vsync) {
     log_error("render: D3D11 device lost (0x%08lx, reason 0x%08lx)", static_cast<unsigned long>(hr),
               static_cast<unsigned long>(g_d3d.device->GetDeviceRemovedReason()));
     return false;
+}
+
+u32 backend_gpu_begin(u32 ring, u64 (&ns)[kMaxGpuMarks]) {
+    GpuClock& c = g_clock;
+    c.ring = ring;
+    if (!c.disjoint[ring] && !create_queries(ring)) {
+        release_queries();
+        return 0;
+    }
+    u32 count = c.used[ring];
+    c.used[ring] = 0;
+    D3D11_QUERY_DATA_TIMESTAMP_DISJOINT clock{};
+    constexpr UINT kNoWait = D3D11_ASYNC_GETDATA_DONOTFLUSH;
+    if (count > 0 && (g_d3d.context->GetData(c.disjoint[ring], &clock, sizeof(clock), kNoWait) != S_OK ||
+                      clock.Disjoint || clock.Frequency == 0)) {
+        count = 0;
+    }
+    for (u32 i = 0; i < count; ++i) {
+        UINT64 ticks = 0;
+        if (g_d3d.context->GetData(c.marks[ring][i], &ticks, sizeof(ticks), kNoWait) != S_OK) count = 0;
+        ns[i] = static_cast<u64>(static_cast<f64>(ticks) * 1e9 / static_cast<f64>(clock.Frequency));
+    }
+    g_d3d.context->Begin(c.disjoint[ring]);
+    return count;
+}
+
+void backend_gpu_mark() {
+    GpuClock& c = g_clock;
+    if (!c.disjoint[c.ring] || c.used[c.ring] == kMaxGpuMarks) return;
+    g_d3d.context->End(c.marks[c.ring][c.used[c.ring]++]);
+}
+
+void backend_gpu_end() {
+    if (g_clock.disjoint[g_clock.ring]) g_d3d.context->End(g_clock.disjoint[g_clock.ring]);
 }
 
 void backend_set_vsync(bool vsync) { g_d3d.vsync = vsync; }

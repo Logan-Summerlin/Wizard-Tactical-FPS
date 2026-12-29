@@ -9,6 +9,9 @@
 #include "engine/core/cvar.h"
 #include "game/client/cl_ambient.h"
 #include "game/client/cl_binds.h"
+#include "game/client/cl_clock.h"
+#include "game/client/cl_debug.h"
+#include "game/client/cl_demo.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
 #include "game/shared/buy_menu.h"
@@ -131,4 +134,47 @@ TEST_CASE("buy menu: takes key presses, never a release: a cast held while it op
     CHECK(buymenu_key(grim::KEY_ESCAPE, true, 0.0f, 0.0f));
     CHECK_FALSE(buymenu_is_open());
     CHECK_FALSE(buymenu_key(grim::KEY_ESCAPE, false, 0.0f, 0.0f));
+}
+
+TEST_CASE("world clock: slow motion, a held world and single ticks") {
+    WorldClock clock;
+    CHECK(clock.advance(0.02, 1.0) == 0.02);
+    CHECK(clock.advance(0.02, 0.25) == 0.005);
+    clock.step(2);
+    clock.hold(true);  // starts without steps from before
+    CHECK(clock.advance(0.02, 1.0) == 0.0);
+    clock.step(2);
+    CHECK(clock.advance(0.02, 0.25) == grim::kTickSeconds);  // whole ticks, whatever the speed
+    CHECK(clock.advance(0.02, 0.25) == grim::kTickSeconds);
+    CHECK(clock.advance(0.02, 0.25) == 0.0);
+    clock.hold(false);
+    CHECK(clock.advance(0.02, 1.0) == 0.02);
+
+    // Without cheats and outside a demo the world runs on, also when it was held.
+    CHECK(clock_advance(0.02, true) == 0.02);
+    CHECK(clock_advance(0.02, false) == 0.02);
+    CHECK(std::string_view(clock_status()).empty());
+}
+
+TEST_CASE("cl_debug: names of views") {
+    std::string_view unknown;
+    CHECK(debug_views_of("", &unknown) == 0u);
+    CHECK(debug_views_of("hitboxes, Navmesh  bots", &unknown) == (kDebugHitboxes | kDebugNavmesh | kDebugBots));
+    CHECK(unknown.empty());
+    CHECK(debug_views_of("shots foo bar", &unknown) == kDebugShots);
+    CHECK(unknown == "foo");
+}
+
+TEST_CASE("demo_jump: absolute and relative times") {
+    struct Case {
+        const char* text;
+        u32 target;  // from tick 640 (10 s); 0: refused
+    };
+    for (const Case& c : {Case{"90", 5760}, Case{"0", 1}, Case{"+2.5", 800}, Case{"-4", 384}, Case{"-60", 1},
+                          Case{"", 0}, Case{"+", 0}, Case{"soon", 0}, Case{"--1", 0}, Case{"1e9", 0}}) {
+        CAPTURE(c.text);
+        u32 target = 0;
+        CHECK(demo_jump_target(c.text, 640, &target) == (c.target != 0));
+        CHECK(target == c.target);
+    }
 }

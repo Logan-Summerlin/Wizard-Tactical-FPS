@@ -104,6 +104,7 @@ void build_state(SpellWorld& sw, GameWorld& w) {
     sw.hitboxes = &r.hitboxes;
     sw.trace.bind(&w, sw.hitboxes);
     sw.history.clear();
+    sw.shots.clear();
     sw.lagcomp.restore();
     for (BurnState& b : sw.burns) b = BurnState{};
     sw.stats = CombatStats{};

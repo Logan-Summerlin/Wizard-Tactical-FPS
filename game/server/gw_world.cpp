@@ -5,6 +5,7 @@
 
 #include "engine/core/bit_equal.h"
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/fs/fs.h"
 #include "game/server/gw_internal.h"
@@ -352,6 +353,7 @@ bool GameWorld::set_player_cmd(u32 slot, const UserCmd& cmd) {
 // ---- Tick ----
 
 void GameWorld::run_tick() {
+    GRIM_PROFILE_SCOPE("world tick");
     if (!loaded_) return;
     note_input();
     // Drop the previous tick's events; keep those the inputs of this tick

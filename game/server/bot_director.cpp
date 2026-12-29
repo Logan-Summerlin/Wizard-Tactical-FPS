@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "game/server/bot_plays.h"
 #include "game/server/sv_spell.h"
 #include "game/shared/effect_events.h"
@@ -538,6 +539,7 @@ void BotDirector::update_retake(const GameWorld& w) {
 }
 
 void BotDirector::update(const GameWorld& w) {
+    GRIM_PROFILE_SCOPE("bot director");
     if (!game_rules_sunder(w.rules())) return;
     record_round(w);
     make_plans(w);

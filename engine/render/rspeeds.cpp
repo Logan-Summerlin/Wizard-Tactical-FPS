@@ -1,5 +1,5 @@
 // r_speeds overlay (a Quake homage): frame time, sokol draw/bind counters, triangles, streamed bytes, effects counters,
-// texture memory and (r_speeds 2) the CPU time of every render stage and profile counter. Drawn with the built-in font
+// texture memory and (r_speeds 2) the CPU time of every render stage and profile counter and the GPU time of the stages. Drawn with the built-in font
 // in the top-right corner.
 #include "engine/core/profile.h"
 #include "engine/core/string_util.h"
@@ -11,6 +11,7 @@
 namespace grim::render_detail {
 namespace {
 
+constexpr u32 kMaxLines = 80;
 f64 g_avg_frame_ms = 0.0;
 
 }  // namespace
@@ -21,11 +22,11 @@ void rspeeds_draw_overlay(const RenderFrame& frame) {
     const RenderStats& st = render_stats_last();
     const Draw2DStats d2 = draw2d_stats();
 
-    char lines[48][96];
+    char lines[kMaxLines][96];
     u32 n = 0;
-#define GRIM_RSPEEDS_LINE(...)                                             \
-    do {                                                                   \
-        if (n < 48) str_format(lines[n++], sizeof(lines[0]), __VA_ARGS__); \
+#define GRIM_RSPEEDS_LINE(...)                                                    \
+    do {                                                                          \
+        if (n < kMaxLines) str_format(lines[n++], sizeof(lines[0]), __VA_ARGS__); \
     } while (0)
     GRIM_RSPEEDS_LINE("%s", render_backend_name());
     GRIM_RSPEEDS_LINE("fps %6.1f  %6.2f ms  cpu %5.2f ms", g_avg_frame_ms > 0.0 ? 1000.0 / g_avg_frame_ms : 0.0,
@@ -43,6 +44,10 @@ void rspeeds_draw_overlay(const RenderFrame& frame) {
         for (ProfileCounter* c = profile_counter_first(); c; c = c->next()) {
             if (c->last_calls() == 0 && c->average_ms() < 0.001) continue;
             GRIM_RSPEEDS_LINE("%-18.18s %6.3f %6.3f", c->name(), c->last_ms(), c->average_ms());
+        }
+        GRIM_RSPEEDS_LINE("-- gpu ms (all %.2f) --", st.gpu_ms);
+        for (const RenderStageTime& t : render_gpu_times()) {
+            if (t.ms >= 0.001) GRIM_RSPEEDS_LINE("%-18.18s %6.3f", t.name, t.ms);
         }
     }
 #undef GRIM_RSPEEDS_LINE

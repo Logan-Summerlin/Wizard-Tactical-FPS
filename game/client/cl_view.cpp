@@ -7,6 +7,7 @@
 #include "engine/audio/audio.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
@@ -1106,6 +1107,7 @@ void view_play_events(const ClientFrame& frame, const grim::RenderView& view) {
 }
 
 void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt) {
+    GRIM_PROFILE_SCOPE("draw scene");
     ViewState& s = vw();
     ++s.frame;
     s.frame_seconds = dt;

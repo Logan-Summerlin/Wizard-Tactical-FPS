@@ -220,5 +220,9 @@ class GameWorld;
 // that world's map, they are unbound now (not at the next frame), so nothing reads the freed map and a new world at the
 // same address is bound afresh.
 void cl_demo_world_released(const GameWorld& world);
+// Forgets everything shown of the world: it jumped in time.
+void cl_forget_world();
+// Shows the map anew: its materials, glows and sounds are looked up again.
+void cl_rebind_map();
 
 }  // namespace game

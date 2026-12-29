@@ -2,6 +2,7 @@
 // tick, and two runs of one build must give the same. Every component of GAME_COMPONENTS has its hash function here; all
 // hash field by field, because the padding of a struct holds anything.
 #include "engine/core/hash.h"
+#include "engine/core/profile.h"
 #include "game/server/game_system.h"
 #include "game/server/gw_internal.h"
 
@@ -90,6 +91,7 @@ void hash_component(StateHasher& s, const BarrierComponent& b) {
 }  // namespace
 
 u64 GameWorld::state_hash() const {
+    GRIM_PROFILE_SCOPE("state hash");
     StateHasher s;
     s.all(tick_, rng_seed_, move_vars_hash(move_vars_), game_rules_hash(rules_), entities_.live_count(), spawn_cursor_);
     const u32 hw = entities_.high_water();

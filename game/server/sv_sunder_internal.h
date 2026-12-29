@@ -33,6 +33,9 @@ struct SunderScratch {
     u32 purchase_count[kMaxPlayers] = {};
     bool erupting = false;       // the eruption blast is being applied (world deaths, no rewards)
     bool round_respawn = false;  // the module itself is respawning players (round start)
+    // What write_player_strings wrote last, and the state of the config strings after that.
+    u64 scores_key = 0;
+    u32 scores_serial = 0;
 };
 // The scratch of world `w` (created at map load; a static fallback if the registry is full).
 SunderScratch& sunder_scratch(const GameWorld& w);

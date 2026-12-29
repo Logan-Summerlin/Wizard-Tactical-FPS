@@ -136,6 +136,10 @@ grim::Status DemoPlayback::begin(GameWorld& world, grim::Span<const u8> bytes, c
                                 h.map_name.c_str(), static_cast<unsigned long long>(world.map_hash()),
                                 static_cast<unsigned long long>(h.map_hash));
     }
+    // The demo adds its players itself; those of an earlier playback in this world go.
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        if (world.player(slot)) world.remove_player(slot);
+    }
     GRIM_TRY(world.restart(cfg));
     if (world.items().sim_hash() != h.items_hash) {
         return grim::make_error(grim::ErrorCode::Unsupported,

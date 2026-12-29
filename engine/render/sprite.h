@@ -43,12 +43,13 @@ Status sprite_defs_load(std::string_view path = "sprites/sprites.gdf");
 // Releases the textures and empties the table.
 void sprite_defs_clear();
 
+// Changes whenever the table is read or cleared: every SpriteId found before may name another sprite.
+u32 sprite_defs_version();
 u32 sprite_def_count();
 SpriteId sprite_find(std::string_view name);  // kSpriteNone when unknown
 const SpriteDef* sprite_def(SpriteId id);     // nullptr when invalid
 
-// A sprite looked up by name once and again whenever the number of definitions changes (the table
-// was reloaded). For a module's fallback sprite: `SpriteByName fallback{"glow_soft"}; fallback.get()`.
+// A sprite looked up by name once and again whenever the table was read again. For a module's fallback sprite: `SpriteByName fallback{"glow_soft"}; fallback.get()`.
 class SpriteByName {
 public:
     explicit constexpr SpriteByName(const char* name) : name_(name) {}
@@ -57,7 +58,7 @@ public:
 private:
     const char* name_;
     SpriteId id_ = kSpriteNone;
-    u32 looked_up_at_count_ = 0xFFFFFFFFu;  // sprite_def_count() at the last lookup
+    u32 version_ = 0;  // sprite_defs_version() at the last lookup
 };
 
 // Flipbook helpers (pure; tested).

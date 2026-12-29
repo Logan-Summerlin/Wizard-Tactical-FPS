@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "game/server/gw_internal.h"
 #include "game/shared/player_step.h"
@@ -358,6 +359,7 @@ void GameWorld::run_players() {
 }
 
 void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
+    GRIM_PROFILE_SCOPE("player command");
     PlayerComponent* p = player(slot);
     if (!p) return;
     UserCmd cmd = cmd_in;
@@ -447,7 +449,7 @@ u32 GameWorld::build_character_boxes(EntityHandle skip, PmoveBox* boxes, u32* ow
         boxes[n].contents = grim::gbsp::kContentsSolid;
         owners[n++] = index;
     }
-    const u32 hw = entities_.high_water();
+    const u32 hw = dummies_.size() + minions_.size() > 0 ? entities_.high_water() : 0u;
     for (u32 i = 0; i < hw && n < capacity; ++i) {
         const DummyComponent* d = dummies_.get(i);
         const MinionComponent* m = minions_.get(i);

@@ -48,6 +48,7 @@ struct DemoState {
     u32 event_count = 0;
     // Pacing.
     f64 accumulator = 0.0;
+    u32 seek_tick = 0;  // demo_jump is on its way to this tick (0: no jump)
     f32 alpha = 0.0f;
     // timedemo statistics.
     f64* frame_ms = nullptr;
@@ -165,6 +166,16 @@ void write_report(DemoState& s) {
         r.mismatches == 0 ? "deterministic" : "HASH MISMATCH");
 }
 
+// Simulates the next recorded tick. False at the end of the demo and after an error.
+bool advance_tick(DemoState& s) {
+    const DemoPlayback::Step step = s.play.step();
+    if (step == DemoPlayback::Step::Tick) return true;
+    if (step == DemoPlayback::Step::Error) {
+        grim::log_error("demo %s: %s", s.name.c_str(), s.play.error().error().message);
+    }
+    return false;
+}
+
 void finish(DemoState& s) {
     if (s.finished) return;
     s.finished = true;
@@ -197,6 +208,58 @@ void cmd_timedemo(const grim::CmdArgs& args) {
     }
 }
 
+// Starts the demo again from its first tick: a tick can only be simulated after all before it.
+bool rewind(DemoState& s) {
+    if (grim::Status st = s.play.begin(*s.world, s.bytes.span(), sv_world_config()); !st) {
+        grim::log_error("demo %s: %s", s.name.c_str(), st.error().message);
+        return false;
+    }
+    s.finished = false;
+    return true;
+}
+
+// Goes on toward the tick demo_jump asked for: a slice of the work per frame, so the window stays alive.
+void seek(DemoState& s) {
+    constexpr f64 kSliceSeconds = 0.05;
+    const f64 end = grim::time_seconds() + kSliceSeconds;
+    while (s.world->tick() < s.seek_tick) {
+        if (!advance_tick(s)) {
+            s.seek_tick = 0;
+            finish(s);
+            break;
+        }
+        if (grim::time_seconds() > end) break;
+    }
+    if (s.world->tick() < s.seek_tick) return;
+    s.seek_tick = 0;
+    // What is shown belongs to the moment left behind: no interpolation from there, none of its events.
+    capture(s);
+    capture(s);
+    s.event_count = 0;
+    s.accumulator = 0.0;
+    cl_forget_world();
+}
+
+void cmd_demo_jump(const grim::CmdArgs& args) {
+    DemoState& s = ds();
+    if (!s.active || s.timedemo) {
+        grim::log_info("demo_jump: no demo is playing");
+        return;
+    }
+    const std::string_view text = args.argc() > 1 ? args.argv(1) : "";
+    const u32 now = s.seek_tick ? s.seek_tick : s.world->tick();
+    u32 target = 0;
+    if (!demo_jump_target(text, now, &target)) {
+        grim::log_info("usage: demo_jump <seconds | +seconds | -seconds>");
+        return;
+    }
+    if (target < s.world->tick() && !rewind(s)) {
+        demo_stop();
+        return;
+    }
+    s.seek_tick = target;
+}
+
 void cmd_stopdemo(const grim::CmdArgs&) {
     if (!demo_active()) {
         grim::log_info("stopdemo: no demo is playing");
@@ -215,6 +278,8 @@ void demo_init() {
     static grim::ConCommand timedemo_cmd(
         "timedemo", cmd_timedemo, "Plays a demo as fast as possible and reports the frame rate: timedemo <name>");
     static grim::ConCommand stopdemo_cmd("stopdemo", cmd_stopdemo, "Stops demo playback");
+    static grim::ConCommand jump_cmd(
+        "demo_jump", cmd_demo_jump, "Goes to a time of the demo: demo_jump 90, demo_jump +30, demo_jump -10 (seconds)");
     sv_set_demo_viewer(&demo_viewer);
 }
 
@@ -273,6 +338,7 @@ bool demo_start(std::string_view name, bool timedemo, bool quit_when_done) {
     s.timedemo = timedemo;
     s.quit_when_done = quit_when_done;
     s.accumulator = 0.0;
+    s.seek_tick = 0;
     s.alpha = 1.0f;
     s.frames = 0;
     s.tris = s.draws = 0.0;
@@ -315,6 +381,18 @@ void demo_stop() {
     s.has_player = false;
 }
 
+bool demo_jump_target(std::string_view text, u32 now, u32* out) {
+    const bool relative = !text.empty() && (text[0] == '+' || text[0] == '-');
+    const f64 sign = relative && text[0] == '-' ? -1.0 : 1.0;
+    if (relative) text.remove_prefix(1);
+    f32 seconds = 0.0f;
+    constexpr f32 kLongest = 24.0f * 3600.0f;
+    if (!grim::parse_f32(text, &seconds) || !(seconds >= 0.0f) || seconds > kLongest) return false;
+    const f64 ticks = (relative ? static_cast<f64>(now) : 0.0) + sign * static_cast<f64>(seconds) * grim::kTickRate;
+    *out = ticks < 1.0 ? 1u : static_cast<u32>(ticks);
+    return true;
+}
+
 bool demo_active() { return ds().active; }
 bool demo_quit_requested() { return ds().quit; }
 
@@ -325,6 +403,10 @@ const GameWorld* demo_world() { return ds().active ? ds().world : nullptr; }
 void demo_update(f64 dt, bool paused) {
     DemoState& s = ds();
     s.event_count = 0;
+    if (s.active && s.seek_tick) {
+        seek(s);
+        return;
+    }
     if (!s.active || s.finished) return;
     u32 ticks = 0;
     if (s.timedemo) {
@@ -337,15 +419,11 @@ void demo_update(f64 dt, bool paused) {
         }
     }
     for (u32 i = 0; i < ticks; ++i) {
-        const DemoPlayback::Step step = s.play.step();
-        if (step == DemoPlayback::Step::Tick) {
-            capture(s);
-            continue;
+        if (!advance_tick(s)) {
+            finish(s);
+            break;
         }
-        if (step == DemoPlayback::Step::Error)
-            grim::log_error("demo %s: %s", s.name.c_str(), s.play.error().error().message);
-        finish(s);
-        break;
+        capture(s);
     }
     s.alpha = s.timedemo || s.finished ? 1.0f : static_cast<f32>(s.accumulator / grim::kTickSeconds);
 }
@@ -406,8 +484,13 @@ std::string_view demo_status() {
     DemoState& s = ds();
     if (!s.active) return {};
     static grim::FixedString<128> line;
-    line.format("^3%s^7 %s  tick %u%s", s.timedemo ? "timedemo" : "demo", s.name.c_str(), s.world ? s.world->tick() : 0,
-                s.finished ? "  (end: stopdemo)" : "");
+    const u32 tick = s.world ? s.world->tick() : 0;
+    const u32 seconds = tick / grim::kTickRate;
+    line.format("^3%s^7 %s  %u:%02u  tick %u%s", s.timedemo ? "timedemo" : "demo", s.name.c_str(), seconds / 60,
+                seconds % 60, tick,
+                s.seek_tick  ? "  jumping"
+                : s.finished ? "  (end: stopdemo, demo_jump)"
+                             : "");
     return line.view();
 }
 

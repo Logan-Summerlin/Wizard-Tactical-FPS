@@ -67,6 +67,20 @@ struct StageSlot {
     ProfileCounter* counter() { return counter_live ? reinterpret_cast<ProfileCounter*>(counter_storage) : nullptr; }
 };
 
+// The stamps of the frames that the GPU still works on, and the times of the last one it finished.
+struct GpuTiming {
+    bool wanted = false;  // render_gpu_timing
+    bool active = false;  // this frame is stamped
+    struct Frame {
+        const char* names[kMaxGpuMarks];  // what ended at stamp i + 1
+        u32 count = 0;
+    };
+    Frame frames[kGpuFrames];
+    u32 ring = 0;
+    RenderStageTime times[kMaxGpuMarks];
+    u32 count = 0;
+};
+
 struct RenderState {
     bool initialized = false;
     bool in_frame = false;
@@ -99,6 +113,7 @@ struct RenderState {
     RenderStageId overlay_stage = 0;
     RenderStats stats;
     RenderStats last_stats;
+    GpuTiming gpu;
 };
 
 RenderState& rs() {
@@ -246,6 +261,38 @@ StageSlot* stage_from_id(RenderStageId id) {
     return &slot;
 }
 
+void gpu_begin_frame() {
+    RenderState& s = rs();
+    GpuTiming& g = s.gpu;
+    g.active = g.wanted || r_speeds.i() > 1;
+    if (!g.active) {
+        g.count = 0;
+        for (GpuTiming::Frame& f : g.frames) f.count = 0;
+        return;
+    }
+    g.ring = (g.ring + 1) % kGpuFrames;
+    GpuTiming::Frame& f = g.frames[g.ring];
+    u64 ns[kMaxGpuMarks];
+    const u32 stamps = backend_gpu_begin(g.ring, ns);
+    if (stamps > 1 && stamps == f.count + 1) {
+        g.count = f.count;
+        for (u32 i = 0; i < f.count; ++i) {
+            g.times[i] = {f.names[i], ns[i + 1] > ns[i] ? static_cast<f64>(ns[i + 1] - ns[i]) * 1e-6 : 0.0};
+        }
+    }
+    f.count = 0;
+    backend_gpu_mark();
+}
+
+// The work submitted since the last stamp belongs to `name`.
+void gpu_mark(const char* name) {
+    GpuTiming& g = rs().gpu;
+    GpuTiming::Frame& f = g.frames[g.ring];
+    if (!g.active || f.count + 1 >= kMaxGpuMarks) return;
+    f.names[f.count++] = name;
+    backend_gpu_mark();
+}
+
 void run_phase(RenderPhase phase, const RenderFrame& frame) {
     RenderState& s = rs();
     // Snapshot the order: stages may (un)register stages while running.
@@ -270,6 +317,7 @@ void run_phase(RenderPhase phase, const RenderFrame& frame) {
         slot.fn(frame, slot.user);
         render_pop_debug_group();
         if (counter) counter->add_nanoseconds(time_nanoseconds() - t0);
+        gpu_mark(slot.name);
     }
 }
 
@@ -588,6 +636,7 @@ void render_end_frame() {
     sg_swapchain swapchain{};
     const bool drawable = s.frame_drawable && backend_swapchain(s.width, s.height, &swapchain);
     if (drawable) {
+        gpu_begin_frame();
         run_phase(RenderPhase::PrePass, frame);
 
         sg_pass pass{};
@@ -609,6 +658,8 @@ void render_end_frame() {
 
         run_phase(RenderPhase::PostPass, frame);
         if (screenshot_pending()) screenshot_capture(s.width, s.height);
+        gpu_mark("present");
+        if (s.gpu.active) backend_gpu_end();
     }
     sg_commit();
     if (drawable && !s.device_lost) s.device_lost = !backend_present(s.vsync);
@@ -623,6 +674,7 @@ void render_end_frame() {
     s.stats.uniform_updates = f.num_apply_uniforms;
     s.stats.passes = f.num_passes;
     s.stats.texture_binds = backend_texture_binds(f);
+    for (u32 i = 0; i < s.gpu.count; ++i) s.stats.gpu_ms += s.gpu.times[i].ms;
     s.stats.cpu_ms = static_cast<f64>(time_nanoseconds() - s.frame_start_ns) * 1e-6;
     s.last_stats = s.stats;
     s.in_frame = false;
@@ -630,6 +682,8 @@ void render_end_frame() {
 }
 
 bool render_in_frame() { return rs().in_frame; }
+Span<const RenderStageTime> render_gpu_times() { return {rs().gpu.times, rs().gpu.count}; }
+void render_gpu_timing(bool on) { rs().gpu.wanted = on; }
 bool render_device_lost() { return rs().device_lost; }
 
 bool render_time_frozen(f64* seconds) {

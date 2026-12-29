@@ -9,6 +9,7 @@
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
@@ -278,6 +279,7 @@ void NetClient::reset_game_state() {
 // ---- Frame ----
 
 void NetClient::update(f64 now, CmdSource* input) {
+    GRIM_PROFILE_SCOPE("client network");
     released_count_ = 0;
     predicted_event_count_ = 0;
     if (!impl_) return;

@@ -118,6 +118,18 @@ TEST_CASE("demo: a recorded session re-simulates bit-identically, on its own map
     CHECK(r.mismatches == 0);
     CHECK(r.final_hash == hash);
     CHECK(r.recorded_final_hash == hash);
+    // Started again half-way in the same world, as demo_jump does.
+    {
+        auto w = gtest::make_world(map, GameWorldConfig(), "demo_map");
+        DemoPlayback again;
+        for (const u32 ticks : {250u, 400u}) {
+            REQUIRE(again.begin(*w, as_span(demo), GameWorldConfig()).ok());
+            for (u32 t = 0; t < ticks; ++t) REQUIRE(again.step() == DemoPlayback::Step::Tick);
+            CHECK(again.report().mismatches == 0);
+        }
+        CHECK(w->state_hash() == hash);
+        again.end();
+    }
     // Without its trailer the demo is incomplete but plays.
     r = play(map, std::vector<u8>(demo.begin(), demo.end() - 25));
     CHECK_FALSE(r.complete);

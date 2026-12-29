@@ -20,6 +20,8 @@ bool demo_active();
 bool demo_quit_requested();
 // 1 when a command-line timedemo could not start (missing or refused demo), else 0.
 int demo_exit_code();
+// The tick demo_jump <text> asks for at tick `now`: "90" (seconds from the start), "+30", "-10". At least 1.
+bool demo_jump_target(std::string_view text, u32 now, u32* out);
 // The playback world (map binding of the world renderer), or nullptr.
 const GameWorld* demo_world();
 // Advances playback by dt (playdemo, unless paused) or by one tick (timedemo).

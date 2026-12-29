@@ -7,6 +7,7 @@
 
 #include "engine/bsp/bsp_map.h"
 #include "engine/bsp/entity_list.h"
+#include "engine/collision/collision.h"
 #include "engine/core/array.h"
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
@@ -331,6 +332,7 @@ void stage_visibility(const RenderFrame& frame, void* user) {
     in.light_count = s.light_count;
     in.max_lights_per_batch = static_cast<u32>(r_dlights_max.i() > 0 ? r_dlights_max.i() : 0);
     in.light_reaches = render_scene_visible;
+    if (const CollisionWorld* cw = render_scene_collision()) in.reach_serial = cw->change_serial();
     const u32 count = s.vis.update(in, s.scratch_indices.data(), static_cast<u32>(s.scratch_indices.size()));
 
     s.ib_buffer = sg_buffer{};
