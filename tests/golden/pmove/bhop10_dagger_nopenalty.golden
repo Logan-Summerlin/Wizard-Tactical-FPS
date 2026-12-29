@@ -2,7 +2,7 @@
 # Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens.
 name bhop10_dagger_nopenalty
-description Bhop strip: 10 perfect hops, cap 1.20, no landing penalty (avg ~316)
+description Bhop strip: 10 perfect hops, cap 1.20, no landing penalty (avg ~326)
 movevars 0x4a183f2c43f27c5f
 item_speed 250
 ticks 496

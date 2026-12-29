@@ -1,6 +1,7 @@
 // The server host (sv_init, sv_map, sv_frame) over a VFS with two generated maps, and the route bots it runs.
 #include <doctest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -418,17 +419,27 @@ TEST_CASE("server: reload_defs changes the running game, and nothing at all when
     for (int t = 0; t < 64; ++t) sv_frame();
 }
 
-TEST_CASE("server: server.cfg sets cvars that exist") {
+TEST_CASE("server: server.cfg sets cvars that exist, and the movement to the game's defaults") {
     const ServerHost host;
     const NetServer net;  // links the network cvars
     std::istringstream cfg(grim_test::read_source_text("content/cfg/server.cfg"));
-    u32 checked = 0;
+    u32 checked = 0, movement = 0;
     for (std::string line; std::getline(cfg, line);) {
         const std::string name = line.substr(0, line.find_first_of(" \t\r"));
         if (!name.starts_with("sv_") && !name.starts_with("mp_")) continue;
         CAPTURE(name);
-        CHECK(grim::cvar_find(name) != nullptr);
+        grim::Cvar* const cvar = grim::cvar_find(name);
+        REQUIRE(cvar != nullptr);
         ++checked;
+        const MoveVarInfo* const infos = move_var_infos();
+        if (std::none_of(infos, infos + kMoveVarCount, [&](const MoveVarInfo& v) { return name == v.cvar; })) continue;
+        const usize open = line.find('"'), close = line.find('"', open + 1);
+        REQUIRE(close != std::string::npos);
+        cvar->set(line.substr(open + 1, close - open - 1));
+        CHECK(cvar->is_default());
+        cvar->reset();
+        ++movement;
     }
     CHECK(checked > 10);
+    CHECK(movement > 10);
 }

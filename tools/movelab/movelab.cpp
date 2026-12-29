@@ -256,13 +256,14 @@ int sc_bhop(const LabContext& ctx, std::string& out) {
     if (!std::isfinite(floor)) return 1;
     out += fmt("### Bunny hopping (table G): %d perfect hops, ideal strafer, Dagger\n\n", hops);
     struct C {
-        const char* name;
+        std::string name;
         float cap;
         unsigned penalty;
         const char* sheet;
     };
-    const C cases[] = {{"cap 1.15 + landing penalty (default)", 1.15f, 1, "272"},
-                       {"cap 1.15, no penalty", 1.15f, 0, "316"},
+    const float cap = game::MoveVars().bhop_cap;
+    const C cases[] = {{fmt("cap %.2f + landing penalty (default)", static_cast<double>(cap)), cap, 1, "280"},
+                       {fmt("cap %.2f, no penalty", static_cast<double>(cap)), cap, 0, "326"},
                        {"cap 1.0 + penalty", 1.0f, 1, "249"},
                        {"uncapped (Arena, sv_bhop_cap 0)", 0.0f, 1, "493"}};
     out +=
@@ -276,7 +277,7 @@ int sc_bhop(const LabContext& ctx, std::string& out) {
         const BhopResult b = measure_bhop(r, x, y, floor, hops, ctx.kind == MapKind::Lab ? 0.0f : ctx.spawn_yaw);
         std::string speeds;
         for (float s : b.takeoff_speeds) speeds += fmt("%.0f ", static_cast<double>(s));
-        out += fmt("| %s | %.1f | %s | %s|\n", c.name, static_cast<double>(b.average), c.sheet, speeds.c_str());
+        out += fmt("| %s | %.1f | %s | %s|\n", c.name.c_str(), static_cast<double>(b.average), c.sheet, speeds.c_str());
     }
     out += "\n";
     return 0;
@@ -306,8 +307,8 @@ int sc_strafe(const LabContext& ctx, std::string& out) {
     const float gy = lab::lane_cy(lab::kLaneGaps);
     out += "Gap course (lane 1), Dagger, take-off when the hull front reaches the edge:\n\n";
     out +=
-        "| Gap | Plain jump (250) | Strafe-jump (250) | Strafe-jump from a bunny hop, landing penalty (take-off 232) "
-        "| Same, sv_landing_penalty 0 (take-off 287.5) | Same, Arena sv_bhop_cap 0 (take-off 318) |\n"
+        "| Gap | Plain jump (250) | Strafe-jump (250) | Strafe-jump from a bunny hop, landing penalty (take-off 240) "
+        "| Same, sv_landing_penalty 0 (take-off 300) | Same, Arena sv_bhop_cap 0 (take-off 318) |\n"
         "|---:|---|---|---|---|---|\n";
     int missing = 0;
     for (int gi = 0; gi < 7; ++gi) {
