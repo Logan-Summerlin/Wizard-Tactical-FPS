@@ -8,7 +8,7 @@
 namespace grim::gmdl {
 
 constexpr uint32_t kMagic = 0x4C444D47u;  // "GMDL"
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;
 constexpr uint32_t kMaxBones = 48;
 constexpr uint32_t kMaxLods = 3;
 
@@ -51,7 +51,7 @@ struct Header {
 
 struct Vertex {
     uint16_t pos[3];
-    uint16_t pad;
+    uint16_t outline;       // ink outline: 0 = a surface vertex, else its share (unorm16) of the line's thickness
     int16_t normal_oct[2];  // octahedral encoding, snorm16
     uint16_t uv[2];
     uint8_t bones[2];    // bone indices (0 for rigid models)

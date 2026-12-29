@@ -92,7 +92,7 @@ public:
     // Parses archetypes.gdf text. Unknown keys and values warn and keep the
     // defaults; only a GDF syntax error fails (the table is then empty).
     grim::Status load_gdf(std::string_view text, const char* source_name);
-    // The playable archetypes of content/defs/archetypes.gdf, compiled in.
+    // The archetypes.gdf of the build (game/shared/builtin_defs.h).
     void load_builtin();
     void clear();
 

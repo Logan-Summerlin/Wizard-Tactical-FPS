@@ -31,7 +31,8 @@ from typing import Any, Iterator, Sequence
 
 import numpy as np
 
-from common import CONTENT, ERICW, ROOT, XVFB, InfraError, Report, arguments, binary, main_status, parse, run
+from common import (CONTENT, ERICW, ROOT, XVFB, InfraError, Report, arguments, binary, main_status, parse, run,
+                    shipped_maps)
 
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "content_gen")]  # build_content, mapgen
 from build_content import Builder  # noqa: E402  (path set up above)
@@ -39,7 +40,7 @@ from build_content import Builder  # noqa: E402  (path set up above)
 Vec = Sequence[float]
 
 ROUND_TIME = 100
-MIN_TEXTURES = 28
+MIN_TEXTURES = 90
 GATE_SECONDS = 12
 SITE_SIDE = (384, 640)
 MAX_ROOM, MAX_YARD = (1152, 1.0e6), (1408, 1.5e6)  # longest side, floor area
@@ -173,7 +174,8 @@ def check_source(src: Source, rep: MapReport) -> None:
     textures = {t for group in ents.values() for e in group for b in e.brushes for t in b.textures}
     drawn = {t for t in textures if t not in TOOL_TEXTURES and not t.startswith("sky")}
     gray = any(t.startswith("gb_") for t in drawn)  # a gray box has no art to count
-    rep.expect(gray or len(drawn) >= MIN_TEXTURES, f"{len(drawn)} different textures, at least {MIN_TEXTURES} expected")
+    rule = rep.expect if src.name in shipped_maps() else rep.prefer  # the test keep has only what the tests need
+    rule(gray or len(drawn) >= MIN_TEXTURES, f"{len(drawn)} different textures, at least {MIN_TEXTURES} expected")
     rep.say(f"source: {sum(map(len, ents.values()))} entities, {len(drawn)} textures, skill routes "
             f"{'marked' if 'kit_skill' in textures else 'not marked'} (kit_skill)")
     check_doorways(src.air, rep)

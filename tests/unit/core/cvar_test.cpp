@@ -95,6 +95,24 @@ TEST_CASE("cvar change callbacks and modification counts") {
     test_name.reset();
 }
 
+TEST_CASE("a cvar set to its default counts as set until it is reset") {
+    test_gravity.reset();
+    CHECK_FALSE(test_gravity.is_set());
+    const u32 before = test_gravity.modified_count();
+    test_gravity.set("800");
+    CHECK(test_gravity.is_set());
+    CHECK(test_gravity.is_default());
+    CHECK(test_gravity.modified_count() == before);  // the value did not change
+    test_gravity.reset();
+    CHECK_FALSE(test_gravity.is_set());
+    test_gravity.set_f(800.0f);
+    CHECK(test_gravity.is_set());
+    test_gravity.reset();
+    test_gravity.set_i(800);
+    CHECK(test_gravity.is_set());
+    test_gravity.reset();
+}
+
 TEST_CASE("cvar_set enforces READONLY, CHEAT, REPLICATED and Server rules") {
     grim_test::LogCapture log;
     CHECK_FALSE(cvar_set("test_readonly", "2", CvarSource::Console));

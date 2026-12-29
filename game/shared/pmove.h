@@ -213,6 +213,9 @@ f32 pmove_landing_factor(const PmoveState& state, const MoveVars& vars);
 f32 pmove_tag_factor(const PmoveState& state, const MoveVars& vars);
 // Called by the damage code when the player is hit (restarts tagging).
 void pmove_apply_tag(PmoveState& state, const MoveVars& vars);
+
+// One tick of flight through walls (the noclip cheat), instead of pmove_run.
+void pmove_noclip(PmoveState& state, const UserCmd& cmd);
 // Fall damage for an impact speed (u/s): 0 up to sv_fall_safe, then linear up to sv_fall_damage_scale HP at
 // sv_fall_fatal; at or above sv_fall_fatal it is lethal (`lethal` set, damage = sv_fall_damage_scale).
 f32 pmove_fall_damage(f32 impact_speed, const MoveVars& vars, bool* lethal);

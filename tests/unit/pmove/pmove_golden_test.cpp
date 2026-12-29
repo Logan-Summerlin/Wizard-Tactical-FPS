@@ -236,15 +236,13 @@ void add_air_strafing(List& out) {
         return out.back();
     };
     const game::MoveVars defaults;
-    hop("bhop10_dagger_cap115", "Bhop strip: 10 perfect hops, cap 1.15 with the D-12 landing penalty (avg ~272)", 1.15f,
-        defaults.landing_penalty);
-    hop("bhop10_dagger_cap120", "Bhop strip: 10 perfect hops, the default cap 1.20 with the D-12 landing penalty",
+    hop("bhop10_dagger_cap120", "Bhop strip: 10 perfect hops, the default cap 1.20 with the landing penalty (avg ~280)",
         defaults.bhop_cap, defaults.landing_penalty)
         .verify = [](const Runner& r) { CHECK(r.speed2d() <= 1.20f * 250.0f + 0.01f); };
     hop("bhop10_dagger_uncapped", "Bhop strip: 10 perfect hops, sv_bhop_cap 0 (Arena), avg ~493", 0.0f,
         defaults.landing_penalty)
         .verify = [](const Runner& r) { CHECK(r.speed2d() > 600.0f); };
-    hop("bhop10_dagger_nopenalty", "Bhop strip: 10 perfect hops, cap 1.20, no landing penalty (avg ~316)",
+    hop("bhop10_dagger_nopenalty", "Bhop strip: 10 perfect hops, cap 1.20, no landing penalty (avg ~326)",
         defaults.bhop_cap, 0);
     out.push_back({"landing_penalty_run",
                    "Run, jump, land and keep running: speed dips to 0.8x and recovers over 0.5 s", &flat_world(), 160,

@@ -1,5 +1,5 @@
 // Third-person characters: animation input from state and events, the layered pose with the aim
-// bend, and the held focus (see cl_character.h).
+// bend, and the held item (see cl_character.h).
 #include "game/client/cl_character.h"
 
 #include "engine/audio/audio.h"
@@ -9,7 +9,6 @@
 #include "engine/fs/fs.h"
 #include "engine/render/render.h"
 #include "game/client/cl_held.h"
-#include "game/client/cl_school_colors.h"
 #include "game/shared/effect_events.h"
 
 namespace game {
@@ -39,7 +38,9 @@ struct ModelRig {
     grim::BoneMask upper;
     i32 bend_bones[3] = {-1, -1, -1};  // spine, chest, neck
     grim::BoneMask bend_masks[3];
-    i32 focus = -1;  // attachment index
+    i32 pelvis = -1;
+    grim::BoneMask body;  // the pelvis and all below it: every bone but the root
+    i32 focus = -1;       // attachment index
 };
 
 struct CharacterState {
@@ -49,8 +50,8 @@ struct CharacterState {
     HeldTable held;
     bool held_loaded = false;
     grim::u64 held_reported[4] = {};
-    grim::ModelHandle foci[kFocusClassCount];
-    bool foci_loaded = false;
+    grim::ModelHandle items[kMaxItemDefs];  // world models by item
+    bool items_loaded = false;
 };
 
 CharacterState& cs_state() {
@@ -92,28 +93,29 @@ const ModelRig* rig_of(grim::ModelHandle h, const grim::Model& m) {
         r.bend_bones[b] = m.find_bone(bend[b]);
         if (r.bend_bones[b] >= 0) r.bend_masks[b] = grim::bone_mask_subtree(m, static_cast<u32>(r.bend_bones[b]));
     }
+    r.pelvis = m.find_bone("pelvis");
+    if (r.pelvis >= 0) r.body = grim::bone_mask_subtree(m, static_cast<u32>(r.pelvis));
     r.focus = m.find_attachment("focus");
     return &r;
 }
 
-grim::ModelHandle focus_model(FocusClass focus) {
+// Loads the world models of all items at once (the first character drawn pays for all, so a player who draws another
+// item costs no load).
+void load_item_models(const ItemTable& items) {
     CharacterState& s = cs_state();
-    if (!s.foci_loaded) {
-        s.foci_loaded = true;
-        for (u32 i = 0; i < kFocusClassCount; ++i) {
-            const char* name = focus_world_model(static_cast<FocusClass>(i));
-            if (!*name) continue;
-            char path[96];
-            grim::str_format(path, sizeof(path), "models/%s.gmdl", name);
-            if (grim::fs_exists(path)) {
-                s.foci[i] = grim::model_get(name);
-            } else {
-                grim::log_warn("client: %s is missing; characters hold no %s", path,
-                               focus_class_name(static_cast<FocusClass>(i)));
-            }
+    s.items_loaded = true;
+    for (u32 i = 0; i < items.count(); ++i) {
+        const ItemDef& item = items.at(i);
+        if (!focus_in_hand(held_focus_of(held_table(), item, s.held_reported))) continue;
+        const grim::FixedString<64> name = item_world_model(item.name.view());
+        char path[96];
+        grim::str_format(path, sizeof(path), "models/%s.gmdl", name.c_str());
+        if (grim::fs_exists(path)) {
+            s.items[i] = grim::model_get(name.view());
+        } else {
+            grim::log_warn("client: %s is missing; nobody is seen holding a %s", path, item.name.c_str());
         }
     }
-    return s.foci[static_cast<u32>(focus)];
 }
 
 // The recharge's length: the event's, else the item's resource.
@@ -162,41 +164,56 @@ CharacterInput input_of(const ClientFrame& f, const EntityState& es, CharacterVi
     return in;
 }
 
+// Turns the bones of `mask` by `degrees` about `axis` through bone `pivot`.
+void turn_bones(std::span<grim::Mat4> bones, const grim::BoneMask& mask, i32 pivot, Vec3 axis, f32 degrees) {
+    const Vec3 at = bones[static_cast<u32>(pivot)].col(3).xyz();
+    const grim::Mat4 turn = grim::Mat4::translation(at) * grim::Mat4::rotation(axis, grim::deg_to_rad(degrees)) *
+                            grim::Mat4::translation(-at);
+    for (u32 i = 0; i < bones.size(); ++i) {
+        if (mask.test(i)) bones[i] = turn * bones[i];
+    }
+}
+
+// Turns hips and legs to the way she really goes; spine and chest turn back, so that the arms keep their aim.
+void apply_leg_yaw(const ModelRig& rig, f32 yaw, std::span<grim::Mat4> bones) {
+    if (yaw == 0.0f || rig.pelvis < 0 || rig.bend_bones[0] < 0 || rig.bend_bones[1] < 0) return;
+    const Vec3 up(0.0f, 0.0f, 1.0f);
+    turn_bones(bones, rig.body, rig.pelvis, up, yaw);
+    turn_bones(bones, rig.bend_masks[0], rig.bend_bones[0], up, -0.5f * yaw);
+    turn_bones(bones, rig.bend_masks[1], rig.bend_bones[1], up, -0.5f * yaw);
+}
+
 // Bends spine, chest and neck about the character's left axis (+Y of the model) by the aim.
 void apply_aim(const ModelRig& rig, AimBend bend, f32 weight, std::span<grim::Mat4> bones) {
     const f32 angles[3] = {bend.spine * weight, bend.chest * weight, bend.neck * weight};
     for (u32 b = 0; b < 3; ++b) {
         if (rig.bend_bones[b] < 0 || angles[b] == 0.0f) continue;
-        const Vec3 pivot = bones[static_cast<u32>(rig.bend_bones[b])].col(3).xyz();
-        const grim::Mat4 turn = grim::Mat4::translation(pivot) *
-                                grim::Mat4::rotation(Vec3(0.0f, 1.0f, 0.0f), grim::deg_to_rad(angles[b])) *
-                                grim::Mat4::translation(-pivot);
-        for (u32 i = 0; i < bones.size(); ++i) {
-            if (rig.bend_masks[b].test(i)) bones[i] = turn * bones[i];
-        }
+        turn_bones(bones, rig.bend_masks[b], rig.bend_bones[b], Vec3(0.0f, 1.0f, 0.0f), angles[b]);
     }
 }
 
 void draw_focus(const ClientFrame& f, const EntityState& es, const ModelRig& rig, const grim::Model& m,
                 std::span<const grim::Mat4> bones, const grim::ModelInstance& body) {
-    if (rig.focus < 0 || !es.held_item || (es.effect_bits & kEfDead)) return;
-    const FocusClass focus = focus_of(f, es.held_item);
-    if (!*focus_world_model(focus)) return;
-    const grim::ModelHandle h = focus_model(focus);
+    if (rig.focus < 0 || (es.effect_bits & kEfDead)) return;
+    const grim::ModelHandle h = item_model(f, es.held_item);
     if (!grim::model_data(h)) return;
-    const ItemSpellDef* def = f.items ? cl_spells(*f.items).item(es.held_item - 1u) : nullptr;
     grim::ModelInstance inst = body;
     inst.model = h;
     inst.skin = nullptr;
     inst.skin_count = 0;
     inst.transform = body.transform * grim::attachment_transform(m, bones, static_cast<u32>(rig.focus));
-    inst.team_color = grim::Vec4(school_color(def ? def->school : SpellSchool::None), 1.0f);
     grim::render_add_model(inst);
 }
 
 grim::ProfileCounter g_counter_characters("client.characters");
 
 }  // namespace
+
+grim::ModelHandle item_model(const ClientFrame& f, u32 item_plus_one) {
+    if (!item_plus_one || !f.items || item_plus_one - 1u >= f.items->count()) return {};
+    if (!cs_state().items_loaded) load_item_models(*f.items);
+    return cs_state().items[item_plus_one - 1u];
+}
 
 CharacterClips character_clips_of(const grim::Model& model) {
     CharacterClips c;
@@ -307,6 +324,7 @@ void character_draw(const ClientFrame& frame, const EntityState& es, f32 dt, con
     character_pose(*m, rig->clips, v.anim, rig->upper, pose);
     const std::span<grim::Mat4> space(model_space, bones);
     grim::compute_model_space(*m, pose, space);
+    apply_leg_yaw(*rig, v.anim.leg_yaw, space);
     apply_aim(*rig, character_aim_bend(es.angles[0]), v.anim.aim_weight, space);
     grim::compute_skin_matrices(*m, space, std::span<grim::SkinMatrix>(skin, bones));
     inst.skin = skin;
@@ -326,11 +344,11 @@ void character_reset() {
 void character_shutdown() {
     CharacterState& s = cs_state();
     character_reset();
-    for (grim::ModelHandle& h : s.foci) {
+    for (grim::ModelHandle& h : s.items) {
         if (h.valid()) grim::model_release(h);
         h = {};
     }
-    s.foci_loaded = false;
+    s.items_loaded = false;
     s.rig_count = 0;
     s.held.clear();
     s.held_loaded = false;

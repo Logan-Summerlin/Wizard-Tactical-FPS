@@ -15,8 +15,11 @@ using grim::u8;
 enum class ViewmodelClip : u8 { Idle = 0, Draw, Cast, CastAlt, Recharge, Inspect, Count };
 inline constexpr u32 kViewmodelClipCount = static_cast<u32>(ViewmodelClip::Count);
 
-// Share of the cast clip at which a channel holds it.
+// Share of the cast clip at which a channel holds it, and how far (shares) and how fast (seconds there and back) the
+// clip swings round that pose, so a running stream shakes the item and stirs what floats on it.
 inline constexpr f32 kViewmodelChannelHoldShare = 0.35f;
+inline constexpr f32 kViewmodelChannelSwing = 0.05f;
+inline constexpr f32 kViewmodelChannelPeriod = 0.45f;
 // Seconds over which the pose of an interrupted clip fades out.
 inline constexpr f32 kViewmodelFadeSeconds = 0.12f;
 // Longest time a finished clip keeps its last frame while a recharge is due.
@@ -44,6 +47,7 @@ struct ViewmodelAnim {
     f32 rate = 1.0f;       // clip seconds per second (not 1 for a stretched recharge)
     f32 fade = 0.0f;       // seconds of cross-fade left
     u32 fades = 0;         // counts the cross-fades begun: the view captures its offset when it changes
+    f32 held = 0.0f;       // seconds a channel has held the cast pose
 };
 
 // Starts `clip` from its beginning; cast_alt falls back to cast. A clip that follows another begins a cross-fade.
@@ -55,7 +59,7 @@ struct ViewmodelFrame {
     f32 recharge_seconds = 0.0f;  // until the held item's running recharge completes (0: none)
     bool recharge_due = false;    // the held item is empty and has a reserve: its recharge starts soon
     bool inspect = false;         // the inspect key went down this frame
-    bool channeling = false;      // a channel of the held item is running: hold the cast pose
+    bool channeling = false;      // a channel of the held item is running: stay in the cast pose
 };
 
 // One frame: moves the clip on, goes back to idle when it has ended (after the hold while a recharge is due), and from

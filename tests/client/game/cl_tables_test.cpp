@@ -118,8 +118,8 @@ TEST_CASE("held: items map to focus classes; an item the file lacks is held by i
     CHECK(focus_class_by_slot(ItemSlot::Utility) == FocusClass::Thrown);
     CHECK(focus_class_by_slot(ItemSlot::Objective) == FocusClass::None);
 
-    CHECK(std::string(focus_world_model(FocusClass::Staff)) == "world/w_staff");
-    CHECK(std::string(focus_world_model(FocusClass::Thrown)).empty());
+    CHECK((focus_in_hand(FocusClass::Staff) && !focus_in_hand(FocusClass::Thrown) && !focus_in_hand(FocusClass::None)));
+    CHECK(item_world_model("hex_wand").view() == "world/w_hex_wand");
     CHECK(std::string(focus_draw_sound(FocusClass::Dagger)) == "player/draw_blade");
     for (u32 i = 0; i < kFocusClassCount; ++i) {
         const FocusClass c = static_cast<FocusClass>(i);
@@ -164,14 +164,14 @@ TEST_CASE("maps: the menu offers the compiled maps in file order and remembers t
 }
 
 TEST_CASE("roster: every team has its own characters, and neighbouring slots differ") {
-    std::set<std::string> models = {roster_team_model(kTeamCovenant), roster_team_model(kTeamWardens)};
+    std::set<std::string> models = {kPlainCharacterModel, kDummyModel};
     for (const u8 team : {u8{kTeamCovenant}, u8{kTeamWardens}}) {
         for (u32 i = 0; i < kRosterPerTeam; ++i) {
             const std::string model = roster_model_at(team, i);
             CHECK(model.starts_with("characters/"));
-            CHECK(models.insert(model).second);  // no two alike, none the team's one model
+            CHECK(models.insert(model).second);  // no two alike
         }
-        CHECK(std::string(roster_model_at(team, kRosterPerTeam)) == roster_team_model(team));  // out of range
+        CHECK(std::string(roster_model_at(team, kRosterPerTeam)) == kPlainCharacterModel);  // out of range
         for (const auto& [first, step] : {std::pair(0u, 1u), std::pair(5u, 1u), std::pair(0u, 2u), std::pair(1u, 2u)}) {
             std::set<std::string> five;
             for (u32 i = 0; i < 5; ++i) five.insert(roster_model(team, first + step * i));
@@ -179,9 +179,10 @@ TEST_CASE("roster: every team has its own characters, and neighbouring slots dif
         }
         CHECK(std::string(roster_model(team, 31)) == roster_model_at(team, 31 % kRosterPerTeam));  // it repeats
     }
-    for (const u8 team : {u8{kTeamNone}, u8{200}}) {
-        CHECK(std::string(roster_model(team, 4)) == "characters/blockout");
-    }
+    std::set<std::string> ten;
+    for (u32 slot = 0; slot < 2 * kRosterPerTeam; ++slot) ten.insert(roster_model(kTeamNone, slot));
+    CHECK((ten.size() == 2 * kRosterPerTeam && !ten.contains(kPlainCharacterModel)));  // no team: anyone of either
+    CHECK(std::string(roster_model(200, 4)) == kPlainCharacterModel);
 }
 
 TEST_CASE("team colours: light against dark, legible on the HUD's panels") {

@@ -1,12 +1,9 @@
 """Model texture atlases (content/textures/models/)."""
 
-from dataclasses import dataclass
-
 import numpy as np
 from PIL import Image
 
-from . import common as C, font, layout as L, noise as N
-from .textures import _crate_face, _grain
+from . import brushwork as B, common as C, font, layout as L, noise as N, surfaces as F
 
 S = 2  # paint at 2x
 
@@ -292,304 +289,56 @@ def paint_blockout():
     return atlas.save("blockout")
 
 
-@dataclass(frozen=True)
-class MageLook:
-    name: str           # atlas name: textures/models/<name>.png (+ <name>_mp.png)
-    robe: tuple         # robe, sleeves
-    robe_dark: tuple    # robe edges
-    cloak: tuple        # outside of the cloak or cape
-    piping: tuple       # thin line beside every team-colour band
-    gloves: dict        # their colours (characters.glove.Look)
-    hat: bool           # headgear rect: False = hood and cowl, True = hat crown with a band
-
-
-# The team schemes (characters/paint.py SCHEMES): a dark Covenant (black robe, navy cloak, dark red piping), a light
-# Warden (white robe, pale blue cape, gold piping).
-MAGE_LOOKS = [MageLook("covenant", robe=(42, 38, 46), robe_dark=(26, 24, 30), cloak=(30, 34, 58), piping=(124, 26, 36),
-                       gloves={"leather": (60, 52, 64), "shade": (32, 28, 38), "light": (98, 86, 104),
-                               "trim": (124, 26, 36), "buckle": (124, 26, 36)}, hat=False),
-              MageLook("warden", robe=(232, 230, 224), robe_dark=(186, 190, 212), cloak=(212, 226, 246),
-                       piping=(226, 184, 92),
-                       gloves={"leather": (176, 200, 236), "shade": (150, 162, 194), "light": (226, 238, 252),
-                               "trim": (226, 184, 92), "buckle": (226, 184, 92)}, hat=True)]
-
-
-def _folded(rng, h, w, colour, depth=0.24, along_u=False):
-    """Cloth with soft folds running down the rect (or around it: sleeves)."""
-    aniso = (1.0, 6.0) if along_u else (6.0, 1.0)
-    folds = C.normalize01(N.spectral(rng, h, w, beta=2.2, aniso=aniso))
-    return _cloth(rng, h, w, colour) * (1.0 - depth + 2.0 * depth * folds)[..., None]
-
-
-def _band(x, lo, hi):
-    return ((x >= lo) & (x < hi)).astype(np.float32)
-
-
-def _put_team_cloth(atlas: _Atlas, name: str, layer, team, piping, colour) -> None:
-    """Paints a cloth rect with a team-colour mask and the piping beside it."""
-    shade = (C.luminance(layer) / max(float(C.luminance(layer).mean()), 1e-6))[..., None]
-    layer = C.lerp(layer, C.rgb(TEAM_GREY) * np.clip(shade, 0.6, 1.25), team[..., None])
-    layer = C.lerp(layer, np.broadcast_to(C.rgb(colour), layer.shape), piping[..., None])
-    atlas.put(name, layer, spec=0.03)
-    atlas.masks(name)[..., 2] = team * (1.0 - piping)
-
-
-def paint_mage(look: MageLook):
-    rng = C.rng_for(f"modeltex/{look.name}")
-    atlas = _Atlas(L.MAGE_SIZE, L.MAGE)
-    R = L.MAGE
-    _put_head(atlas, rng)
-    # ---- robe above the waist: team stripe down the front, an amulet on it
-    u, v = _uv(R["torso"])
-    h, w = u.shape
-    front = np.abs(u - 0.5)
-    torso = _folded(rng, h, w, look.robe, depth=0.14)
-    torso = C.lerp(torso, C.rgb(look.robe_dark), _band(v, 0.0, 0.06)[..., None])
-    pend = np.sqrt(((u - 0.5) * 4.0) ** 2 + ((v - 0.5) * 2.5) ** 2)
-    gem = (pend < 0.065).astype(np.float32)
-    setting = _band(pend, 0.065, 0.1)
-    _put_team_cloth(atlas, "torso", torso, _band(front, 0.0, 0.05), _band(front, 0.05, 0.068), look.piping)
-    ys, xs = _region(R["torso"])
-    atlas.img[ys, xs] = C.lerp(C.lerp(atlas.img[ys, xs], C.rgb(BRASS), setting[..., None]),
-                               C.rgb((200, 150, 255)), gem[..., None])
-    m = atlas.masks("torso")
-    m[..., 0] = np.maximum(m[..., 0], setting * 0.8)
-    m[..., 1] = gem
-    m[..., 2] *= 1.0 - np.maximum(gem, setting)
-    # ---- robe below the waist: the stripe continues (front at u = 0.25), team hem band
-    u, v = _uv(R["skirt"])
-    h, w = u.shape
-    front = np.abs(u - 0.25)
-    skirt = _folded(rng, h, w, look.robe, depth=0.22)
-    skirt *= (1.0 - 0.2 * C.smoothstep(0.7, 1.0, v))[..., None]  # dust toward the hem
-    skirt = C.lerp(skirt, C.rgb(look.robe_dark), _band(v, 0.965, 1.0)[..., None])
-    team = np.maximum(_band(front, 0.0, 0.04), _band(v, 0.86, 0.965)) * _band(v, 0.0, 0.965)
-    piping = np.maximum(_band(front, 0.04, 0.058) * _band(v, 0.0, 0.86), _band(v, 0.84, 0.86))
-    _put_team_cloth(atlas, "skirt", skirt, team, piping, look.piping)
-    # ---- sleeves: team cuff band
-    u, v = _uv(R["sleeve"])
-    h, w = u.shape
-    sleeve = _folded(rng, h, w, look.robe, depth=0.18, along_u=True)
-    sleeve = C.lerp(sleeve, C.rgb(look.robe_dark), _band(v, 0.96, 1.0)[..., None])
-    _put_team_cloth(atlas, "sleeve", sleeve, _band(v, 0.82, 0.96), _band(v, 0.8, 0.82), look.piping)
-    # ---- cloak or cape, outside: team border and sigil; the lining is all team colour
-    u, v = _uv(R["cloak"])
-    h, w = u.shape
-    edge = np.minimum(np.minimum(u, 1 - u) * 0.5, (1 - v))  # the rect is twice as tall as wide
-    cloak = _folded(rng, h, w, look.cloak, depth=0.2)
-    team = np.maximum(_band(edge, 0.0, 0.055), _sigil(u, (v - 0.12) * 2.0, 0.3).astype(np.float32))
-    _put_team_cloth(atlas, "cloak", cloak, team, _band(edge, 0.055, 0.072), look.piping)
-    hh, ww = _uv(R["lining"])[0].shape
-    _put_team_cloth(atlas, "lining", _cloth(rng, hh, ww, look.cloak), np.ones((hh, ww), np.float32),
-                    np.zeros((hh, ww), np.float32), look.piping)
-    atlas.img[_region(R["lining"])] *= 0.8
-    hh, ww = _uv(R["shadow"])[0].shape
-    atlas.put("shadow", np.broadcast_to(C.rgb(look.robe_dark) * 0.7, (hh, ww, 3)).copy(), spec=0.0)
-    # ---- headgear in the team colour
-    u, v = _uv(R["headgear"])
-    h, w = u.shape
-    cloth = _folded(rng, h, w, look.robe, depth=0.16)
-    ones = np.ones((h, w), np.float32)
-    if look.hat:
-        # crown: a leather band with a buckle above the brim
-        band = _band(v, 0.8, 0.95)
-        buckle = band * _band(np.abs(u - 0.5), 0.0, 0.07) * _band(v, 0.82, 0.93)
-        _put_team_cloth(atlas, "headgear", cloth, ones - band, np.zeros((h, w), np.float32), look.piping)
-        ys, xs = _region(R["headgear"])
-        leather = C.lerp(_leather(rng, h, w, (58, 42, 30)), C.rgb((170, 148, 92)), buckle[..., None])
-        atlas.img[ys, xs] = C.lerp(atlas.img[ys, xs], leather, band[..., None])
-        atlas.masks("headgear")[..., 0] = np.maximum(band * 0.25, buckle)
-    else:
-        # hood: piping on the face opening (the sheet's two ends) and on the cowl's edge
-        rim = np.maximum(_band(np.minimum(u, 1 - u), 0.0, 0.05) * _band(v, 0.25, 0.75), _band(v, 0.96, 1.0))
-        _put_team_cloth(atlas, "headgear", cloth, ones, rim, look.piping)
-    # ---- shoulder mantle (clasp at the front) and the top of the hat brim
-    u, v = _uv(R["mantle"])
-    h, w = u.shape
-    clasp = (np.sqrt(((u - 0.5) * 3.0) ** 2 + ((v - 0.16) * 1.6) ** 2) < 0.12).astype(np.float32)
-    _put_team_cloth(atlas, "mantle", _folded(rng, h, w, look.robe, depth=0.16), np.ones((h, w), np.float32),
-                    np.maximum(_band(v, 0.86, 0.93), clasp), look.piping)
-    atlas.masks("mantle")[..., 0] = np.maximum(0.03, clasp * 0.9)
-    u, v = _uv(R["brim"])
-    h, w = u.shape
-    _put_team_cloth(atlas, "brim", _cloth(rng, h, w, look.robe), np.ones((h, w), np.float32),
-                    _band(v, 0.0, 0.14), look.piping)
-
-    _put_belt(atlas, rng)
-    _put_extremities(atlas, rng, look.gloves)
-    return atlas.save(look.name)
-
-
-# The colours of the staff viewmodel's atlas. The item viewmodels (assets/viewmodels) repaint the same atlas layout
-# with their own palette; a ramp is [(position 0..1, colour), ...].
-VSTAFF_PALETTE = {
-    "sleeve": (64, 56, 62),            # forearm cloth
-    "glove": (112, 78, 52),            # the glove's leather (viewmodels/glove.py)
-    "glove_dark": (70, 48, 36),        # its palm, finger tips and strap
-    "glove_trim": (92, 60, 128),       # the rim of its cuff: the item's accent
-    "glove_metal": (168, 136, 74),     # back plate, buckle
-    "glove_gem": (196, 140, 255),      # the glowing gem in the back plate: the school's colour
-    "stitch": (196, 160, 112),
-    "wrap": (98, 70, 46),  # leather grip wrap
-    "wood": [(0.0, (36, 24, 18)), (0.4, (66, 44, 30)), (0.75, (92, 64, 42)), (1.0, (116, 84, 56))],
-    "wood_cap": (60, 42, 28),
-    "metal": (96, 84, 64),
-    "crystal": [(0.0, (90, 30, 150)), (0.5, (170, 90, 240)), (0.8, (220, 180, 255)), (1.0, (250, 240, 255))],
-    "crystal_edge": (245, 230, 255),
-}
-
-
-def paint_v_staff_image(name: str, palette: dict) -> np.ndarray:
-    """The viewmodel atlas (layout.VSTAFF) at the painting resolution in `palette`; `name` seeds the noise."""
-    rng = C.rng_for(f"modeltex/{name}")
-    size = L.VSTAFF_SIZE
-    img = _canvas(size)
-    R = L.VSTAFF
-
-    rect = R["sleeve"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    sl = _cloth(rng, h, w, palette["sleeve"])
-    folds = C.normalize01(N.spectral(rng, h, w, beta=2.2, aniso=(1.0, 5.0)))
-    sl *= (0.82 + 0.3 * folds)[..., None]
-    sl *= (1.0 - 0.45 * C.smoothstep(0.74, 0.86, v))[..., None]  # the shadow of the glove's cuff
-    _paint(img, rect, sl)
-
-    rect = R["wrap"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    wrap = _leather(rng, h, w, palette["wrap"])
-    spiral = ((u + v * 3.0) % 0.25) / 0.25
-    wrap *= (0.75 + 0.3 * np.sin(spiral * np.pi))[..., None]
-    _paint(img, rect, wrap)
-
-    rect = R["wood"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    grain = _grain(rng, h, w, along_x=False, stretch=16.0, rings=2 * np.pi / (3.0 * S))
-    wood = C.ramp(np.clip(0.4 + (grain - 0.5) * 0.8, 0, 1), palette["wood"])
-    for k in range(4):
-        ku, kv = rng.uniform(0.1, 0.9), rng.uniform(0.1, 0.9)
-        r = np.sqrt(((u - ku) * w) ** 2 + ((v - kv) * h / 3.0) ** 2) / S
-        wood *= (1.0 - 0.45 * np.exp(-(r / 4.0) ** 2))[..., None]
-    _paint(img, rect, wood)
-
-    rect = R["metal"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    met = _metal(rng, h, w, palette["metal"])
-    eng = (np.abs(((v * 6) % 1.0) - 0.5) < 0.04) | (np.abs(((u * 8 + v * 2) % 1.0) - 0.5) < 0.03)
-    met[eng] *= 0.6
-    _paint(img, rect, met)
-
-    rect = R["crystal"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    facets = np.abs(((u * 6) % 1.0) - 0.5) * 2
-    core = np.exp(-((v - 0.5) / 0.35) ** 2)
-    cry = C.ramp(np.clip(0.35 + 0.5 * core - 0.25 * facets + 0.1 * N.fbm(rng, h, w, 4, 3), 0, 1), palette["crystal"])
-    edges = (facets > 0.92).astype(np.float32)
-    cry = C.lerp(cry, C.rgb(palette["crystal_edge"]), (0.6 * edges)[..., None])
-    _paint(img, rect, cry)
-
-    for cap, layer in (("cap_wood", lambda hh, ww: _leather(rng, hh, ww, palette["wood_cap"])),
-                       ("cap_metal", lambda hh, ww: _metal(rng, hh, ww, palette["metal"]))):
-        hh, ww = _uv(R[cap])[0].shape
-        _paint(img, R[cap], layer(hh, ww))
-    from .viewmodels import glove  # imported here: the viewmodels package builds on this module
-    glove.paint(img, palette, C.rng_for(f"modeltex/{name}/glove"))
-    return img
-
-
-def paint_v_staff():
-    img = paint_v_staff_image("v_staff", VSTAFF_PALETTE)
-    save_full_colour(img, C.out_path("textures", "models", "v_staff.png"))
-    return ["textures/models/v_staff.png"]
+PINE = [(0.0, (96, 66, 42)), (0.5, (146, 106, 66)), (1.0, (182, 140, 90))]
 
 
 def paint_props():
+    """The crate and the wall torch."""
     rng = C.rng_for("modeltex/props")
-    size = L.PROPS_SIZE
-    img = _canvas(size)
+    img = _canvas(L.PROPS_SIZE)
     R = L.PROPS
-    _paint(img, R["crate"], _crate_face(rng, 64, 64, S))
-    # crate top: plain boards with a frame
-    rect = R["crate_top"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    grain = _grain(rng, h, w, along_x=True, stretch=10.0, rings=2 * np.pi / (4.0 * S))
-    board = (v * 4).astype(int)
-    tone = np.array([0.5, 0.42, 0.55, 0.46])[np.clip(board, 0, 3)]
-    pine = [(0.0, (92, 66, 40)), (0.5, (138, 102, 62)), (1.0, (166, 128, 82))]
-    top = C.ramp(np.clip(tone + (grain - 0.5) * 0.6, 0, 1), pine)
-    gap = np.abs(((v * 4) % 1.0) - 0.5)
-    top *= (1.0 - 0.45 * C.smoothstep(0.42, 0.5, gap))[..., None]
-    edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
-    top *= (1.0 - 0.4 * np.exp(-edge / 0.03))[..., None]
-    _paint(img, rect, top)
-
-    rect = R["torch_wood"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    g = _grain(rng, h, w, along_x=False, stretch=12.0, rings=2 * np.pi / (3.0 * S))
-    _paint(img, rect, C.ramp(np.clip(0.45 + (g - 0.5) * 0.7, 0, 1),
-                             [(0.0, (50, 34, 22)), (0.5, (90, 62, 40)), (1.0, (122, 88, 58))]))
-
-    rect = R["torch_iron"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    iron = _metal(rng, h, w, (62, 60, 60))
-    rust = C.smoothstep(0.55, 0.8, N.fbm(rng, h, w, 4, 4))
-    iron = C.lerp(iron, C.rgb((112, 66, 38)), (0.5 * rust)[..., None])
-    _paint(img, rect, iron)
-
-    rect = R["torch_head"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    rag = _cloth(rng, h, w, (44, 34, 28), var=0.25, weave=False)
-    wraps = np.sin((u * 3 + v * 5) * 2 * np.pi)
-    rag *= (0.8 + 0.2 * wraps)[..., None]
-    ember = (N.fbm(rng, h, w, 6, 3) > 0.62) & (v < 0.3)
-    rag[ember] = C.rgb((220, 110, 40))
-    char = C.smoothstep(0.35, 0.05, v)
-    rag = C.lerp(rag, C.rgb((24, 18, 16)), (0.5 * char)[..., None])
-    rag[ember] = C.rgb((230, 120, 44))
-    _paint(img, rect, rag)
-
+    _paint(img, R["crate"], F.crate(rng, 64, 64, stops=PINE, S=2 * S)[0])
+    boards, _ = F.planks(rng, 64, 64, stops=PINE, S=2 * S, quiet=False)
+    u, v = _uv(R["crate_top"])
+    rim = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)) < 0.09
+    _paint(img, R["crate_top"], B.carve(boards, rim.astype(np.float32), 2 * S, depth=1.6))
+    _paint(img, R["torch_wood"], B.wood(rng, 64 * S, 128 * S, [(0.0, (56, 38, 30)), (1.0, (128, 90, 62))]))
+    u, v = _uv(R["torch_iron"])
+    iron = B.stone(rng, *u.shape[::-1], (84, 80, 94), 0.3)
+    _paint(img, R["torch_iron"], B.tone(iron, 0.30 * ((u > 0.18) & (u < 0.34)) - 0.35 * (u > 0.66)))
+    u, v = _uv(R["torch_head"])
+    rag = B.stone(rng, *u.shape[::-1], (74, 50, 44), 0.3)
+    lap = (u + 3.0 * v) % 0.5
+    rag = B.tone(rag, -0.45 * (lap < 0.07) + 0.20 * ((lap > 0.07) & (lap < 0.16)))
+    _paint(img, R["torch_head"], B.over(rag, (250, 140, 52), B.cut(B.cloud(rng, *u.shape[::-1], 6), 0.56) * (v < 0.4)))
     C.finish_rgb(img, C.out_path("textures", "models", "props.png"), supersample=S)
     return ["textures/models/props.png"]
 
 
 def paint_barrier():
-    """The Arcane Barrier: a violet field of warding glyphs (Arcane school colour) with a bright rim."""
+    """The Arcane Barrier: a violet field (Arcane school colour) with a great magic circle and a bright rim."""
     rng = C.rng_for("modeltex/barrier")
-    size = L.BARRIER_SIZE
-    img = _canvas(size)
-    R = L.BARRIER
-    rect = R["barrier_face"]
+    img = _canvas(L.BARRIER_SIZE)
+    rect = L.BARRIER["barrier_face"]
     u, v = _uv(rect)
     h, w = u.shape
-    field = N.fbm(rng, h, w, 6, 4)
-    face = C.lerp(C.rgb((60, 24, 120)), C.rgb((150, 90, 240)), field[..., None])
-    grid = (np.abs(((u * 8) % 1.0) - 0.5) < 0.03) | (np.abs(((v * 4) % 1.0) - 0.5) < 0.04)
-    face[grid] = C.rgb((200, 160, 255))
-    for k in range(8):
-        cx, cy = (k + 0.5) / 8, 0.5
-        ring = np.abs(np.sqrt(((u - cx) * 8) ** 2 + ((v - cy) * 4) ** 2) - 0.28) < 0.05
-        face[ring] = C.rgb((235, 215, 255))
-    rim = np.minimum(v, 1 - v) < 0.06
-    face[rim] = C.rgb((220, 190, 255))
-    _paint(img, rect, face)
-    rect = R["barrier_edge"]
-    u, v = _uv(rect)
-    _paint(img, rect, np.broadcast_to(C.rgb((225, 195, 255)), u.shape + (3,)).copy())
+    face = np.broadcast_to(C.rgb((98, 48, 178)), (h, w, 3)).astype(np.float32)
+    face = B.daub(rng, B.daub(rng, face, 5, 0.16, 4), 14, 0.06, 3)
+    face = F.magic_circle(face, w / 2, h / 2, 0.46 * h, (190, 130, 255), (250, 238, 255))
+    for x in (0.115, 0.885):
+        face = F.magic_circle(face, x * w, h / 2, 0.20 * h, (190, 130, 255), (242, 224, 255))
+    rim = np.minimum(np.minimum(v, 1 - v) * h, np.minimum(u, 1 - u) * w) / h
+    face = B.over(face, (196, 146, 255), 0.6 * B.cut(0.050 - rim, 0.0))
+    _paint(img, rect, B.over(face, (248, 234, 255), B.cut(0.022 - rim, 0.0)))
+    rect = L.BARRIER["barrier_edge"]
+    u, _ = _uv(rect)
+    edge = np.broadcast_to(C.rgb((232, 208, 255)), (*u.shape, 3)).astype(np.float32)
+    _paint(img, rect, B.daub(rng, edge, 9, 0.05))
     C.finish_rgb(img, C.out_path("textures", "models", "barrier.png"), supersample=S)
     return ["textures/models/barrier.png"]
 
 
 def generate() -> list[str]:
-    mages = [f for look in MAGE_LOOKS for f in paint_mage(look)]
-    # Imported here: both packages build on this module.
-    from . import characters, foci, viewmodels
-    return (paint_blockout() + mages + characters.generate_textures() + paint_v_staff() +
-            viewmodels.generate_textures() + paint_props() + paint_barrier() + foci.paint())
+    from . import characters, viewmodels    # imported here: they build on this module
+    return (paint_blockout() + characters.generate_textures() + viewmodels.generate_textures() + paint_props()
+            + paint_barrier())

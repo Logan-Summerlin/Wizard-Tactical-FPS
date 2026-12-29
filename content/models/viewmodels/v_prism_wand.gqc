@@ -5,10 +5,10 @@ model v_prism_wand {
     lod 0 "v_prism_wand"
     anim idle loop    // 6 s
     anim draw    // 0.5 s
-    anim cast    // 0.4 s
+    anim cast    // 0.45 s
     anim recharge    // 2.4 s
-    anim inspect    // 3.4 s
-    attachment { name focus_tip  bone staff  offset 11.14 1.67 4.68 }
+    anim inspect    // 4.4 s
+    attachment { name focus_tip  bone staff  offset 11.96 1.79 5.02 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 1  name cast_release }
 }

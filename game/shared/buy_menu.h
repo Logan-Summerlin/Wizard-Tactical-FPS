@@ -28,7 +28,7 @@ struct BuyMenu {
 };
 
 // Writes the kCsBuyMenu strings: one per category of `menu` (entries that are
-// not in `items` are left out), the rest empty. `menu` nullptr empties them all.
+// not in `items` warn and are left out), the rest empty. `menu` nullptr empties them all.
 void buy_menu_write(const BuyMenu* menu, const ItemTable& items, ConfigStrings& cs);
 
 // Reads the kCsBuyMenu strings up to the first empty one; item names come from the kCsItems strings.

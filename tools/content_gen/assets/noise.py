@@ -119,30 +119,42 @@ def warp_nearest(field: np.ndarray, dx: np.ndarray, dy: np.ndarray) -> np.ndarra
     return field[sy, sx]
 
 
+def _near(centre: float, reach: float, n: int) -> list[slice]:
+    """The part of a wrapped axis of n samples within ``reach`` of ``centre``."""
+    lo, hi = int(np.floor(centre - reach)), int(np.ceil(centre + reach))
+    if hi - lo >= n:
+        return [slice(0, n)]
+    if lo < 0:
+        return [slice(lo + n, n), slice(0, hi)]
+    if hi > n:
+        return [slice(lo, n), slice(0, hi - n)]
+    return [slice(lo, hi)]
+
+
 def worley(rng: np.random.Generator, h: int, w: int, grid_y: int, grid_x: int, jitter: float = 0.8):
-    """Periodic cellular noise on a jittered grid."""
+    """Periodic cellular noise on a jittered grid: distance to the nearest and the second point, index of the
+    nearest."""
     cy = h / grid_y
     cx = w / grid_x
     gy, gx = np.mgrid[0:grid_y, 0:grid_x]
-    py = (gy + 0.5 + (rng.random((grid_y, grid_x)) - 0.5) * jitter) * cy
-    px = (gx + 0.5 + (rng.random((grid_y, grid_x)) - 0.5) * jitter) * cx
-    py = py.ravel().astype(np.float32)
-    px = px.ravel().astype(np.float32)
-    ids = np.arange(py.size)
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    py = ((gy + 0.5 + (rng.random((grid_y, grid_x)) - 0.5) * jitter) * cy).ravel().astype(np.float32)
+    px = ((gx + 0.5 + (rng.random((grid_y, grid_x)) - 0.5) * jitter) * cx).ravel().astype(np.float32)
     f1 = np.full((h, w), np.inf, np.float32)
     f2 = np.full((h, w), np.inf, np.float32)
     idx = np.zeros((h, w), np.int32)
+    ys, xs = np.arange(h, dtype=np.float32), np.arange(w, dtype=np.float32)
     for i in range(py.size):
-        dy = np.abs(yy - py[i])
-        dx = np.abs(xx - px[i])
-        dy = np.minimum(dy, h - dy)
-        dx = np.minimum(dx, w - dx)
-        d = np.sqrt(dx * dx + dy * dy)
-        closer = d < f1
-        f2 = np.where(closer, f1, np.minimum(f2, d))
-        idx = np.where(closer, ids[i], idx)
-        f1 = np.where(closer, d, f1)
+        dy, dx = np.abs(ys - py[i]), np.abs(xs - px[i])
+        dy, dx = np.minimum(dy, h - dy) ** 2, np.minimum(dx, w - dx) ** 2
+        for rows in _near(py[i], 2.6 * cy, h):          # a point is not the second nearest from further away
+            for cols in _near(px[i], 2.6 * cx, w):
+                d = np.sqrt(dx[None, cols] + dy[rows, None])
+                a, b, c = f1[rows, cols], f2[rows, cols], idx[rows, cols]
+                closer = d < a
+                np.minimum(b, d, out=b)
+                b[closer] = a[closer]
+                c[closer] = i
+                a[closer] = d[closer]
     return f1, f2, idx
 
 

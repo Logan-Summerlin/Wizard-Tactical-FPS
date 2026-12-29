@@ -8,7 +8,7 @@ model v_frostshard_staff {
     anim cast    // 0.3 s
     anim recharge    // 2.6 s
     anim inspect    // 4 s
-    attachment { name focus_tip  bone staff  offset 11.78 1.77 4.95 }
+    attachment { name focus_tip  bone staff  offset 12.33 1.85 5.18 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 2  name cast_release }
 }

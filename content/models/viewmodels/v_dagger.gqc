@@ -8,7 +8,7 @@ model v_dagger {
     anim cast    // 0.4 s
     anim cast_alt    // 0.62 s
     anim inspect    // 3.5 s
-    attachment { name focus_tip  bone staff  offset 10.89 1.18 4.55 }
+    attachment { name focus_tip  bone staff  offset 11.9 0.07 4.89 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 2  name cast_release }
     event { anim cast_alt  frame 7  name cast_release }

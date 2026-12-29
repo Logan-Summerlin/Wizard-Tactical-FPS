@@ -108,6 +108,8 @@ enum class MoveDir : u8 { Forward = 0, Left, Back, Right };
 // keeping `current` until the angle is kMoveDirHysteresis past its 45-degree border.
 inline constexpr f32 kMoveDirHysteresis = 12.0f;
 MoveDir move_dir_quadrant(f32 angle_deg, MoveDir current);
+// The hips turn this fast (degrees per second), so that a change of quadrant takes as long as its cross-fade.
+inline constexpr f32 kLegTurnRate = 90.0f / kCharFadeSeconds;
 
 // The death clip for a killing hit travelling along `direction` (world, the damage's direction) at a victim facing
 // `yaw_deg`: pushed back (hit from the front) -> death (falls backward), pushed forward -> death_front, pushed to her
@@ -151,6 +153,8 @@ struct CharacterAnim {
     bool upper_oneshot = false;  // the upper clip is a cast / flinch that ends by itself
     // Locomotion memory.
     MoveDir dir = MoveDir::Forward;
+    f32 leg_yaw = 0.0f;  // degrees the hips turn from the clip's direction to the real one (+ = to her left)
+    f32 leg_yaw_wanted = 0.0f;
     bool moving = false;
     bool running = false;
     bool airborne = false;   // in the air long enough (or by a jump) to show it

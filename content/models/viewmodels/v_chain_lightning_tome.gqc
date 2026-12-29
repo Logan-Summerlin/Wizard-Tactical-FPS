@@ -6,9 +6,8 @@ model v_chain_lightning_tome {
     anim idle loop    // 4 s
     anim draw    // 0.5 s
     anim cast    // 0.5 s
-    anim recharge    // 2.5 s
-    anim inspect    // 4 s
-    attachment { name focus_tip  bone staff  offset 4.09 2.36 5.06 }
+    anim inspect    // 5 s
+    attachment { name focus_tip  bone staff  offset 3.51 2.83 5.88 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 0  name cast_release }
 }

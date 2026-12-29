@@ -7,6 +7,7 @@
 
 #include "game/server/sv_replay.h"
 #include "game/server/sv_state_dump.h"
+#include "game/shared/builtin_defs.h"
 #include "unit/spells/spell_test_util.h"
 
 namespace rtest {
@@ -18,7 +19,7 @@ using namespace stest;
 struct ReplayEnvironment {
     SystemsOn systems;
     explicit ReplayEnvironment(std::string_view spell_defs = {}) {
-        game::sv_spells_set_definitions_override(spell_defs.empty() ? game::SpellTable::builtin_gdf() : spell_defs);
+        game::sv_spells_set_definitions_override(spell_defs.empty() ? game::builtin_items_gdf() : spell_defs);
     }
     ~ReplayEnvironment() { game::sv_spells_set_definitions_override({}); }
     ReplayEnvironment(const ReplayEnvironment&) = delete;

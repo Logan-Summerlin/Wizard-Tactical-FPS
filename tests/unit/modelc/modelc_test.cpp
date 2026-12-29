@@ -424,6 +424,33 @@ TEST_CASE("modelc: rigid props use node transforms and the model origin") {
     CHECK(nearly_equal(box.center, Vec3(100, 0, 7.5f), 1e-5f));
 }
 
+TEST_CASE("modelc: _OUTLINE marks the ink shell; its thickness is a share from 0 to 1") {
+    const auto compile = [](const char* attributes, const std::vector<f32>& outline) {
+        const TempDir dir("modelc");
+        GltfWriter g;
+        // Two quads in the plane z = 0: the surface and its shell.
+        std::vector<f32> positions;
+        for (int copy = 0; copy < 2; ++copy) positions.insert(positions.end(), {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0});
+        g.add(positions, 3, "VEC3");
+        g.add<u16>({0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6}, 1, "SCALAR");
+        g.add(outline, 1, "SCALAR");
+        g.write(dir, "sheet",
+                std::string(R"("scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"sheet","mesh":0}],)") +
+                    R"("meshes":[{"name":"sheet","primitives":[{"attributes":{)" + attributes + R"(},"indices":1}]}])");
+        write_file(dir.sub("models/sheet.gqc"), "model sheet { source \"models/sheet.gltf\" }");
+        return Compiled(dir.str(), "models/sheet.gqc");
+    };
+    const Compiled inked = compile(R"("POSITION":0,"_OUTLINE":2)", {0, 0, 0, 0, 0.5f, 1, 1, 7});  // 7 is clamped
+    REQUIRE(inked.model.vertices().size() == 8);  // the shell's vertices are not merged with the surface's
+    std::vector<int> shares;
+    for (const gmdl::Vertex& v : inked.model.vertices()) shares.push_back(v.outline);
+    std::sort(shares.begin(), shares.end());
+    CHECK(shares == std::vector<int>{0, 0, 0, 0, 32768, 65535, 65535, 65535});
+    const Compiled plain = compile(R"("POSITION":0)", {0});
+    for (const gmdl::Vertex& v : plain.model.vertices()) CHECK(v.outline == 0);
+    CHECK_THROWS_AS(compile(R"("POSITION":0,"_OUTLINE":2)", {0, 1}), modelc::Error);  // one share per vertex
+}
+
 TEST_CASE("modelc: the .gqc is parsed, and errors are reported") {
     const modelc::GqcSpec spec = modelc::parse_gqc(kBarGqc, "bar.gqc");
     CHECK(spec.name == "bar");
@@ -482,8 +509,9 @@ TEST_CASE("modelc: the .gqc is parsed, and errors are reported") {
 
 TEST_CASE("modelc: the content's models compile without warnings, and the character keeps its contract") {
     const std::string content = grim_test::source_path("content");
-    for (const char* gqc : {"models/viewmodels/v_staff.gqc", "models/props/crate.gqc", "models/props/torch.gqc",
-                            "models/props/ice_wall.gqc", "models/props/bulwark.gqc"}) {
+    for (const char* gqc :
+         {"models/viewmodels/v_fireball_staff.gqc", "models/world/w_fireball_staff.gqc", "models/props/crate.gqc",
+          "models/props/torch.gqc", "models/props/ice_wall.gqc", "models/props/bulwark.gqc"}) {
         CAPTURE(gqc);
         CHECK(Compiled(content, gqc).report.warnings.empty());
     }
@@ -525,5 +553,5 @@ TEST_CASE("modelc: the content's models compile without warnings, and the charac
         const gmdl::Event& e = m.event(i);
         if (std::string_view(m.anim_name(e.anim)) == "walk") steps.emplace_back(e.frame, e.name);
     }
-    CHECK((steps == std::vector<std::pair<u32, std::string>>{{0, "footstep"}, {15, "footstep"}}));
+    CHECK((steps == std::vector<std::pair<u32, std::string>>{{0, "footstep"}, {12, "footstep"}}));
 }

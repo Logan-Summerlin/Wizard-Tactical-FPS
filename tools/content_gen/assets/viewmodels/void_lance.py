@@ -1,344 +1,426 @@
-"""Void Lance, the Arcane sniper: a long slotted lance with a small core of void on a joint of its own (`core`) and a
-cocking collar (`collar`). `_with_left` solves the forearm's offset each frame, so the left hand stays on the
-collar or the core however the lance moves."""
+"""Void Lance, the Arcane sniper: a long slotted lance of black metal whose head is a pair of crescent jaws, and between
+them a black hole with its bright rim and its whirl of light. A collar on the haft cocks it: the jaws open, the hole
+is thrown out, another is let in, the jaws bite shut. Heavy, slow to move and slow to stop."""
+
+import math
 
 import numpy as np
 
-from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
-from ..mesh import Ring
-from . import kit as K
+from .. import models as M, quat as Q
+from . import kit as K, motion as V, paint as X
 
 NAME = "v_void_lance"
 CAST_INTERVAL = 1.5        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 3.6     # length the recharge clip is authored at
 IDLE_SECONDS = 4.0
-INSPECT_SECONDS = 4.2
+INSPECT_SECONDS = 4.4
 LEFT_HAND = True
+WORLD_REACH = 14.0
+WORLD_SCALE = 1.2
 
-# Stations along the grip axis, inches from the grip point G (the butt is negative).
-BUTT_AT = -17.0
-COLLAR_AT = 7.0
-SOCKET_AT = 9.2
-LENS_AT = 12.0
-CORE_AT = 17.2
-TIP_AT = 25.5
-CORE_SLAM = -3.4           # the core's recoil travel: to the back of the slot
-COLLAR_STROKE = -2.2       # the collar's travel when it is worked
+# Distances along the grip axis from the grip point G (inches).
+COLLAR = 5.15              # the cocking collar's middle ...
+STROKE = 1.35              # ... and how far it is drawn back
+YOKE = (6.2, 8.2)          # the block that carries the jaws
+HINGE = (7.3, 0.55)        # where the jaws are hinged, and how far from the axis
+CORE = 11.7                # the black hole
+CORE_R = 0.86
+TIP = 19.6
+# A jaw: (distance along the axis, distance from it, half width).
+JAW = ((6.9, 0.55, 0.42), (8.5, 1.62, 0.60), (10.2, 2.24, 0.60), (12.0, 2.30, 0.54), (13.9, 1.84, 0.44),
+       (15.8, 1.20, 0.35), (17.6, 0.74, 0.25), (TIP, 0.40, 0.0))
+SIDES = (("r", 1.0), ("l", -1.0))
 
-_G = np.array(M.VSTAFF_JOINTS[3][2], np.float64)
 _D = M.STAFF_DIR
-_UP, _SIDE = M._perp_basis(_D, np.array([0.0, 1.0, 0.0]))    # _SIDE points to the screen's right
-JOINTS = [("collar", "staff", tuple(_G + _D * COLLAR_AT)), ("core", "staff", tuple(_G + _D * CORE_AT))]
-COLLAR_POINT = _G + _D * COLLAR_AT  # where the left hand pumps the collar (bind space)
+_UP, _SIDE = M._perp_basis(_D, np.array([0.0, 1.0, 0.0]))
+_G = np.array(M.VSTAFF_JOINTS[3][2], np.float64)
+
+
+def _radial(az: float) -> np.ndarray:
+    a = math.radians(az)
+    return _UP * math.cos(a) + _SIDE * math.sin(a)
+
+
+def _on(along: float, out: float = 0.0, az: float = 0.0) -> np.ndarray:
+    return _G + _D * along + _radial(az) * out
+
+
+_WHIRL = Q.normalize(_UP * 0.85 - _D * 0.15 + _SIDE * 0.45)    # the axis of the whirl: a leaning band to the eye
+_TO_EYE = -Q.normalize(_on(CORE))
+JOINTS = [("collar", "staff", tuple(_on(COLLAR))), ("core", "staff", tuple(_on(CORE))),
+          ("rim", "core", tuple(_on(CORE))), ("whirl", "core", tuple(_on(CORE))), ("debris", "core", tuple(_on(CORE))),
+          *[(f"jaw_{name}", "staff", tuple(_on(HINGE[0]) + _SIDE * sign * HINGE[1])) for name, sign in SIDES]]
 
 RECTS = {
-    "haft": (0, 144, 32, 112),     # brushed dark steel with glowing inlay, butt at the bottom
-    "blade": (32, 144, 32, 112),   # the tines: violet steel, glowing inner edge at u = 0.25
-    "lens": (64, 144, 32, 32),     # the stabilisers' faces
+    "haft": (0, 512, 256, 256),      # slits of light between the ribs, the head's end at the top
+    "yoke": (256, 512, 256, 128),    # the block: a ring of phases of the moon
+    "collar": (256, 640, 256, 64),   # the collar: chevrons that point ahead
+    "jaw": (0, 768, 128, 256),       # a jaw, point at the top, its inner edge at u = 0
+    "streak": (448, 704, 64, 128),   # a streak of the whirl
 }
+
+VOID = X.Tone((38, 32, 54), dark=(23, 18, 36), light=(112, 98, 164), pen=(9, 6, 16))
+STEEL = X.Tone((176, 166, 214), dark=(104, 92, 156), light=(240, 234, 255), pen=(38, 26, 70))
+DEEP, VIOLET, PALE, WHITE = (92, 26, 214), (166, 92, 255), (222, 186, 255), (255, 255, 255)
+
 PALETTE = {
-    "wrap": (44, 36, 52),
-    "wood_cap": (34, 30, 42),
-    "metal": (70, 62, 88),
-    "crystal": [(0.0, (34, 6, 80)), (0.45, (110, 40, 220)), (0.75, (190, 140, 255)), (1.0, (250, 244, 255))],
-    "crystal_edge": (236, 220, 255),
-    # The gloves (glove.py). Black-violet leather, void purple.
-    "sleeve": (42, 36, 54), "glove": (74, 62, 92), "glove_dark": (42, 34, 54), "glove_trim": (116, 50, 196),
-    "glove_metal": (136, 120, 168), "glove_gem": (188, 104, 255), "stitch": (168, 138, 214),
+    "wood": VOID, "wrap": X.Tone((66, 48, 104)), "metal": VOID, "trim": STEEL,
+    "crystal": X.Gem(DEEP, VIOLET, (246, 234, 255)),
+    "sleeve": X.Tone((44, 36, 62)), "glove": X.Tone((84, 72, 112)), "glove_trim": X.Tone((110, 44, 196)),
+    "glove_metal": STEEL, "glove_gem": X.Gem(DEEP, VIOLET, WHITE), "stitch": (190, 156, 240),
+    "ink": (26, 14, 44), "ink_glow": (138, 82, 232), "dark": (6, 3, 12),
 }
 
 
-def _rings(rig, prof, joint):
-    """Rings along the grip axis: prof = [(along, side radius, up radius), ...]."""
-    a0, a1 = prof[0][0], prof[-1][0]
-    return [Ring(tuple(rig.G + rig.d * a), rs, rf, (a - a0) / (a1 - a0), joint) for a, rs, rf in prof]
-
-
-def _haft(mb, rig, s):
-    """Counterweight, haft with the grip recessed in it, and the ferrules either side of the hand."""
-    M._grip(mb, rig.G, rig.d, s)
-    weight = [(BUTT_AT, 0.3, 0.3), (BUTT_AT + 0.3, 1.05, 1.05), (BUTT_AT + 1.2, 1.3, 1.3),
-              (BUTT_AT + 3.0, 1.25, 1.25), (BUTT_AT + 3.8, 0.95, 0.95), (BUTT_AT + 4.2, 0.82, 0.82)]
-    mb.tube(_rings(rig, weight, s), 8, rig.d, rig.up, "metal", cap_start="cap_metal", smooth_angle=50)
-    for prof in (((BUTT_AT + 4.0, 0.82, 0.82), (-3.4, 0.8, 0.8)), ((2.9, 0.8, 0.8), (SOCKET_AT + 0.2, 0.86, 0.86))):
-        mb.tube(_rings(rig, prof, s), 12, rig.d, rig.up, "haft", smooth_angle=50)
-    for a in (-3.0, 2.6):
-        band = ((a - 0.4, 0.84, 0.84), (a - 0.3, 0.96, 0.96), (a + 0.3, 0.96, 0.96), (a + 0.4, 0.7, 0.7))
-        mb.tube(_rings(rig, band, s), 10, rig.d, rig.up, "metal", smooth_angle=40)
-
-
-def _collar(mb, rig):
-    """The cocking collar on its own joint: a ribbed sleeve round the haft that the left hand pumps."""
-    ribs = [(-1.3, 0.84), (-1.15, 1.08), (-0.55, 1.08), (-0.45, 0.96), (0.45, 0.96), (0.55, 1.08), (1.15, 1.08),
-            (1.3, 0.84)]
-    prof = [(COLLAR_AT + a, r, r) for a, r in ribs]
-    mb.tube(_rings(rig, prof, rig.j("collar")), 10, rig.d, rig.up, "metal", smooth_angle=35)
-
-
-def _tine(mb, rig, s, sign):
-    """One prong of the split head: a tall blade beside the slot; its inner face carries the glow."""
-    a0 = SOCKET_AT + 1.0
-    prof = [(a0, 0.36, 0.74, 1.0), (a0 + 3.0, 0.34, 0.7, 1.08), (a0 + 9.0, 0.28, 0.54, 1.0),
-            (TIP_AT - 2.6, 0.2, 0.36, 0.84), (TIP_AT, 0.03, 0.05, 0.6)]
-    rings = [Ring(tuple(rig.G + rig.d * a + rig.side * sign * off), rs, rf, (a - a0) / (TIP_AT - a0), s)
-             for a, rs, rf, off in prof]
-    mb.tube(rings, 6, rig.d, rig.up, "blade", cap_start="cap_metal", smooth_angle=35,
-            u_range=(0.0, 1.0) if sign > 0 else (1.0, 0.0))
-
-
-def _stabilisers(mb, rig, s):
-    """Three lenses on struts round the socket (right, below, left: the slot stays open), facing down-range."""
-    for ang in (0.5 * np.pi, np.pi, 1.5 * np.pi):
-        radial = rig.up * np.cos(ang) + rig.side * np.sin(ang)
-        centre = rig.G + rig.d * LENS_AT + radial * 1.75
-        M._through(mb, [rig.G + rig.d * (LENS_AT - 1.6) + radial * 0.95, centre - radial * 0.45], 0.1, rig.d,
-                   "metal", s, sides=4, caps=False)
-        disc = [Ring(tuple(centre + rig.d * a), 0.58, 0.58, v, s) for a, v in ((-0.1, 0.0), (0.1, 1.0))]
-        mb.tube(disc, 8, rig.d, radial, "metal", cap_start="lens", cap_end="lens", smooth_angle=40)
-
-
-def _head(mb, rig, s):
-    socket = ((SOCKET_AT, 0.86, 0.86), (SOCKET_AT + 0.3, 1.25, 1.2), (SOCKET_AT + 1.4, 1.3, 1.1),
-              (SOCKET_AT + 1.9, 1.15, 0.85))
-    mb.tube(_rings(rig, socket, s), 12, rig.d, rig.up, "metal", cap_end="cap_metal", smooth_angle=40)
-    _stabilisers(mb, rig, s)
+def _haft(s) -> None:
+    """An eight-sided bar of black metal, four ribs above the hand with light between them, a crescent for a
+    counterweight."""
+    s.lathe([(-21.0, 0.62), (-12.0, 0.70), (-3.0, 0.62), (2.9, 0.58)], "wood", sides=8, smooth=K.CRISP)
+    s.wrap(-2.9, 2.5, 0.62)
+    s.lathe([(2.34, 0.62), (2.42, 0.90), (2.60, 0.95), (2.76, 0.90), (2.88, 0.72), (3.0, 0.60)], "trim", sides=20)
+    s.lathe([(2.9, 0.54), (3.0, 0.54), (YOKE[0] + 0.1, 0.56)], "haft", sides=16)
+    for k in range(4):
+        out = s.radial(90.0 * k + 45.0)
+        s.box(s.at((3.0 + YOKE[0]) / 2.0) + out * 0.58, (0.13, (YOKE[0] - 3.0) / 2.0, 0.13), "metal", "staff",
+              axes=(np.cross(s.rig.d, out), s.rig.d, out))
+    s.lathe([(-22.6, 0.0), (-21.9, 0.72), (-21.2, 0.88), (-20.6, 0.66)], "trim", sides=12)
     for sign in (1.0, -1.0):
-        _tine(mb, rig, s, sign)
+        side = s.rig.side * sign
+        moon = [s.at(-20.9) + side * 0.5, s.at(-20.6) + side * 1.5, s.at(-21.8) + side * 2.2, s.at(-23.6) + side * 1.9,
+                s.at(-25.0) + side * 0.9]
+        s.blade(moon, [0.30, 0.42, 0.40, 0.26, 0.0], 0.26, "metal", face=s.rig.up)
+    s.cut(s.at(-23.6), -s.rig.d, 0.34, 3.4, "trim", sides=4, waist=0.2, crown=0.35)
 
 
-def _core(mb, rig):
-    """The void core: a small bright bipyramid floating in the slot."""
-    M._crystal(mb, rig.G + rig.d * CORE_AT, rig.d, 0.68, rig.j("core"))
+def _collar(s) -> None:
+    """The cocking collar on its joint: a sleeve with chevrons between two flanges, a spur on each side for the hand."""
+    lo, hi = COLLAR - 0.62, COLLAR + 0.62
+    s.lathe([(lo, 0.86), (hi, 0.86)], "collar", "collar", sides=20)
+    for at, r in ((lo, 1.00), (hi, 1.06)):
+        s.lathe([(at - 0.13, 0.70), (at - 0.10, r), (at + 0.10, r), (at + 0.13, 0.70)], "trim", "collar", sides=20,
+                smooth=K.CRISP)
+    for az in (90.0, 270.0):
+        path = [s.at(hi, 0.90, az), s.at(hi - 0.05, 1.45, az), s.at(hi - 0.55, 1.90, az)]
+        s.blade(path, [0.24, 0.20, 0.0], 0.20, "trim", "collar", face=s.rig.d)
 
 
-def build(mb, rig):
+def _yoke(s) -> None:
+    """The block of black metal that carries the jaws, a steel lip at each end, a dark mouth."""
+    lo, hi = YOKE
+    s.lathe([(lo, 0.62), (lo + 0.22, 0.96), (lo + 0.9, 1.12), (lo + 1.5, 1.04), (hi, 0.78)], "yoke", sides=24)
+    s.lathe([(lo - 0.10, 0.60), (lo - 0.04, 0.84), (lo + 0.12, 0.90), (lo + 0.24, 0.74)], "trim", sides=20)
+    s.lathe([(hi - 0.10, 0.76), (hi - 0.02, 0.92), (hi + 0.12, 0.90), (hi + 0.16, 0.68)], "trim", sides=20)
+    s.lathe([(hi + 0.14, 0.70), (hi - 0.4, 0.46), (hi - 0.45, 0.0)], "glow", sides=16)
+
+
+def _jaw(s, name: str, sign: float) -> None:
+    """A crescent jaw on its hinge: the long blade that runs to the point, a horn swept back, a claw that holds the
+    hole."""
+    side, joint, up = s.rig.side * sign, f"jaw_{name}", s.rig.up
+    inner = (1.0, 0.0) if sign > 0.0 else (0.0, 1.0)
+    s.blade([s.at(a) + side * r for a, r, _ in JAW], [w for *_, w in JAW], 0.52, "jaw", joint, face=up, u=inner,
+            v=(1.0, 0.0))
+    horn = [s.at(9.7) + side * 2.30, s.at(9.35) + side * 3.05, s.at(8.3) + side * 3.42, s.at(6.9) + side * 3.18]
+    s.blade(horn, [0.30, 0.34, 0.22, 0.0], 0.34, "trim", joint, face=up)
+    s.torus(s.at(HINGE[0]) + side * HINGE[1] + up * 0.42, up, 0.30, (0.09, 0.12), "trim", joint, steps=16, upto=1)
+    s.cut(s.at(HINGE[0]) + side * HINGE[1] + up * 0.46, up, 0.22, 0.36, "crystal", joint, sides=6, waist=0.5,
+          crown=0.6, upto=1)
+    for along in (-0.75, 0.75):
+        tip, root = s.at(CORE + 0.55 * along) + side * 1.20, s.at(CORE + along) + side * 1.86
+        s.blade([root, (root + tip) / 2.0, tip], [0.22, 0.13, 0.0], 0.20, "trim", joint, face=up, upto=1)
+
+
+def _core(s) -> None:
+    """The black hole: a ball without light, a rim that always faces the eye, the whirl of light and stones that fall
+    round it."""
+    centre, n = s.at(CORE), _WHIRL
+    s.ball(centre, CORE_R, "dark", "core", sides=13)
+    with s.no_outline():
+        s.torus(centre, _TO_EYE, CORE_R + 0.06, (0.075, 0.05), "glow", "rim", sides=4, steps=36, upto=0)
+        s.torus(centre, n, 1.13, (0.08, 0.035), "glow", "whirl", sides=4, steps=36)
+        a, b = Q.normalize(np.cross(n, _D)), Q.normalize(np.cross(n, np.cross(n, _D)))
+        for k in range(3):
+            arc = []
+            for i in range(8):
+                turn = math.radians(120.0 * k + 27.0 * i)
+                arc.append(centre + (a * math.cos(turn) + b * math.sin(turn)) * (1.26 + 0.05 * i))
+            s.blade(arc, [0.0, 0.07, 0.12, 0.15, 0.15, 0.12, 0.07, 0.0], 0.05, "streak", "whirl", face=n)
+    for k, (turn, r, size) in enumerate(((20.0, 1.52, 0.13), (95.0, 1.40, 0.09), (170.0, 1.58, 0.15),
+                                         (235.0, 1.42, 0.10), (300.0, 1.55, 0.12))):
+        out = _radial(turn)
+        s.cut(centre + out * r - s.rig.d * (0.25 - 0.1 * k), out + s.rig.d * (0.6 - 0.3 * k), size, 3.2 * size,
+              "crystal", "debris", sides=4, upto=0)
+
+
+def build(s):
     """The lance in the hand; returns the focus tip's offset from the grip (the end of the slot)."""
-    s = rig.j("staff")
-    _haft(mb, rig, s)
-    _collar(mb, rig)
-    _head(mb, rig, s)
-    _core(mb, rig)
-    return rig.d * (TIP_AT - 1.0)
+    _haft(s)
+    _collar(s)
+    _yoke(s)
+    for name, sign in SIDES:
+        _jaw(s, name, sign)
+    _core(s)
+    return s.rig.d * (TIP - 0.6)
 
 
-def _brushed(rng, h, w, colour):
-    """Dark steel brushed along v (the length of a part)."""
-    streak = C.normalize01(N.spectral(rng, h, w, beta=1.6, aniso=(1.0, 8.0)))
-    return T._metal(rng, h, w, colour) * (0.8 + 0.4 * streak)[..., None]
+# ---- painting ----
+
+def paint(atlas, rng) -> None:
+    _paint_haft(atlas)
+    _paint_yoke(atlas)
+    _paint_jaw(atlas, rng)
+    u, v = K.uv(atlas, "collar")
+    img = X.metal((u * 2.0) % 1.0, v, VOID, lines=False)
+    x = np.abs((u * 10.0) % 1.0 - 0.5)
+    chevron = X.edge(-np.abs(v - 0.28 - 0.75 * x), -0.11, 0.02)
+    atlas.put("collar", X.mix(img, VIOLET, chevron), spec=0.4, detail=0.5)
+    atlas.masks("collar")[..., 1] = chevron
+    u, v = K.uv(atlas, "streak")
+    atlas.put("streak", X.mix(X.flat(u, VIOLET), PALE, X.edge(-np.abs(u - 0.42), -0.26, 0.02)), spec=0.0, illum=1.0,
+              detail=0.5)
+    u, _ = K.uv(atlas, "ink_glow")
+    atlas.put("ink_glow", X.flat(u, PALETTE["ink_glow"]), spec=0.0, illum=0.8, detail=0.5)
 
 
-def paint(atlas, rng):
-    """The haft, the tines and the lens faces; the inlay, the tines' inner edges and the lenses glow."""
+def _paint_haft(atlas) -> None:
+    """The slits between the ribs, bright toward the head; the lower haft with a thin inlaid line on every other
+    face."""
     u, v = K.uv(atlas, "haft")
-    haft = _brushed(rng, *u.shape, (34, 30, 44))
-    grooves = (np.abs(((v * 7.0) % 1.0) - 0.5) < 0.015).astype(np.float32)
-    inlay = (np.abs(u - 0.5) < 0.02).astype(np.float32) * (1.0 - grooves)
-    haft *= (1.0 - 0.5 * grooves)[..., None]
-    haft = C.lerp(haft, C.rgb((140, 70, 240)), (0.8 * inlay)[..., None])
-    T._paint(atlas.img, atlas.rects["haft"], haft)
-    atlas.masks("haft")[..., 0] = 0.55
-    atlas.masks("haft")[..., 1] = 0.7 * inlay
-    u, v = K.uv(atlas, "blade")
-    blade = _brushed(rng, *u.shape, (70, 60, 96)) * (0.8 + 0.35 * v)[..., None]
-    edge = np.exp(-((u - 0.25) / 0.05) ** 2) * C.smoothstep(0.0, 0.15, v)
-    blade = C.lerp(blade, C.rgb((170, 110, 255)), (0.9 * edge)[..., None])
-    T._paint(atlas.img, atlas.rects["blade"], blade)
-    atlas.masks("blade")[..., 0] = 0.7
-    atlas.masks("blade")[..., 1] = 0.8 * edge
-    u, v = K.uv(atlas, "lens")
-    r = np.sqrt((u - 0.5) ** 2 + (v - 0.5) ** 2) * 2.0
-    lens = C.ramp(np.clip(1.0 - r, 0.0, 1.0), [(0.0, (30, 24, 40)), (0.12, (60, 30, 110)), (0.6, (130, 70, 230)),
-                                                 (1.0, (225, 200, 255))])
-    T._paint(atlas.img, atlas.rects["lens"], lens)
-    atlas.masks("lens")[..., 0] = 0.9
-    atlas.masks("lens")[..., 1] = 0.55 * np.clip(1.0 - r, 0.0, 1.0)
+    x = np.abs((u * 4.0) % 1.0 - 0.5) * 2.0
+    img = X.mix(X.flat(u, VOID.dark), VOID.base, X.edge(x, 0.62, 0.02))
+    bar = (np.abs((v * 6.0) % 1.0 - 0.5) < 0.40).astype(np.float32)
+    slit = X.edge(-x, -0.42, 0.02) * bar
+    img = X.mix(X.mix(img, VIOLET, slit), PALE, X.edge(-x, -0.20, 0.02) * bar)
+    img = X.mix(img, WHITE, X.edge(-x, -0.12, 0.02) * bar * (v < 0.34))
+    atlas.put("haft", img, spec=0.3, detail=0.5)
+    atlas.masks("haft")[..., 1] = slit
+    u, v = K.uv(atlas, "wood")
+    face = np.floor(u * 8.0)
+    img = X.flat(u, VOID.base)
+    for tone, on in ((VOID.dark, (face == 5) | (face == 6)), (VOID.light, face == 1)):
+        img = X.mix(img, tone, on.astype(np.float32))
+    x = np.abs((u * 8.0) % 1.0 - 0.5)
+    line = X.edge(-x, -0.09, 0.02) * (face % 2 == 0) * (np.abs((v * 5.0) % 1.0 - 0.5) < 0.44)
+    img = X.mix(X.mix(img, VOID.pen, X.edge(x, 0.46, 0.02)), VIOLET, line)
+    atlas.put("wood", img, spec=0.3, detail=0.5)
+    atlas.masks("wood")[..., 1] = line
 
 
-CARRY = (3.0, 11.0, -2.0)                # elbow pitch, wrist pitch and yaw: the lance along the sight line
-LIFT = 1.2                               # and the whole view raised so the hand shows
-CORE_POINT = _G + _D * CORE_AT           # the core's seat in the slot (bind space)
+def _paint_yoke(atlas) -> None:
+    """The phases of the moon in steel round the block, the new moon rimmed with light."""
+    u, v = K.uv(atlas, "yoke")
+    img = X.mix(X.metal((u * 2.0) % 1.0, v, VOID, lines=False), VOID.dark, X.edge(v, 0.72, 0.01))
+    k = np.floor(u * 8.0)
+    x, y = ((u * 8.0) % 1.0 - 0.5) * 2.0, (v - 0.46) * 4.0
+    r = np.hypot(x, y)
+    img = X.mix(img, VIOLET, X.edge(-np.abs(r - 0.66), -0.10, 0.03))
+    shift = np.array([0.0, 0.35, 0.75, 1.2, 9.0, -1.2, -0.75, -0.35])[k.astype(int) % 8]
+    moon = X.edge(-r, -0.52, 0.03) * X.edge(np.hypot(x - shift, y), 0.52, 0.03) * (shift != 0.0)
+    img = X.mix(img, STEEL.light, moon)
+    for at in (0.10, 0.84):
+        img = X.mix(img, STEEL.base, X.edge(-np.abs(v - at), -0.018, 0.006))
+    atlas.put("yoke", img, spec=0.4, detail=0.5)
+    atlas.masks("yoke")[..., 1] = np.maximum(X.edge(-np.abs(r - 0.66), -0.10, 0.03), 0.5 * moon)
 
 
-def _lance(pitch=0.0, yaw=0.0, roll=0.0, at=(0.0, 0.0, 0.0), arm=(0.0, 0.0, 0.0), wrist=(0.0, 0.0, 0.0),
-           spin=0.0, core=0.0, collar=0.0):
-    """The lance held. pitch / yaw / roll (degrees) and `at` (inches) swing the whole view about the eye."""
-    return K.pose({"root": Q.chain(Q.ry(yaw), Q.rx(pitch), Q.rz(roll)),
-                   "arm_r": Q.chain(Q.rx(CARRY[0] + arm[0]), Q.ry(arm[1]), Q.rz(arm[2])),
-                   "hand_r": Q.chain(Q.ry(CARRY[2] + wrist[1]), Q.rx(CARRY[1] + wrist[0]), Q.rz(wrist[2])),
-                   "staff": Q.axis_angle(_D, spin)},
-                  {"root": np.asarray(at, np.float64) + (0.0, LIFT, 0.0), "core": _D * core, "collar": _D * collar})
+def _paint_jaw(atlas, rng) -> None:
+    """Black steel with a ground outer edge, runes along the ridge, the light of the slot on the inner edge."""
+    u, v = K.uv(atlas, "jaw")
+    y = 1.0 - v                                            # 0 at the hinge, 1 at the point
+    img = X.mix(X.flat(u, VOID.base), VOID.dark, X.edge(u, 0.5, 0.006))
+    img = X.mix(img, VOID.light, X.edge(0.055 - np.abs(u - 0.40 + 0.05 * np.sin(y * 9.0)), 0.0, 0.01)
+                * X.edge(np.sin(y * 13.0), -0.2, 0.1))
+    ground = u + 0.02 * np.sin(y * 40.0)
+    img = X.mix(X.mix(img, STEEL.pen, X.edge(ground, 0.76, 0.006)), STEEL.base, X.edge(ground, 0.80, 0.006))
+    img = X.mix(img, STEEL.light, X.edge(u, 0.91, 0.006))
+    runes = X.runes(rng, np.clip((u - 0.42) / 0.34, 0.0, 1.0), np.clip((y - 0.16) / 0.5, 0.0, 1.0), 7, width=0.11,
+                    size=(0.62, 0.62))
+    runes = runes * (u > 0.44) * (u < 0.75) * (y > 0.16) * (y < 0.66)
+    edge = X.edge(-u, -0.17 - 0.03 * np.sin(y * 55.0), 0.006)
+    img = X.mix(X.mix(X.mix(img, VIOLET, np.maximum(runes, edge)), PALE, X.edge(-u, -0.11, 0.006)), WHITE,
+                X.edge(-u, -0.05, 0.006))
+    atlas.put("jaw", img, spec=0.4, detail=0.5)
+    atlas.masks("jaw")[..., 1] = np.maximum(runes, edge)
 
 
-# Where the open left hand holds something: in front of the palm, inside the curled fingers (bind).
-_GRAB = K.LEFT_HAND_FRAME[1] + K.LEFT_HAND_FRAME[2] * 2.6 + K.LEFT_HAND_FRAME[3] * 1.9
+# ---- clips ----
+
+HOLD = np.array([-1.0, -0.8, -0.3])                           # the grip's place, from where it is bound
+AIM = Q.normalize(_D + np.array([-0.05, 0.0, 0.0]))           # the point stays clear of the crosshair
+HOME = (_G + HOLD, AIM, 0.0)
+FOREARM = (-0.40, 0.86, 0.20)                                 # the left forearm comes up from below the screen
 
 
-def _place_left(rig, p, target, arm_q, hand_q):
-    """p with the left forearm turned by arm_q, the hand by hand_q, and the hand's grab point on `target`."""
-    return K.left_reach(rig, p, _GRAB, target, arm_q, hand_q)
+def _near(dx=0.0, dy=0.0, dz=0.0, aim=(0.0, 0.0), roll=0.0, thrust=0.0) -> tuple:
+    """A key near the hold: the grip moved, pushed `thrust` inches along the lance, the head bent to the left and up,
+    the lance rolled."""
+    way = Q.normalize(AIM + np.array([*aim, 0.0]))
+    return _G + HOLD + (dx, dy, dz) + way * thrust, way, roll
 
 
-def _hand(t, near=(0.0, 0.0, 0.0), far=(0.0, 0.0, 0.0), on=0.0, hold=0.0, arm=(0.0, 0.0, 0.0),
-          wrist=(0.0, 0.0, 0.0), ease=K.smooth):
-    near_v = _SIDE * near[0] + _UP * near[1] + _D * near[2]
-    return (t, K.pose({"arm_l": Q.chain(Q.ry(arm[1]), Q.rx(arm[0]), Q.rz(arm[2])),
-                       "hand_l": Q.chain(Q.ry(wrist[1]), Q.rx(wrist[0]), Q.rz(wrist[2]))},
-                      {"near": near_v, "far": far, "on": (on, 0.0, 0.0), "hold": (hold, 0.0, 0.0)}), ease)
+def _breath(t: float) -> K.Pose:
+    return K.breathe(t, IDLE_SECONDS, lift=0.07, pitch=0.45, yaw=0.3)
 
 
-def _with_left(rig, p, plan, t):
-    """Pose p with the left hand placed by `plan` (keys from _hand) at time t; the hand carries the core while
-    `hold` is up. Outside the plan the left arm stays stowed below the screen."""
-    if not plan[0][0] < t < plan[-1][0]:
-        return p
-    h_rot, h_move = K.keyframed(plan, t)
-    staff_q, staff_p = rig.frame(p)
-    on, hold = float(h_move["on"][0]), float(h_move["hold"][0])
-    seat, collar = rig.at(p, "staff", CORE_POINT), rig.at(p, "collar", COLLAR_POINT)
-    target = (1.0 - on) * seat + on * collar + Q.rotate(staff_q, h_move["near"]) + h_move["far"]
-    rot, move = _place_left(rig, p, target, h_rot["arm_l"], h_rot["hand_l"])
-    if hold > 0.0:
-        core = (1.0 - hold) * rig.at(p, "core", CORE_POINT) + hold * target
-        move["core"] = Q.rotate(Q.conj(staff_q), core - staff_p) - rig.sk.local[rig.j("core")]
-    return rot, move
+def _body(rig, keys, t: float, jaws: float = 0.0, collar: float = 0.0) -> K.Pose:
+    """The lance held through keys (time, grip, aim, roll), over the breath of idle's first frame, its jaws opened by
+    `jaws` degrees, the collar drawn back by a share of its stroke."""
+    works = K.pose({f"jaw_{name}": Q.axis_angle(_UP, -sign * jaws) for name, sign in SIDES},
+                   {"collar": -_D * (STROKE * collar)})
+    return K.merge(K.add(V.path(rig, keys, t), _breath(0.0)), works)
 
 
-def idle(rig, t, dur):
-    """Long, slow breathing; the core drifts and turns in its slot."""
-    rot, move = K.add(_lance(), K.breathe(t, dur, lift=0.07, pitch=0.45, yaw=0.3))
-    rot["core"] = Q.axis_angle(_D, 360.0 * t / dur)
-    move["core"] = _D * (0.2 * K.wave(t, dur) + 0.05 * K.wave(t, dur / 4.0, 0.3)) + _UP * 0.05 * K.wave(t, dur / 2.0)
-    return rot, move
+def _with_core(rig, p, along: float = 0.0, spin: float = 0.0, free=None) -> K.Pose:
+    """p with the hole moved along the axis, its whirl turned by `spin`, its rim toward the eye. free = (share, point):
+    how far it has left its seat for a view-space point."""
+    rot, move = {"whirl": Q.axis_angle(_WHIRL, spin), "debris": Q.axis_angle(_D, -0.5 * spin)}, {"core": _D * along}
+    if free is not None:
+        share, point = free
+        staff, _ = rig.frame(p)
+        away = Q.rotate(Q.conj(staff), np.asarray(point) - rig.at(p, "staff", _on(CORE)))
+        move["core"] = move["core"] * (1.0 - share) + away * share
+        rot["core"] = Q.slerp(Q.IDENTITY, Q.conj(staff), min(1.0, share))
+    p = K.merge(p, (rot, move))
+    turned, at = rig.frame(p, "core")
+    return K.merge(p, K.pose({"rim": Q.mul(Q.conj(turned), Q.between(_TO_EYE, -at))}))
 
 
-def _home(rig):
-    return idle(rig, 0.0, IDLE_SECONDS)
+def _collar_hand(rig, p, gap: float) -> K.Pose:
+    """The left palm on the collar, `gap` inches off it."""
+    out = Q.rotate(rig.frame(p)[0], _radial(296.0))
+    return V.left_on(rig, p, rig.at(p, "collar", _on(COLLAR)) + out * (0.95 + gap), out, FOREARM)
 
 
-def draw(rig, t, dur):
-    """Heaved up from below the screen, slow to start, overshooting and sagging under its own weight."""
-    keys = [
-        (0.0, _lance(pitch=12.0, roll=-14.0, at=(-1.0, -4.2, -1.6), wrist=(12.0, 0.0, 0.0), core=CORE_SLAM)),
-        (0.2, _lance(pitch=5.0, roll=-6.0, at=(-0.4, -1.6, -0.6), wrist=(5.0, 0.0, 0.0), core=CORE_SLAM),
-         K.ease_in),
-        (0.31, _lance(pitch=-2.5, at=(0.0, 0.7, 0.3), wrist=(-2.0, 0.0, 0.0), core=CORE_SLAM * 0.6), K.ease_out),
-        (0.42, _lance(pitch=1.0, at=(0.0, -0.35, 0.0), wrist=(1.0, 0.0, 0.0), core=0.3), K.back_out),
-        (dur, _home(rig)),
-    ]
-    return K.keyframed(keys, t)
+def _idle(rig, t, dur):
+    """A long, slow breath; the hole drifts between the jaws, which close on it a little and give way."""
+    body = K.merge(K.add(V.path(rig, [(0.0, *HOME)], t), _breath(t)),
+                   K.pose({f"jaw_{name}": Q.axis_angle(_UP, -sign * 1.6 * K.wave(t, dur / 2.0))
+                           for name, sign in SIDES}))
+    return _with_core(rig, body, 0.14 * K.wave(t, dur), 360.0 * t / dur)
 
 
-PUMP = dict(on=1.0, arm=(-35.0, -35.0, 0.0), wrist=(0.0, 0.0, 80.0))   # over the collar, palm down
-DROPPED = dict(far=(6.0, -15.0, -5.0), arm=(10.0, -10.0, 0.0))  # the left hand below the screen
-CAST_PLAN = [
-    _hand(0.3, on=1.0, **DROPPED),
-    _hand(0.47, **{**PUMP, "near": (-1.4, 1.6, -1.0)}, ease=K.ease_out),
-    _hand(0.53, **PUMP),
-    _hand(0.92, **PUMP),
-    _hand(1.02, **{**PUMP, "near": (-1.4, 1.8, -0.3)}),
-    _hand(1.25, on=1.0, **DROPPED, ease=K.ease_in),
-]
+def _draw(rig, t, dur):
+    """Heaved up from below, slow to start, over the top and down again under its own weight; the jaws bite shut."""
+    keys = [(0.0, *_near(-1.6, -5.4, -1.6, (0.02, -0.42), -34.0)),
+            (0.13, *_near(-1.1, -3.2, -0.8, (0.05, -0.26), -26.0)), (0.30, *_near(0.10, 0.85, 0.5, (0.03, 0.13), 5.0)),
+            (0.41, *_near(-0.05, -0.38, -0.1, (0.0, -0.05), -2.0)), (dur, *HOME)]
+    jaws = K.track([(0.0, 18.0), (0.20, 21.0), (0.35, -3.0, K.ease_in), (0.42, 1.5), (dur, 0.0)], t)
+    along = K.track([(0.0, -2.4), (0.20, -2.6), (0.33, 0.5, K.ease_out), (0.42, -0.15), (dur, 0.0)], t)
+    return _with_core(rig, _body(rig, keys, t, jaws), along, -420.0 * (1.0 - t / dur) ** 2)
 
 
-def cast(rig, t, dur):
-    """The shot (driven back, head thrown up, core slammed back), a long heavy settle, then the action worked by
-    the left hand: collar back, collar forward with a clack, the core re-seats; back on line."""
-    work = dict(pitch=1.5, roll=-3.0, at=(0.3, -0.4, -0.4), wrist=(2.0, 0.0, 0.0))
-    keys = [
-        (0.0, _home(rig)),
-        (0.033, _lance(pitch=-1.0, at=(0.1, 0.2, -2.2), arm=(-2.0, 0.0, 0.0), wrist=(-3.0, 0.0, 0.0),
-                       core=CORE_SLAM * 0.7), K.linear),
-        (0.066, _lance(pitch=-3.5, roll=3.0, at=(0.3, 0.5, -3.2), arm=(-6.0, 0.0, 0.0), wrist=(-12.0, 0.0, 0.0),
-                       core=CORE_SLAM), K.ease_out),
-        (0.16, _lance(pitch=-2.0, roll=2.0, at=(0.2, 0.2, -2.4), arm=(-4.0, 0.0, 0.0), wrist=(-7.0, 0.0, 0.0),
-                      core=CORE_SLAM)),
-        (0.32, _lance(pitch=1.8, roll=-2.0, at=(0.2, -0.7, -0.9), wrist=(3.0, 0.0, 0.0), core=CORE_SLAM)),
-        (0.48, _lance(**work, core=CORE_SLAM)),
-        (0.56, _lance(**work, core=CORE_SLAM)),
-        (0.66, _lance(**{**work, "at": (0.3, -0.4, -0.6)}, core=CORE_SLAM, collar=COLLAR_STROKE), K.ease_out),
-        (0.69, _lance(**{**work, "at": (0.3, -0.5, -0.75)}, core=CORE_SLAM, collar=COLLAR_STROKE)),
-        (0.78, _lance(**{**work, "at": (0.3, -0.4, -0.6)}, core=CORE_SLAM, collar=COLLAR_STROKE)),
-        (0.84, _lance(**{**work, "at": (0.3, -0.3, -0.15)}, core=CORE_SLAM * 0.5), K.ease_in),
-        (0.87, _lance(**{**work, "at": (0.3, -0.45, -0.4)}, core=0.25)),
-        (0.96, _lance(**work), K.back_out),
-        (1.15, _lance(pitch=0.6, roll=-2.0, at=(0.2, -0.4, -0.3), wrist=(1.5, 0.0, 0.0))),
-        (dur, _home(rig)),
-    ]
-    return _with_left(rig, K.keyframed(keys, t), CAST_PLAN, t)
+def _cast(rig, t, dur):
+    """The shot throws the lance back and up and springs the jaws; it sinks, slowly, and the left hand works the
+    collar: back, the jaws wide, and forward, the hole home, the jaws shut."""
+    keys = [(0.0, *HOME), (0.033, *_near(thrust=-1.5, aim=(0.0, 0.05))),
+            (0.075, *_near(-0.1, 0.45, 0.0, (0.03, 0.23), 7.0, -3.7)),
+            (0.115, *_near(0.05, 0.40, 0.0, (0.02, 0.20), -4.0, -3.4)),
+            (0.17, *_near(-0.02, 0.22, 0.0, (0.02, 0.13), 3.0, -2.5)),
+            (0.33, *_near(0.10, -0.75, 0.0, (0.0, -0.05), -5.0, -0.4)),
+            (0.50, *_near(-0.10, -0.30, 0.0, (-0.03, 0.05), -7.0)),
+            (0.57, *_near(-0.10, -0.32, 0.0, (-0.03, 0.05), -7.0)),
+            (0.66, *_near(-0.05, -0.55, 0.0, (-0.03, 0.09), -9.0, -0.9)),
+            (0.78, *_near(-0.08, -0.45, 0.0, (-0.03, 0.08), -9.0, -0.7)),
+            (0.85, *_near(-0.12, -0.20, 0.0, (-0.03, 0.02), -5.0, 0.55)),
+            (0.93, *_near(-0.10, -0.36, 0.0, (-0.03, 0.04), -6.0, -0.1)),
+            (1.22, *_near(0.0, -0.30, 0.0, (0.0, 0.01), -2.0)), (dur, *HOME)]
+    jaws = K.track([(0.0, 0.0), (0.033, 5.0), (0.075, 20.0, K.ease_out), (0.16, 9.0), (0.56, 9.0),
+                    (0.66, 19.0, K.back_out), (0.78, 18.0), (0.85, -3.0, K.ease_in), (0.91, 2.0), (0.98, 0.0)], t)
+    along = K.track([(0.0, 0.0), (0.033, 1.8), (0.075, -2.5, K.ease_out), (0.17, -1.9), (0.56, -2.1), (0.66, -2.5),
+                     (0.78, -2.4), (0.85, 0.6, K.ease_in), (0.93, -0.2), (1.02, 0.0)], t)
+    collar = K.track([(0.57, 0.0), (0.65, 1.0, K.ease_out), (0.78, 1.0), (0.84, 0.0, K.ease_in)], t)
+    spin = V.flow([(0.0, 0.0), (0.05, 160.0), (0.4, 230.0), (0.8, 250.0), (1.0, 560.0), (dur, 720.0)], t)[0]
+    body = _with_core(rig, _body(rig, keys, t, jaws, collar), along, spin)
+    seen = K.track([(0.24, 0.0), (0.52, 1.0, K.ease_out), (0.90, 1.0), (1.16, 0.0, K.ease_in)], t)
+    if seen <= 0.0:
+        return body
+    return K.raise_left(body, _collar_hand(rig, body, K.track([(0.36, 1.6), (0.54, 0.0), (0.87, 0.0), (1.0, 1.8)], t)),
+                        seen)
 
 
-PLUCK = (-30.0, -10.0, -20.0)  # the left hand over the slot, taking or seating the core
-RECHARGE_PLAN = [
-    _hand(0.4, **DROPPED),
-    _hand(0.75, near=(0.0, 2.5, 0.0), arm=PLUCK, ease=K.ease_out),
-    _hand(0.9, arm=PLUCK),
-    _hand(0.98, arm=PLUCK, hold=1.0),
-    _hand(1.25, near=(0.0, 3.5, -0.5), arm=PLUCK, hold=1.0, ease=K.ease_out),
-    _hand(1.6, **DROPPED, hold=1.0, ease=K.ease_in),
-    _hand(1.75, **DROPPED, hold=1.0),
-    _hand(2.05, near=(0.0, 3.0, -0.5), arm=PLUCK, hold=1.0, ease=K.ease_out),
-    _hand(2.2, near=(0.0, 0.8, 0.0), arm=PLUCK, hold=1.0),
-    _hand(2.28, arm=PLUCK, hold=1.0, ease=K.ease_in),
-    _hand(2.36, near=(0.0, 0.8, 0.0), arm=PLUCK),
-    _hand(2.52, **{**PUMP, "near": (-1.4, 1.6, -1.0)}),
-    _hand(2.58, **PUMP),
-    _hand(2.86, **PUMP),
-    _hand(2.96, **{**PUMP, "near": (-1.4, 1.8, -0.3)}),
-    _hand(3.15, on=1.0, **DROPPED, ease=K.ease_in),
-]
+THROWN = 0.98              # recharge: the spent hole leaves the jaws,
+LEAP = (2.08, 2.27)        # and the new one leaps from the palm into them
 
 
-def _canted(roll=8.0, at=(-1.0, -0.6, 0.0), **more):
-    """The lance swung across the body, head up and to the left, the slot turned toward the eye."""
-    return _lance(roll=roll, at=at, arm=(-4.0, 4.0, 0.0), wrist=(-10.0, 12.0, 0.0), spin=-20.0, **more)
+def _palm_hand(rig, p, t: float) -> tuple:
+    """The left hand that brings a hole above its open palm, and where that floats."""
+    palm = V.flow([(1.40, (5.5, -9.5, 13.0)), (1.80, (2.9, -2.7, 16.2)), (LEAP[0] - 0.05, (2.6, -2.5, 16.4)),
+                   (LEAP[0] + 0.03, (2.5, -3.0, 16.3)), (LEAP[1] - 0.04, (2.2, -1.9, 16.6)),
+                   (2.45, (2.6, -2.8, 16.0))], t)
+    left = V.left_on(rig, p, palm, Q.normalize((-0.10, -0.96, 0.25)), (-0.46, 0.30, 0.84), Q.rx(-14.0))
+    return left, palm + (0.0, 2.1 + 0.12 * math.sin(9.0 * t), 0.0)
 
 
-def recharge(rig, t, dur):
-    """Canted across the body: the spent core is drawn out and dropped, a fresh one seated with a shudder, the
-    collar run back and forward, the lance levelled."""
-    keys = [
-        (0.0, _home(rig)),
-        (0.12, _lance(pitch=-1.0, at=(0.0, 0.3, -0.3))),
-        (0.55, _canted(), K.ease_out),
-        (2.26, _canted(at=(-1.0, -0.7, 0.1))),
-        (2.3, _canted(roll=9.8, at=(-1.0, -0.9, 0.3), core=0.35), K.linear),
-        (2.36, _canted(roll=6.8, core=-0.2)),
-        (2.42, _canted(roll=8.6, core=0.08)),
-        (2.5, _canted()),
-        (2.58, _canted()),
-        (2.68, _canted(collar=COLLAR_STROKE), K.ease_out),
-        (2.74, _canted(collar=COLLAR_STROKE)),
-        (2.8, _canted(at=(-1.0, -0.45, 0.3)), K.ease_in),
-        (2.9, _canted()),
-        (3.25, _lance(pitch=-1.2, at=(0.0, 0.3, 0.2)), K.smooth),
-        (dur, _home(rig)),
-    ]
-    return _with_left(rig, K.keyframed(keys, t), RECHARGE_PLAN, t)
+def _flying(t: float, palm):
+    """The hole on its way: thrown out to the right and away, back up from below above the palm, and home: (share,
+    point) for _with_core."""
+    if not THROWN <= t < LEAP[1]:
+        return None
+    if t < 1.55:
+        out = V.flow([(THROWN, (-2.6, 2.6, 21.0)), (THROWN + 0.10, (-6.0, 5.6, 21.0)),
+                      (THROWN + 0.22, (-14.5, 5.0, 20.0)), (THROWN + 0.36, (-24.0, -8.0, 18.0)),
+                      (THROWN + 0.46, (-10.0, -24.0, 12.0)), (1.55, (6.0, -24.0, 12.0))], t)
+        return K.ease_out((t - THROWN) / 0.06), out
+    rise = K.smooth((t - 1.55) / 0.12)
+    point = np.array([6.0, -24.0, 12.0]) * (1.0 - rise) + palm * rise
+    return 1.0 - K.ease_in((t - LEAP[0]) / (LEAP[1] - LEAP[0])), point
 
 
-def _shown(spin, core, drift=0.0):
-    """The lance swung across the view, head to the left, for the inspect."""
-    return _lance(roll=-8.0 + drift, at=(0.0, -0.8 + 0.1 * drift, 1.0), arm=(-6.0, 8.0, 0.0),
-                  wrist=(-6.0 - drift, 22.0, 0.0), spin=spin, core=core)
+def _recharge(rig, t, dur):
+    """The collar is drawn back and the jaws open; a jerk throws the spent hole out; the left hand brings another above
+    its palm, it leaps between the jaws, they bite shut and shudder; the collar is slapped home."""
+    grip, aim = np.array([-5.2, -6.7, 14.8]), np.array([0.26, 0.76, 0.58])
+    keys = [(0.0, *HOME), (0.12, *_near(0.0, -0.25, 0.2, (0.0, -0.04), 4.0)), (0.50, grip, aim, -8.0),
+            (0.60, grip, aim, -8.0), (0.72, grip + (0.1, -0.55, -0.4), aim + (0.0, 0.05, 0.0), -12.0),
+            (0.90, grip + (0.9, -0.5, 0.0), aim + (0.20, 0.0, 0.0), -20.0),
+            (1.00, grip + (-1.0, 0.5, 0.3), aim + (-0.26, 0.06, 0.0), 16.0),
+            (1.18, grip + (-0.4, -0.3, 0.0), aim + (-0.08, 0.0, 0.0), 2.0), (1.70, grip, aim, -4.0),
+            (LEAP[0], grip + (0.2, 0.1, 0.0), aim + (0.02, 0.0, 0.0), -10.0),
+            (LEAP[1], grip + (0.15, 0.0, 0.0), aim, -8.0),
+            (LEAP[1] + 0.05, grip + (-0.65, -0.65, 0.5), aim + (-0.05, -0.05, 0.0), 6.0),
+            (LEAP[1] + 0.12, grip + (0.2, 0.15, -0.1), aim + (0.02, 0.02, 0.0), -11.0),
+            (LEAP[1] + 0.22, grip + (-0.1, -0.1, 0.0), aim, -4.0), (2.72, grip, aim, -7.0),
+            (2.80, grip + (0.0, -0.2, -0.2), aim, -10.0),
+            (2.88, grip + (-0.1, 0.55, 0.5), aim + (0.0, -0.06, 0.05), -1.0),
+            (3.18, *_near(-0.1, 0.45, -0.2, (0.0, 0.10), 5.0)), (3.36, *_near(0.0, -0.28, 0.1, (0.0, -0.03), -2.0)),
+            (dur, *HOME)]
+    collar = K.track([(0.60, 0.0), (0.72, 1.0, K.ease_out), (2.80, 1.0), (2.87, 0.0, K.ease_in)], t)
+    jaws = K.track([(0.62, 0.0), (0.76, 29.0, K.back_out), (0.92, 24.0), (1.02, 34.0), (1.25, 22.0), (LEAP[0], 24.0),
+                    (LEAP[1] - 0.05, 32.0), (LEAP[1] + 0.02, -4.0, K.ease_in), (LEAP[1] + 0.09, 6.0),
+                    (LEAP[1] + 0.17, -2.0), (LEAP[1] + 0.27, 0.0), (2.84, 0.0), (2.90, 4.0), (3.0, 0.0)], t)
+    along = K.track([(0.62, 0.0), (0.80, -0.8), (THROWN, -0.3)], t) if t < THROWN else K.track(
+        [(LEAP[1], 0.0), (LEAP[1] + 0.05, 0.45), (LEAP[1] + 0.13, -0.25), (LEAP[1] + 0.24, 0.0)], t)
+    spin = V.flow([(0.0, 0.0), (0.8, 40.0), (1.6, 60.0), (LEAP[0], 420.0), (2.7, 1250.0), (dur, 1440.0)], t)[0]
+    body = _body(rig, keys, t, jaws, collar)
+    palm_hand, palm = _palm_hand(rig, body, t)
+    body = _with_core(rig, body, along, spin, _flying(t, palm))
+    if t < 1.3:
+        seen = K.track([(0.22, 0.0), (0.54, 1.0, K.ease_out), (0.80, 1.0), (1.08, 0.0, K.ease_in)], t)
+        gap = K.track([(0.36, 1.6), (0.56, 0.0), (0.78, 0.0), (0.94, 1.8)], t)
+        return K.raise_left(body, _collar_hand(rig, body, gap), seen) if seen > 0.0 else body
+    seen = K.track([(1.40, 0.0), (1.62, 1.0), (2.92, 1.0), (3.16, 0.0, K.ease_in)], t)
+    if seen <= 0.0:
+        return body
+    grab = _collar_hand(rig, body, K.track([(2.3, 2.2), (2.68, 0.35), (2.74, 0.0), (2.88, 0.0), (3.04, 1.8)], t))
+    return K.raise_left(body, K.blend(palm_hand, grab, K.smooth((t - 2.32) / 0.36)), seen)
 
 
-def inspect(rig, t, dur):
-    """Swung across the view to look down the split head, rolled over to show the core, and back."""
-    keys = [
-        (0.0, _home(rig)),
-        (0.25, _lance(pitch=1.0, at=(0.0, -0.3, -0.3))),
-        (0.95, _shown(-20.0, -0.8), K.back_out),
-        (1.8, _shown(-10.0, -0.6, 1.0)),
-        (2.5, _shown(150.0, 0.7, 0.5), K.smooth),
-        (3.3, _shown(165.0, 0.9, -0.5)),
-        (3.75, _lance(pitch=1.5, at=(0.0, -0.5, 0.2), spin=10.0)),
-        (dur, _home(rig)),
-    ]
-    rot, move = K.keyframed(keys, t)
-    rot["core"] = Q.axis_angle(_D, 360.0 * K.smooth((t - 0.4) / (dur - 0.8)))
-    return rot, move
+def _inspect(rig, t, dur):
+    """Swung across the view in all its length; the jaws open, the hole pulls and whirls, they snap; then it is stood
+    up and looks at the player like an eye, and blinks."""
+    keys = [(0.0, *HOME), (0.20, *_near(-0.2, -0.4, -0.2, (-0.04, -0.05), 5.0)),
+            (0.85, (-7.0, -5.6, 17.5), (0.86, 0.46, 0.16), -14.0),
+            (1.55, (-6.7, -5.5, 17.3), (0.87, 0.44, 0.20), 12.0), (1.68, (-7.2, -5.8, 17.5), (0.86, 0.42, 0.18), 6.0),
+            (1.80, (-6.7, -5.4, 17.3), (0.86, 0.47, 0.18), 14.0), (2.45, (-4.0, -7.9, 16.4), (0.16, 0.88, 0.42), -4.0),
+            (3.25, (-3.9, -7.7, 16.0), (0.13, 0.87, 0.46), -10.0), (3.72, *_near(-0.1, 0.65, 0.3, (0.03, 0.17), 8.0)),
+            (3.98, *_near(0.0, -0.36, 0.0, (0.0, -0.05), -3.0)), (dur, *HOME)]
+    jaws = K.track([(0.7, 0.0), (1.52, 27.0), (1.62, -4.0, K.ease_in), (1.70, 5.0), (1.80, 0.0), (2.62, 6.0),
+                    (2.70, -4.5, K.ease_out), (2.76, -4.5), (2.90, 8.0, K.ease_out), (3.30, 0.0)], t)
+    along = K.track([(0.8, 0.0), (1.52, 1.3), (1.62, -0.6, K.ease_in), (1.80, 0.0)], t)
+    spin = V.flow([(0.0, 0.0), (0.8, 60.0), (1.5, 500.0), (1.8, 760.0), (2.6, 940.0), (dur, 1080.0)], t)[0]
+    return _with_core(rig, _body(rig, keys, t, jaws), along, spin)
 
 
-ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_INTERVAL, cast),
-                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
+ANIMS = K.clips(idle=(IDLE_SECONDS, _idle), draw=_draw, cast=(CAST_INTERVAL, _cast),
+                recharge=(RECHARGE_SECONDS, _recharge), inspect=(INSPECT_SECONDS, _inspect))
 EVENTS = [("cast", 1, "cast_release")]

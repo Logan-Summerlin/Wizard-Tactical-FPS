@@ -308,7 +308,10 @@ u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, c
     net_write_move_vars(w, info.move_vars);
     net_write_rules(w, info.rules);
     w.write_u8(static_cast<u8>(info.item_count > kCsMaxItems ? kCsMaxItems : info.item_count));
-    for (u32 i = 0; i < info.item_count && i < kCsMaxItems; ++i) w.write_f32(info.item_speed[i]);
+    for (u32 i = 0; i < info.item_count && i < kCsMaxItems; ++i) {
+        w.write_f32(info.item_speed[i]);
+        w.write_u8(static_cast<u8>(info.item_slot[i]));
+    }
     // Every non-empty config string (as of cs.serial()).
     w.write_var_u32(cs.serial());
     for (u32 i = 0; i < kCsCount; ++i) {
@@ -364,6 +367,8 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
     for (u32 i = 0; i < g.item_count; ++i) {
         const f32 s = r.read_f32();
         g.item_speed[i] = grim::is_finite(s) && s >= 0.0f ? s : 250.0f;
+        const u8 slot = r.read_u8();
+        g.item_slot[i] = slot < static_cast<u8>(ItemSlot::Count) ? static_cast<ItemSlot>(slot) : ItemSlot::None;
     }
     if (r.has_error() || g.gamestate_id == 0 || g.tick_rate == 0 || g.snapshot_interval == 0 ||
         (g.client_slot != 0xFF && g.client_slot >= kMaxPlayers)) {

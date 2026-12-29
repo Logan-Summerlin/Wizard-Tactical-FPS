@@ -6,21 +6,21 @@
 //
 // <item> is an items.gdf name; <class> one of
 //
-//   class    world model          cast clip (upper body)   drawn with
-//   wand     models/world/w_wand    cast_wand              player/draw_wand
-//   staff    models/world/w_staff   cast                   player/draw_staff
-//   bow      models/world/w_bow     cast_bow               player/draw_staff
-//   lance    models/world/w_lance   cast                   player/draw_staff
-//   dagger   models/world/w_dagger  melee                  player/draw_blade
-//   tome     models/world/w_tome    cast_tome (loop)       player/draw_tome
-//   censer   models/world/w_censer  cast_stream (loop)     player/draw_staff
-//   thrown   nothing in the hand    cast_throw             -
-//   none     nothing in the hand    cast                   -
+//   class    cast clip (upper body)   drawn with
+//   wand     cast_wand                player/draw_wand
+//   staff    cast                     player/draw_staff
+//   bow      cast_bow                 player/draw_staff
+//   lance    cast                     player/draw_staff
+//   dagger   melee                    player/draw_blade
+//   tome     cast_tome (loop)         player/draw_tome
+//   censer   cast_stream (loop)       player/draw_staff
+//   thrown   cast_throw               -                  nothing in the hand
+//   none     cast                     -                  nothing in the hand
 //
-// The focus's crystal takes the colour of the item's school (items.gdf
-// `school`, game/client/cl_school_colors.cpp). A channelled spell (the
-// effect bit of the gameplay merge) loops cast_tome for a tome and
-// cast_stream for every other class.
+// What is seen in the hand is the item's own model, models/world/w_<item>
+// (tools/content_gen/assets/viewmodels). A channelled spell (the effect
+// bit of the gameplay merge) loops cast_tome for a tome and cast_stream
+// for every other class.
 //
 // An item missing here is held by its slot (melee dagger, secondary wand,
 // primary staff, utility thrown, the rest none) and the client warns once.
@@ -30,7 +30,7 @@
 
 // Melee
 held dagger               { focus dagger }
-held arming_sword         { focus dagger }   // no sword model: the dagger's swing and model
+held arming_sword         { focus dagger }   // swung like the dagger
 
 // Wands (secondary)
 held hex_wand             { focus wand }

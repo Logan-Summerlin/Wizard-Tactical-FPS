@@ -22,13 +22,19 @@ connected, replicated cvars such as `sv_cheats` cannot be changed locally.
 * Live play and demos build the same `ClientFrame`, so they look the same. Per-entity state lives in fixed tables by
   entity number and is dropped when the entity's handle changes.
 * A dead player watches a living teammate in first person, with their hands, spell and crosshair (`cl_viewed.h`).
-* **Characters.** Each team has five; a player shows number `slot % 5` of their team (`cl_roster.cpp`), so nothing has
-  to be sent. The choice changes nothing but looks: every character shares one skeleton, one set of clips and one hit
-  box table.
+* **Characters.** Each team has five; a player shows number `slot % 5` of their team (`cl_roster.cpp`), or anyone of
+  the ten without a team, so nothing has to be sent. The choice changes nothing but looks: every character shares one
+  skeleton, one set of clips and one hit box table.
 * **Animation** (`cl_character_anim.h`) is a base layer for the whole body and an upper-body layer from `spine` up for
-  casts, recharges and flinches, then a bend of the spine toward the view pitch.
-* **Held item.** `held.gdf` gives each item a focus class, which selects the model in the hand and the cast clip.
-  First-person viewmodels are per item (`cl_viewmodel_anim.h` picks the clip).
+  casts, recharges and flinches, then a bend of the spine toward the view pitch. There are clips for four directions;
+  between them the hips and legs turn to the way the character really goes. From one gait to the next the step goes on.
+* **Held item.** Every item has its own model in a character's hand and on the ground (`models/world/w_<item>`).
+  `held.gdf` gives it a focus class, which selects the cast clip and the sound of drawing it.
+* **First person.** `cl_viewmodel_anim.h` picks the clip of the item's own model. On top of it the item bobs with the
+  steps, trails a turning view, leans into a strafe and dips on a landing (`cl_viewmodel_motion.h`; `cl_bob`,
+  `cl_viewmodel_sway`).
+* **Minions and dummies** are drawn as characters: a minion with the model its entry in `items.gdf` names, a training
+  dummy as `straw_dummy`.
 * **Channels** have one start and one stop event; in between the client draws the stream or beam from the replicated
   state.
 * **Team colours** are defined once, in `cl_team_colors.h`: crimson for the Covenant, sky blue for the Wardens. The HUD

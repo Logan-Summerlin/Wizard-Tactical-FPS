@@ -6,8 +6,10 @@
 #include <cstring>
 #include <limits>
 
+#include "engine/core/entity_schema.h"
 #include "game/shared/game_rules.h"
 #include "game/shared/sunder.h"
+#include "test_support.h"
 
 using namespace game;
 
@@ -44,6 +46,44 @@ TEST_CASE("sunder: rule timers round up to whole ticks") {
     CHECK(sunder_ticks(-1.0f) == 0);
 }
 
+TEST_CASE("sunder: rules are found by their key and set within their limits") {
+    SunderRules r;
+    const SunderRuleIndex seal = sunder_rule_find(RuleFile::Economy, "win_seal");
+    REQUIRE(seal == kSunderRule_win_seal);
+    CHECK(sunder_rule_find(RuleFile::Mode, "win_seal") == kSunderRuleCount);  // a key of the other file
+    CHECK(sunder_rule_find(RuleFile::Economy, "win_sael") == kSunderRuleCount);
+    CHECK(sunder_rule_find(RuleFile::None, "") != kSunderRule_win_seal);
+    sunder_rule_set(r, seal, 0, 100.9f);
+    CHECK(r.win_seal == 100);
+    sunder_rule_set(r, seal, 0, -5.0f);
+    CHECK(r.win_seal == 0);
+    sunder_rule_set(r, seal, 0, 1e9f);
+    CHECK(r.win_seal == 65535);
+    sunder_rule_set(r, kSunderRule_loss_bonus, 4, 9.0f);
+    sunder_rule_set(r, kSunderRule_loss_bonus, 5, 7.0f);  // past the end: nothing
+    CHECK(r.loss_bonus[4] == 9);
+    CHECK(r.loss_after_plant == SunderRules().loss_after_plant);
+    sunder_rule_set(r, kSunderRule_round_time, 0, std::numeric_limits<f32>::quiet_NaN());
+    CHECK(r.round_time == 5.0f);
+}
+
+TEST_CASE("sunder: defschema.gdf has every rule of a definition file with the game's limits") {
+    grim::EntitySchema schema(grim::MemTag::Temp);
+    REQUIRE(schema.parse(grim_test::read_source_text("content/defs/defschema.gdf"), "defschema.gdf").ok());
+    for (u32 i = 0; i < kSunderRuleCount; ++i) {
+        const SunderRuleInfo& rule = sunder_rule_info(static_cast<SunderRuleIndex>(i));
+        CAPTURE(rule.key);
+        CHECK((rule.file == RuleFile::None) == (std::string_view(rule.key).empty()));
+        if (rule.file == RuleFile::None) continue;
+        const grim::SchemaClass* c = schema.find_class(rule.file == RuleFile::Mode ? "mode" : "economy");
+        REQUIRE(c);
+        const grim::SchemaField* f = schema.find_field(*c, rule.key);
+        REQUIRE(f);
+        CHECK(static_cast<f32>(f->min) == rule.min_value);
+        CHECK(static_cast<f32>(f->max) == rule.max_value);
+    }
+}
+
 TEST_CASE("sunder: hostile rules are brought into range") {
     GameRules r;
     CHECK_FALSE(game_rules_sanitize(r));  // the defaults are in range
@@ -54,7 +94,13 @@ TEST_CASE("sunder: hostile rules are brought into range") {
     r.sunder.max_rounds = 15;
     r.sunder.overtime_max_rounds = 7;
     r.sunder.start_money = 1000000;
+    r.sunder.round_time = std::numeric_limits<f32>::quiet_NaN();
+    r.sunder.buy_refund = 7;
+    r.sunder.loss_bonus[4] = 1000000;
     CHECK(game_rules_sanitize(r));
+    CHECK(r.sunder.round_time == SunderRules().round_time);
+    CHECK(r.sunder.buy_refund == 1);
+    CHECK(r.sunder.loss_bonus[4] == 65535);
     CHECK(r.mode == static_cast<u32>(GameMode::Sandbox));
     CHECK(r.respawn_time == GameRules().respawn_time);
     CHECK(r.friendly_fire_direct == 1.0f);

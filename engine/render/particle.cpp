@@ -199,7 +199,7 @@ void build_particles(const Camera& cam) {
         Vec4 c = lerp(p.c0, p.c1, t);
         if (p.flags & PARTICLE_NEAR_FADE) {
             const f32 d = length(p.pos - cam.origin);
-            c.w *= saturate((d - 16.0f) * (1.0f / 64.0f));
+            c.w *= saturate((d - 14.0f) * (1.0f / 36.0f));
         }
         if (!(c.w > 0.004f)) continue;
         f32 size = p.size0 + (p.size1 - p.size0) * t;

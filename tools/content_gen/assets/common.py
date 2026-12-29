@@ -1,6 +1,7 @@
 """Shared helpers: repository paths, deterministic seeding, colour ramps and PNG finalisation (downsample + palette
 quantisation)."""
 
+import concurrent.futures
 import os
 import zlib
 from pathlib import Path
@@ -16,7 +17,7 @@ CONTENT_DIR = REPO_ROOT / "content"
 BASE_SEED = 0x5E11_57A1
 
 # Palette size used for every world/model texture (art spec: limited palettes).
-TEXTURE_COLOURS = 64
+TEXTURE_COLOURS = 128
 
 
 def content_dir() -> Path:
@@ -33,6 +34,12 @@ def out_path(*parts: str) -> Path:
 def seed_for(name: str) -> int:
     """Stable 64-bit seed derived from an asset name (independent of the order in which assets are generated)."""
     return (zlib.crc32(name.encode("utf-8")) << 20) ^ BASE_SEED
+
+
+def each(fn, names) -> list[str]:
+    """The files fn(name) writes for every name, in the order of the names; one process per processor."""
+    with concurrent.futures.ProcessPoolExecutor() as pool:
+        return [f for files in pool.map(fn, names) for f in files]
 
 
 def rng_for(name: str) -> np.random.Generator:
@@ -102,16 +109,15 @@ def downsample(img: np.ndarray, factor: int) -> np.ndarray:
 
 
 def quantize_rgb(img_u8: np.ndarray, colours: int = TEXTURE_COLOURS, dither: bool = False) -> Image.Image:
-    """Quantise an RGB uint8 array to <= colours using median cut and return an RGB-mode image."""
-    im = Image.fromarray(img_u8, "RGB")
-    q = im.quantize(colors=colours, method=Image.Quantize.MEDIANCUT,
-                    dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
-    return q.convert("RGB")
+    """Quantise an RGB uint8 array to <= colours using median cut and return a palette image."""
+    return Image.fromarray(img_u8, "RGB").quantize(
+        colors=colours, method=Image.Quantize.MEDIANCUT,
+        dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
 
 
 def finish_rgb(img: np.ndarray, path: Path, colours: int = TEXTURE_COLOURS,
                supersample: int = 1, dither: bool = False) -> Image.Image:
-    """Downsample (if authored at a multiple of the target size), quantise and save as an RGB PNG."""
+    """Downsample (if authored at a multiple of the target size), quantise and save as a palette PNG."""
     img = downsample(np.clip(img, 0.0, 1.0), supersample)
     im = quantize_rgb(to_u8(img), colours, dither)
     save_png(im, path)
@@ -125,7 +131,7 @@ def finish_rgba_cutout(img: np.ndarray, alpha: np.ndarray, path: Path,
     alpha = downsample(alpha.astype(np.float32), supersample)
     opaque = alpha >= 0.5
     rgb_u8 = to_u8(img)
-    q = np.asarray(quantize_rgb(rgb_u8, colours - 1))
+    q = np.asarray(quantize_rgb(rgb_u8, colours - 1).convert("RGB"))
     fill = q[opaque].mean(axis=0) if opaque.any() else np.zeros(3)
     q = q.copy()
     q[~opaque] = np.round(fill).astype(np.uint8)

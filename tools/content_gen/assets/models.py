@@ -1,5 +1,5 @@
-"""Procedural models and their .gqc sidecars (content/models/**): the blockout, the two faction mages, the staff
-viewmodel, props, and the clip machinery the other model modules build on. glTF axes: metres, +Y up, faces +Z, +X
+"""Procedural models and their .gqc sidecars (content/models/**): the blockout, the props, and the skeleton, shapes and
+export the other model modules build on. glTF axes: metres, +Y up, faces +Z, +X
 is the model's left."""
 
 import dataclasses
@@ -17,7 +17,7 @@ SCALE_TO_ENGINE = 39.3701
 FPS = 30
 
 
-# ---- Skeleton / FK / IK ----
+# ---- Skeleton ----
 
 @dataclass
 class Skeleton:
@@ -96,37 +96,6 @@ def ankle_floor(pitch_deg: float) -> float:
     (positive = toes down). Rolling over the heel or the ball of the foot falls out of this automatically."""
     p = math.radians(pitch_deg)
     return max(-(cy * math.cos(p) - cz * math.sin(p)) for cy, cz in FOOT_CONTACTS) + 0.1
-
-
-def solve_leg(sk: Skeleton, rot: dict, trans: dict, side: str, ankle_target, foot_pitch_world=0.0, knee_forward=True):
-    """Analytic two-bone IK in the leg's sagittal plane (pelvis frame)."""
-    th, sh, ft = f"thigh_{side}", f"shin_{side}", f"foot_{side}"
-    wr, wp = sk.fk(rot, trans)
-    pel = sk.index["pelvis"]
-    hip = wp[sk.index[th]]
-    q_pel = wr[pel]
-    tgt = Q.rotate(Q.conj(q_pel), np.asarray(ankle_target, np.float64) - hip)
-    dy, dz = tgt[1], tgt[2]
-    l1 = float(np.linalg.norm(sk.world[sk.index[sh]] - sk.world[sk.index[th]]))
-    l2 = float(np.linalg.norm(sk.world[sk.index[ft]] - sk.world[sk.index[sh]]))
-    dist = math.hypot(dy, dz)
-    dist = min(max(dist, abs(l1 - l2) + 1e-3), (l1 + l2) * 0.9995)
-    phi = math.atan2(-dz, -dy)
-    cos_a = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)
-    alpha = math.acos(max(-1.0, min(1.0, cos_a)))
-    t_thigh = phi - alpha if knee_forward else phi + alpha
-    ky, kz = -l1 * math.cos(t_thigh), -l1 * math.sin(t_thigh)
-    # direction from knee to the (clamped) target
-    ang_t = math.atan2(-dz, -dy)
-    ty, tz = -dist * math.cos(ang_t), -dist * math.sin(ang_t)
-    t_shin_abs = math.atan2(-(tz - kz), -(ty - ky))
-    rot[th] = Q.rx(math.degrees(t_thigh))
-    rot[sh] = Q.rx(math.degrees(t_shin_abs - t_thigh))
-    # foot: world orientation = pitch about X (keeps yaw of the root only)
-    wr, _ = sk.fk(rot, trans)
-    q_parent = wr[sk.index[sh]]
-    q_world = Q.mul(wr[sk.index["root"]], Q.rx(foot_pitch_world))
-    rot[ft] = Q.normalize(Q.mul(Q.conj(q_parent), q_world))
 
 
 # ---- Blockout mesh ----
@@ -358,304 +327,7 @@ def build_blockout_mesh(sk: Skeleton, lod: int, bare_hands: bool = False) -> Mes
     return mb
 
 
-# ---- Blockout animations ----
-
-def _base_upper(breath: float = 0.0) -> dict:
-    """Ready stance upper body: right hand forward holding a focus."""
-    b = breath
-    return {
-        "spine": Q.rx(2.0 + 0.6 * b),
-        "chest": Q.rx(-1.0 - 1.2 * b),
-        "neck": Q.rx(1.0 + 0.5 * b),
-        "head": Q.rx(-1.5),
-        "clavicle_l": Q.rz(1.0 + 1.0 * b),
-        "clavicle_r": Q.rz(-1.0 - 1.0 * b),
-        "upper_arm_l": Q.chain(Q.rx(-8.0), Q.rz(-74.0)),
-        "forearm_l": Q.ry(-25.0),
-        "hand_l": Q.rz(-6.0),
-        "upper_arm_r": Q.chain(Q.rx(-20.0), Q.rz(75.0)),
-        "forearm_r": Q.ry(80.0),
-        "hand_r": Q.rx(-8.0),
-    }
-
-
-def _stand(sk: Skeleton, rot: dict, trans: dict, pelvis_drop=0.0, stance=4.3, ankle_z=(0.0, 0.0)):
-    trans["pelvis"] = (0.0, 38.0 - pelvis_drop, 0.0)
-    solve_leg(sk, rot, trans, "l", (stance, ANKLE_HEIGHT, ankle_z[0]))
-    solve_leg(sk, rot, trans, "r", (-stance, ANKLE_HEIGHT, ankle_z[1]))
-
-
-def anim_idle(sk, t, dur):
-    p = t / dur
-    b = math.sin(2 * math.pi * p)
-    rot = _base_upper(b)
-    trans = {}
-    _stand(sk, rot, trans, pelvis_drop=0.45 + 0.12 * (0.5 - 0.5 * b), ankle_z=(0.8, -0.6))
-    return rot, trans
-
-
-@dataclass
-class Gait:
-    stride: float
-    lift: float
-    stance: float
-    height: float  # pelvis joint height
-    bob: float
-    lean: float
-    twist: float
-    arm_swing: float
-    elbow: float
-
-
-WALK = Gait(stride=8.5, lift=3.2, stance=0.62, height=37.3, bob=0.55, lean=3.0, twist=5.0, arm_swing=16.0, elbow=22.0)
-RUN = Gait(stride=10.5, lift=8.5, stance=0.38, height=35.6, bob=1.1, lean=11.0, twist=8.0, arm_swing=34.0, elbow=78.0)
-
-
-def _foot_track(phase: float, g: Gait):
-    """Ankle (z offset, height) and world foot pitch for a gait phase."""
-    if phase < g.stance:
-        q = phase / g.stance
-        z = g.stride - 2 * g.stride * q
-        if q < 0.12:
-            pitch = -14.0 * (1.0 - q / 0.12)  # heel strike: toes up
-        elif q > 0.7:
-            pitch = 28.0 * ((q - 0.7) / 0.3) ** 1.5  # heel off: toes down
-        else:
-            pitch = 0.0
-        y = ankle_floor(pitch)  # roll over heel / ball
-    else:
-        q = (phase - g.stance) / (1.0 - g.stance)
-        s = Q.ease(q)
-        z = -g.stride + 2 * g.stride * s
-        pitch = 28.0 * (1.0 - q) ** 2 - 14.0 * Q.ease((q - 0.6) / 0.4)
-        y = max(ankle_floor(pitch), ANKLE_HEIGHT + g.lift * math.sin(math.pi * q) ** 1.3)
-    return z, y, pitch
-
-
-def _anim_gait(sk, t, dur, g: Gait):
-    p = (t / dur) % 1.0
-    zl, yl, pl = _foot_track(p, g)
-    zr, yr, pr = _foot_track((p + 0.5) % 1.0, g)
-    mid = g.stance / 2.0
-    bob = -g.bob * math.cos(4 * math.pi * (p - mid))
-    ph = 2 * math.pi * p
-    rot = {
-        "pelvis": Q.chain(Q.ry(g.twist * math.cos(ph)), Q.rx(g.lean * 0.5), Q.rz(1.5 * math.sin(ph))),
-        "spine": Q.chain(Q.rx(g.lean * 0.35), Q.ry(-g.twist * 0.6 * math.cos(ph))),
-        "chest": Q.chain(Q.rx(g.lean * 0.15), Q.ry(-g.twist * 0.9 * math.cos(ph))),
-        "neck": Q.rx(-g.lean * 0.4),
-        "head": Q.rx(-g.lean * 0.3),
-    }
-    swing_l = -g.arm_swing * math.cos(ph)  # left arm back at left heel strike
-    swing_r = -swing_l
-    rot["upper_arm_l"] = Q.chain(Q.rx(-swing_l), Q.rz(-76.0))
-    rot["upper_arm_r"] = Q.chain(Q.rx(-swing_r), Q.rz(76.0))
-    rot["forearm_l"] = Q.ry(-(g.elbow + 0.35 * max(0.0, swing_l)))
-    rot["forearm_r"] = Q.ry(g.elbow + 0.35 * max(0.0, swing_r))
-    rot["clavicle_l"] = Q.ry(-2.0 * math.cos(ph))
-    rot["clavicle_r"] = Q.ry(-2.0 * math.cos(ph))
-    trans = {"pelvis": (0.0, g.height + bob, 0.0)}
-    solve_leg(sk, rot, trans, "l", (4.2, yl, zl), pl)
-    solve_leg(sk, rot, trans, "r", (-4.2, yr, zr), pr)
-    return rot, trans
-
-
-def anim_walk(sk, t, dur):
-    return _anim_gait(sk, t, dur, WALK)
-
-
-def anim_run(sk, t, dur):
-    return _anim_gait(sk, t, dur, RUN)
-
-
-_KNEEL_CACHE: dict = {}
-
-
-def _kneel_ankle_z(sk, rot, trans) -> float:
-    """Back-leg ankle z that rests the right knee on the floor (knee joint ~2.8 in up, the knee's radius)."""
-    if "z" not in _KNEEL_CACHE:
-        best, best_err = -10.0, 1e9
-        for z in np.linspace(-4.0, -18.0, 57):
-            r = dict(rot)
-            solve_leg(sk, r, trans, "r", (-4.4, 5.0, float(z)), 13.0)
-            knee_y = sk.fk(r, trans)[1][sk.index["shin_r"]][1]
-            if abs(knee_y - 2.8) < best_err:
-                best, best_err = float(z), abs(knee_y - 2.8)
-        _KNEEL_CACHE["z"] = best
-    return _KNEEL_CACHE["z"]
-
-
-def anim_crouch_idle(sk, t, dur):
-    """One knee down, hunched forward so the head stays close to the 36-unit crouched hull."""
-    b = math.sin(2 * math.pi * t / dur)
-    rot = {
-        "pelvis": Q.rx(22.0),
-        "spine": Q.rx(20.0 + 0.6 * b),
-        "chest": Q.rx(16.0 - 1.0 * b),
-        "neck": Q.rx(-24.0),
-        "head": Q.rx(-30.0),
-        "clavicle_l": Q.rz(1.0 * b),
-        "clavicle_r": Q.rz(-1.0 * b),
-        "upper_arm_l": Q.chain(Q.rx(-30.0), Q.rz(-74.0)),
-        "forearm_l": Q.ry(-52.0),
-        "hand_l": Q.rz(-10.0),
-        "upper_arm_r": Q.chain(Q.rx(-40.0), Q.rz(72.0)),
-        "forearm_r": Q.ry(58.0),
-        "hand_r": Q.rx(-12.0),
-    }
-    trans = {"pelvis": (0.0, 12.5, -6.0)}
-    z_back = _kneel_ankle_z(sk, rot, trans)
-    trans = {"pelvis": (0.0, 12.5 + 0.15 * b, -6.0)}
-    # left foot planted forward, right knee on the floor with the toes tucked under
-    solve_leg(sk, rot, trans, "l", (4.6, ANKLE_HEIGHT, 6.5), 0.0)
-    solve_leg(sk, rot, trans, "r", (-4.4, 5.0, z_back), 13.0)
-    return rot, trans
-
-
-def _pose_lerp(a: tuple, b: tuple, s: float):
-    ra, ta = a
-    rb, tb = b
-    rot = {}
-    for k in set(ra) | set(rb):
-        rot[k] = Q.slerp(ra.get(k, Q.IDENTITY), rb.get(k, Q.IDENTITY), s)
-    trans = {}
-    for k in set(ta) | set(tb):
-        va = np.asarray(ta.get(k, tb.get(k)), np.float64)
-        vb = np.asarray(tb.get(k, ta.get(k)), np.float64)
-        trans[k] = va + (vb - va) * s
-    return rot, trans
-
-
-def _keyframed(keys, t, easing=Q.ease):
-    """keys: [(time, pose)] with poses (rot, trans); eased interpolation."""
-    if t <= keys[0][0]:
-        return keys[0][1]
-    for (t0, p0), (t1, p1) in zip(keys, keys[1:]):
-        if t <= t1:
-            s = (t - t0) / (t1 - t0)
-            return _pose_lerp(p0, p1, easing(s))
-    return keys[-1][1]
-
-
-def _idle_pose(sk):
-    return anim_idle(sk, 0.0, 2.0)
-
-
-def anim_cast(sk, t, dur):
-    rest = _idle_pose(sk)
-    r0, t0 = rest
-
-    def with_(base, **over):
-        rot = dict(base[0])
-        rot.update(over)
-        return rot, dict(base[1])
-    windup = with_(rest, chest=Q.chain(Q.ry(-12.0), Q.rx(-2.0)), upper_arm_r=Q.chain(Q.rx(25.0), Q.rz(68.0)),
-                   forearm_r=Q.ry(115.0), hand_r=Q.rx(15.0), upper_arm_l=Q.chain(Q.rx(-18.0), Q.rz(-70.0)))
-    thrust = with_(rest, spine=Q.rx(6.0), chest=Q.chain(Q.ry(16.0), Q.rx(3.0)), head=Q.chain(Q.ry(-10.0), Q.rx(-4.0)),
-                   upper_arm_r=Q.chain(Q.rx(-6.0), Q.ry(86.0)), forearm_r=Q.ry(6.0), hand_r=Q.rx(-12.0),
-                   upper_arm_l=Q.chain(Q.rx(14.0), Q.rz(-72.0)), forearm_l=Q.ry(-35.0))
-    hold = with_(thrust, forearm_r=Q.ry(14.0), chest=Q.chain(Q.ry(12.0), Q.rx(2.0)))
-    keys = [(0.0, rest), (0.12, windup), (0.21, thrust), (0.32, hold), (0.6, rest)]
-    return _keyframed(keys, t)
-
-
-def anim_death(sk, t, dur):
-    rest = _idle_pose(sk)
-
-    def pose(pelvis_rot, pelvis_pos, **over):
-        rot = dict(rest[0])
-        rot["pelvis"] = pelvis_rot
-        rot.update(over)
-        return rot, {"pelvis": pelvis_pos}
-    hit = pose(Q.rx(-6.0), (0.0, 37.6, -1.5), chest=Q.rx(-16.0), neck=Q.rx(-10.0), head=Q.rx(-18.0),
-               upper_arm_l=Q.chain(Q.rx(10.0), Q.rz(-40.0)), forearm_l=Q.ry(-30.0),
-               upper_arm_r=Q.chain(Q.rx(10.0), Q.rz(40.0)), forearm_r=Q.ry(30.0), thigh_l=Q.rx(-4.0),
-               thigh_r=Q.rx(-4.0), shin_l=Q.rx(6.0), shin_r=Q.rx(6.0))
-    buckle = pose(Q.rx(-14.0), (0.0, 31.0, -4.5), spine=Q.rx(-6.0), chest=Q.rx(-12.0), neck=Q.rx(-6.0),
-                  head=Q.rx(-14.0), upper_arm_l=Q.chain(Q.rx(20.0), Q.rz(-30.0)), forearm_l=Q.ry(-45.0),
-                  upper_arm_r=Q.chain(Q.rx(20.0), Q.rz(30.0)), forearm_r=Q.ry(45.0), thigh_l=Q.rx(-30.0),
-                  thigh_r=Q.rx(-24.0), shin_l=Q.rx(55.0), shin_r=Q.rx(48.0), foot_l=Q.rx(-12.0), foot_r=Q.rx(-12.0))
-    fall = pose(Q.rx(-62.0), (0.0, 15.0, -13.0), spine=Q.rx(-8.0), chest=Q.rx(-8.0), neck=Q.rx(4.0), head=Q.rx(8.0),
-                upper_arm_l=Q.chain(Q.rx(40.0), Q.rz(-20.0)), forearm_l=Q.ry(-25.0),
-                upper_arm_r=Q.chain(Q.rx(40.0), Q.rz(20.0)), forearm_r=Q.ry(25.0), thigh_l=Q.rx(-26.0),
-                thigh_r=Q.rx(-18.0), shin_l=Q.rx(40.0), shin_r=Q.rx(30.0), foot_l=Q.rx(-6.0), foot_r=Q.rx(-6.0))
-    impact = pose(Q.rx(-90.0), (0.0, 5.6, -18.0), spine=Q.rx(0.0), chest=Q.rx(0.0), neck=Q.rx(6.0),
-                  head=Q.chain(Q.ry(18.0), Q.rx(6.0)), clavicle_l=Q.rz(0.0), clavicle_r=Q.rz(0.0),
-                  upper_arm_l=Q.chain(Q.rx(6.0), Q.rz(-12.0)), forearm_l=Q.ry(-20.0), hand_l=Q.rz(0.0),
-                  upper_arm_r=Q.chain(Q.rx(6.0), Q.rz(14.0)), forearm_r=Q.ry(28.0), hand_r=Q.rx(0.0),
-                  thigh_l=Q.chain(Q.rz(6.0), Q.rx(-6.0)), thigh_r=Q.chain(Q.rz(-4.0), Q.rx(-14.0)), shin_l=Q.rx(8.0),
-                  shin_r=Q.rx(22.0), foot_l=Q.rx(10.0), foot_r=Q.rx(4.0))
-    bounce = pose(Q.rx(-85.0), (0.0, 7.2, -18.5), **{k: v for k, v in impact[0].items() if k != "pelvis"})
-    settle = impact
-    keys = [(0.0, rest), (0.12, hit), (0.38, buckle), (0.78, fall), (0.95, impact), (1.04, bounce), (1.2, settle)]
-
-    def easing(s):
-        return Q.ease(s)
-    # gravity: accelerate during the fall segment
-    tk = t
-    if 0.38 <= t <= 0.95:
-        a = (t - 0.38) / (0.95 - 0.38)
-        tk = 0.38 + (0.95 - 0.38) * (a ** 1.6)
-    rot, trans = _keyframed(keys, tk, easing)
-    # feet stay planted while the knees buckle, then lift as the body falls
-    w = 1.0 - Q.ease((t - 0.62) / 0.22)
-    if w > 0.0:
-        rot = dict(rot)
-        ik = dict(rot)
-        solve_leg(sk, ik, trans, "l", (4.3, ANKLE_HEIGHT, 0.8), 0.0)
-        solve_leg(sk, ik, trans, "r", (-4.3, ANKLE_HEIGHT, -0.6), 0.0)
-        for j in ("thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r"):
-            rot[j] = Q.slerp(rot.get(j, Q.IDENTITY), ik[j], w)
-    return rot, trans
-
-
-def _jump_takeoff(sk, t):
-    """0 - 0.16 s: dip, then drive up rolling onto the balls of the feet."""
-    rest = _idle_pose(sk)
-    rot = dict(rest[0])
-    if t <= 0.08:
-        s = Q.ease(t / 0.08)
-        y = 37.55 - 2.4 * s
-        pitch = 0.0
-        rot["spine"] = Q.slerp(rest[0]["spine"], Q.rx(9.0), s)
-        rot["upper_arm_l"] = Q.slerp(rest[0]["upper_arm_l"], Q.chain(Q.rx(25.0), Q.rz(-72.0)), s)
-    else:
-        s = Q.ease((t - 0.08) / 0.08)
-        y = 35.15 + 5.6 * s
-        pitch = 38.0 * s
-        rot["spine"] = Q.slerp(Q.rx(9.0), Q.rx(-2.0), s)
-        rot["upper_arm_l"] = Q.slerp(Q.chain(Q.rx(25.0), Q.rz(-72.0)), Q.chain(Q.rx(-35.0), Q.rz(-62.0)), s)
-        rot["upper_arm_r"] = Q.slerp(rest[0]["upper_arm_r"], Q.chain(Q.rx(-40.0), Q.rz(66.0)), s)
-    trans = {"pelvis": (0.0, y, 0.0)}
-    floor = ankle_floor(pitch)
-    solve_leg(sk, rot, trans, "l", (4.3, floor, 0.8), pitch)
-    solve_leg(sk, rot, trans, "r", (-4.3, floor, -0.6), pitch)
-    return rot, trans
-
-
-def anim_jump(sk, t, dur):
-    if t <= 0.16:
-        return _jump_takeoff(sk, t)
-    off = _jump_takeoff(sk, 0.16)
-    rot = dict(off[0])
-    rot.update(spine=Q.rx(6.0), thigh_l=Q.rx(-48.0), thigh_r=Q.rx(-40.0), shin_l=Q.rx(78.0), shin_r=Q.rx(70.0),
-               foot_l=Q.rx(6.0), foot_r=Q.rx(10.0), upper_arm_l=Q.chain(Q.rx(-20.0), Q.rz(-58.0)),
-               forearm_l=Q.ry(-40.0), upper_arm_r=Q.chain(Q.rx(-28.0), Q.rz(66.0)), forearm_r=Q.ry(70.0))
-    tuck = (rot, {"pelvis": (0.0, 39.0, 0.0)})
-    return _keyframed([(0.16, off), (0.4, tuck)], t)
-
-
-BLOCKOUT_ANIMS = [
-    # name, duration (s), loop, function
-    ("idle", 2.0, True, anim_idle),
-    ("walk", 1.0, True, anim_walk),
-    ("run", 0.8, True, anim_run),
-    ("crouch_idle", 2.0, True, anim_crouch_idle),
-    ("cast", 0.6, False, anim_cast),
-    ("death", 1.2, False, anim_death),
-    ("jump", 0.4, False, anim_jump),
-]
-
+# ---- Shared export helpers ----
 
 def ground_clamp(sk: Skeleton, mesh, rot: dict, trans: dict):
     """Lift the pelvis so no skinned LOD0 vertex goes below the floor (y = 0)."""
@@ -679,8 +351,6 @@ def ground_clamp(sk: Skeleton, mesh, rot: dict, trans: dict):
         trans["pelvis"] = (px, py - low, pz)
     return rot, trans
 
-
-# ---- Shared export helpers ----
 
 def _sample_anim(sk: Skeleton, func, dur: float, loop: bool, translate_joints=("root", "pelvis")):
     """Sample at 30 fps including both end points (frames = dur*30 + 1)."""
@@ -756,13 +426,16 @@ def write_skeletal(rel: str, sk: Skeleton, meshes: list[tuple[str, object]], mat
     return _write(g, rel, levels, [(a[0], a[2], a[1]) for a in anims], hitboxes, attachments, events)
 
 
-def write_rigid(rel: str, mesh, material: str, attachments=()) -> list[str]:
-    """Writes models/<rel>.glb and .gqc of an unskinned mesh in inches; attachments sit on "root", the model origin."""
+def write_rigid(rel: str, meshes, material: str, attachments=(), lods=()) -> list[str]:
+    """Writes models/<rel>.glb and .gqc of an unskinned model in inches: one mesh, or one per level of detail with the
+    screen heights (`lods`) at which the later ones take over; attachments sit on "root", the model origin."""
+    meshes = meshes if isinstance(meshes, list) else [meshes]
     name = rel.rsplit("/", 1)[-1]
+    names = [name] + [f"{name}_lod{i}" for i in range(1, len(meshes))]
     g = _new_glb(material)
-    child = g.add_node(name=name, mesh=g.add_mesh(name, _metres(mesh), 0))
-    g.set_scene_nodes([g.add_node(name="root", children=[child])])
-    return _write(g, rel, [(0, name)], attachments=attachments)
+    children = [g.add_node(name=n, mesh=g.add_mesh(n, _metres(m), 0)) for n, m in zip(names, meshes)]
+    g.set_scene_nodes([g.add_node(name="root", children=children)])
+    return _write(g, rel, [(i, n, *lods[i - 1:i]) for i, n in enumerate(names)], attachments=attachments)
 
 
 def _to_engine(v):
@@ -833,13 +506,6 @@ BLOCKOUT_ATTACHMENTS = [
     ("overhead", "head", (0.0, 11.0, 0.0)),
 ]
 
-BLOCKOUT_EVENTS = [
-    ("walk", 0, "footstep"), ("walk", 15, "footstep"),
-    ("run", 0, "footstep"), ("run", 12, "footstep"),
-    ("cast", 6, "cast_release"),
-    ("death", 28, "body_drop"),
-]
-
 
 def _write_character(name: str, sk: Skeleton, meshes, hit_mesh) -> list[str]:
     """A skinned character with the blockout's animations, attachments, events and hit boxes."""
@@ -860,228 +526,15 @@ def character_attachments() -> list:
     return [(name, bone, _to_engine(offset)) for name, bone, offset in BLOCKOUT_ATTACHMENTS]
 
 
-def generate_blockout():
+def generate_blockout() -> list[str]:
     sk = make_skeleton(BLOCKOUT_JOINTS)
     hit_mesh = build_blockout_mesh(sk, 0, bare_hands=True).build()
     meshes = [build_blockout_mesh(sk, lod).build() for lod in range(3)]
-    return _write_character("blockout", sk, meshes, hit_mesh), sk, hit_mesh
+    return _write_character("blockout", sk, meshes, hit_mesh)
 
 
-# ---- Faction characters ----
-
-SKIRT_COLUMNS = (18, 10, 6)  # per LOD; not a multiple of 4, so no column lies on the centre line
-SKIRT_ROWS = [
-    # y,   rs,   rf,  z-off, keep
-    (40.6, 6.8, 4.8, 0.0, 2), (36.5, 7.6, 5.6, 0.0, 1), (30.0, 8.4, 6.3, -0.1, 2), (23.5, 9.0, 6.9, -0.2, 0),
-    (17.0, 9.5, 7.4, -0.3, 2), (9.5, 10.0, 7.8, -0.5, 1), (3.0, 10.4, 8.1, -0.6, 2),
-]
-HANG_TOP, HANG_FEET = 36.5, 9.5   # cloth above HANG_TOP follows the pelvis, below HANG_FEET the feet
-HEM_BLEND = 4.0                   # half-width of the band in which the hem blends from one foot to the other
-
-
-def _blend(j0: int, j1: int, w0: float):
-    """Skin weights (j0, j1, w0) with an unused second joint folded away."""
-    if w0 >= 1.0:
-        return (j0, j0, 1.0)
-    if w0 <= 0.0:
-        return (j1, j1, 1.0)
-    return (j0, j1, w0)
-
-
-def _hang_weights(sk: Skeleton, x: float, y: float):
-    """Skin weights of cloth hanging below the hips at height y (bind pose)."""
-    share = (HANG_TOP - y) / (HANG_TOP - HANG_FEET)
-    pel, foot_l, foot_r = _j(sk, "pelvis"), _j(sk, "foot_l"), _j(sk, "foot_r")
-    if share >= 1.0:
-        return _blend(foot_l, foot_r, 0.5 + x / (2.0 * HEM_BLEND))
-    return _blend(foot_l if x > 0.0 else foot_r, pel, share)
-
-
-def _back_weights(sk: Skeleton, x: float, y: float):
-    pel, spi, che = _j(sk, "pelvis"), _j(sk, "spine"), _j(sk, "chest")
-    if y >= 44.5:
-        return _blend(che, spi, (y - 44.5) / 6.0)
-    if y >= 38.5:
-        return _blend(spi, pel, (y - 38.5) / 6.0)
-    return _hang_weights(sk, x, y)
-
-
-def _add_sleeve(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
-    """Wide sleeve over the whole arm (axis along +-X, front +Z)."""
-    cla, upp, fore = (_j(sk, f"{n}_{side}") for n in ("clavicle", "upper_arm", "forearm"))
-    sleeve = [
-        # x,   rs,  rf,  z-off, j0, j1, w0, keep (the first ring stays inside the chest when the arm is raised)
-        (2.0, 2.2, 2.6, 0.0, cla, cla, 1.0, 2), (5.0, 2.3, 2.8, 0.0, upp, cla, 0.4, 2),
-        (8.0, 2.7, 3.0, 0.0, upp, cla, 0.85, 1),
-        (11.5, 2.9, 3.0, 0.0, upp, upp, 1.0, 2), (15.0, 2.8, 3.0, -0.1, upp, upp, 1.0, 0),
-        (17.3, 2.8, 3.1, -0.1, upp, fore, 0.75, 1), (18.5, 2.8, 3.2, -0.2, upp, fore, 0.5, 2),
-        (19.7, 2.9, 3.3, -0.2, fore, upp, 0.75, 1), (23.0, 3.1, 3.7, -0.4, fore, fore, 1.0, 2),
-        (26.4, 3.4, 4.2, -0.7, fore, fore, 1.0, 1), (28.4, 3.6, 4.5, -0.9, fore, fore, 1.0, 2),
-    ]
-    rings = [Ring((sgn * x, 58.0, z), rs, rf, max(0.0, (x - 5.0) / (28.4 - 5.0)), j0, j1, w0, keep)
-             for x, rs, rf, z, j0, j1, w0, keep in sleeve]
-    mb.tube(rings, BODY_SIDES["arm"][lod], (sgn, 0, 0), (0, 0, 1), "sleeve", lod, cap_end="shadow", bulge_end=-2.4)
-
-
-def _add_skirt(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    """The robe from the waist to the ankles, with a dark cap under the hem."""
-    n = SKIRT_COLUMNS[lod]
-    y_top, y_hem = SKIRT_ROWS[0][0], SKIRT_ROWS[-1][0]
-    rows = []
-    for y, rs, rf, z, keep in SKIRT_ROWS:
-        if keep < lod:
-            continue
-        points = []
-        for j in range(n + 1):
-            th = math.pi / 2 + 2.0 * math.pi * (j % n) / n
-            x = -rs * math.sin(th)
-            points.append(((x, y, z - rf * math.cos(th)), _hang_weights(sk, x, y)))
-        rows.append(((y_top - y) / (y_top - y_hem), points))
-    mb.sheet(rows, "skirt")
-    hem = rows[-1][1][:n]
-    centre = ((0.0, y_hem, SKIRT_ROWS[-1][3]), _hang_weights(sk, 0.0, y_hem))
-    pos = [centre[0]] + [p for p, _ in hem]
-    jw = [centre[1]] + [w for _, w in hem]
-    tris = [(0, 1 + (j + 1) % n, 1 + j) for j in range(n)]
-    mb.triangles(pos, [mb._uv("shadow", 0.5, 0.5)] * len(pos), tris, jw)
-
-
-def _add_cloak(mb: MeshBuilder, sk: Skeleton, lod: int, rows, point: float = 0.0) -> None:
-    """Cloak down the back, between the arms, with a lining on the inside. rows: (y, half-width, rs, rf, keep)."""
-    n = (8, 6, 4)[lod]  # an even count: no column on the centre line
-    y_top, y_hem = rows[0][0], rows[-1][0]
-    grid = []
-    for y, hw, rs, rf, keep in rows:
-        if keep < lod:
-            continue
-        points = []
-        for j in range(n):
-            xi = 1.0 - 2.0 * j / (n - 1)  # from the model's left to its right
-            x = hw * xi
-            py = y - point * (1.0 - abs(xi)) if y == y_hem else y
-            points.append(((x, py, -rf * math.sqrt(1.0 - (x / rs) ** 2)), _back_weights(sk, x, py)))
-        grid.append(((y_top - y) / (y_top - y_hem), points))
-    mb.sheet(grid, "cloak", back_rect="lining")
-
-
-def _add_hood(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    """Deep pointed hood with a cowl over the shoulders."""
-    hed, nec, che = _j(sk, "head"), _j(sk, "neck"), _j(sk, "chest")
-    rows = [
-        # y, z-off, rs, rf back, rf front, half-opening (degrees), skin, keep
-        (77.4, -5.8, 0.3, 0.3, 0.3, 0.0, (hed, hed, 1.0), 2),  # the tip droops backward
-        (76.2, -4.4, 1.6, 1.6, 1.6, 0.0, (hed, hed, 1.0), 1),
-        (74.6, -2.8, 3.2, 3.1, 3.3, 0.0, (hed, hed, 1.0), 2),
-        (73.0, -1.2, 4.5, 4.3, 5.6, 0.0, (hed, hed, 1.0), 1),
-        (71.3, -0.4, 5.1, 5.1, 6.6, 26.0, (hed, hed, 1.0), 2),  # brow
-        (68.8, 0.0, 5.4, 5.4, 6.5, 41.0, (hed, hed, 1.0), 1),
-        (66.2, 0.0, 5.4, 5.4, 6.3, 44.0, (hed, hed, 1.0), 2),
-        (64.0, 0.0, 5.2, 5.1, 6.0, 38.0, (hed, hed, 1.0), 1),
-        (62.2, 0.0, 5.0, 4.7, 5.5, 20.0, (hed, hed, 1.0), 2),  # chin
-        (61.2, 0.1, 6.4, 4.9, 5.3, 0.0, (nec, che, 0.5), 2),
-        (60.2, 0.1, 9.6, 5.6, 5.8, 0.0, (che, che, 1.0), 1),  # cowl on the shoulders
-        (58.2, 0.2, 11.8, 6.3, 6.4, 0.0, (che, che, 1.0), 2),
-        (56.0, 0.2, 12.2, 6.9, 7.0, 0.0, (che, che, 1.0), 2),
-    ]
-    n = (15, 11, 7)[lod]
-    grid = []
-    for i, (y, z, rs, rf_back, rf_front, opening, skin, keep) in enumerate(rows):
-        if keep < lod:
-            continue
-        a0 = math.radians(opening)
-        points = []
-        for j in range(n):
-            a = a0 + (2.0 * math.pi - 2.0 * a0) * j / (n - 1)  # from the front by the model's left
-            rf = rf_front if math.cos(a) > 0.0 else rf_back
-            points.append(((rs * math.sin(a), y, z + rf * math.cos(a)), skin))
-        grid.append((i / (len(rows) - 1), points))
-    mb.sheet(grid, "headgear", back_rect="shadow", smooth_angle=70)
-
-
-def _add_hat(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    """Pointed hat: a crown whose tip flops backward and a wide, drooping brim."""
-    hed = _j(sk, "head")
-    sides = (14, 10, 7)[lod]
-    crown = [
-        # y, rs, rf, z-off, keep
-        (69.3, 4.5, 4.7, 0.2, 2), (71.2, 4.2, 4.4, 0.1, 1), (73.6, 3.3, 3.5, -0.3, 2), (76.0, 2.2, 2.3, -1.2, 1),
-        (78.0, 1.2, 1.3, -2.6, 2), (79.2, 0.5, 0.5, -4.2, 1), (79.6, 0.1, 0.1, -5.6, 2),
-    ]
-    rings = [Ring((0.0, y, z), rs, rf, 1.0 - i / (len(crown) - 1), hed, hed, 1.0, keep)
-             for i, (y, rs, rf, z, keep) in enumerate(crown)]
-    mb.tube(rings, sides, (0, 1, 0), (0, 0, 1), "headgear", lod, smooth_angle=70)
-    under = [Ring((0.0, 69.2, 0.2), 4.0, 4.2, 0.0, hed), Ring((0.0, 68.5, 0.3), 9.2, 9.6, 1.0, hed)]
-    mb.tube(under, sides, (0, 1, 0), (0, 0, 1), "lining", lod)
-    top = [Ring((0.0, 68.5, 0.3), 9.2, 9.6, 0.0, hed), Ring((0.0, 68.9, 0.3), 9.2, 9.6, 0.12, hed),
-           Ring((0.0, 69.8, 0.2), 4.4, 4.6, 1.0, hed)]
-    mb.tube(top, sides, (0, 1, 0), (0, 0, 1), "brim", lod, smooth_angle=50)
-
-
-def _add_mantle(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    """Shoulder mantle: a cone from the neck over the shoulders, dark underneath."""
-    che, nec = _j(sk, "chest"), _j(sk, "neck")
-    sides = (14, 10, 7)[lod]
-    mantle = [
-        # y, rs, rf, z-off, v, j0, j1, w0, keep
-        (51.5, 12.4, 7.8, 0.2, 1.0, che, che, 1.0, 2), (55.0, 12.3, 7.5, 0.2, 0.66, che, che, 1.0, 1),
-        (58.6, 11.8, 6.7, 0.2, 0.36, che, che, 1.0, 2), (60.6, 9.2, 5.6, 0.1, 0.16, che, che, 1.0, 2),
-        (61.9, 4.8, 4.0, 0.1, 0.0, che, nec, 0.5, 2),
-    ]
-    rings = [Ring((0.0, y, z), rs, rf, v, j0, j1, w0, keep) for y, rs, rf, z, v, j0, j1, w0, keep in mantle]
-    mb.tube(rings, sides, (0, 1, 0), (0, 0, 1), "mantle", lod, smooth_angle=70)
-    under = [Ring((0.0, 52.8, 0.2), 9.4, 5.6, 0.0, che), Ring((0.0, 51.5, 0.2), 12.4, 7.8, 1.0, che)]
-    mb.tube(under, sides, (0, 1, 0), (0, 0, 1), "shadow", lod)
-
-
-COVENANT_CLOAK = [
-    # y, half-width, rs, rf, keep: from under the cowl to the ankles
-    (58.5, 8.2, 11.0, 5.4, 2), (54.0, 8.8, 11.5, 6.3, 1), (48.0, 9.0, 11.5, 6.5, 2),
-    (42.0, 9.0, 11.3, 6.6, 1), (36.5, 9.2, 11.6, 7.4, 2), (30.0, 9.6, 12.0, 8.2, 0), (23.5, 10.0, 12.4, 8.8, 2),
-    (17.0, 10.4, 12.8, 9.3, 1), (9.5, 10.9, 13.3, 9.9, 0), (4.5, 11.2, 13.6, 10.3, 2),
-]
-WARDEN_CAPE = [
-    # from under the mantle to the knees
-    (57.5, 8.0, 11.0, 5.6, 2), (52.0, 8.6, 11.5, 6.4, 1), (46.0, 8.8, 11.5, 6.5, 2), (40.0, 8.8, 11.3, 6.7, 1),
-    (34.0, 9.0, 11.8, 7.7, 2), (28.0, 9.2, 12.2, 8.4, 1), (22.0, 9.2, 12.5, 8.9, 2),
-]
-
-
-def _covenant_outfit(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    _add_hood(mb, sk, lod)
-    _add_cloak(mb, sk, lod, COVENANT_CLOAK)
-
-
-def _warden_outfit(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    _add_hat(mb, sk, lod)
-    _add_mantle(mb, sk, lod)
-    _add_cloak(mb, sk, lod, WARDEN_CAPE, point=6.0)
-
-
-def build_mage_mesh(sk: Skeleton, lod: int, add_outfit) -> MeshBuilder:
-    """A robed mage: the blockout's torso, head and feet under a floor-length robe with wide sleeves, gloves and a
-    belt; `add_outfit` adds the faction's headgear and cloak."""
-    mb = MeshBuilder(L.MAGE_SIZE, L.MAGE, skinned=True)
-    _add_torso(mb, sk, lod, TORSO_ROWS[2:])  # from the hips up: the skirt replaces the rest
-    _add_neck_and_head(mb, sk, lod)
-    for side, sgn in (("l", 1.0), ("r", -1.0)):
-        _add_sleeve(mb, sk, lod, side, sgn)
-        _add_foot(mb, sk, lod, side, sgn)
-    _add_gloves(mb, sk, lod, top=26.4, flare=0.35)
-    _add_belt(mb, sk, lod)
-    _add_skirt(mb, sk, lod)
-    add_outfit(mb, sk, lod)
-    return mb
-
-
-FACTION_CHARACTERS = [("covenant", _covenant_outfit), ("warden", _warden_outfit)]  # name of model and atlas, outfit
-
-
-def generate_faction_characters(sk: Skeleton, hit_mesh) -> list[str]:
-    return [f for name, add_outfit in FACTION_CHARACTERS for f in _write_character(
-        name, sk, [build_mage_mesh(sk, lod, add_outfit).build() for lod in range(3)], hit_mesh)]
-
-
-# ---- Staff viewmodel ----
+# ---- What the item viewmodels share ----
+# An item is built around the grip point on the grip axis STAFF_DIR, so that the hand closes round it.
 
 VSTAFF_JOINTS = [
     ("root", None, (0.0, 0.0, 0.0)),
@@ -1090,9 +543,6 @@ VSTAFF_JOINTS = [
     ("staff", "hand_r", (-5.4, -5.2, 12.5)),     # grip point on the staff axis
 ]
 STAFF_DIR = np.array([0.15, 0.42, 1.0]) / np.linalg.norm([0.15, 0.42, 1.0])
-STAFF_R = 0.6
-CRYSTAL_CENTRE_ALONG = 10.4
-CRYSTAL_SCALE = 1.15
 
 
 def around(loop) -> np.ndarray:
@@ -1140,182 +590,6 @@ def _perp_basis(d, hint):
     o /= np.linalg.norm(o)
     w = np.cross(d, o)
     return o, w
-
-
-def build_v_staff_mesh(sk: Skeleton) -> MeshBuilder:
-    mb = MeshBuilder(L.VSTAFF_SIZE, L.VSTAFF, skinned=True)
-    staff = sk.index["staff"]
-    G = sk.world[staff]
-    d = STAFF_DIR
-    rng = C.rng_for("model/v_staff")
-    # ---- staff shaft: gnarled, tapering, from far behind the camera to the head
-    n_rings = 24
-    s0, s1 = -24.0, 6.8
-    rings = []
-    for i in range(n_rings):
-        a = s0 + (s1 - s0) * i / (n_rings - 1)
-        r = STAFF_R * (1.05 - 0.12 * (a - s0) / (s1 - s0)) + rng.uniform(-0.05, 0.06)
-        rings.append(Ring(tuple(G + d * a), r, r * rng.uniform(0.94, 1.04), 1.0 - i / (n_rings - 1), staff))
-    mb.tube(rings, 20, d, (0, 1, 0), "wood", cap_start="cap_wood", smooth_angle=70)
-    # ---- leather grip wrap
-    rings = [Ring(tuple(G + d * a), r, r, (a + 3.0) / 6.0, staff)
-             for a, r in ((-3.0, 0.62), (-2.8, 0.72), (-1.6, 0.74), (-0.4, 0.72), (0.8, 0.74), (2.0, 0.72),
-                          (2.2, 0.62))]
-    mb.tube(rings, 16, d, (0, 1, 0), "wrap", smooth_angle=60)
-    # ---- metal bands
-    for a0 in (3.3, 5.5):
-        rings = [Ring(tuple(G + d * (a0 + da)), r, r, v, staff)
-                 for da, r, v in ((-0.35, 0.56, 0.0), (-0.25, 0.74, 0.3), (0.25, 0.74, 0.7), (0.35, 0.56, 1.0))]
-        mb.tube(rings, 16, d, (0, 1, 0), "metal", smooth_angle=50)
-    # ---- head socket (flared cup)
-    rings = [Ring(tuple(G + d * a), r, r, v, staff)
-             for a, r, v in ((6.6, 0.58, 0.0), (7.2, 0.72, 0.25), (7.9, 0.98, 0.5), (8.4, 1.1, 0.75),
-                             (8.55, 0.85, 1.0))]
-    mb.tube(rings, 16, d, (0, 1, 0), "metal", cap_end="cap_metal", smooth_angle=55)
-    # ---- crystal: elongated faceted bipyramid
-    cc = CRYSTAL_CENTRE_ALONG
-    prof = ((-2.3, 0.05), (-1.4, 0.62), (-0.3, 0.9), (0.6, 0.86), (1.7, 0.5), (2.6, 0.05))
-    k = CRYSTAL_SCALE
-    rings = [Ring(tuple(G + d * (cc + a * k)), r * k, r * k, i / (len(prof) - 1), staff)
-             for i, (a, r) in enumerate(prof)]
-    mb.tube(rings, 8, d, (0, 1, 0), "crystal", cap_start="crystal", cap_end="crystal", smooth_angle=20,
-            phase=math.pi / 8)
-    # ---- four claw prongs gripping the crystal
-    o, w = _perp_basis(d, np.array([0.0, 1.0, 0.0]))
-    for k in range(4):
-        ang = math.pi / 4 + k * math.pi / 2
-        radial = o * math.cos(ang) + w * math.sin(ang)
-        path = [(-2.3, 0.85, 0.15), (-1.4, 1.2, 0.14), (-0.3, 1.3, 0.12), (0.7, 1.1, 0.1), (1.6, 0.7, 0.08),
-                (2.1, 0.4, 0.05)]
-        pts = [G + d * (cc + a * CRYSTAL_SCALE) + radial * r * CRYSTAL_SCALE for a, r, _ in path]
-        rings = []
-        for i, (p, (_, _, rr)) in enumerate(zip(pts, path)):
-            rings.append(Ring(tuple(p), rr, rr, i / (len(path) - 1), staff))
-        # tube along the average direction; ring centres follow the curve
-        mb.tube(rings, 6, pts[-1] - pts[0], radial, "metal", cap_start="cap_metal", cap_end="cap_metal",
-                smooth_angle=60)
-    # ---- three floating shards orbiting the crystal
-    for k in range(3):
-        ang = k * 2 * math.pi / 3 + 0.4
-        radial = o * math.cos(ang) + w * math.sin(ang)
-        c = G + d * (cc + 0.4 * (k - 1)) + radial * 2.0
-        s = 0.22
-        verts = [c + d * s * 1.6, c - d * s * 1.6, c + radial * s, c - radial * s,
-                 c + np.cross(d, radial) * s, c - np.cross(d, radial) * s]
-        uv = [mb._uv("crystal", 0.5, 0.0), mb._uv("crystal", 0.5, 1.0), mb._uv("crystal", 0.0, 0.5),
-              mb._uv("crystal", 1.0, 0.5), mb._uv("crystal", 0.25, 0.5), mb._uv("crystal", 0.75, 0.5)]
-        tris = [(0, 2, 4), (0, 4, 3), (0, 3, 5), (0, 5, 2), (1, 4, 2), (1, 3, 4), (1, 5, 3), (1, 2, 5)]
-        # fix winding: make every face point away from the shard centre
-        fixed = []
-        for a_, b_, c_ in tris:
-            n = np.cross(verts[b_] - verts[a_], verts[c_] - verts[a_])
-            centre = (verts[a_] + verts[b_] + verts[c_]) / 3 - c
-            fixed.append((a_, b_, c_) if float(n @ centre) > 0 else (a_, c_, b_))
-        mb.triangles(verts, uv, fixed, [(staff, staff, 1.0)] * 6, smooth_angle=10)
-
-    from .viewmodels import glove  # imported here: the viewmodels package builds on this module
-    glove.right_arm(mb, sk, d)
-    return mb
-
-
-def anim_v_idle(sk, t, dur):
-    p = 2 * math.pi * t / dur
-    return ({"root": Q.chain(Q.rx(0.6 * math.sin(p)), Q.ry(0.4 * math.sin(p + 1.1))),
-             "arm_r": Q.rz(0.4 * math.sin(p + 0.5)), "staff": Q.axis_angle(STAFF_DIR, 1.5 * math.sin(p))},
-            {"root": (0.0, 0.12 * math.sin(p), 0.0)})
-
-
-def anim_v_cast(sk, t, dur):
-    rest = ({}, {"root": (0.0, 0.0, 0.0)})
-    thrust = ({"root": Q.rx(-3.0), "arm_r": Q.rx(-4.0), "hand_r": Q.rx(-3.0)}, {"root": (0.15, 0.25, 1.7)})
-    back = ({"root": Q.rx(1.2), "arm_r": Q.rx(1.0)}, {"root": (0.0, -0.1, -0.45)})
-    keys = [(0.0, rest), (0.05, thrust), (0.14, back), (0.35, rest)]
-    return _keyframed(keys, t)
-
-
-def anim_v_draw(sk, t, dur):
-    down = ({"root": Q.chain(Q.rx(38.0), Q.rz(-12.0)), "hand_r": Q.rx(10.0)}, {"root": (-2.0, -14.0, -4.0)})
-    over = ({"root": Q.rx(-1.5)}, {"root": (0.0, 0.35, 0.2)})
-    rest = ({}, {"root": (0.0, 0.0, 0.0)})
-    keys = [(0.0, down), (0.38, over), (0.5, rest)]
-    return _keyframed(keys, t)
-
-
-def anim_v_inspect(sk, t, dur):
-    rest = ({}, {"root": (0.0, 0.0, 0.0)})
-    show = ({"root": Q.chain(Q.ry(8.0), Q.rz(-16.0), Q.rx(-4.0)), "hand_r": Q.rz(-10.0)}, {"root": (1.6, 1.4, 0.6)})
-    keys = [(0.0, rest), (0.45, show), (1.5, show), (2.0, rest)]
-    rot, trans = _keyframed(keys, t)
-    rot = dict(rot)
-    # spin the staff in the hand while it is shown (back to 0 by the end)
-    spin = 0.0
-    if 0.35 < t < 1.75:
-        spin = 180.0 * Q.ease((t - 0.35) / 1.4)
-        if t > 1.6:
-            spin = 180.0 + 180.0 * Q.ease((t - 1.6) / 0.15)
-    rot["staff"] = Q.axis_angle(STAFF_DIR, spin % 360.0)
-    return rot, trans
-
-
-VSTAFF_ANIMS = [
-    ("idle", 2.0, True, anim_v_idle),
-    ("cast", 0.35, False, anim_v_cast),
-    ("draw", 0.5, False, anim_v_draw),
-    ("inspect", 2.0, False, anim_v_inspect),
-]
-
-
-def generate_v_staff() -> list[str]:
-    sk = make_skeleton(VSTAFF_JOINTS)
-    att = [("focus_tip", "staff", _to_engine(STAFF_DIR * CRYSTAL_CENTRE_ALONG)),
-           ("hand_r", "hand_r", _to_engine(sk.world[sk.index["staff"]] - sk.world[sk.index["hand_r"]]))]
-    return write_skeletal("viewmodels/v_staff", sk, [("v_staff", build_v_staff_mesh(sk).build())], "models/v_staff",
-                          VSTAFF_ANIMS, attachments=att, events=[("cast", 1, "cast_release")],
-                          translate_joints=("root",))
-
-
-# ---- Shapes the item viewmodels share ----
-# An item's object is built around the grip point G on the grip axis
-# STAFF_DIR, so the hand closes around it as it does around the staff.
-
-def _item_frame(sk: Skeleton):
-    staff = sk.index["staff"]
-    G = sk.world[staff]
-    d = STAFF_DIR
-    up, side = _perp_basis(d, np.array([0.0, 1.0, 0.0]))
-    return staff, G, d, up, side
-
-
-def _along(mb, base, axis, front, prof, sides, rect, joint, cap_start=None, cap_end=None, phase=0.0, smooth_angle=60.0):
-    """Tube along `axis` from `base`; prof = [(distance, radius) or (distance, side radius, front radius), ...]."""
-    a0, a1 = prof[0][0], prof[-1][0]
-    rings = [Ring(tuple(base + axis * a), r[0], r[-1], (a - a0) / (a1 - a0), joint) for a, *r in prof]
-    mb.tube(rings, sides, axis, front, rect, cap_start=cap_start, cap_end=cap_end, phase=phase,
-            smooth_angle=smooth_angle)
-
-
-def _through(mb, points, radius, front, rect, joint, sides=6, caps=True):
-    """Thin round tube through `points` (one segment per pair)."""
-    for i in range(len(points) - 1):
-        seg = [Ring(tuple(points[i]), radius, radius, 0.0, joint),
-               Ring(tuple(points[i + 1]), radius, radius, 1.0, joint)]
-        start = "cap_metal" if caps and i == 0 else None
-        end = "cap_metal" if caps and i == len(points) - 2 else None
-        mb.tube(seg, sides, points[i + 1] - points[i], front, rect, cap_start=start, cap_end=end, smooth_angle=60)
-
-
-def _grip(mb, G, d, joint, a0=-2.8, a1=2.6):
-    """Leather wrap under the closed hand (the fingers fit a 0.6 in shaft)."""
-    _along(mb, G, d, (0, 1, 0), [(a0, 0.56), (a0 + 0.2, 0.66), (a1 - 0.2, 0.66), (a1, 0.56)], 14, "wrap", joint,
-           cap_start="cap_wood", cap_end="cap_wood")
-
-
-def _crystal(mb, centre, d, scale, joint):
-    prof = ((-2.3, 0.05), (-1.4, 0.62), (-0.3, 0.9), (0.6, 0.86), (1.7, 0.5), (2.6, 0.05))
-    rings = [Ring(tuple(centre + d * a * scale), r * scale, r * scale, i / (len(prof) - 1), joint)
-             for i, (a, r) in enumerate(prof)]
-    mb.tube(rings, 8, d, (0, 1, 0), "crystal", cap_start="crystal", cap_end="crystal", smooth_angle=20,
-            phase=math.pi / 8)
 
 
 # ---- Rigid props ----
@@ -1369,7 +643,5 @@ def generate_props() -> list[str]:
 
 
 def generate() -> list[str]:
-    from . import characters, foci, viewmodels    # imported here: they build on this module
-    blockout, sk, hit_mesh = generate_blockout()
-    return (blockout + generate_faction_characters(sk, hit_mesh) + characters.generate() + generate_v_staff()
-            + viewmodels.generate() + generate_props() + foci.generate())
+    from . import characters, viewmodels    # imported here: they build on this module
+    return generate_blockout() + characters.generate() + viewmodels.generate() + generate_props()

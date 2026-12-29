@@ -59,6 +59,8 @@ public:
     f32 min_value() const { return min_; }
     f32 max_value() const { return max_; }
     bool is_default() const;
+    // Someone chose the value: set since the start or the last reset, also to the default's own text.
+    bool is_set() const { return set_; }
     // The value cvar_write_archive leaves out: the default, or the value
     // recorded by cvar_set_archive_baseline(true).
     bool is_baseline() const;
@@ -95,6 +97,7 @@ private:
     std::atomic<bool> b_;
     bool numeric_ = false;
     bool registered_ = false;
+    bool set_ = false;
     u32 modified_count_ = 0;
     u32 length_ = 0;
     bool has_baseline_ = false;

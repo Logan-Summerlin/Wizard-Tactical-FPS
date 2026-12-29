@@ -48,7 +48,7 @@ public:
     // Parses bots.gdf text. Unknown keys and item names warn; a syntax error
     // fails and leaves the built-in values.
     grim::Status load(std::string_view text, const char* source_name, const ItemTable& items);
-    // The values of content/defs/bots.gdf, compiled in.
+    // The bots.gdf of the build (game/shared/builtin_defs.h).
     void load_builtin(const ItemTable& items);
 
     const BotSkill& skill(BotDifficulty d) const;

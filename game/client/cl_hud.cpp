@@ -140,6 +140,7 @@ void draw_vitals(const ClientFrame& frame, f32 ch) {
     const f32 y = ch - 28.0f;
     char text[32];
     grim::str_format(text, sizeof(text), "%d", static_cast<int>(p.health));
+    grim::draw2d_rect(7.0f, y - 6.0f, 164.0f, 28.0f, rgba8(12, 12, 16, 130));
     const Rgba8 hp_color = p.health <= 25 ? rgba8(255, 80, 60) : rgba8(240, 240, 230);
     grim::draw2d_text(s.big, 12.0f, y, "+", rgba8(255, 90, 80), 1.0f, grim::TEXT_SHADOW);
     grim::draw2d_text(s.big, 24.0f, y, text, hp_color, 1.0f, grim::TEXT_SHADOW);
@@ -183,12 +184,15 @@ void draw_item(const ClientFrame& frame, f32 cw, f32 ch) {
     if (item_plus_one && frame.items && item_plus_one - 1u < frame.items->count()) {
         name = frame.items->at(item_plus_one - 1u).display_name.view();
     }
-    const f32 y = ch - 28.0f;
-    char text[96];
-    grim::str_format(text, sizeof(text), "%.*s", static_cast<int>(name.size()), name.data());
-    text_right(s.ui, cw - 12.0f, y - 16.0f, text, rgba8(230, 220, 190));
+    const f32 y = ch - 37.0f;
+    char text[32];
     const u32 i = p.held_index;
     grim::str_format(text, sizeof(text), "%u / %u", p.spell.charges[i], p.spell.reserve[i]);
+    // A soft dark panel: the hands and the item in them are as colourful as the text. The third line is the state.
+    const f32 w = grim::max(
+        70.0f, grim::max(grim::font_text_width(s.ui, name, 1.0f, 0), grim::font_text_width(s.big, text, 1.0f, 0)));
+    grim::draw2d_rect(cw - w - 17.0f, y - 21.0f, w + 10.0f, 52.0f, rgba8(12, 12, 16, 130));
+    text_right(s.ui, cw - 12.0f, y - 18.0f, name, rgba8(230, 220, 190));
     text_right(s.big, cw - 12.0f, y, text, rgba8(250, 240, 210));
     const u32 tick = frame.server_tick;
     if (p.spell.recharge_end_tick > tick) {

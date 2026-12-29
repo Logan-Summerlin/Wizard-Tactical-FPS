@@ -96,9 +96,15 @@ Status render_lightstyles_load(std::string_view gdf_path) {
     u32 loaded = 0;
     for (const GdfNode& node : doc.root().children()) {
         if (node.key == "lightstyle_settings") {
+            for (const GdfNode& c : node.children()) {
+                if (c.key != "rate_hz") gdf_warn_unknown_key("lightstyles.gdf", c, "lightstyle_settings");
+            }
             const f32 rate = node.get_f32("rate_hz", s.rate_hz);
             if (rate > 0.0f && rate <= 1000.0f) s.rate_hz = rate;
         } else if (node.key == "lightstyle") {
+            for (const GdfNode& c : node.children()) {
+                if (c.key != "pattern" && c.key != "name") gdf_warn_unknown_key("lightstyles.gdf", c, "lightstyle");
+            }
             const i32 index = node.value_i32(0, -1);
             if (index < 0 || index >= static_cast<i32>(kMaxLightStyles)) {
                 log_warn("lightstyles: style index out of range at line %u", node.line);

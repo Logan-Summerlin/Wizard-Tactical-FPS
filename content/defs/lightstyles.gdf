@@ -17,10 +17,6 @@
 
 lightstyle_settings default {
     rate_hz         10
-    first_switchable 32
-    last_switchable 63
-    switch_on       "m"
-    switch_off      "a"
 }
 
 lightstyle 0 {

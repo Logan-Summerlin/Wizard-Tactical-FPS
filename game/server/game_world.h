@@ -376,6 +376,8 @@ public:
     void set_move_vars(const MoveVars& vars);
     const MoveVars& move_vars() const { return move_vars_; }
     void set_rules(const GameRules& rules);
+    // Writes the config strings of the buy menu (GameWorldConfig::buy_menu) again after its contents changed.
+    void write_buy_menu();
     const GameRules& rules() const { return rules_; }
     // Adds a player and spawns it. `slot` -1 = lowest free slot. Returns the
     // slot or -1 (full, slot taken, not loaded).
@@ -628,7 +630,6 @@ private:
     void touch_after_move(u32 slot);
     void player_use(u32 slot, const UserCmd& cmd);
     void handle_pmove_events(u32 slot, const PmoveEvents& ev);
-    void noclip_move(PlayerComponent& p, const UserCmd& cmd);
     // A player standing on a barrier that is not walkable slides off it (kBarrierSlideSpeed).
     void slide_off_barrier(PlayerComponent& p, u32 entity);
     void sync_player_core(u32 slot);

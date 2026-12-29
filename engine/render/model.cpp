@@ -35,6 +35,11 @@ constexpr f32 kSpecularExponent = 24.0f;
 // about as many pixels far away as near: a rim that reads at 350 units still reads at 900.
 constexpr f32 kRimFullDistance = 400.0f;
 constexpr f32 kRimMinExponent = 1.0f;
+// The ink line of cel-shaded models: its thickness in pixels at 720 lines (in proportion at other heights), and the
+// most it measures in the model's units, so a far figure is not buried under its own outline.
+constexpr f32 kInkPixels = 2.1f;
+constexpr f32 kInkMaxUnits = 0.42f;
+constexpr f32 kInkReferenceLines = 720.0f;
 
 struct MeshGpu {
     MeshRange range;
@@ -48,6 +53,7 @@ struct ModelEntry {
     u32 generation = 0;
     bool used = false;
     bool placeholder = false;
+    bool cel = false;  // has outline vertices: drawn by the cel program
     Model model;
     GpuBuffer vb;
     GpuBuffer ib;
@@ -63,7 +69,7 @@ struct ModelEntry {
     Vec4 uv_xform;
 };
 
-enum ProgramIndex : u32 { kProgSkinVl, kProgSkinPl, kProgInstVl, kProgInstPl, kProgCount };
+enum ProgramIndex : u32 { kProgSkinVl, kProgSkinPl, kProgSkinCel, kProgInstVl, kProgInstPl, kProgCount };
 enum PipeVariant : u32 { kVarOpaque, kVarOpaqueMirror, kVarBlend, kVarBlendMirror, kVarCount };
 
 struct InstanceRec {
@@ -231,6 +237,8 @@ bool upload_entry(ModelEntry& e) {
     const Model& m = e.model;
     if (!m.has_geometry() || m.vertex_count() == 0 || m.index_count() == 0) return false;
     // Vertices are uploaded raw (decoded in the vertex shader).
+    e.cel = false;
+    for (const gmdl::Vertex& v : m.vertices()) e.cel = e.cel || v.outline != 0;
     e.vb = gpu_buffer_create(BufferKind::Vertex, m.vertices().data(), m.vertices().size_bytes(), "model.vb",
                              MemTag::Models);
     // Indices are rebased (mesh base_vertex added) so draws need no base vertex.
@@ -468,14 +476,31 @@ void bind_mesh(const ModelEntry& e, const MeshGpu& g, sg_buffer inst_buffer, u32
 
 enum class DrawPass : u8 { Opaque, Translucent, Viewmodel };
 
-// Draws one skinned/rigid instance with the given view-projection.
-void draw_instance(const InstanceRec& r, const Mat4& view_proj, Vec3 eye, DrawPass pass, ModelLighting lighting,
-                   u32* current_pipe) {
+// What the instances of a stage share: projection, eye, vertical field of view, light model.
+struct DrawView {
+    Mat4 view_proj;
+    Vec3 eye;
+    f32 fov_y_deg;
+    ModelLighting lighting;
+};
+
+void apply_cel_uniforms(const DrawView& view, f32 rim_exponent) {
+    model_vs_cel_t vs{};
+    vs.ink[0] = kInkPixels * 2.0f * std::tan(view.fov_y_deg * 0.5f * kDegToRad) / kInkReferenceLines;
+    vs.ink[1] = kInkMaxUnits;
+    sg_apply_uniforms(UB_model_vs_cel, sg_range{&vs, sizeof(vs)});
+    model_fs_cel_t fs{};
+    fs.cel[0] = rim_exponent;
+    sg_apply_uniforms(UB_model_fs_cel, sg_range{&fs, sizeof(fs)});
+}
+
+// Draws one skinned or rigid instance.
+void draw_instance(const InstanceRec& r, const DrawView& view, DrawPass pass, u32* current_pipe) {
     ModelState& s = ms();
     const ModelEntry& e = s.entries[r.entry];
     if (e.lod_count == 0) return;
-    const bool pl = lighting != ModelLighting::PerVertex;
-    const u32 prog = pl ? kProgSkinPl : kProgSkinVl;
+    const bool pl = !e.cel && view.lighting != ModelLighting::PerVertex;
+    const u32 prog = e.cel ? kProgSkinCel : (pl ? kProgSkinPl : kProgSkinVl);
     u32 var = pass == DrawPass::Translucent ? kVarBlend : kVarOpaque;
     if (r.mirrored) var += 1;
     const u32 pipe = prog * kVarCount + var;
@@ -484,7 +509,7 @@ void draw_instance(const InstanceRec& r, const Mat4& view_proj, Vec3 eye, DrawPa
         *current_pipe = pipe;
     }
     model_vs_params_t vs{};
-    std::memcpy(vs.view_proj, view_proj.m, sizeof(vs.view_proj));
+    std::memcpy(vs.view_proj, view.view_proj.m, sizeof(vs.view_proj));
     Vec4 rows[3];
     world_rows(r.transform, rows);
     std::memcpy(vs.world, rows, sizeof(vs.world));
@@ -507,12 +532,13 @@ void draw_instance(const InstanceRec& r, const Mat4& view_proj, Vec3 eye, DrawPa
     const Vec4* bones = r.skin_offset != ~0u ? s.skin_rows + r.skin_offset : s.identity_rows;
     sg_apply_uniforms(UB_model_vs_bones, sg_range{bones, sizeof(model_vs_bones_t)});
     model_vs_dlights_t dl;
-    fill_dlights(r, eye, &dl);
+    fill_dlights(r, view.eye, &dl);
     static_assert(sizeof(model_vs_dlights_t) == sizeof(model_fs_dlights_t), "dlight blocks share a layout");
     sg_apply_uniforms(dlight_uniform_slot(pl), sg_range{&dl, sizeof(dl)});
     model_fs_params_t fs;
-    fill_fs_params(r, lighting, &fs);
+    fill_fs_params(r, view.lighting, &fs);
     sg_apply_uniforms(UB_model_fs_params, sg_range{&fs, sizeof(fs)});
+    if (e.cel) apply_cel_uniforms(view, dl.eye_pos[3]);
     SceneStats& st = scene_detail::stats();
     for (u32 k = 0; k < e.lod_meshes[r.lod]; ++k) {
         const MeshGpu& g = e.meshes[e.lod_first[r.lod] + k];
@@ -544,8 +570,8 @@ void stage_models(const RenderFrame& frame, void* user) {
     prepare(frame);
     const RenderView& view = *frame.view;
     apply_viewport(view);
-    const ModelLighting lighting = render_scene_model_lighting();
-    Mat4 hack_vp;
+    const DrawView main{view.view_proj, view.origin, view.fov_y_deg, render_scene_model_lighting()};
+    DrawView hack = main;
     bool hack_ready = false;
     u32 pipe = ~0u;
     for (u32 i = 0; i < s.instance_count; ++i) {
@@ -553,12 +579,13 @@ void stage_models(const RenderFrame& frame, void* user) {
         if (!r.visible || (r.flags & (MODEL_VIEWMODEL | MODEL_PROP)) || r.alpha < 1.0f) continue;
         if (r.flags & MODEL_DEPTH_HACK) {
             if (!hack_ready) {
-                hack_vp = render_compress_depth(view.proj, kViewmodelDepthFraction, view.depth_zero_to_one) * view.view;
+                hack.view_proj =
+                    render_compress_depth(view.proj, kViewmodelDepthFraction, view.depth_zero_to_one) * view.view;
                 hack_ready = true;
             }
-            draw_instance(r, hack_vp, view.origin, DrawPass::Opaque, lighting, &pipe);
+            draw_instance(r, hack, DrawPass::Opaque, &pipe);
         } else {
-            draw_instance(r, view.view_proj, view.origin, DrawPass::Opaque, lighting, &pipe);
+            draw_instance(r, main, DrawPass::Opaque, &pipe);
         }
     }
 }
@@ -588,11 +615,9 @@ void stage_translucent(const RenderFrame& frame, void* user) {
     }
     if (n == 0) return;
     apply_viewport(view);
-    const ModelLighting lighting = render_scene_model_lighting();
+    const DrawView main{view.view_proj, view.origin, view.fov_y_deg, render_scene_model_lighting()};
     u32 pipe = ~0u;
-    for (u32 k = 0; k < n; ++k) {
-        draw_instance(s.instances[order[k]], view.view_proj, view.origin, DrawPass::Translucent, lighting, &pipe);
-    }
+    for (u32 k = 0; k < n; ++k) draw_instance(s.instances[order[k]], main, DrawPass::Translucent, &pipe);
 }
 
 void stage_viewmodel(const RenderFrame& frame, void* user) {
@@ -605,14 +630,13 @@ void stage_viewmodel(const RenderFrame& frame, void* user) {
     for (u32 i = 0; i < s.instance_count && !any; ++i) any = (s.instances[i].flags & MODEL_VIEWMODEL) != 0;
     if (!any) return;
     apply_viewport(view);
-    const Mat4 vp = render_viewmodel_projection(view, viewmodel_fov.f()) * view.view;
-    const ModelLighting lighting = render_scene_model_lighting();
+    const DrawView hands{render_viewmodel_projection(view, viewmodel_fov.f()) * view.view, view.origin,
+                         render_fov_y_from_x(viewmodel_fov.f(), view.aspect), render_scene_model_lighting()};
     u32 pipe = ~0u;
     for (u32 i = 0; i < s.instance_count; ++i) {
         const InstanceRec& r = s.instances[i];
         if (!(r.flags & MODEL_VIEWMODEL)) continue;
-        draw_instance(r, vp, view.origin, r.alpha < 1.0f ? DrawPass::Translucent : DrawPass::Viewmodel, lighting,
-                      &pipe);
+        draw_instance(r, hands, r.alpha < 1.0f ? DrawPass::Translucent : DrawPass::Viewmodel, &pipe);
     }
 }
 
@@ -757,6 +781,7 @@ void set_vertex_layout(sg_pipeline_desc& d, u32 prog) {
     // Attribute slots are identical across the programs (generated constants).
     static_assert(ATTR_model_skin_vl_position == ATTR_model_inst_vl_position, "attr slots");
     static_assert(ATTR_model_skin_pl_normal == ATTR_model_inst_pl_normal, "attr slots");
+    static_assert(ATTR_model_skin_cel_skin == ATTR_model_skin_vl_skin, "attr slots");
     d.layout.attrs[ATTR_model_skin_vl_position].format = SG_VERTEXFORMAT_USHORT4N;
     d.layout.attrs[ATTR_model_skin_vl_position].offset = offsetof(gmdl::Vertex, pos);
     d.layout.attrs[ATTR_model_skin_vl_normal].format = SG_VERTEXFORMAT_SHORT2N;
@@ -786,6 +811,7 @@ bool make_pipelines() {
     const sg_backend be = sg_query_backend();
     s.shaders[kProgSkinVl] = sg_make_shader(model_skin_vl_shader_desc(be));
     s.shaders[kProgSkinPl] = sg_make_shader(model_skin_pl_shader_desc(be));
+    s.shaders[kProgSkinCel] = sg_make_shader(model_skin_cel_shader_desc(be));
     s.shaders[kProgInstVl] = sg_make_shader(model_inst_vl_shader_desc(be));
     s.shaders[kProgInstPl] = sg_make_shader(model_inst_pl_shader_desc(be));
     for (u32 p = 0; p < kProgCount; ++p) {
@@ -797,6 +823,7 @@ bool make_pipelines() {
     static const char* const kLabels[kProgCount][kVarCount] = {
         {"model.skin_vl", "model.skin_vl_mirror", "model.skin_vl_blend", "model.skin_vl_blend_mirror"},
         {"model.skin_pl", "model.skin_pl_mirror", "model.skin_pl_blend", "model.skin_pl_blend_mirror"},
+        {"model.skin_cel", "model.skin_cel_mirror", "model.skin_cel_blend", "model.skin_cel_blend_mirror"},
         {"model.inst_vl", "model.inst_vl_mirror", "", ""},
         {"model.inst_pl", "model.inst_pl_mirror", "", ""},
     };
@@ -1052,16 +1079,14 @@ u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& boun
 }
 
 Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 viewmodel_point, f32 viewmodel_fov_x_deg) {
-    const Vec3 v = transform_point(view.view, viewmodel_point);  // view space: camera looks down -Z
-    const f32 depth = -v.z;
+    Vec3 forward, right, up;
+    angle_vectors(view.angles, &forward, &right, &up);
+    const Vec3 d = viewmodel_point - view.origin;
+    const f32 depth = dot(d, forward);
     if (!(depth > 1e-3f)) return viewmodel_point;
-    const f32 aspect = view.aspect > 0.0f ? view.aspect : 1.0f;
-    const f32 tx_vm = std::tan(clamp(viewmodel_fov_x_deg, 1.0f, 179.0f) * 0.5f * kDegToRad);
-    const f32 ty_vm = tx_vm / aspect;
-    const f32 ty = std::tan(view.fov_y_deg * 0.5f * kDegToRad);
-    const f32 tx = ty * aspect;
-    const Vec3 mapped(v.x / tx_vm * tx, v.y / ty_vm * ty, v.z);
-    return transform_point(inverse_affine(view.view), mapped);
+    const auto half_tan = [](f32 fov_deg) { return std::tan(clamp(fov_deg, 1.0f, 179.0f) * 0.5f * kDegToRad); };
+    const f32 k = half_tan(view.fov_x_deg) / half_tan(viewmodel_fov_x_deg);
+    return view.origin + forward * depth + right * (dot(d, right) * k) + up * (dot(d, up) * k);
 }
 
 // ---- Internal hooks ----

@@ -935,7 +935,7 @@ minion skeleton {
     think_rate      10
     windup          0.4
     rise_time       1.0
-    model           "models/characters/blockout"
+    model           "models/characters/bone_servant"
     rise_sound      "minions/skeleton_rise"
     swing_sound     "minions/skeleton_swing"
     death_sound     "minions/skeleton_collapse"

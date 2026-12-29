@@ -1,8 +1,10 @@
 // GameRules helpers.
 #include "game/shared/game_rules.h"
 
+#include <bit>
 #include <cstddef>
 #include <cstring>
+#include <type_traits>
 
 #include "engine/core/bit_equal.h"
 #include "engine/core/hash.h"
@@ -43,57 +45,70 @@ bool fix_u32(u32& v, u32 lo, u32 hi) {
     return old != v;
 }
 
-// The Sunder block: times within a day, gold within the 16,000 cap's range.
+#define GAME_RULE_INFO(type, field, def, lo, hi, file, key, ...) \
+    {key, RuleFile::file, std::is_same_v<type, u32>, static_cast<u32>(offsetof(SunderRules, field)), 1, lo, hi},
+#define GAME_RULE_LIST_INFO(type, field, count, lo, hi, file, key, ...) \
+    {key, RuleFile::file, std::is_same_v<type, u32>, static_cast<u32>(offsetof(SunderRules, field)), count, lo, hi},
+constexpr SunderRuleInfo kRules[kSunderRuleCount] = {
+    GAME_SUNDER_RULES(GAME_RULE_INFO, GAME_RULE_INFO, GAME_RULE_LIST_INFO)};
+#undef GAME_RULE_INFO
+#undef GAME_RULE_LIST_INFO
+
+bool make_even(u32& v) {
+    if (v % 2 == 0) return false;
+    ++v;
+    return true;
+}
+
 bool sanitize_sunder(SunderRules& s) {
-    const SunderRules d;
+    const SunderRules defaults;
     bool changed = false;
-    changed |= fix(s.warmup_time, d.warmup_time, 0.0f, 3600.0f);
-    changed |= fix(s.countdown_time, d.countdown_time, 0.0f, 600.0f);
-    changed |= fix(s.freeze_time, d.freeze_time, 0.0f, 600.0f);
-    changed |= fix(s.buy_time, d.buy_time, 0.0f, 600.0f);
-    changed |= fix(s.round_time, d.round_time, 5.0f, 3600.0f);
-    changed |= fix(s.plant_time, d.plant_time, 0.1f, 60.0f);
-    changed |= fix(s.rift_timer, d.rift_timer, 1.0f, 600.0f);
-    changed |= fix(s.seal_time, d.seal_time, 0.1f, 120.0f);
-    changed |= fix(s.seal_time_sigil, d.seal_time_sigil, 0.1f, 120.0f);
-    changed |= fix(s.seal_checkpoint, d.seal_checkpoint, 0.0f, 1.0f);
-    changed |= fix(s.round_end_delay, d.round_end_delay, 0.0f, 120.0f);
-    changed |= fix(s.halftime_duration, d.halftime_duration, 0.0f, 600.0f);
-    changed |= fix(s.overtime_intro, d.overtime_intro, 0.0f, 600.0f);
-    changed |= fix(s.match_end_duration, d.match_end_duration, 0.0f, 600.0f);
-    changed |= fix(s.seed_pickup_delay, d.seed_pickup_delay, 0.0f, 10.0f);
-    changed |= fix_u32(s.max_rounds, 2, 98);
-    if (s.max_rounds % 2) {
-        ++s.max_rounds;
-        changed = true;
+    for (const SunderRuleInfo& info : kRules) {
+        for (u32 i = 0; i < info.count; ++i) {
+            const usize at = info.offset + i * 4u;
+            unsigned char* const p = reinterpret_cast<unsigned char*>(&s) + at;
+            if (info.is_u32) {
+                u32 v = 0;
+                std::memcpy(&v, p, 4);
+                changed |= fix_u32(v, static_cast<u32>(info.min_value), static_cast<u32>(info.max_value));
+                std::memcpy(p, &v, 4);
+            } else {
+                f32 v = 0.0f, fallback = 0.0f;
+                std::memcpy(&v, p, 4);
+                std::memcpy(&fallback, reinterpret_cast<const unsigned char*>(&defaults) + at, 4);
+                changed |= fix(v, fallback, info.min_value, info.max_value);
+                std::memcpy(p, &v, 4);
+            }
+        }
     }
-    changed |= fix_bool(s.overtime_enable);
-    changed |= fix_u32(s.overtime_max_rounds, 2, 30);
-    if (s.overtime_max_rounds % 2) {
-        ++s.overtime_max_rounds;
-        changed = true;
-    }
-    changed |= fix_bool(s.match_can_clinch);
-    changed |= fix_bool(s.channel_interrupt_on_damage);
-    changed |= fix(s.rift_radius, d.rift_radius, 0.0f, 16384.0f);
-    changed |= fix(s.rift_damage, d.rift_damage, 0.0f, 10000.0f);
-    changed |= fix_bool(s.rift_timer_hud);
-    constexpr u32 kGoldLimit = 65535;  // PlayerState carries gold in 16 bits
-    changed |= fix_u32(s.max_money, 0, kGoldLimit);
-    changed |= fix_u32(s.start_money, 0, s.max_money);
-    changed |= fix_u32(s.overtime_start_money, 0, s.max_money);
-    changed |= fix_u32(s.warmup_money, 0, s.max_money);
-    changed |= fix_u32(s.starting_loss_level, 0, kLossBonusLevels - 1);
-    changed |= fix_bool(s.buy_refund);
-    for (u32* v : {&s.win_elimination, &s.win_time, &s.win_eruption, &s.win_seal, &s.loss_after_plant, &s.plant_reward,
-                   &s.seal_reward, &s.kill_reward_default, &s.teamkill_penalty}) {
-        changed |= fix_u32(*v, 0, kGoldLimit);
-    }
-    for (u32& v : s.loss_bonus) changed |= fix_u32(v, 0, kGoldLimit);
+    // Rules between two rows.
+    changed |= make_even(s.max_rounds);
+    changed |= make_even(s.overtime_max_rounds);
+    for (u32* v : {&s.start_money, &s.overtime_start_money, &s.warmup_money}) changed |= fix_u32(*v, 0, s.max_money);
     return changed;
 }
 
 }  // namespace
+
+const SunderRuleInfo& sunder_rule_info(SunderRuleIndex rule) {
+    GRIM_ASSERT(rule < kSunderRuleCount);
+    return kRules[rule];
+}
+
+SunderRuleIndex sunder_rule_find(RuleFile file, std::string_view key) {
+    for (u32 i = 0; i < kSunderRuleCount; ++i) {
+        if (kRules[i].file == file && kRules[i].key == key) return static_cast<SunderRuleIndex>(i);
+    }
+    return kSunderRuleCount;
+}
+
+void sunder_rule_set(SunderRules& rules, SunderRuleIndex rule, u32 element, f32 value) {
+    const SunderRuleInfo& info = sunder_rule_info(rule);
+    if (element >= info.count) return;
+    const f32 v = value >= info.min_value ? grim::min(value, info.max_value) : info.min_value;
+    const u32 bits = info.is_u32 ? static_cast<u32>(v) : std::bit_cast<u32>(v);
+    std::memcpy(reinterpret_cast<unsigned char*>(&rules) + info.offset + element * 4u, &bits, 4);
+}
 
 bool game_rules_sanitize(GameRules& rules) {
     const GameRules defaults;

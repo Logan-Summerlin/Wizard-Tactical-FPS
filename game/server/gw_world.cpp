@@ -185,7 +185,7 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
     for (u32 i = 0; i < items_->count() && i + 1 < kCsMaxItems; ++i) {
         config_strings_.set(kCsItems + i + 1, items_->at(i).name.view());
     }
-    buy_menu_write(game_rules_sunder(rules_) ? buy_menu_ : nullptr, *items_, config_strings_);
+    write_buy_menu();
 
     WorldAccess::spawn_map(*this);
 
@@ -193,6 +193,10 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
         const GameSystem& s = game_system(i);
         if (s.on_map_load) s.on_map_load(*this, s.user);
     }
+}
+
+void GameWorld::write_buy_menu() {
+    buy_menu_write(game_rules_sunder(rules_) ? buy_menu_ : nullptr, *items_, config_strings_);
 }
 
 u64 GameWorld::map_checksum() const { return bsp_.loaded() ? bsp_.header().source_checksum : 0; }
@@ -227,7 +231,7 @@ void GameWorld::set_rules(const GameRules& rules) {
         // A new mode starts from its first phase (the mode's system takes over at the next tick).
         sunder_ = SunderState{};
         config_strings_.set(kCsMode, game_rules_sunder(rules_) ? "sunder" : "sandbox");
-        buy_menu_write(game_rules_sunder(rules_) ? buy_menu_ : nullptr, *items_, config_strings_);
+        write_buy_menu();
     }
     if (!rules_.cheats) {
         // Cheats switched off: clear every player's cheat flags (recorded as such).

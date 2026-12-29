@@ -29,7 +29,7 @@ Nearly all art, sound and maps come from Python scripts in `tools/content_gen`
 | `editor/trenchbroom/spellstrike.fgd` | yes | edit `content/defs/entities.gdf`, then `python3 tools/dev.py validate --fix` |
 
 Run `python3 tools/content_gen/generate_assets.py --validate-only` after adding or replacing files: it checks names,
-sizes, formats, references between definitions and the 64 MB budget for `content/`.
+sizes, formats, references between definitions and the 128 MB budget for `content/`.
 
 ## 2. Definition files (`content/defs/*.gdf`)
 
@@ -41,12 +41,23 @@ sizes, formats, references between definitions and the 64 MB budget for `content
 | `bots.gdf` | bot skill and buy lists |
 | `entities.gdf` | map entities, shared by the editor, the tools and the game |
 | `materials.gdf`, `surfaces.gdf`, `lightstyles.gdf` | texture properties, physics and footsteps, animated lights |
-| `fx.gdf`, `held.gdf` | effects; what a character holds |
+| `fx.gdf`, `held.gdf` | effects; how a character holds and casts each item |
 | `voices.gdf`, `maps.gdf` | voice lines; the maps offered in the menu |
 
-The header comment of each file explains its keys. `defschema.gdf` types `items`, `fx`, `materials`, `held`, `voices`
-and `maps`; `python3 tools/dev.py validate` checks them against it, and that every sound, effect, model and texture they
-name exists. The game reloads definitions with `reload_defs`.
+The header comment of each file explains its keys.
+
+**Checks.** `defschema.gdf` types every file but `entities.gdf`, which types the maps. `python3 tools/dev.py validate`
+reports unknown keys, wrong types, values out of range, and names of items, sounds, effects, models and textures that do
+not exist. The game itself warns about an unknown key with file and line, and uses the default. A new key goes into the
+code that reads it and into `defschema.gdf`; unit tests compare the two for the match rules and the casts.
+
+**Loading.** Every `map` and `map_restart` reads items, modes, economy, archetypes, minions and bots again. `reload_defs`
+(needs `sv_cheats 1`) loads them into the running game, or changes nothing when one file has an error; it refuses a
+changed list of items, archetypes or minions, which needs `map` or `map_restart`. The other files
+are not part of either: start the program again.
+
+**Built-in copies.** Programs and tests without content use the texts of `items.gdf`, `archetypes.gdf`, `bots.gdf` and
+`surfaces.gdf`, which the build puts into the program (`cmake/EmbedDefs.cmake`). There is no second copy to edit.
 
 GDF is a list of `key value` statements, blocks `{ }` and lists `[ ]`, with `//` comments. One trap: when a block is
 written **on one line**, every unquoted word after the first value starts a new key. Quote strings, and write longer
@@ -57,9 +68,16 @@ blocks over several lines.
 * Names have **at most 15 characters**, lower case, letters, digits and `_`, unique without their folder. They are
   stored in the map format.
 * One texel is one unit: a 128 × 128 texture covers a wall of 128 × 128 u.
-* The theme sets are drawn at **two texels per unit**: `textures/hd/<name>.png` is a twin of twice the size that the
-  material names as its `albedo`. Editor, layouts and compiler read the size from `textures/<name>.png`, so a dense
+* The texture sets are drawn at **four texels per unit**: `textures/hd/<name>.png` is a twin of four times the size that
+  the material names as its `albedo`. Editor, layouts and compiler read the size from `textures/<name>.png`, so a dense
   texture still covers the same wall. The generator writes both files from one painter.
+* They are painted like the backgrounds of a hand-drawn film: flat tones laid in brush patches, a hard light and a hard
+  dark edge on everything carved, thin pen lines, no photographic noise. The strokes are in `assets/brushwork.py`,
+  surfaces in `surfaces.py` and `patterns.py`, carved work in `ornament.py`, hangings, plants and windows in
+  `hangings.py`, landscapes, shields, dials and rugs in `pictures.py`.
+* Every map has a set of its own (`assets/texsets/<theme>.py`) of about a hundred textures, on top of what all share
+  (`texsets/shared.py`). A set names the picture, its size, its role and its surface in one line per texture; the
+  generator writes the entries of `materials.gdf` below the marker line from it.
 * `<theme>_cover_hi` and `<theme>_cover_lo` are one 64 wide side of standing (96) and crouch cover (40); `P.cover`
   stretches whole pictures over a block.
 * A prefix sets the behaviour:
@@ -85,11 +103,11 @@ blocks over several lines.
 A model is a binary `.glb` (glTF: metres, +Y up, +Z forward) and a `.gqc` text file that tells `modelc` what to do:
 
 ```text
-model covenant {
-    source "models/characters/covenant.glb"
+model cinder_witch {
+    source "models/characters/cinder_witch.glb"
     scale 39.3701
     lod 0 "Body_LOD0"
-    lod 1 "Body_LOD1" 0.25
+    lod 1 "Body_LOD1" 0.12
     anim run loop
     anim cast
     hitbox { bone head  group head  mins -4.2 -4 -4.5  maxs 4.5 4 8.2 }
@@ -101,18 +119,34 @@ model covenant {
 * At most 48 joints, 2 weights per vertex, animation at 30 FPS; bind rotations are identity.
 * Hit boxes and attachments are in engine units and axes (+X forward, +Y left, +Z up), measured from the joint's bind
   position.
-* Viewmodels are named `v_<item>`. Characters hold their focus at the attachment `focus`.
+* The vertex attribute `_OUTLINE` marks the ink shell: a copy of the surface, turned inside out, that the shader widens
+  to a line. Its value (0 to 1) is the thickness of the line there. A model that has one is drawn cel-shaded
+  ([rendering.md](rendering.md)).
+* An item is `viewmodels/v_<item>` in the player's own hands and `world/w_<item>` in a character's hand (attachment
+  `focus`) or on the ground.
 * `modelview +mv_model <name>` shows the compiled result.
 
-**Characters** (`tools/content_gen/assets/characters/<name>.py`, one module each) share one skeleton, one set of 30
-clips and one hit box table, so any character can replace any other. Rules the generator checks: 6,500 / 2,500 / 950
-triangles for LOD 0 / 1 / 2, team colour on at least 16% of the surface, clothing value at least 0.58 for Wardens and at
-most 0.26 for the Covenant, nothing below the floor. Do not move the head or the limbs away from the hit boxes: what
-players see must be what they can hit. Designs are original.
+**Characters** (`tools/content_gen/assets/characters/<name>.py`, one module each) look like characters of a hand-drawn
+anime: pointed locks of hair, large painted eyes, clear silhouettes, flat colours with one hard shadow, ink lines. They
+share one skeleton, one set of 30 clips and one hit box table, so any character can replace any other; the kit adds the
+joints of the hem, a module the joints of its hair, ribbons and capes, which swing by themselves in every clip. Rules
+the generator checks: 26,500 / 5,000 / 1,500 triangles for LOD 0 / 1 / 2 without the ink, team colour on at least 16% of
+the surface, clothing value at least 0.58 for Wardens and at most 0.26 for the Covenant, nothing below the floor. Do not
+move the head or the limbs away from the hit boxes: what players see must be what they can hit. Designs are original and
+modest. `bone_servant` (the raised skeleton) and `straw_dummy` (the practice range) are built the same way and belong to
+no side.
+
+**Clips** (`assets/clips.py`, with the tools in `posing.py`) are staged like drawn animation: a pose with a clear line, a
+wind-up, the hips leading and the hand trailing, a held accent, a settle. The gaits are cycles of planted steps; their
+true speeds are in the table of `cl_character_anim.cpp`. The server takes the hit boxes from the first frame of `idle`,
+`run` and `crouch_idle`: after changing one of these, renew `game/shared/hitbox_builtin.h` ([testing.md](testing.md)).
 
 **Viewmodels** (`tools/content_gen/assets/viewmodels/<item>.py`) need the clips `idle` (the only loop), `draw` (exactly
 0.5 s), `cast` (no longer than the cast interval), `inspect`, and `cast_alt` and `recharge` where the item has them.
-Every clip ends on the first frame of `idle`, and the middle of the screen stays clear.
+Every clip ends on the first frame of `idle`, and the middle of the screen stays clear. While a spell channels, the
+client swings round the pose at 35% of `cast`. The same module makes the model in other characters' hands: `WORLD_AXES`,
+`WORLD_REACH` and `WORLD_SCALE` turn, lengthen and enlarge it to be known across a room. At most 34,000 triangles with
+the ink.
 
 Look at either while you write it (rendered by `modelview`, `content/` stays untouched):
 `python3 tools/content_gen/preview.py character cinder_witch --out /tmp/p`.
@@ -137,9 +171,9 @@ header of `items.gdf` lists every primitive), give it its own viewmodel, icon, s
 and an entry in the bots' buy lists in `bots.gdf`. Run `dev.py validate` and record the goldens that cover every item,
 as the tool prints. A new *kind* of behaviour is a C++ primitive in `game/shared` first ([gameplay.md](gameplay.md)).
 
-**A new texture.** Add a painter to `tools/content_gen/assets/theme_textures.py` (or drop a PNG into
-`content/textures`), an entry in `materials.gdf` (surface, and `textures/hd/<name>` as albedo for a theme texture), and
-use its name in a layout.
+**A new texture.** Add a line to the map's set in `tools/content_gen/assets/texsets/`, run `generate_assets.py --only
+textures --match <name>` and use its name in a layout. (Or drop a PNG into `content/textures` and write its entry in the
+hand-written part of `materials.gdf`.)
 
 **A new sky.** Add a `SkyDef` to `tools/content_gen/assets/sky.py`, the name to `mapgen/textures.py` and
 `materials.gdf`.

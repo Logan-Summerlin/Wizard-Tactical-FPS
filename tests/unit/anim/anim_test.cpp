@@ -329,7 +329,7 @@ TEST_CASE("anim: structural corruption is rejected") {
     using HeaderEdit = void (*)(gmdl::Header&);
     const HeaderEdit header_edits[] = {
         [](gmdl::Header& h) { h.magic = 0x12345678; },
-        [](gmdl::Header& h) { h.version = 2; },
+        [](gmdl::Header& h) { h.version = gmdl::kVersion + 1; },
         [](gmdl::Header& h) { h.flags = 0x80; },
         [](gmdl::Header& h) { h.index_size = 3; },
         [](gmdl::Header& h) { h.num_bones = 0; },

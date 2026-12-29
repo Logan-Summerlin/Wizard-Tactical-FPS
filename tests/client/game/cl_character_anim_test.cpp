@@ -2,7 +2,10 @@
 // landing, the upper-body clips, the full-body overrides, cross-fades, idle_alt and the aim bend.
 #include "game/client/cl_character_anim.h"
 
+#include <cmath>
+
 #include "doctest.h"
+#include "engine/core/math.h"
 
 #include "game/client/cl_held.h"
 
@@ -111,16 +114,17 @@ TEST_CASE("character anim: locomotion clips, played at the rate of the speed so 
         f32 rate;
     };
     for (const Case& c :
-         {Case{Vec3(100, 0, 0), 0, false, CharClip::Walk, 1.0f}, Case{Vec3(50, 0, 0), 0, false, CharClip::Walk, 0.5f},
+         {Case{Vec3(90, 0, 0), 0, false, CharClip::Walk, 1.0f}, Case{Vec3(45, 0, 0), 0, false, CharClip::Walk, 0.5f},
           Case{Vec3(20, 0, 0), 0, false, CharClip::Walk, kCharMinRate},
-          Case{Vec3(240, 0, 0), 0, false, CharClip::Run, 1.0f}, Case{Vec3(300, 0, 0), 0, false, CharClip::Run, 1.25f},
+          Case{Vec3(195, 0, 0), 0, false, CharClip::Run, 1.0f},
+          Case{Vec3(250, 0, 0), 0, false, CharClip::Run, 250.0f / 195.0f},
           Case{Vec3(1000, 0, 0), 0, false, CharClip::Run, kCharMaxRate},
-          Case{Vec3(160, 0, 0), 0, false, CharClip::Run, 160.0f / 240.0f},  // between the thresholds
+          Case{Vec3(160, 0, 0), 0, false, CharClip::Run, 160.0f / 195.0f},  // between the thresholds
           Case{Vec3(-250, 0, 0), 0, false, CharClip::RunBack, 0},
           Case{Vec3(-90, 0, 0), 0, false, CharClip::WalkBack, 0},
-          Case{Vec3(230, 0, 0), 90, false, CharClip::StrafeRight, 1.0f},  // facing +Y
-          Case{Vec3(-230, 0, 0), 90, false, CharClip::StrafeLeft, 1.0f},
-          Case{Vec3(85, 0, 0), 0, true, CharClip::CrouchWalk, 1.0f},
+          Case{Vec3(190, 0, 0), 90, false, CharClip::StrafeRight, 1.0f},  // facing +Y
+          Case{Vec3(-190, 0, 0), 90, false, CharClip::StrafeLeft, 1.0f},
+          Case{Vec3(65, 0, 0), 0, true, CharClip::CrouchWalk, 1.0f},
           Case{Vec3(), 0, true, CharClip::CrouchIdle, 1.0f}}) {
         CAPTURE(character_clip_name(c.clip));
         CharacterInput in = moving(c.velocity, c.yaw);
@@ -129,6 +133,46 @@ TEST_CASE("character anim: locomotion clips, played at the rate of the speed so 
         CHECK(a.base() == c.clip);
         if (c.rate > 0.0f) CHECK(a.anim.base.rate == Approx(c.rate));
     }
+}
+
+TEST_CASE("character anim: on a diagonal the hips turn to the way she goes") {
+    const auto velocity = [](f32 degrees, f32 speed) {
+        return Vec3(std::cos(grim::deg_to_rad(degrees)) * speed, std::sin(grim::deg_to_rad(degrees)) * speed, 0.0f);
+    };
+    struct Case {
+        f32 way;
+        bool crouched;
+        CharClip clip;
+        f32 leg_yaw;
+    };
+    for (const Case& c :
+         {Case{40.0f, false, CharClip::Run, 40.0f}, Case{-30.0f, false, CharClip::Run, -30.0f},
+          Case{75.0f, false, CharClip::StrafeLeft, -15.0f}, Case{160.0f, false, CharClip::RunBack, -20.0f},
+          Case{40.0f, true, CharClip::CrouchWalk, 40.0f}, Case{90.0f, true, CharClip::CrouchWalk, 60.0f},
+          Case{170.0f, true, CharClip::CrouchWalk, -10.0f}}) {
+        CAPTURE(c.way);
+        Character a;
+        CharacterInput in = moving(velocity(c.way, 250.0f));
+        in.crouched = c.crouched;
+        a.run(in, 0.4f);
+        CHECK(a.base() == c.clip);
+        CHECK(a.anim.leg_yaw == Approx(c.leg_yaw).epsilon(0.001));
+        a.run(standing(), 0.4f);
+        CHECK(a.anim.leg_yaw == 0.0f);
+    }
+}
+
+TEST_CASE("character anim: from one gait to the next the feet stay in step") {
+    Character a;
+    a.run(running(), 0.31f);
+    const f32 run_share = std::fmod(a.anim.base.time / a.clips.length(CharClip::Run), 1.0f);
+    a.run(moving(Vec3(0.0f, 250.0f, 0.0f)));
+    REQUIRE(a.base() == CharClip::StrafeLeft);
+    CHECK(a.anim.base.time / a.clips.length(CharClip::StrafeLeft) == Approx(run_share).epsilon(0.1));
+    const f32 side_share = a.anim.base.time / a.clips.length(CharClip::StrafeLeft);
+    a.run(moving(Vec3(-250.0f, 0.0f, 0.0f)));  // backward the cycle runs in reverse
+    REQUIRE(a.base() == CharClip::RunBack);
+    CHECK(a.anim.base.time / a.clips.length(CharClip::RunBack) == Approx(1.0f - side_share).epsilon(0.1));
 }
 
 TEST_CASE("character anim: jump, fall and land; a step down shows nothing") {

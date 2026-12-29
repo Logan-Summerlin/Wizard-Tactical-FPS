@@ -54,13 +54,17 @@ and batches them by material and lightmap page. Nothing allocates per frame.
 
 ## 4. Models and characters
 
+* Models with an ink shell are drawn like cels of an anime (`model_skin_cel` in `shaders/model.glsl`): one flat light
+  tone, one flat shadow with a hard edge, a hard rim and a hard glint on metal. The shell is the surface turned inside
+  out and widened in screen space, so the line is about two pixels wide at any distance and never thicker than 0.4 u.
+  World textures and lightmaps stay painted and soft: the characters stand out from them as cels do from a background.
 * Lit by one light-grid sample per instance plus the strongest dynamic lights. LOD 0 to 2 by screen height;
   `r_model_lod_bias` and `r_model_lod_scale` shift the choice.
-* The multipurpose map `<name>_mp` holds, by channel: **R** specular, **G** self-illumination, **B** the team-colour
-  mask.
+* The multipurpose map `<name>_mp` holds, by channel: **R** specular (cel: the glint), **G** self-illumination, **B** the
+  team-colour mask, **A** cel only: how early the shadow falls (0.5 neutral; darker in folds and under a fringe).
 * **Readability rules.** Every character gets a light floor (`r_character_light_floor` 0.45) and a rim light in the
-  team's outline colour, so nobody hides in shadow. LOD 0 carries an outline shell. The game passes the colours; the
-  engine knows no teams.
+  team's outline colour, so nobody hides in shadow. LOD 0 and 1 carry the ink. The game passes the colours; the engine
+  knows no teams.
 * The viewmodel has its own field of view and a compressed depth range, so it never clips into walls. Effects that must
   leave its tip start at `model_viewmodel_to_world`.
 * Shadows: a soft disc on Classic and Low, the projected mesh on Medium and High.
@@ -81,13 +85,14 @@ The header comment of the file and `engine/render/fx_defs.h` list the keys.
 
 `r_preset classic|low|medium|high` sets a table of cvars (`presets.cpp`); single cvars can be changed afterwards.
 Classic aims at the look of 1998 (nearest filtering, chunky luxels, palette), Low at the weakest machines; both skip LOD
-0. A new quality option gets a row in that table.
+0. Medium, which a first start sets, multisamples 4 times and filters 8 times anisotropically: ink lines and floors seen
+at a shallow angle need both. A new quality option gets a row in that table.
 
 ## 7. The look
 
-The reference is Half-Life, Quake II and Halo: soft baked light with coloured bounce, crisp low-resolution textures in
-limited palettes, flickering torches, coloured light from spells, additive explosions, chunky architecture. No bloom, no
-depth of field, no post-processing haze.
+The reference is hand-drawn Japanese fantasy animation: figures and weapons as cels with ink lines, in front of painted
+backgrounds; soft baked light with coloured bounce, flickering torches, coloured light from spells, additive explosions,
+chunky architecture that reads at a glance. No bloom, no depth of field, no post-processing haze.
 
 * Readability beats beauty. Walls and floors are mid-tone and calm at player height; the brightest and darkest values
   belong to characters. Wardens are light (white, gold, pale blue), the Covenant dark (black, navy, crimson): told apart

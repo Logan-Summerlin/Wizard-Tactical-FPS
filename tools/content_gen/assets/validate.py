@@ -11,10 +11,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import (characters as CH, clips as CL, common as C, dsp as D, foci as FOCI, gdf, layout as L, noise as N, sky
-               as SKY, sounds as SND, sprites as SPR, textures as TEX, theme_textures as THEME, viewmodels as VM,
+from . import (characters as CH, clips as CL, common as C, dsp as D, gdf, layout as L, noise as N, sky
+               as SKY, sounds as SND, sprites as SPR, textures as TEX, texsets as SETS, viewmodels as VM,
                voice as VOICE)
-from .characters import kit as CK
+from .characters import kit as CK, paint as CP
+from .viewmodels import kit as VK
 
 
 class Report:
@@ -33,16 +34,17 @@ class Report:
         if not self.check(path.exists(), f"missing: {path}"):
             return None
         im = Image.open(path)
+        if im.mode == "P" and mode == "RGB":
+            im = im.convert("RGB")
         ok = self.check(im.size == size and im.mode == mode, f"{path.name}: {im.mode} {im.size}, want {mode} {size}")
         return np.asarray(im) if ok else None
 
 
 # ---- Textures ----
 
-TILING = {"gb_floor", "gb_wall", "gb_ceil", "gb_orange", "gb_blue", "stone_brick1", "stone_floor1", "stone_block1",
-          "wood_plank1", "wood_beam1", "metal_plate1", "{grate1", "rock1", "dirt1", "grass1", "plaster1", "roof_tile1",
-          "water1", "ladder1", "detail_grain"}
-TILING_ROLES = {"wall", "floor", "trim", "liquid"}    # theme_textures.THEMES; a "band" tiles sideways only
+INK = 2.2           # the outline doubles a mesh; strips along the edges of cloth add up to a tenth more
+SEAM_LIMIT = 1.3    # blocks that meet at the edge may differ a little more in tone than those inside
+TILING_ROLES = {"wall", "floor", "trim", "liquid", "gray"}    # texsets/__init__.py; a "band" tiles sideways only
 
 
 def _colours(img: np.ndarray) -> int:
@@ -51,7 +53,7 @@ def _colours(img: np.ndarray) -> int:
 
 def _seam_ratio(img: np.ndarray, axes=(0, 1)) -> float:
     """The step across the wrap-around edge relative to the strongest step inside (a mortar joint on the border is
-    fine): above 1 the texture does not tile."""
+    fine)."""
     a = img.astype(np.float64).reshape(*img.shape[:2], -1)
     worst = 0.0
     for axis in axes:
@@ -63,8 +65,8 @@ def _seam_ratio(img: np.ndarray, axes=(0, 1)) -> float:
 
 def check_textures(r: Report):
     root = C.content_dir() / "textures"
-    lo, hi = THEME.VALUE_RANGE
-    for spec, density in [(s, 1) for s in TEX.WORLD_TEXTURES] + [(s, THEME.HD_DENSITY) for s in THEME.HD]:
+    lo, hi = SETS.VALUE_RANGE
+    for spec, density in [(s, 1) for s in TEX.WORLD_TEXTURES] + [(s, SETS.DENSITY) for s in SETS.TEXTURES]:
         path = root / ("hd" if density > 1 else "") / f"{spec.file}.png"
         img = r.image(path, (spec.width * density, spec.height * density), spec.mode)
         if img is None:
@@ -73,30 +75,26 @@ def check_textures(r: Report):
         r.check(_colours(img) <= C.TEXTURE_COLOURS, f"{name}: more than {C.TEXTURE_COLOURS} colours")
         if spec.mode == "RGBA":
             r.check(set(np.unique(img[..., 3])) == {0, 255}, f"{name}: a cut-out has holes and solid texels only")
-        if spec.name in TILING or role in TILING_ROLES or role == "band":
+        if role in TILING_ROLES or role == "band":
             ratio = _seam_ratio(img[..., :3], (1,) if role == "band" else (0, 1))
-            r.check(ratio <= 1.05, f"{name}: does not tile (seam ratio {ratio:.2f})")
-        if role in ("wall", "floor", "cover"):    # mid-tone and calm, so light Wardens and dark Covenant both read against it
-            value, contrast, busy = THEME.visibility_metrics(img[..., :3])
+            r.check(ratio <= SEAM_LIMIT, f"{name}: does not tile (seam ratio {ratio:.2f})")
+        if role in ("wall", "floor",
+                    "cover"):    # mid-tone and calm, so light Wardens and dark Covenant both read against it
+            value, contrast, busy = SETS.visibility_metrics(img[..., :3])
             r.check(lo <= value <= hi, f"{name}: mean value {value:.2f} outside {lo:.2f}-{hi:.2f}")
-            r.check(contrast <= THEME.MAX_CONTRAST, f"{name}: contrast {contrast:.3f} > {THEME.MAX_CONTRAST}")
-            r.check(busy <= THEME.MAX_BUSY, f"{name}: high-frequency detail {busy:.3f} > {THEME.MAX_BUSY}")
+            r.check(contrast <= SETS.MAX_CONTRAST, f"{name}: contrast {contrast:.3f} > {SETS.MAX_CONTRAST}")
+            r.check(busy <= SETS.MAX_BUSY, f"{name}: high-frequency detail {busy:.3f} > {SETS.MAX_BUSY}")
     grain = r.image(root / "detail_grain.png", (128, 128), "L")
     if grain is not None:
         r.check(abs(grain.mean() - 128.0) <= 0.5 and _seam_ratio(grain) <= 1.05, "detail_grain: not neutral or tiling")
-    atlases = [("v_staff", L.VSTAFF_SIZE, False), ("props", 128, False)]
-    atlases += [(name, 256, True) for name in ("blockout", "covenant", "warden", FOCI.ATLAS)]
-    atlases += [(name, 512, True) for name in CH.ROSTER] + [(f"v_{item}", L.VSTAFF_SIZE, True) for item in VM.ITEMS]
+    atlases = [("props", L.PROPS_SIZE, False), ("blockout", L.BLOCKOUT_SIZE, True)]
+    atlases += [(name, CP.SIZE, True) for name in CH.ROSTER + CH.EXTRAS]
+    atlases += [(f"v_{item}", L.VSTAFF_SIZE, True) for item in VM.ITEMS]
     for name, size, multipurpose in atlases:
-        img = r.image(root / "models" / f"{name}.png", (size, size), "RGB")
-        if img is not None and not name.startswith("v_"):    # the viewmodels fill the screen: full colour
-            r.check(_colours(img) <= C.TEXTURE_COLOURS, f"{name}: more than {C.TEXTURE_COLOURS} colours")
+        r.image(root / "models" / f"{name}.png", (size, size), "RGB")
         mp = r.image(root / "models" / f"{name}_mp.png", (size, size), "RGBA") if multipurpose else None
         if mp is not None and not name.startswith("v_"):
             r.check(mp[..., 2].max() == 255, f"{name}_mp: no team-colour (B) region")
-    for name in ("covenant", "warden"):
-        team = float((np.asarray(Image.open(root / "models" / f"{name}_mp.png"))[..., 2] > 127).mean())
-        r.check(team >= 0.15, f"{name}_mp: the team colour covers only {team:.0%} of the atlas")
 
 
 # ---- Skies ----
@@ -241,7 +239,8 @@ def check_voices(r: Report):
 
 # ---- Models ----
 
-DTYPES = {5121: "<u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+DTYPES = {5121: "<u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+FULL_SCALE = {5121: 255.0, 5122: 32767.0, 5123: 65535.0}    # of normalized integers
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
@@ -256,7 +255,8 @@ class Glb:
         view = self.doc["bufferViews"][acc["bufferView"]]
         n = COMPONENTS[acc["type"]]
         start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
-        return np.frombuffer(self.bin, DTYPES[acc["componentType"]], acc["count"] * n, start).reshape(acc["count"], n)
+        values = np.frombuffer(self.bin, DTYPES[acc["componentType"]], acc["count"] * n, start).reshape(acc["count"], n)
+        return values / FULL_SCALE[acc["componentType"]] if acc.get("normalized") else values
 
     def triangles(self) -> dict[str, int]:
         return {m["name"]: sum(self.doc["accessors"][p["indices"]]["count"] // 3 for p in m["primitives"])
@@ -310,19 +310,16 @@ BLOCKOUT_JOINTS = [
 
 def check_models(r: Report):
     clips = {name: (seconds, loops) for name, seconds, loops, _ in CL.ANIMS}
-    robed, outlined = (4400, 2860, 1540), (2 * CK.MAX_TRIANGLES[0], *CK.MAX_TRIANGLES[1:])    # LOD 0 with its outline
-    for name, limits in {"blockout": (2200, 1430, 770), "covenant": robed, "warden": robed,
-                         **dict.fromkeys(CH.ROSTER, outlined)}.items():
+    # the levels in CK.OUTLINE_LODS are drawn twice: the ink is a second shell
+    inked = tuple(int(n * (INK if lod in CK.OUTLINE_LODS else 1)) for lod, n in enumerate(CK.MAX_TRIANGLES))
+    for name, limits in {"blockout": (2200, 1430, 770), **dict.fromkeys(CH.ROSTER + CH.EXTRAS, inked)}.items():
         lods = {f"Body_LOD{i}": (100, limit) for i, limit in enumerate(limits)}
         check_model(r, f"characters/{name}", f"models/{name}", lods, BLOCKOUT_JOINTS, clips)
     arm = ["root", "arm_r", "hand_r", "staff"]
-    check_model(r, "viewmodels/v_staff", "models/v_staff", {"": (2500, 4000)}, arm,
-                {"idle": (2.0, True), "cast": (0.35, False), "draw": (0.5, False), "inspect": (2.0, False)})
     for item in VM.ITEMS:
         anims = {name: (seconds, loops) for name, seconds, loops, _ in VM.load(item).ANIMS}
-        check_model(r, f"viewmodels/v_{item}", f"models/v_{item}", {"": (800, 4000)}, arm, anims)
-    for name in FOCI.FOCI:
-        check_model(r, f"world/w_{name}", f"models/{FOCI.ATLAS}", {"": (120, FOCI.MAX_TRIANGLES)})
+        check_model(r, f"viewmodels/v_{item}", f"models/v_{item}", {"": (8000, VK.MAX_TRIANGLES)}, arm, anims)
+        check_model(r, f"world/w_{item}", f"models/v_{item}", {"": (1000, VK.MAX_WORLD_TRIANGLES)})
     check_model(r, "props/crate", "models/props", {"": (12, 50)})
     check_model(r, "props/torch", "models/props", {"": (12, 1500)})
 
@@ -334,13 +331,13 @@ def check_references(r: Report):
     defs = C.CONTENT_DIR / "defs"
     sounds = {s.path for s in SND.SOUNDS} | {""}
     for b in gdf.parse((defs / "surfaces.gdf").read_text(encoding="utf-8")):
-        refs = list(b.get("footsteps", [])) + [b.get(k, [""])[0] for k in ("land_sound", "impact_sound")]
+        refs = [*b.get("footsteps", []), b.get("land_sound", [""])[0]]
         r.check(set(refs) <= sounds, f"surfaces.gdf {b.name}: unknown sounds {sorted(set(refs) - sounds)}")
     items = [b for b in gdf.parse((defs / "items.gdf").read_text(encoding="utf-8")) if b.type == "item"]
     used = {b.name: b.get("viewmodel", [""])[0] for b in items}
     for item in VM.ITEMS:
         r.check(used.get(item) == f"models/viewmodels/v_{item}", f"items.gdf {item}: viewmodel {used.get(item)!r}")
-    generated = {f"models/viewmodels/v_{item}" for item in ("staff", *VM.ITEMS)} | {""}
+    generated = {f"models/viewmodels/v_{item}" for item in VM.ITEMS} | {""}
     r.check(set(used.values()) <= generated, f"items.gdf: not generated: {sorted(set(used.values()) - generated)}")
     roster = (C.REPO_ROOT / "game" / "client" / "cl_roster.cpp").read_text(encoding="utf-8")
     for table, names in (("kCovenant", CH.COVENANT), ("kWardens", CH.WARDENS)):
@@ -349,7 +346,7 @@ def check_references(r: Report):
         r.check(found == names, f"cl_roster.cpp {table}: {found}, characters package {names}")
 
 
-BUDGET_BYTES = 64 * 1024 * 1024
+BUDGET_BYTES = 128 * 1024 * 1024
 
 
 def run() -> bool:

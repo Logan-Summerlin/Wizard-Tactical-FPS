@@ -3,6 +3,7 @@
 #include "game/client/cl_viewmodel_anim.h"
 
 #include "doctest.h"
+#include "engine/core/math.h"
 
 namespace {
 
@@ -172,7 +173,7 @@ TEST_CASE("viewmodel anim: a clip that ends before a due recharge holds its last
     }
 }
 
-TEST_CASE("viewmodel anim: a channel holds the cast pose while it lasts, then runs on to idle") {
+TEST_CASE("viewmodel anim: a channel swings round the cast pose while it lasts, then runs on to idle") {
     Item item;
     ViewmodelFrame channel;
     channel.channeling = true;
@@ -181,7 +182,14 @@ TEST_CASE("viewmodel anim: a channel holds the cast pose while it lasts, then ru
         if (start_event) REQUIRE(item.play(Clip::Cast));
         for (int i = 0; i < 300; ++i) item.advance(1.0f / 60.0f, channel);
         CHECK(item.anim.clip == Clip::Cast);
-        CHECK(item.anim.time == Approx(0.4f * kViewmodelChannelHoldShare));
+        f32 low = 1.0f, high = 0.0f;
+        for (int i = 0; i < 60; ++i) {
+            item.advance(1.0f / 60.0f, channel);
+            low = grim::min(low, item.anim.time);
+            high = grim::max(high, item.anim.time);
+        }
+        CHECK(low == Approx(0.4f * (kViewmodelChannelHoldShare - kViewmodelChannelSwing)).epsilon(0.01));
+        CHECK(high == Approx(0.4f * (kViewmodelChannelHoldShare + kViewmodelChannelSwing)).epsilon(0.01));
         const u32 fades = item.anim.fades;
         CHECK(fades == idle_fades + (start_event ? 1 : 2));
         CHECK(item.advance(1.0f / 60.0f) == Clip::Cast);  // the clip runs on

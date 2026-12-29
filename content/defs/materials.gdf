@@ -66,101 +66,223 @@ material "gb_nexus_b" {
     lightmap_scale  16
 }
 
-// ---- Castle set ----
+// Sky surface: drawn with the cube map, blocks like solid, lights the map
+// through light_environment (see editor/trenchbroom/spellstrike.fgd).
+material "sky_dusk" {
+    albedo          "textures/sky_dusk"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_dusk"
+}
+
+// The painted map skies (tools/content_gen/assets/sky.py).
+material "sky_gold" {
+    albedo          "textures/sky_gold"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_gold"
+}
+
+material "sky_mire" {
+    albedo          "textures/sky_mire"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_mire"
+}
+
+material "sky_stars" {
+    albedo          "textures/sky_stars"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_stars"
+}
+
+material "sky_ember" {
+    albedo          "textures/sky_ember"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_ember"
+}
+
+material "sky_aurora" {
+    albedo          "textures/sky_aurora"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_aurora"
+}
+
+// Tool textures: never drawn. 'contents' sets what the brush is for the
+// compiler and collision (see engine/formats/gbsp.h Contents).
+
+material "clip" {
+    albedo          "textures/clip"
+    surface         none
+    flags           nodraw
+    contents        playerclip
+}
+
+material "skip" {
+    albedo          "textures/skip"
+    surface         none
+    flags           nodraw
+    contents        skip
+}
+
+material "hint" {
+    albedo          "textures/hint"
+    surface         none
+    flags           nodraw
+    contents        hint
+}
+
+material "trigger" {
+    albedo          "textures/trigger"
+    surface         none
+    flags           nodraw
+    contents        trigger
+}
+
+material "origin" {
+    albedo          "textures/origin"
+    surface         none
+    flags           nodraw
+    contents        origin
+}
+
+material "nodraw" {
+    albedo          "textures/nodraw"
+    surface         none
+    flags           nodraw
+    contents        solid
+}
+
+// The texture sets of the maps. Walls and floors are mid-tone and calm (the asset validator checks it); fullbright ones
+// are accents above head height or on floors. textures/hd holds what the game draws, four texels per unit; the plain
+// files give the size.
+// ---- Written by tools/content_gen from assets/texsets: do not edit below this line ----
+
+material "kit_ban_cov" {
+    albedo          "textures/hd/kit_ban_cov"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "kit_ban_war" {
+    albedo          "textures/hd/kit_ban_war"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "kit_skill" {
+    albedo          "textures/hd/kit_skill"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "kit_jumppad" {
+    albedo          "textures/hd/kit_jumppad"
+    surface         metal
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "kit_tele" {
+    albedo          "textures/hd/kit_tele"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "kit_lamp" {
+    albedo          "textures/hd/kit_lamp"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "ak_trim" {
+    albedo          "textures/hd/ak_trim"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_nexus_a" {
+    albedo          "textures/hd/ak_nexus_a"
+    surface         stone
+    lightmap_scale  8
+}
+
+material "ak_nexus_b" {
+    albedo          "textures/hd/ak_nexus_b"
+    surface         stone
+    lightmap_scale  8
+}
+
+material "ak_sign_a" {
+    albedo          "textures/hd/ak_sign_a"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_sign_b" {
+    albedo          "textures/hd/ak_sign_b"
+    surface         wood
+    lightmap_scale  16
+}
 
 material "stone_brick1" {
-    albedo          "textures/stone_brick1"
+    albedo          "textures/hd/stone_brick1"
     surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    8
     lightmap_scale  16
 }
 
 material "stone_floor1" {
-    albedo          "textures/stone_floor1"
+    albedo          "textures/hd/stone_floor1"
     surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    8
     lightmap_scale  16
 }
 
 material "stone_block1" {
-    albedo          "textures/stone_block1"
+    albedo          "textures/hd/stone_block1"
     surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    4
-    lightmap_scale  16
-}
-
-material "rock1" {
-    albedo          "textures/rock1"
-    surface         stone
-    detail          "textures/detail_grain"
-    detail_scale    8
-    lightmap_scale  16
-}
-
-material "roof_tile1" {
-    albedo          "textures/roof_tile1"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "plaster1" {
-    albedo          "textures/plaster1"
-    surface         plaster
-    detail          "textures/detail_grain"
-    detail_scale    4
     lightmap_scale  16
 }
 
 material "wood_plank1" {
-    albedo          "textures/wood_plank1"
+    albedo          "textures/hd/wood_plank1"
     surface         wood
-    detail          "textures/detail_grain"
-    detail_scale    4
     lightmap_scale  16
 }
 
 material "wood_beam1" {
-    albedo          "textures/wood_beam1"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "crate1" {
-    albedo          "textures/crate1"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "door_wood1" {
-    albedo          "textures/door_wood1"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "ladder1" {
-    albedo          "textures/ladder1"
+    albedo          "textures/hd/wood_beam1"
     surface         wood
     lightmap_scale  16
 }
 
 material "metal_plate1" {
-    albedo          "textures/metal_plate1"
+    albedo          "textures/hd/metal_plate1"
     surface         metal
     lightmap_scale  16
 }
 
 material "{grate1" {
-    albedo          "textures/{grate1"
+    albedo          "textures/hd/{grate1"
     surface         metal
     flags           alphatest
     lightmap_scale  16
 }
 
+material "rock1" {
+    albedo          "textures/hd/rock1"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
 material "dirt1" {
-    albedo          "textures/dirt1"
+    albedo          "textures/hd/dirt1"
     surface         dirt
     detail          "textures/detail_grain"
     detail_scale    4
@@ -168,58 +290,57 @@ material "dirt1" {
 }
 
 material "grass1" {
-    albedo          "textures/grass1"
+    albedo          "textures/hd/grass1"
     surface         grass
     lightmap_scale  16
 }
 
-// Self-illuminated runes: ignores lightmaps (always drawn at full brightness).
+material "plaster1" {
+    albedo          "textures/hd/plaster1"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "roof_tile1" {
+    albedo          "textures/hd/roof_tile1"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "crate1" {
+    albedo          "textures/hd/crate1"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "door_wood1" {
+    albedo          "textures/hd/door_wood1"
+    surface         wood
+    lightmap_scale  16
+}
+
 material "rune_glow1" {
-    albedo          "textures/rune_glow1"
+    albedo          "textures/hd/rune_glow1"
     surface         stone
     flags           fullbright
     lightmap_scale  16
 }
 
-// Shared by every map: ledge trim, the site floor markers (8-unit luxels: hero areas) and the A / B plaques
-// at the site entrances.
-
-material "ak_trim" {
-    albedo          "textures/ak_trim"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ak_nexus_a" {
-    albedo          "textures/ak_nexus_a"
-    surface         stone
-    lightmap_scale  8
-}
-
-material "ak_nexus_b" {
-    albedo          "textures/ak_nexus_b"
-    surface         stone
-    lightmap_scale  8
-}
-
-material "ak_sign_a" {
-    albedo          "textures/ak_sign_a"
+material "ladder1" {
+    albedo          "textures/hd/ladder1"
     surface         wood
     lightmap_scale  16
 }
 
-material "ak_sign_b" {
-    albedo          "textures/ak_sign_b"
-    surface         wood
+material "*water1" {
+    albedo          "textures/hd/water1"
+    surface         water
+    flags           liquid
+    alpha           0.6
+    warp            true
+    fog_color       0.18 0.26 0.32
     lightmap_scale  16
 }
-
-// Pre-alpha theme sets, generated by tools/content_gen/assets/theme_textures.py. Walls and floors are
-// mid-tone and calm (the asset validator checks it); fullbright ones are accents above head height or
-// on floors. textures/hd holds twins with two texels per unit; the plain files give the size.
-
-// Ashford Keep (golden hour): sandstone, plaster, timber, flagstones, yard cobbles, planks,
-// roof tiles, the heavy door.
 
 material "ak_sandstone" {
     albedo          "textures/hd/ak_sandstone"
@@ -262,15 +383,6 @@ material "ak_rooftile" {
     surface         stone
     lightmap_scale  16
 }
-
-material "ak_door" {
-    albedo          "textures/hd/ak_door"
-    surface         wood
-    lightmap_scale  16
-}
-
-// Ashford Keep, second set: large masonry, flaked plaster, linenfold panels, base course and frieze
-// (the wall bands), a coffered ceiling, herringbone floors, hangings, ivy, lit windows.
 
 material "ak_bigstone" {
     albedo          "textures/hd/ak_bigstone"
@@ -320,15 +432,15 @@ material "ak_herring" {
     lightmap_scale  16
 }
 
-material "ak_medal" {
-    albedo          "textures/hd/ak_medal"
-    surface         stone
+material "ak_door" {
+    albedo          "textures/hd/ak_door"
+    surface         wood
     lightmap_scale  16
 }
 
-material "ak_tapestry" {
-    albedo          "textures/hd/ak_tapestry"
-    surface         carpet
+material "ak_medal" {
+    albedo          "textures/hd/ak_medal"
+    surface         stone
     lightmap_scale  16
 }
 
@@ -346,8 +458,597 @@ material "{ak_ivy" {
     lightmap_scale  16
 }
 
-// Mirewood Abbey (bright overcast marsh): mossy stone, plaster, trim, worn flagstones, boardwalk,
-// mud, slate, stained glass (backlit: fullbright), murky water.
+material "ak_cover_hi" {
+    albedo          "textures/hd/ak_cover_hi"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_cover_lo" {
+    albedo          "textures/hd/ak_cover_lo"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_curtain" {
+    albedo          "textures/hd/ak_curtain"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_ashlar" {
+    albedo          "textures/hd/ak_ashlar"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_keepstone" {
+    albedo          "textures/hd/ak_keepstone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_rustic" {
+    albedo          "textures/hd/ak_rustic"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_rubble" {
+    albedo          "textures/hd/ak_rubble"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_cellar" {
+    albedo          "textures/hd/ak_cellar"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_crypt" {
+    albedo          "textures/hd/ak_crypt"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_brick" {
+    albedo          "textures/hd/ak_brick"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_diaper" {
+    albedo          "textures/hd/ak_diaper"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_nogging" {
+    albedo          "textures/hd/ak_nogging"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_ochre" {
+    albedo          "textures/hd/ak_ochre"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ak_lime" {
+    albedo          "textures/hd/ak_lime"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ak_lined" {
+    albedo          "textures/hd/ak_lined"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ak_damask" {
+    albedo          "textures/hd/ak_damask"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ak_batten" {
+    albedo          "textures/hd/ak_batten"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_shopfront" {
+    albedo          "textures/hd/ak_shopfront"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_bay_open" {
+    albedo          "textures/hd/ak_bay_open"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ak_bay_cross" {
+    albedo          "textures/hd/ak_bay_cross"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ak_bay_knee" {
+    albedo          "textures/hd/ak_bay_knee"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ak_bay_herr" {
+    albedo          "textures/hd/ak_bay_herr"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ak_hoarding" {
+    albedo          "textures/hd/ak_hoarding"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_dado" {
+    albedo          "textures/hd/ak_dado"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_dadoblue" {
+    albedo          "textures/hd/ak_dadoblue"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_arcade" {
+    albedo          "textures/hd/ak_arcade"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_hallbase" {
+    albedo          "textures/hd/ak_hallbase"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_cryptbase" {
+    albedo          "textures/hd/ak_cryptbase"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_glazed" {
+    albedo          "textures/hd/ak_glazed"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_vinefrieze" {
+    albedo          "textures/hd/ak_vinefrieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_hallfrieze" {
+    albedo          "textures/hd/ak_hallfrieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_knotfrieze" {
+    albedo          "textures/hd/ak_knotfrieze"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_coats" {
+    albedo          "textures/hd/ak_coats"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_bead" {
+    albedo          "textures/hd/ak_bead"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_zigzag" {
+    albedo          "textures/hd/ak_zigzag"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_leaf" {
+    albedo          "textures/hd/ak_leaf"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_egg" {
+    albedo          "textures/hd/ak_egg"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_cryptshaft" {
+    albedo          "textures/hd/ak_cryptshaft"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_quoin" {
+    albedo          "textures/hd/ak_quoin"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_hallshaft" {
+    albedo          "textures/hd/ak_hallshaft"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_oakpost" {
+    albedo          "textures/hd/ak_oakpost"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_setts" {
+    albedo          "textures/hd/ak_setts"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_sand" {
+    albedo          "textures/hd/ak_sand"
+    surface         dirt
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "ak_court" {
+    albedo          "textures/hd/ak_court"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_mossflag" {
+    albedo          "textures/hd/ak_mossflag"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_walk" {
+    albedo          "textures/hd/ak_walk"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_gatefloor" {
+    albedo          "textures/hd/ak_gatefloor"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_flowerbed" {
+    albedo          "textures/hd/ak_flowerbed"
+    surface         grass
+    lightmap_scale  16
+}
+
+material "ak_chapeltile" {
+    albedo          "textures/hd/ak_chapeltile"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_cloistile" {
+    albedo          "textures/hd/ak_cloistile"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_pamment" {
+    albedo          "textures/hd/ak_pamment"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_kitchfloor" {
+    albedo          "textures/hd/ak_kitchfloor"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_brickfloor" {
+    albedo          "textures/hd/ak_brickfloor"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_marble" {
+    albedo          "textures/hd/ak_marble"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_mosaic" {
+    albedo          "textures/hd/ak_mosaic"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_inlay" {
+    albedo          "textures/hd/ak_inlay"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_hexfloor" {
+    albedo          "textures/hd/ak_hexfloor"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_oldboards" {
+    albedo          "textures/hd/ak_oldboards"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_cryptfloor" {
+    albedo          "textures/hd/ak_cryptfloor"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_cellarfloor" {
+    albedo          "textures/hd/ak_cellarfloor"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_web" {
+    albedo          "textures/hd/ak_web"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_cryptweb" {
+    albedo          "textures/hd/ak_cryptweb"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_vault" {
+    albedo          "textures/hd/ak_vault"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_joists" {
+    albedo          "textures/hd/ak_joists"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_ceilboard" {
+    albedo          "textures/hd/ak_ceilboard"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_goldbeam" {
+    albedo          "textures/hd/ak_goldbeam"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_bluecoffer" {
+    albedo          "textures/hd/ak_bluecoffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_slate" {
+    albedo          "textures/hd/ak_slate"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_oldtile" {
+    albedo          "textures/hd/ak_oldtile"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_thatch" {
+    albedo          "textures/hd/ak_thatch"
+    surface         grass
+    lightmap_scale  16
+}
+
+material "ak_copper" {
+    albedo          "textures/hd/ak_copper"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "{ak_arms" {
+    albedo          "textures/hd/{ak_arms"
+    surface         wood
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{ak_armscov" {
+    albedo          "textures/hd/{ak_armscov"
+    surface         wood
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{ak_armswar" {
+    albedo          "textures/hd/{ak_armswar"
+    surface         wood
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{ak_knight1" {
+    albedo          "textures/hd/{ak_knight1"
+    surface         wood
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{ak_knight2" {
+    albedo          "textures/hd/{ak_knight2"
+    surface         wood
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{ak_knight3" {
+    albedo          "textures/hd/{ak_knight3"
+    surface         wood
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{ak_knight4" {
+    albedo          "textures/hd/{ak_knight4"
+    surface         wood
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{ak_trophy" {
+    albedo          "textures/hd/{ak_trophy"
+    surface         metal
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "ak_rose" {
+    albedo          "textures/hd/ak_rose"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "{ak_saints" {
+    albedo          "textures/hd/{ak_saints"
+    surface         glass
+    flags           fullbright alphatest
+    lightmap_scale  16
+}
+
+material "{ak_lancet" {
+    albedo          "textures/hd/{ak_lancet"
+    surface         glass
+    flags           fullbright alphatest
+    lightmap_scale  16
+}
+
+material "{ak_stained" {
+    albedo          "textures/hd/{ak_stained"
+    surface         glass
+    flags           fullbright alphatest
+    lightmap_scale  16
+}
+
+material "ak_casement" {
+    albedo          "textures/hd/ak_casement"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "ak_gate" {
+    albedo          "textures/hd/ak_gate"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ak_housedoor" {
+    albedo          "textures/hd/ak_housedoor"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_tapestry" {
+    albedo          "textures/hd/ak_tapestry"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ak_halltap" {
+    albedo          "textures/hd/ak_halltap"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ak_landscape" {
+    albedo          "textures/hd/ak_landscape"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_chart" {
+    albedo          "textures/hd/ak_chart"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_rug" {
+    albedo          "textures/hd/ak_rug"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ak_runner" {
+    albedo          "textures/hd/ak_runner"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ak_shelf" {
+    albedo          "textures/hd/ak_shelf"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "{ak_clock" {
+    albedo          "textures/hd/{ak_clock"
+    surface         stone
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "ak_tomb" {
+    albedo          "textures/hd/ak_tomb"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_coolmedal" {
+    albedo          "textures/hd/ak_coolmedal"
+    surface         stone
+    lightmap_scale  16
+}
 
 material "mw_stone" {
     albedo          "textures/hd/mw_stone"
@@ -355,15 +1056,63 @@ material "mw_stone" {
     lightmap_scale  16
 }
 
-material "mw_plaster" {
-    albedo          "textures/hd/mw_plaster"
+material "mw_bigstone" {
+    albedo          "textures/hd/mw_bigstone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_field" {
+    albedo          "textures/hd/mw_field"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_ruin" {
+    albedo          "textures/hd/mw_ruin"
     surface         plaster
     lightmap_scale  16
 }
 
-material "mw_trim" {
-    albedo          "textures/hd/mw_trim"
+material "mw_roselime" {
+    albedo          "textures/hd/mw_roselime"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_slatewall" {
+    albedo          "textures/hd/mw_slatewall"
     surface         stone
+    lightmap_scale  16
+}
+
+material "mw_diaper" {
+    albedo          "textures/hd/mw_diaper"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_quay" {
+    albedo          "textures/hd/mw_quay"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_gravel" {
+    albedo          "textures/hd/mw_gravel"
+    surface         dirt
+    lightmap_scale  16
+}
+
+material "mw_moss" {
+    albedo          "textures/hd/mw_moss"
+    surface         grass
+    lightmap_scale  16
+}
+
+material "mw_herbs" {
+    albedo          "textures/hd/mw_herbs"
+    surface         grass
     lightmap_scale  16
 }
 
@@ -373,8 +1122,20 @@ material "mw_flag" {
     lightmap_scale  16
 }
 
-material "mw_board" {
-    albedo          "textures/hd/mw_board"
+material "mw_cobble" {
+    albedo          "textures/hd/mw_cobble"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_setts" {
+    albedo          "textures/hd/mw_setts"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_boardwalk" {
+    albedo          "textures/hd/mw_boardwalk"
     surface         wood
     lightmap_scale  16
 }
@@ -385,8 +1146,464 @@ material "mw_mud" {
     lightmap_scale  16
 }
 
+material "*mw_water" {
+    albedo          "textures/hd/mw_water"
+    surface         water
+    flags           liquid
+    alpha           0.75
+    warp            true
+    fog_color       0.16 0.2 0.12
+    lightmap_scale  16
+}
+
 material "mw_slate" {
     albedo          "textures/hd/mw_slate"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_tileroof" {
+    albedo          "textures/hd/mw_tileroof"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_shingle" {
+    albedo          "textures/hd/mw_shingle"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_thatch" {
+    albedo          "textures/hd/mw_thatch"
+    surface         grass
+    lightmap_scale  16
+}
+
+material "mw_copper" {
+    albedo          "textures/hd/mw_copper"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "{mw_vine" {
+    albedo          "textures/hd/{mw_vine"
+    surface         grass
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{mw_creeper" {
+    albedo          "textures/hd/{mw_creeper"
+    surface         grass
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "mw_bone" {
+    albedo          "textures/hd/mw_bone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_lime" {
+    albedo          "textures/hd/mw_lime"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_plaster" {
+    albedo          "textures/hd/mw_plaster"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_arcade" {
+    albedo          "textures/hd/mw_arcade"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_blind" {
+    albedo          "textures/hd/mw_blind"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_web" {
+    albedo          "textures/hd/mw_web"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_vault" {
+    albedo          "textures/hd/mw_vault"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_base" {
+    albedo          "textures/hd/mw_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_bonebase" {
+    albedo          "textures/hd/mw_bonebase"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_rosefrieze" {
+    albedo          "textures/hd/mw_rosefrieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_trim" {
+    albedo          "textures/hd/mw_trim"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_column" {
+    albedo          "textures/hd/mw_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_shaft" {
+    albedo          "textures/hd/mw_shaft"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_egg" {
+    albedo          "textures/hd/mw_egg"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_leaf" {
+    albedo          "textures/hd/mw_leaf"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_dogtooth" {
+    albedo          "textures/hd/mw_dogtooth"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_naveflr" {
+    albedo          "textures/hd/mw_naveflr"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_choir" {
+    albedo          "textures/hd/mw_choir"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_tile" {
+    albedo          "textures/hd/mw_tile"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_check" {
+    albedo          "textures/hd/mw_check"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_pave" {
+    albedo          "textures/hd/mw_pave"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_kerb" {
+    albedo          "textures/hd/mw_kerb"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_rosekerb" {
+    albedo          "textures/hd/mw_rosekerb"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_timbering" {
+    albedo          "textures/hd/mw_timbering"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_linen" {
+    albedo          "textures/hd/mw_linen"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_wainscot" {
+    albedo          "textures/hd/mw_wainscot"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_press" {
+    albedo          "textures/hd/mw_press"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_rosecloth" {
+    albedo          "textures/hd/mw_rosecloth"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_sagecloth" {
+    albedo          "textures/hd/mw_sagecloth"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_brick" {
+    albedo          "textures/hd/mw_brick"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_oldbrick" {
+    albedo          "textures/hd/mw_oldbrick"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_glaze" {
+    albedo          "textures/hd/mw_glaze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_batten" {
+    albedo          "textures/hd/mw_batten"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_pearl" {
+    albedo          "textures/hd/mw_pearl"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_bead" {
+    albedo          "textures/hd/mw_bead"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_beam" {
+    albedo          "textures/hd/mw_beam"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_tarbeam" {
+    albedo          "textures/hd/mw_tarbeam"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_board" {
+    albedo          "textures/hd/mw_board"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_joists" {
+    albedo          "textures/hd/mw_joists"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_rosejoists" {
+    albedo          "textures/hd/mw_rosejoists"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_rosecoffer" {
+    albedo          "textures/hd/mw_rosecoffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_herring" {
+    albedo          "textures/hd/mw_herring"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_scrubbed" {
+    albedo          "textures/hd/mw_scrubbed"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_chevron" {
+    albedo          "textures/hd/mw_chevron"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_sactile" {
+    albedo          "textures/hd/mw_sactile"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_basket" {
+    albedo          "textures/hd/mw_basket"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_terracotta" {
+    albedo          "textures/hd/mw_terracotta"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_quarry" {
+    albedo          "textures/hd/mw_quarry"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_bluecloth" {
+    albedo          "textures/hd/mw_bluecloth"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_books" {
+    albedo          "textures/hd/mw_books"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_slatebase" {
+    albedo          "textures/hd/mw_slatebase"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_bluebase" {
+    albedo          "textures/hd/mw_bluebase"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_bluefrieze" {
+    albedo          "textures/hd/mw_bluefrieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_wavefrieze" {
+    albedo          "textures/hd/mw_wavefrieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_slatetrim" {
+    albedo          "textures/hd/mw_slatetrim"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_slateshaft" {
+    albedo          "textures/hd/mw_slateshaft"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_coffer" {
+    albedo          "textures/hd/mw_coffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_stars" {
+    albedo          "textures/hd/mw_stars"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "mw_bluetile" {
+    albedo          "textures/hd/mw_bluetile"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_starwood" {
+    albedo          "textures/hd/mw_starwood"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_hex" {
+    albedo          "textures/hd/mw_hex"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_bluekerb" {
+    albedo          "textures/hd/mw_bluekerb"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_crypt" {
+    albedo          "textures/hd/mw_crypt"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_scale" {
+    albedo          "textures/hd/mw_scale"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_tide" {
+    albedo          "textures/hd/mw_tide"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_cellar" {
+    albedo          "textures/hd/mw_cellar"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_silt" {
+    albedo          "textures/hd/mw_silt"
+    surface         mud
+    lightmap_scale  16
+}
+
+material "mw_step" {
+    albedo          "textures/hd/mw_step"
     surface         stone
     lightmap_scale  16
 }
@@ -398,82 +1615,24 @@ material "mw_glass" {
     lightmap_scale  16
 }
 
-material "*mw_water" {
-    albedo          "textures/mw_water"
-    surface         water
-    flags           liquid
-    alpha           0.75
-    warp            true
-    fog_color       0.16 0.2 0.12
+material "mw_rose" {
+    albedo          "textures/hd/mw_rose"
+    surface         glass
+    flags           fullbright
     lightmap_scale  16
 }
 
-// Mirewood Abbey, second set: mossy masonry, ruined plaster, blind arcade, bands, coffers, encaustic
-// tiles, moss, grave slabs, vines, candle-lit windows.
-
-material "mw_bigstone" {
-    albedo          "textures/hd/mw_bigstone"
-    surface         stone
+material "mw_tall" {
+    albedo          "textures/hd/mw_tall"
+    surface         glass
+    flags           fullbright
     lightmap_scale  16
 }
 
-material "mw_ruin" {
-    albedo          "textures/hd/mw_ruin"
-    surface         plaster
-    lightmap_scale  16
-}
-
-material "mw_arcade" {
-    albedo          "textures/hd/mw_arcade"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "mw_base" {
-    albedo          "textures/hd/mw_base"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "mw_frieze" {
-    albedo          "textures/hd/mw_frieze"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "mw_column" {
-    albedo          "textures/hd/mw_column"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "mw_coffer" {
-    albedo          "textures/hd/mw_coffer"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "mw_tile" {
-    albedo          "textures/hd/mw_tile"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "mw_moss" {
-    albedo          "textures/hd/mw_moss"
-    surface         grass
-    lightmap_scale  16
-}
-
-material "mw_slab" {
-    albedo          "textures/hd/mw_slab"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "mw_medal" {
-    albedo          "textures/hd/mw_medal"
-    surface         stone
+material "mw_triple" {
+    albedo          "textures/hd/mw_triple"
+    surface         glass
+    flags           fullbright
     lightmap_scale  16
 }
 
@@ -484,556 +1643,122 @@ material "mw_candle" {
     lightmap_scale  16
 }
 
-material "{mw_vine" {
-    albedo          "textures/hd/{mw_vine"
-    surface         grass
-    flags           alphatest
-    lightmap_scale  16
-}
-
-// Spire of Vel'Thar (night academy): marble, panelling, plaster, checker floor, carpet, parquet,
-// book spines, brass trim, glowing runes and night windows (fullbright accents).
-
-material "vt_marble" {
-    albedo          "textures/hd/vt_marble"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "vt_panel" {
-    albedo          "textures/hd/vt_panel"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "vt_plaster" {
-    albedo          "textures/hd/vt_plaster"
+material "mw_fresco" {
+    albedo          "textures/hd/mw_fresco"
     surface         plaster
     lightmap_scale  16
 }
 
-material "vt_checker" {
-    albedo          "textures/hd/vt_checker"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "vt_carpet" {
-    albedo          "textures/hd/vt_carpet"
-    surface         carpet
-    lightmap_scale  16
-}
-
-material "vt_parquet" {
-    albedo          "textures/hd/vt_parquet"
+material "mw_harvest" {
+    albedo          "textures/hd/mw_harvest"
     surface         wood
     lightmap_scale  16
 }
 
-material "vt_books" {
-    albedo          "textures/hd/vt_books"
+material "mw_marsh" {
+    albedo          "textures/hd/mw_marsh"
     surface         wood
     lightmap_scale  16
 }
 
-material "vt_brass" {
-    albedo          "textures/hd/vt_brass"
-    surface         metal
+material "mw_chart" {
+    albedo          "textures/hd/mw_chart"
+    surface         wood
     lightmap_scale  16
 }
 
-material "vt_rune" {
-    albedo          "textures/hd/vt_rune"
-    surface         stone
-    flags           fullbright
-    lightmap_scale  16
-}
-
-material "vt_window" {
-    albedo          "textures/hd/vt_window"
-    surface         glass
-    flags           fullbright
-    lightmap_scale  16
-}
-
-// Spire of Vel'Thar, second set: pale ashlar, damask, sigil panels, bands, star and coffered
-// ceilings, hexagonal marble and herringbone parquet, astrolabe inlay, hangings, crystals.
-
-material "vt_ashlar" {
-    albedo          "textures/hd/vt_ashlar"
+material "mw_astrolabe" {
+    albedo          "textures/hd/mw_astrolabe"
     surface         stone
     lightmap_scale  16
 }
 
-material "vt_damask" {
-    albedo          "textures/hd/vt_damask"
+material "mw_clock" {
+    albedo          "textures/hd/mw_clock"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_sundial" {
+    albedo          "textures/hd/mw_sundial"
     surface         plaster
     lightmap_scale  16
 }
 
-material "vt_sigil" {
-    albedo          "textures/hd/vt_sigil"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "vt_base" {
-    albedo          "textures/hd/vt_base"
+material "mw_shield" {
+    albedo          "textures/hd/mw_shield"
     surface         stone
     lightmap_scale  16
 }
 
-material "vt_frieze" {
-    albedo          "textures/hd/vt_frieze"
+material "mw_shield2" {
+    albedo          "textures/hd/mw_shield2"
     surface         stone
     lightmap_scale  16
 }
 
-material "vt_column" {
-    albedo          "textures/hd/vt_column"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "vt_stars" {
-    albedo          "textures/hd/vt_stars"
-    surface         plaster
-    lightmap_scale  16
-}
-
-material "vt_coffer" {
-    albedo          "textures/hd/vt_coffer"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "vt_hex" {
-    albedo          "textures/hd/vt_hex"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "vt_herring" {
-    albedo          "textures/hd/vt_herring"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "vt_medal" {
-    albedo          "textures/hd/vt_medal"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "vt_tapestry" {
-    albedo          "textures/hd/vt_tapestry"
+material "mw_tapestry" {
+    albedo          "textures/hd/mw_tapestry"
     surface         carpet
     lightmap_scale  16
 }
 
-material "vt_crystal" {
-    albedo          "textures/hd/vt_crystal"
-    surface         glass
-    flags           fullbright
-    lightmap_scale  16
-}
-
-// Emberforge (forge under a mountain): basalt, rough rock, forge brick, basalt floor, iron plate,
-// sooty timber, bronze trim, ember cracks (fullbright) and lava.
-
-material "ef_basalt" {
-    albedo          "textures/hd/ef_basalt"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_rock" {
-    albedo          "textures/hd/ef_rock"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_brick" {
-    albedo          "textures/hd/ef_brick"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_flag" {
-    albedo          "textures/hd/ef_flag"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_iron" {
-    albedo          "textures/hd/ef_iron"
-    surface         metal
-    lightmap_scale  16
-}
-
-material "ef_timber" {
-    albedo          "textures/hd/ef_timber"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "ef_bronze" {
-    albedo          "textures/hd/ef_bronze"
-    surface         metal
-    lightmap_scale  16
-}
-
-material "ef_ember" {
-    albedo          "textures/hd/ef_ember"
-    surface         stone
-    flags           fullbright
-    lightmap_scale  16
-}
-
-material "*ef_lava" {
-    albedo          "textures/ef_lava"
-    surface         water
-    flags           liquid fullbright
-    alpha           1
-    warp            true
-    fog_color       0.9 0.3 0.05
-    lightmap_scale  16
-}
-
-// Emberforge, second set: large basalt, carved rune panels, ore veins, bands, coffers, hexagonal
-// slabs, tread plate, anvil inlay, banners, the kings' relief, runes.
-
-material "ef_bigstone" {
-    albedo          "textures/hd/ef_bigstone"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_runewall" {
-    albedo          "textures/hd/ef_runewall"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_ore" {
-    albedo          "textures/hd/ef_ore"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_base" {
-    albedo          "textures/hd/ef_base"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_frieze" {
-    albedo          "textures/hd/ef_frieze"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_column" {
-    albedo          "textures/hd/ef_column"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_coffer" {
-    albedo          "textures/hd/ef_coffer"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_hex" {
-    albedo          "textures/hd/ef_hex"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_tread" {
-    albedo          "textures/hd/ef_tread"
-    surface         metal
-    lightmap_scale  16
-}
-
-material "ef_medal" {
-    albedo          "textures/hd/ef_medal"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_banner" {
-    albedo          "textures/hd/ef_banner"
+material "mw_rug" {
+    albedo          "textures/hd/mw_rug"
     surface         carpet
     lightmap_scale  16
 }
 
-material "ef_king" {
-    albedo          "textures/hd/ef_king"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ef_rune" {
-    albedo          "textures/hd/ef_rune"
-    surface         stone
-    flags           fullbright
-    lightmap_scale  16
-}
-
-// Frostmere Harbor (frozen port): tarred timber, harbour stone, trim, frosted cobbles, ice, snow,
-// ship deck, canvas, shingles.
-
-material "fm_timber" {
-    albedo          "textures/hd/fm_timber"
+material "mw_jars" {
+    albedo          "textures/hd/mw_jars"
     surface         wood
     lightmap_scale  16
 }
 
-material "fm_stone" {
-    albedo          "textures/hd/fm_stone"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "fm_trim" {
-    albedo          "textures/hd/fm_trim"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "fm_cobble" {
-    albedo          "textures/hd/fm_cobble"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "fm_ice" {
-    albedo          "textures/hd/fm_ice"
-    surface         ice
-    lightmap_scale  16
-}
-
-material "fm_snow" {
-    albedo          "textures/hd/fm_snow"
-    surface         snow
-    lightmap_scale  16
-}
-
-material "fm_deck" {
-    albedo          "textures/hd/fm_deck"
+material "mw_crocks" {
+    albedo          "textures/hd/mw_crocks"
     surface         wood
     lightmap_scale  16
 }
 
-material "fm_canvas" {
-    albedo          "textures/hd/fm_canvas"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "fm_shingle" {
-    albedo          "textures/hd/fm_shingle"
-    surface         wood
-    lightmap_scale  16
-}
-
-// Frostmere Harbor, second set: frosted masonry, painted clapboard, anchor panels, bands, coffers,
-// slate tiles, herringbone deck, compass inlay, hangings, windows, icicles.
-
-material "fm_bigstone" {
-    albedo          "textures/hd/fm_bigstone"
+material "mw_saint" {
+    albedo          "textures/hd/mw_saint"
     surface         stone
     lightmap_scale  16
 }
 
-material "fm_redboard" {
-    albedo          "textures/hd/fm_redboard"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "fm_blueboard" {
-    albedo          "textures/hd/fm_blueboard"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "fm_panel" {
-    albedo          "textures/hd/fm_panel"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "fm_base" {
-    albedo          "textures/hd/fm_base"
+material "mw_naiad" {
+    albedo          "textures/hd/mw_naiad"
     surface         stone
     lightmap_scale  16
 }
 
-material "fm_frieze" {
-    albedo          "textures/hd/fm_frieze"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "fm_column" {
-    albedo          "textures/hd/fm_column"
+material "mw_slab" {
+    albedo          "textures/hd/mw_slab"
     surface         stone
     lightmap_scale  16
 }
 
-material "fm_coffer" {
-    albedo          "textures/hd/fm_coffer"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "fm_slate" {
-    albedo          "textures/hd/fm_slate"
+material "mw_cross" {
+    albedo          "textures/hd/mw_cross"
     surface         stone
     lightmap_scale  16
 }
 
-material "fm_herring" {
-    albedo          "textures/hd/fm_herring"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "fm_medal" {
-    albedo          "textures/hd/fm_medal"
+material "mw_maze" {
+    albedo          "textures/hd/mw_maze"
     surface         stone
     lightmap_scale  16
 }
 
-material "fm_sail" {
-    albedo          "textures/hd/fm_sail"
-    surface         carpet
-    lightmap_scale  16
-}
-
-material "fm_window" {
-    albedo          "textures/hd/fm_window"
-    surface         glass
-    flags           fullbright
-    lightmap_scale  16
-}
-
-material "{fm_icicle" {
-    albedo          "textures/hd/{fm_icicle"
-    surface         ice
-    flags           alphatest
-    lightmap_scale  16
-}
-
-// Map kit, shared by every map: team banners in the pre-alpha colours (Covenant crimson, Wardens sky
-// blue), the one skill-route trim, jump pad and teleporter pads.
-
-material "kit_ban_cov" {
-    albedo          "textures/hd/kit_ban_cov"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "kit_ban_war" {
-    albedo          "textures/hd/kit_ban_war"
-    surface         wood
-    lightmap_scale  16
-}
-
-material "kit_skill" {
-    albedo          "textures/hd/kit_skill"
+material "mw_medal" {
+    albedo          "textures/hd/mw_medal"
     surface         stone
     lightmap_scale  16
 }
 
-material "kit_jumppad" {
-    albedo          "textures/hd/kit_jumppad"
-    surface         metal
-    flags           fullbright
-    lightmap_scale  16
-}
-
-material "kit_tele" {
-    albedo          "textures/hd/kit_tele"
-    surface         stone
-    flags           fullbright
-    lightmap_scale  16
-}
-material "kit_lamp" {
-    albedo          "textures/hd/kit_lamp"
-    surface         glass
-    flags           fullbright
-    lightmap_scale  16
-}
-// Water: a liquid volume; the surface is drawn from both sides with a warp.
-material "*water1" {
-    albedo          "textures/water1"
-    surface         water
-    flags           liquid
-    alpha           0.6
-    warp            true
-    fog_color       0.18 0.26 0.32
-    lightmap_scale  16
-}
-
-// Sky surface: drawn with the cube map, blocks like solid, lights the map
-// through light_environment (see editor/trenchbroom/spellstrike.fgd).
-material "sky_dusk" {
-    albedo          "textures/sky_dusk"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_dusk"
-}
-
-// The painted map skies (tools/content_gen/assets/sky.py).
-material "sky_gold" {
-    albedo          "textures/sky_gold"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_gold"
-}
-
-material "sky_mire" {
-    albedo          "textures/sky_mire"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_mire"
-}
-
-material "sky_stars" {
-    albedo          "textures/sky_stars"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_stars"
-}
-
-material "sky_ember" {
-    albedo          "textures/sky_ember"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_ember"
-}
-
-material "sky_aurora" {
-    albedo          "textures/sky_aurora"
-    surface         sky
-    flags           sky
-    skybox          "textures/sky/sky_aurora"
-}
-
-// Cover: one look per map, on everything a player may hide behind (standing height, crouching height).
-
-material "ak_cover_hi" {
-    albedo          "textures/hd/ak_cover_hi"
-    surface         stone
-    lightmap_scale  16
-}
-
-material "ak_cover_lo" {
-    albedo          "textures/hd/ak_cover_lo"
+material "mw_bluemedal" {
+    albedo          "textures/hd/mw_bluemedal"
     surface         stone
     lightmap_scale  16
 }
@@ -1050,6 +1775,450 @@ material "mw_cover_lo" {
     lightmap_scale  16
 }
 
+material "vt_marble" {
+    albedo          "textures/hd/vt_marble"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_marb_iv" {
+    albedo          "textures/hd/vt_marb_iv"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_marb_bl" {
+    albedo          "textures/hd/vt_marb_bl"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_ashlar" {
+    albedo          "textures/hd/vt_ashlar"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_ivstone" {
+    albedo          "textures/hd/vt_ivstone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_brick" {
+    albedo          "textures/hd/vt_brick"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_rubble" {
+    albedo          "textures/hd/vt_rubble"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_plaster" {
+    albedo          "textures/hd/vt_plaster"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_ivory" {
+    albedo          "textures/hd/vt_ivory"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_damask" {
+    albedo          "textures/hd/vt_damask"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_dam_vio" {
+    albedo          "textures/hd/vt_dam_vio"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_dam_sky" {
+    albedo          "textures/hd/vt_dam_sky"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_sigil" {
+    albedo          "textures/hd/vt_sigil"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_panel" {
+    albedo          "textures/hd/vt_panel"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_linen" {
+    albedo          "textures/hd/vt_linen"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_batten" {
+    albedo          "textures/hd/vt_batten"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_wains" {
+    albedo          "textures/hd/vt_wains"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_wains_md" {
+    albedo          "textures/hd/vt_wains_md"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_wains_hi" {
+    albedo          "textures/hd/vt_wains_hi"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_base" {
+    albedo          "textures/hd/vt_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_base_iv" {
+    albedo          "textures/hd/vt_base_iv"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_base_nt" {
+    albedo          "textures/hd/vt_base_nt"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_marbpan" {
+    albedo          "textures/hd/vt_marbpan"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_dado_gl" {
+    albedo          "textures/hd/vt_dado_gl"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_dado_hb" {
+    albedo          "textures/hd/vt_dado_hb"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_frieze" {
+    albedo          "textures/hd/vt_frieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_moons" {
+    albedo          "textures/hd/vt_moons"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_fr_quat" {
+    albedo          "textures/hd/vt_fr_quat"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_fr_arch" {
+    albedo          "textures/hd/vt_fr_arch"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_fr_knot" {
+    albedo          "textures/hd/vt_fr_knot"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_darts" {
+    albedo          "textures/hd/vt_darts"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_egg" {
+    albedo          "textures/hd/vt_egg"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_leaf" {
+    albedo          "textures/hd/vt_leaf"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_bead" {
+    albedo          "textures/hd/vt_bead"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_books" {
+    albedo          "textures/hd/vt_books"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_folios" {
+    albedo          "textures/hd/vt_folios"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_annals" {
+    albedo          "textures/hd/vt_annals"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_scrolls" {
+    albedo          "textures/hd/vt_scrolls"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_shelf" {
+    albedo          "textures/hd/vt_shelf"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_checker" {
+    albedo          "textures/hd/vt_checker"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_check_nt" {
+    albedo          "textures/hd/vt_check_nt"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_cabochon" {
+    albedo          "textures/hd/vt_cabochon"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_opus" {
+    albedo          "textures/hd/vt_opus"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_hex" {
+    albedo          "textures/hd/vt_hex"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_hex_iv" {
+    albedo          "textures/hd/vt_hex_iv"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_starmos" {
+    albedo          "textures/hd/vt_starmos"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_slate" {
+    albedo          "textures/hd/vt_slate"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_flag" {
+    albedo          "textures/hd/vt_flag"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_quarry" {
+    albedo          "textures/hd/vt_quarry"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_parquet" {
+    albedo          "textures/hd/vt_parquet"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_herring" {
+    albedo          "textures/hd/vt_herring"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_boards" {
+    albedo          "textures/hd/vt_boards"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_basket" {
+    albedo          "textures/hd/vt_basket"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_chevron" {
+    albedo          "textures/hd/vt_chevron"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_starwood" {
+    albedo          "textures/hd/vt_starwood"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_carpet" {
+    albedo          "textures/hd/vt_carpet"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_carp_nt" {
+    albedo          "textures/hd/vt_carp_nt"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_carp_lat" {
+    albedo          "textures/hd/vt_carp_lat"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_carp_med" {
+    albedo          "textures/hd/vt_carp_med"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_carp_str" {
+    albedo          "textures/hd/vt_carp_str"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_stars" {
+    albedo          "textures/hd/vt_stars"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_heaven" {
+    albedo          "textures/hd/vt_heaven"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_vault" {
+    albedo          "textures/hd/vt_vault"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_starvault" {
+    albedo          "textures/hd/vt_starvault"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_coffer" {
+    albedo          "textures/hd/vt_coffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_cof_marb" {
+    albedo          "textures/hd/vt_cof_marb"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_cof_vio" {
+    albedo          "textures/hd/vt_cof_vio"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_joists" {
+    albedo          "textures/hd/vt_joists"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_joist_iv" {
+    albedo          "textures/hd/vt_joist_iv"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_brass" {
+    albedo          "textures/hd/vt_brass"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "vt_column" {
+    albedo          "textures/hd/vt_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_col_nt" {
+    albedo          "textures/hd/vt_col_nt"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_col_wd" {
+    albedo          "textures/hd/vt_col_wd"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_beam" {
+    albedo          "textures/hd/vt_beam"
+    surface         wood
+    lightmap_scale  16
+}
+
 material "vt_cover_hi" {
     albedo          "textures/hd/vt_cover_hi"
     surface         wood
@@ -1058,6 +2227,679 @@ material "vt_cover_hi" {
 
 material "vt_cover_lo" {
     albedo          "textures/hd/vt_cover_lo"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_rune" {
+    albedo          "textures/hd/vt_rune"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "vt_rune_vio" {
+    albedo          "textures/hd/vt_rune_vio"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "vt_ward" {
+    albedo          "textures/hd/vt_ward"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "vt_portal" {
+    albedo          "textures/hd/vt_portal"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "vt_crystal" {
+    albedo          "textures/hd/vt_crystal"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "vt_window" {
+    albedo          "textures/hd/vt_window"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "vt_rose" {
+    albedo          "textures/hd/vt_rose"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "vt_medal" {
+    albedo          "textures/hd/vt_medal"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_orrery" {
+    albedo          "textures/hd/vt_orrery"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_tapestry" {
+    albedo          "textures/hd/vt_tapestry"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_starchart" {
+    albedo          "textures/hd/vt_starchart"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_chart" {
+    albedo          "textures/hd/vt_chart"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_night" {
+    albedo          "textures/hd/vt_night"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_peaks" {
+    albedo          "textures/hd/vt_peaks"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_sails" {
+    albedo          "textures/hd/vt_sails"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_master" {
+    albedo          "textures/hd/vt_master"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_mistress" {
+    albedo          "textures/hd/vt_mistress"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_herbal" {
+    albedo          "textures/hd/vt_herbal"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_founder" {
+    albedo          "textures/hd/vt_founder"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_shield" {
+    albedo          "textures/hd/vt_shield"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_clock" {
+    albedo          "textures/hd/vt_clock"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_astrolabe" {
+    albedo          "textures/hd/vt_astrolabe"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "vt_gears" {
+    albedo          "textures/hd/vt_gears"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "vt_rug_wine" {
+    albedo          "textures/hd/vt_rug_wine"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_rug_blue" {
+    albedo          "textures/hd/vt_rug_blue"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ef_basalt" {
+    albedo          "textures/hd/ef_basalt"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_bigstone" {
+    albedo          "textures/hd/ef_bigstone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_hallstone" {
+    albedo          "textures/hd/ef_hallstone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_rubble" {
+    albedo          "textures/hd/ef_rubble"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_rock" {
+    albedo          "textures/hd/ef_rock"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_ore" {
+    albedo          "textures/hd/ef_ore"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_columns" {
+    albedo          "textures/hd/ef_columns"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_brick" {
+    albedo          "textures/hd/ef_brick"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_bond" {
+    albedo          "textures/hd/ef_bond"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_diaper" {
+    albedo          "textures/hd/ef_diaper"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_chimney" {
+    albedo          "textures/hd/ef_chimney"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_plates" {
+    albedo          "textures/hd/ef_plates"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_copper" {
+    albedo          "textures/hd/ef_copper"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_verdigris" {
+    albedo          "textures/hd/ef_verdigris"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_strong" {
+    albedo          "textures/hd/ef_strong"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_logs" {
+    albedo          "textures/hd/ef_logs"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ef_plaster" {
+    albedo          "textures/hd/ef_plaster"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ef_frame" {
+    albedo          "textures/hd/ef_frame"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ef_studs" {
+    albedo          "textures/hd/ef_studs"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ef_crest" {
+    albedo          "textures/hd/ef_crest"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_slate" {
+    albedo          "textures/hd/ef_slate"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_scales" {
+    albedo          "textures/hd/ef_scales"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_lozenge" {
+    albedo          "textures/hd/ef_lozenge"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_base" {
+    albedo          "textures/hd/ef_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_hallbase" {
+    albedo          "textures/hd/ef_hallbase"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_ironbase" {
+    albedo          "textures/hd/ef_ironbase"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_coldbase" {
+    albedo          "textures/hd/ef_coldbase"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_wainscot" {
+    albedo          "textures/hd/ef_wainscot"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ef_frieze" {
+    albedo          "textures/hd/ef_frieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_braid" {
+    albedo          "textures/hd/ef_braid"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_train" {
+    albedo          "textures/hd/ef_train"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_pipes" {
+    albedo          "textures/hd/ef_pipes"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_coldpipes" {
+    albedo          "textures/hd/ef_coldpipes"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_coldfrieze" {
+    albedo          "textures/hd/ef_coldfrieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_flag" {
+    albedo          "textures/hd/ef_flag"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_setts" {
+    albedo          "textures/hd/ef_setts"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_herring" {
+    albedo          "textures/hd/ef_herring"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_gravel" {
+    albedo          "textures/hd/ef_gravel"
+    surface         dirt
+    lightmap_scale  16
+}
+
+material "ef_boards" {
+    albedo          "textures/hd/ef_boards"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ef_timber" {
+    albedo          "textures/hd/ef_timber"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ef_parquet" {
+    albedo          "textures/hd/ef_parquet"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ef_hex" {
+    albedo          "textures/hd/ef_hex"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_causeway" {
+    albedo          "textures/hd/ef_causeway"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_inlay" {
+    albedo          "textures/hd/ef_inlay"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_checker" {
+    albedo          "textures/hd/ef_checker"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_mosaic" {
+    albedo          "textures/hd/ef_mosaic"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_waves" {
+    albedo          "textures/hd/ef_waves"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_coldtile" {
+    albedo          "textures/hd/ef_coldtile"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_iron" {
+    albedo          "textures/hd/ef_iron"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_tread" {
+    albedo          "textures/hd/ef_tread"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_coffer" {
+    albedo          "textures/hd/ef_coffer"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_starcoffer" {
+    albedo          "textures/hd/ef_starcoffer"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_girders" {
+    albedo          "textures/hd/ef_girders"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_vault" {
+    albedo          "textures/hd/ef_vault"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_joists" {
+    albedo          "textures/hd/ef_joists"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ef_plasterceil" {
+    albedo          "textures/hd/ef_plasterceil"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "ef_coldvault" {
+    albedo          "textures/hd/ef_coldvault"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_bronze" {
+    albedo          "textures/hd/ef_bronze"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_coppertrim" {
+    albedo          "textures/hd/ef_coppertrim"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_verdtrim" {
+    albedo          "textures/hd/ef_verdtrim"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_irontrim" {
+    albedo          "textures/hd/ef_irontrim"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_column" {
+    albedo          "textures/hd/ef_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_redcolumn" {
+    albedo          "textures/hd/ef_redcolumn"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_ironcolumn" {
+    albedo          "textures/hd/ef_ironcolumn"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_coldcolumn" {
+    albedo          "textures/hd/ef_coldcolumn"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_ember" {
+    albedo          "textures/hd/ef_ember"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "*ef_lava" {
+    albedo          "textures/hd/ef_lava"
+    surface         water
+    flags           liquid fullbright
+    alpha           1
+    warp            true
+    fog_color       0.9 0.3 0.05
+    lightmap_scale  16
+}
+
+material "ef_rune" {
+    albedo          "textures/hd/ef_rune"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "ef_medal" {
+    albedo          "textures/hd/ef_medal"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_track" {
+    albedo          "textures/hd/ef_track"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_turntable" {
+    albedo          "textures/hd/ef_turntable"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_rug" {
+    albedo          "textures/hd/ef_rug"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ef_god" {
+    albedo          "textures/hd/ef_god"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_serpent" {
+    albedo          "textures/hd/ef_serpent"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_king" {
+    albedo          "textures/hd/ef_king"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_banner" {
+    albedo          "textures/hd/ef_banner"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ef_volcano" {
+    albedo          "textures/hd/ef_volcano"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_shield" {
+    albedo          "textures/hd/ef_shield"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_chart" {
+    albedo          "textures/hd/ef_chart"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ef_gauge" {
+    albedo          "textures/hd/ef_gauge"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_gears" {
+    albedo          "textures/hd/ef_gears"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_vaultdoor" {
+    albedo          "textures/hd/ef_vaultdoor"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_gate" {
+    albedo          "textures/hd/ef_gate"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_portcullis" {
+    albedo          "textures/hd/ef_portcullis"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "ef_door" {
+    albedo          "textures/hd/ef_door"
     surface         wood
     lightmap_scale  16
 }
@@ -1074,6 +2916,685 @@ material "ef_cover_lo" {
     lightmap_scale  16
 }
 
+material "fm_redboard" {
+    albedo          "textures/hd/fm_redboard"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_blueboard" {
+    albedo          "textures/hd/fm_blueboard"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_mustard" {
+    albedo          "textures/hd/fm_mustard"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_tealbatten" {
+    albedo          "textures/hd/fm_tealbatten"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_tarboard" {
+    albedo          "textures/hd/fm_tarboard"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_timber" {
+    albedo          "textures/hd/fm_timber"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_logs" {
+    albedo          "textures/hd/fm_logs"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_frostlogs" {
+    albedo          "textures/hd/fm_frostlogs"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_limewash" {
+    albedo          "textures/hd/fm_limewash"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "fm_ochre" {
+    albedo          "textures/hd/fm_ochre"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "fm_ht_white" {
+    albedo          "textures/hd/fm_ht_white"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "fm_ht_ochre" {
+    albedo          "textures/hd/fm_ht_ochre"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "fm_ht_red" {
+    albedo          "textures/hd/fm_ht_red"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "fm_brick" {
+    albedo          "textures/hd/fm_brick"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_oldbrick" {
+    albedo          "textures/hd/fm_oldbrick"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_stone" {
+    albedo          "textures/hd/fm_stone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_bigstone" {
+    albedo          "textures/hd/fm_bigstone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_piles" {
+    albedo          "textures/hd/fm_piles"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_stave" {
+    albedo          "textures/hd/fm_stave"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_saltstone" {
+    albedo          "textures/hd/fm_saltstone"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_panel" {
+    albedo          "textures/hd/fm_panel"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_damask" {
+    albedo          "textures/hd/fm_damask"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "fm_stencil" {
+    albedo          "textures/hd/fm_stencil"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "fm_housemark" {
+    albedo          "textures/hd/fm_housemark"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_whiteboard" {
+    albedo          "textures/hd/fm_whiteboard"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_chapelpan" {
+    albedo          "textures/hd/fm_chapelpan"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_delft" {
+    albedo          "textures/hd/fm_delft"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_frostrub" {
+    albedo          "textures/hd/fm_frostrub"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_rubble" {
+    albedo          "textures/hd/fm_rubble"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_base" {
+    albedo          "textures/hd/fm_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_brickbase" {
+    albedo          "textures/hd/fm_brickbase"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_wainteal" {
+    albedo          "textures/hd/fm_wainteal"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_wainred" {
+    albedo          "textures/hd/fm_wainred"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_wainoak" {
+    albedo          "textures/hd/fm_wainoak"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_scaletile" {
+    albedo          "textures/hd/fm_scaletile"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_frieze" {
+    albedo          "textures/hd/fm_frieze"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_knotwork" {
+    albedo          "textures/hd/fm_knotwork"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_rope" {
+    albedo          "textures/hd/fm_rope"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_eggband" {
+    albedo          "textures/hd/fm_eggband"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_leafband" {
+    albedo          "textures/hd/fm_leafband"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_eaves" {
+    albedo          "textures/hd/fm_eaves"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_eavesred" {
+    albedo          "textures/hd/fm_eavesred"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_trim" {
+    albedo          "textures/hd/fm_trim"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_column" {
+    albedo          "textures/hd/fm_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_woodcol" {
+    albedo          "textures/hd/fm_woodcol"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_twist" {
+    albedo          "textures/hd/fm_twist"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_whitepost" {
+    albedo          "textures/hd/fm_whitepost"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_oakpost" {
+    albedo          "textures/hd/fm_oakpost"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_oakbeam" {
+    albedo          "textures/hd/fm_oakbeam"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_tarpost" {
+    albedo          "textures/hd/fm_tarpost"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_coffer" {
+    albedo          "textures/hd/fm_coffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_tealcoffer" {
+    albedo          "textures/hd/fm_tealcoffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_joists" {
+    albedo          "textures/hd/fm_joists"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_tarbeams" {
+    albedo          "textures/hd/fm_tarbeams"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_bluebeams" {
+    albedo          "textures/hd/fm_bluebeams"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_limebeams" {
+    albedo          "textures/hd/fm_limebeams"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_vinebeams" {
+    albedo          "textures/hd/fm_vinebeams"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_starvault" {
+    albedo          "textures/hd/fm_starvault"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "fm_ceilboard" {
+    albedo          "textures/hd/fm_ceilboard"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_canvas" {
+    albedo          "textures/hd/fm_canvas"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "fm_gilt" {
+    albedo          "textures/hd/fm_gilt"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_cobble" {
+    albedo          "textures/hd/fm_cobble"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_snowcobble" {
+    albedo          "textures/hd/fm_snowcobble"
+    surface         snow
+    lightmap_scale  16
+}
+
+material "fm_fans" {
+    albedo          "textures/hd/fm_fans"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_warmfans" {
+    albedo          "textures/hd/fm_warmfans"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_brickpave" {
+    albedo          "textures/hd/fm_brickpave"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_snow" {
+    albedo          "textures/hd/fm_snow"
+    surface         snow
+    lightmap_scale  16
+}
+
+material "fm_ice" {
+    albedo          "textures/hd/fm_ice"
+    surface         ice
+    lightmap_scale  16
+}
+
+material "fm_deck" {
+    albedo          "textures/hd/fm_deck"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_quaydeck" {
+    albedo          "textures/hd/fm_quaydeck"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_shipdeck" {
+    albedo          "textures/hd/fm_shipdeck"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_loftdeck" {
+    albedo          "textures/hd/fm_loftdeck"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_honeydeck" {
+    albedo          "textures/hd/fm_honeydeck"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_endgrain" {
+    albedo          "textures/hd/fm_endgrain"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_slate" {
+    albedo          "textures/hd/fm_slate"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_checker" {
+    albedo          "textures/hd/fm_checker"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_wetflag" {
+    albedo          "textures/hd/fm_wetflag"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_cellflag" {
+    albedo          "textures/hd/fm_cellflag"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_herring" {
+    albedo          "textures/hd/fm_herring"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_starparq" {
+    albedo          "textures/hd/fm_starparq"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_chevron" {
+    albedo          "textures/hd/fm_chevron"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_wavemosaic" {
+    albedo          "textures/hd/fm_wavemosaic"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_shingle" {
+    albedo          "textures/hd/fm_shingle"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_snowslate" {
+    albedo          "textures/hd/fm_snowslate"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_snowshing" {
+    albedo          "textures/hd/fm_snowshing"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_snowthatch" {
+    albedo          "textures/hd/fm_snowthatch"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_turf" {
+    albedo          "textures/hd/fm_turf"
+    surface         snow
+    lightmap_scale  16
+}
+
+material "fm_redgable" {
+    albedo          "textures/hd/fm_redgable"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_tealgable" {
+    albedo          "textures/hd/fm_tealgable"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_medal" {
+    albedo          "textures/hd/fm_medal"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_sail" {
+    albedo          "textures/hd/fm_sail"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "fm_seascape" {
+    albedo          "textures/hd/fm_seascape"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_icescape" {
+    albedo          "textures/hd/fm_icescape"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_chart" {
+    albedo          "textures/hd/fm_chart"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_seachart" {
+    albedo          "textures/hd/fm_seachart"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_compass" {
+    albedo          "textures/hd/fm_compass"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "fm_clock" {
+    albedo          "textures/hd/fm_clock"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "fm_windrose" {
+    albedo          "textures/hd/fm_windrose"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_rug" {
+    albedo          "textures/hd/fm_rug"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "fm_shipshield" {
+    albedo          "textures/hd/fm_shipshield"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "fm_starshield" {
+    albedo          "textures/hd/fm_starshield"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "fm_rosewin" {
+    albedo          "textures/hd/fm_rosewin"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "fm_tallwin" {
+    albedo          "textures/hd/fm_tallwin"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "fm_window" {
+    albedo          "textures/hd/fm_window"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "fm_sash" {
+    albedo          "textures/hd/fm_sash"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "fm_shutteal" {
+    albedo          "textures/hd/fm_shutteal"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_shutred" {
+    albedo          "textures/hd/fm_shutred"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_hatch" {
+    albedo          "textures/hd/fm_hatch"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_shelf" {
+    albedo          "textures/hd/fm_shelf"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "{fm_icicle" {
+    albedo          "textures/hd/{fm_icicle"
+    surface         ice
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{fm_drift" {
+    albedo          "textures/hd/{fm_drift"
+    surface         snow
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{fm_net" {
+    albedo          "textures/hd/{fm_net"
+    surface         carpet
+    flags           alphatest
+    lightmap_scale  16
+}
+
 material "fm_cover_hi" {
     albedo          "textures/hd/fm_cover_hi"
     surface         wood
@@ -1084,49 +3605,4 @@ material "fm_cover_lo" {
     albedo          "textures/hd/fm_cover_lo"
     surface         wood
     lightmap_scale  16
-}
-
-// Tool textures: never drawn. 'contents' sets what the brush is for the
-// compiler and collision (see engine/formats/gbsp.h Contents).
-
-material "clip" {
-    albedo          "textures/clip"
-    surface         none
-    flags           nodraw
-    contents        playerclip
-}
-
-material "skip" {
-    albedo          "textures/skip"
-    surface         none
-    flags           nodraw
-    contents        skip
-}
-
-material "hint" {
-    albedo          "textures/hint"
-    surface         none
-    flags           nodraw
-    contents        hint
-}
-
-material "trigger" {
-    albedo          "textures/trigger"
-    surface         none
-    flags           nodraw
-    contents        trigger
-}
-
-material "origin" {
-    albedo          "textures/origin"
-    surface         none
-    flags           nodraw
-    contents        origin
-}
-
-material "nodraw" {
-    albedo          "textures/nodraw"
-    surface         none
-    flags           nodraw
-    contents        solid
 }

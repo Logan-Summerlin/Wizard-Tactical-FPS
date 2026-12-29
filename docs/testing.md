@@ -13,7 +13,7 @@ test for every bug fixed, and no warnings on GCC 13, Clang 18 and MSVC.
 | `test-tsan` | ThreadSanitizer on the tests, `spike_netsim` and a server with bots | threads, atomics, audio, network |
 | `test-fuzz` | fuzz every parser | a loader, a decoder, a message |
 | `test-bots` | headless bot matches with balance checks | bots, maps, items, rules |
-| `validate` | manifest, entity schema, generated FGD, maps' entities, the map rules on the shipped maps and the test keep | `entities.gdf`, `game.gdf`, layouts, spawn code |
+| `validate` | manifest, all definition files, entity schema, generated FGD, maps' entities, the map rules on the shipped maps and the test keep | `content/defs`, `game.gdf`, layouts, spawn code |
 | `coverage` | line and branch coverage by module | – |
 | `verify` | everything a pull request needs | before pushing |
 

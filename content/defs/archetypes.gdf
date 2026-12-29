@@ -7,8 +7,7 @@
 //
 // Read by game/shared/archetypes.cpp. The MVP plays the Wizard and the Warlock: an archetype is
 // playable when the delivery of its signature is executable (barrier, projectile); the others are
-// parsed and kept for later phases. Changes to the playable blocks must be copied into the built-in
-// table (kBuiltin; unit_game checks it).
+// parsed and kept for later phases.
 //
 // archetype <name> {
 //     display_name, school, signature (a "signature" block below), melee
@@ -19,9 +18,6 @@
 
 archetype_rules default {
     limit_per_team  2
-    enabled_cvar    "mp_archetypes"
-    limit_cvar      "mp_archetype_limit"
-    change_window   halftime
 }
 
 archetype wizard {

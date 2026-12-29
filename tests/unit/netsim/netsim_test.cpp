@@ -245,6 +245,39 @@ TEST_CASE("netsim: running through a door mispredicts only until the client hear
     CHECK(s.pred_errors <= 20);
 }
 
+TEST_CASE("netsim: an item chosen by its slot key is in the hand at once, and the server agrees") {
+    SimOptions o;
+    o.clients = 1;
+    o.behavior = HeadlessBehavior::Scripted;
+    o.lag_ms = 100.0f;
+    o.loss_pct = 0.0f;
+    Sim sim(o);
+    for (const u8 select : {item_select_for_slot(ItemSlot::Secondary), item_select_for_slot(ItemSlot::Melee),
+                            item_select_for_slot(ItemSlot::Primary), kItemSelectNext}) {
+        ScriptStep s;
+        s.ticks = 40;
+        s.item_select = select;
+        sim.bots[0]->script().add(s);
+    }
+    sim.run(2.0);
+    const NetClient& c = sim.bots[0]->client();
+    NetServerClientInfo info;
+    REQUIRE(sim.server->client_info(0, &info));
+    const PlayerComponent* p = sim.world->player(static_cast<u32>(info.slot));
+    REQUIRE(p);
+    REQUIRE(p->inventory_count >= 3);
+    u32 switches = 0;
+    u8 before = p->held_index;
+    sim.run(6.0, [&] {
+        if (p->held_index == before) return;
+        before = p->held_index;
+        ++switches;
+        // The command arrives 100 ms after the key: the client shows the item since then.
+        CHECK(c.local_view().state.held_index == before);
+    });
+    CHECK(switches >= 8);
+}
+
 TEST_CASE("netsim: a released transport is never used again") {
     Sim sim(perfect_network(1));
     sim.run(0.5);

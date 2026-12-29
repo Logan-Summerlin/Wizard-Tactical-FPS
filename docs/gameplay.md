@@ -59,8 +59,11 @@ Warden to continue. A Sealing Sigil doubles the speed.
 cannot Seal should run to save their equipment.
 
 **Settings.** `mp_mode sunder` selects the mode at the next map load. `modes.gdf` and `economy.gdf` override the
-built-in defaults, and a changed `mp_*` cvar overrides both. A map's own `roundtime` key is stored but Sunder does not
-apply it. `+exec dev_sunder.cfg` starts Sunder with short timers and cheats for testing.
+built-in defaults, and an `mp_*` cvar that has been set overrides both, also when it is set to its default; `reset`
+gives the file its say again. `GAME_SUNDER_RULES` in `game/shared/game_rules.h` is the one table of these rules: a row
+names the field, its default and limits, its key in the file and its cvar, and everything else but the schema follows
+from it. A map's own `roundtime` key is stored but Sunder does not apply it. `+exec dev_sunder.cfg` starts Sunder with
+short timers and cheats for testing.
 
 ## 2. Economy
 
@@ -193,14 +196,18 @@ in all. Their kills pay the summoner. They move with `pmove` on the navmesh; on 
 A hitscan, cone, melee, projectile, thrown or barrier item needs no code:
 
 1. Add the `item` block to `content/defs/items.gdf`, copied from the closest item; effects come from `fx.gdf`, sounds
-   from `sounds.gdf`. `reload_defs` (needs `sv_cheats 1`) loads new numbers into a running game; `give <item>` puts it
-   in your hand.
+   from `sounds.gdf`. Start the map again to load it; from then on `reload_defs` (needs `sv_cheats 1`) loads
+   new numbers into the running game. `give <item>` puts it in your hand.
 2. List it in the `buy_menu` of `modes.gdf`, in the buy lists of `bots.gdf` if bots should use it, and in `held.gdf`
    (what the third-person model holds).
 3. Give it a viewmodel and sounds ([content.md](content.md)); a missing viewmodel falls back to the staff.
 4. Run `python3 tools/dev.py validate` and the tests, then update the goldens that cover every item: `spread_drift` and
    the `arsenal` replay ([testing.md](testing.md)). `spellstrike_ds … +map spike_d +spike_d_range` prints shots to kill
    by range and hit group; `spell_info <item>` prints what was parsed.
+
+A new **setting** of a cast is a field in `spell_defs.h`, one line in the settings table of its block in `spell_defs.cpp`
+(which parses it, checks its range, knows its key and adds it to the hash of the definitions), and its key in
+`defschema.gdf`; a unit test compares the last two.
 
 A behaviour the deliveries cannot express is a new primitive in `spell_defs`, `spell_cast` and `sv_combat` with unit
 tests, never a special case for one item.

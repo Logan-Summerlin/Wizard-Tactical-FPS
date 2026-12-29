@@ -1,5 +1,5 @@
 // Third-person characters of the game client: the per-entity animation state (cl_character_anim.h) fed from the
-// replicated state and the game events, the layered pose with the aim pitch, and the held focus drawn at the `focus`
+// replicated state and the game events, the layered pose with the aim pitch, and the held item drawn at the `focus`
 // attachment. cl_view.cpp chooses the model and the colours and calls these; nothing here allocates per frame (fixed
 // tables by entity number, static scratch poses).
 #pragma once
@@ -22,14 +22,18 @@ struct CharacterLook {
 // The game events a character shows: casts and melee swings (upper-body clips), a recharge's length, damage taken
 // (flinch), the killing hit's direction (which death), a jump, and the sound of drawing another item.
 void character_event(const ClientFrame& frame, const GameEvent& e);
-// Advances the character's animation and draws it with its held focus.
+// Advances the character's animation and draws it with its held item.
 void character_draw(const ClientFrame& frame, const EntityState& es, f32 dt, const CharacterLook& look);
 // The entity's presentation was dropped (it left the frame or is a new entity).
 void character_forget(u32 entity);
 // Forgets every character (map change, demo start/stop).
 void character_reset();
-// Releases the held foci models and the held.gdf table.
+// Releases the items' world models and the held.gdf table.
 void character_shutdown();
+
+// The world model of an item (ItemTable id + 1), as a character holds it and as it lies on the ground: its grip at the
+// origin, its shaft level. Not valid for an item that is never seen in a hand.
+grim::ModelHandle item_model(const ClientFrame& frame, u32 item_plus_one);
 
 // The layered pose of `anim` (base, then the upper layer over `upper_mask` with its weight) in
 // `out`. Exposed for the tests of the pose assembly.

@@ -20,7 +20,7 @@ class SurfaceTable {
 public:
     // Parses surfaces.gdf (`surface <name> { ... }` blocks, file order).
     grim::Status parse(std::string_view text, const char* source_name);
-    // Built-in fallback: stone, wood, metal, dirt, grass, plaster, water.
+    // The surfaces.gdf of the build (game/shared/builtin_defs.h).
     void load_builtin();
     u32 count() const { return count_; }
     // 1-based id, 0 when unknown.

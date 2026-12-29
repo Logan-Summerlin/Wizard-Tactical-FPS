@@ -26,6 +26,14 @@ def _r(x: float) -> float:
     return 0.0 if v == 0 else v
 
 
+def _byte_weights(weights) -> np.ndarray:
+    """Skin weights as bytes that add up to exactly 255 (at most two influences per vertex)."""
+    first = np.rint(np.asarray(weights, np.float64)[:, 0] * 255.0)
+    out = np.zeros((len(first), 4))
+    out[:, 0], out[:, 1] = first, 255.0 - first
+    return out
+
+
 class GltfBuilder:
     def __init__(self, generator: str = "SPELLSTRIKE tools/content_gen (procedural)"):
         self.buffer = bytearray()
@@ -73,6 +81,14 @@ class GltfBuilder:
         self.doc["accessors"].append(acc)
         return len(self.doc["accessors"]) - 1
 
+    def packed(self, arr, acc_type: str, component: int, target: int | None = None) -> int:
+        """An accessor of values within -1..1 (or 0..1) as normalized 16-bit integers: half the size of floats and
+        finer than what the engine's own format keeps."""
+        scale = 32767.0 if component == SHORT else 65535.0
+        low = -1.0 if component == SHORT else 0.0
+        values = np.rint(np.clip(np.asarray(arr, np.float64), low, 1.0) * scale)
+        return self.accessor(values, acc_type, component, target, normalized=True)
+
     def add_material(self, name: str, image_uri: str | None = None) -> int:
         mat = {"name": name, "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 1.0}}
         if image_uri:
@@ -85,15 +101,19 @@ class GltfBuilder:
         return len(self.doc["materials"]) - 1
 
     def add_mesh(self, name: str, mesh, material: int) -> int:
-        """mesh: object with positions (N,3) normals (N,3) uvs (N,2) indices (M,) and optional joints (N,4) weights."""
+        """mesh: object with positions (N,3) normals (N,3) uvs (N,2) indices (M,) and optional joints (N,4), weights and
+        outline (N,): 0 for the surface, else the vertex's share of the ink line's thickness (attribute _OUTLINE)."""
         attrs = {
             "POSITION": self.accessor(mesh.positions, "VEC3", FLOAT, ARRAY_BUFFER, minmax=True),
-            "NORMAL": self.accessor(mesh.normals, "VEC3", FLOAT, ARRAY_BUFFER),
-            "TEXCOORD_0": self.accessor(mesh.uvs, "VEC2", FLOAT, ARRAY_BUFFER),
+            "NORMAL": self.packed(mesh.normals, "VEC3", SHORT, ARRAY_BUFFER),
+            "TEXCOORD_0": self.packed(mesh.uvs, "VEC2", UNSIGNED_SHORT, ARRAY_BUFFER),
         }
         if mesh.joints is not None:
             attrs["JOINTS_0"] = self.accessor(mesh.joints, "VEC4", UNSIGNED_BYTE, ARRAY_BUFFER)
-            attrs["WEIGHTS_0"] = self.accessor(mesh.weights, "VEC4", FLOAT, ARRAY_BUFFER)
+            attrs["WEIGHTS_0"] = self.accessor(_byte_weights(mesh.weights), "VEC4", UNSIGNED_BYTE, ARRAY_BUFFER,
+                                               normalized=True)
+        if getattr(mesh, "outline", None) is not None:
+            attrs["_OUTLINE"] = self.packed(mesh.outline, "SCALAR", UNSIGNED_SHORT, ARRAY_BUFFER)
         idx_type = UNSIGNED_SHORT if len(mesh.positions) < 65535 else UNSIGNED_INT
         ind = self.accessor(mesh.indices, "SCALAR", idx_type, ELEMENT_ARRAY_BUFFER)
         self.doc["meshes"].append({"name": name,
@@ -124,7 +144,7 @@ class GltfBuilder:
         samplers, chans = [], []
         for node, path, values in channels:
             acc_type = "VEC4" if path == "rotation" else "VEC3"
-            out = self.accessor(values, acc_type, FLOAT)
+            out = self.packed(values, acc_type, SHORT) if path == "rotation" else self.accessor(values, acc_type, FLOAT)
             samplers.append({"input": t_acc, "output": out, "interpolation": "LINEAR"})
             chans.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
         self.doc.setdefault("animations", []).append({"name": name, "samplers": samplers, "channels": chans})

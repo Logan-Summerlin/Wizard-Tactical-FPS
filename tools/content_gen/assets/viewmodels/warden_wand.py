@@ -1,319 +1,434 @@
-"""Warden Wand, the Lantern Wardens' sidearm: a straight wand of pale ash with a silver ring pommel, fine bands and a
-silver fork at the tip."""
+"""Warden Wand, the Lantern Wardens' sidearm: pale ash that bends into a sleeping silver moon, and from the moon's horn
+hangs a lantern with a star for a flame. It is held like a baton and flicked like a fishing rod: the lantern flies ahead
+and swings home; the moon opens an eye for every shot."""
 
 import math
 
 import numpy as np
 
 from .. import models as M, quat as Q
-from ..mesh import Ring
-from . import kit as K
+from ..mesh import spline
+from . import kit as K, motion as V, paint as X
 
 NAME = "v_warden_wand"
 CAST_INTERVAL = 0.43        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.2      # length the recharge clip is authored at
-LEFT_HAND = True            # the left hand cups the lantern while it re-lights
+LEFT_HAND = True
 IDLE_SECONDS = 4.0
 
-PALETTE = {
-    "wood": [(0.0, (142, 124, 102)), (0.4, (186, 168, 142)), (0.75, (212, 198, 174)), (1.0, (232, 222, 202))],
-    "wood_cap": (168, 150, 124),
-    "wrap": (46, 50, 72),
-    "metal": (196, 200, 212),
-    "crystal": [(0.0, (74, 40, 150)), (0.5, (152, 112, 240)), (0.8, (204, 184, 255)), (1.0, (246, 240, 255))],
-    "crystal_edge": (236, 226, 255),
-    # The gloves (glove.py). Pale grey leather, violet trim, silver.
-    "sleeve": (58, 62, 88), "glove": (156, 152, 160), "glove_dark": (96, 94, 110), "glove_trim": (104, 76, 184),
-    "glove_metal": (200, 204, 216), "glove_gem": (190, 158, 255), "stitch": (236, 232, 244),
+_D = M.STAFF_DIR
+_UP, _SIDE = M._perp_basis(_D, np.array([0.0, 1.0, 0.0]))
+_G = np.array(M.VSTAFF_JOINTS[3][2], np.float64)
+
+# The moon's plane: the way its face looks (to the player), its right and its top.
+FACE = Q.normalize(_UP * 0.80 - _D * 0.58)
+RIGHT = _SIDE
+TOP = Q.normalize(_D - FACE * float(_D @ FACE))
+NECK = 7.0                  # inches from the grip to where the shaft meets the moon
+MOON_R = 2.15               # the outer radius of the moon
+BITE_R, BITE_AT = 1.72, 0.80  # the circle bitten out of it and how far its middle lies toward the mouth
+BACK = -30.0                # degrees from RIGHT toward TOP: the way of the moon's back; its mouth is opposite
+FOOT = -78.0                # where the shaft holds it
+_a = math.radians(FOOT)
+_MOON = _G + _D * NECK + _UP * 0.12 - (RIGHT * math.cos(_a) + TOP * math.sin(_a)) * (MOON_R + 0.12)
+
+_UPRIGHT = Q.turn(-RIGHT, TOP, K.WAND_AXES[0], K.WAND_AXES[1])  # others see the moon stand up and look ahead
+WORLD_AXES = (Q.rotate(_UPRIGHT, _D), Q.rotate(_UPRIGHT, _UP))
+
+
+def _on_moon(x: float, y: float, out: float = 0.0) -> np.ndarray:
+    """A bind-space point of the moon's plane: inches to the right and up from its middle, `out` toward the player."""
+    return _MOON + RIGHT * x + TOP * y + FACE * out
+
+
+def _round_moon(degrees: float, r: float, out: float = 0.0) -> np.ndarray:
+    """The same by the angle from the moon's back (+ toward the upper horn) and the distance from its middle."""
+    a = math.radians(BACK + degrees)
+    return _on_moon(r * math.cos(a), r * math.sin(a), out)
+
+
+HOOK_AT = 121.0             # the lantern hangs here, near the end of the upper horn
+_HOOK = _round_moon(HOOK_AT, 1.98)
+HANG = Q.normalize(-TOP - RIGHT * 0.06)     # the lantern's axis in the bind pose, from the hook down
+_LIGHT = _HOOK + HANG * 1.48
+EYE_AT = (9.0, 1.49)        # the eye on the moon: degrees from the back, inches from the middle
+_EYE = _round_moon(*EYE_AT)
+JOINTS = [("lantern", "staff", tuple(_HOOK)), ("cage", "lantern", tuple(_LIGHT)), ("light", "lantern", tuple(_LIGHT)),
+          ("eye", "staff", tuple(_EYE))]
+
+RECTS = {
+    "moon": (0, 512, 320, 320),     # the moon from the front
+    "eye": (320, 512, 96, 96),      # its eye when open
+    "star": (320, 608, 64, 64),     # the star in the lantern, a facet from the middle to a point
 }
 
-# Distances along the grip axis from the grip point, inches.
-LANTERN_AT = 11.2           # the gimbal pin and the centre of the cage
-CAGE_R = 0.56               # radius of the cage bars
-GIMBAL_R = 0.74             # radius of the gimbal ring
-FORK_R = 0.94               # how far the fork's prongs stand off the axis
+SILVER = X.Tone((218, 226, 246), dark=(158, 170, 216), light=(252, 253, 255), pen=(48, 56, 108))
+ASH = X.Tone((234, 220, 194), dark=(186, 162, 148), light=(255, 250, 232), pen=(104, 78, 76))
+MOONLIGHT = X.Tone((240, 242, 252), dark=(188, 198, 236), light=(255, 255, 255), pen=(48, 56, 108))
+SKY = X.Tone((96, 156, 226), dark=(60, 106, 184), light=(170, 214, 252), pen=(26, 48, 108))
+WARM, HOT, DEEP = (255, 208, 92), (255, 250, 214), (242, 150, 50)
 
-_G = np.array(M.VSTAFF_JOINTS[3][2], np.float64)
-_PIN = tuple(_G + M.STAFF_DIR * LANTERN_AT)
-JOINTS = [
-    ("gimbal", "staff", _PIN),   # swivels about the pin (rig.side)
-    ("cage", "gimbal", _PIN),    # spins about the wand's axis
-]
+PALETTE = {
+    "wood": ASH, "wrap": SKY, "metal": SILVER, "trim": X.Tone((240, 204, 120), pen=(110, 70, 44)),
+    "crystal": X.Gem(DEEP, WARM, HOT),
+    "sleeve": X.Tone((226, 230, 242), dark=(168, 178, 214)),
+    "glove": X.Tone((226, 220, 222), dark=(170, 164, 196), pen=(84, 80, 124)),
+    "glove_trim": SKY, "glove_metal": SILVER, "glove_gem": X.Gem(DEEP, WARM, HOT), "stitch": (120, 150, 206),
+    "ink": (40, 44, 92), "ink_glow": (120, 140, 210),
+}
 
-
-def _hoop(mb, centre, a, b, radius, thick, joint, segments=12):
-    """A thin round hoop in the plane of the unit vectors a and b (pommel ring, gimbal ring)."""
-    pts = [centre + (a * math.cos(t) + b * math.sin(t)) * radius for t in np.linspace(0.0, 2.0 * math.pi, segments + 1)]
-    M._through(mb, pts, thick, np.cross(a, b), "metal", joint, sides=4, caps=False)
-
-
-def _band(mb, G, d, up, at, radius, joint, width=0.12):
-    M._along(mb, G, d, up,
-             [(at - width, radius), (at - width * 0.5, radius + 0.06), (at + width * 0.5, radius + 0.06),
-              (at + width, radius)], 8, "metal", joint, smooth_angle=50)
+# The moon's profile along the bitten edge: (degrees round the bite from the back, + = up; inches toward the mouth).
+PROFILE = ((62.0, 0.0), (42.0, 0.0), (29.0, 0.12), (21.0, 0.16), (13.5, 0.04), (7.0, 0.24), (1.5, 0.44), (-1.5, 0.37),
+           (-4.0, 0.09), (-8.0, 0.19), (-10.5, 0.16), (-13.0, 0.05), (-15.5, 0.17), (-18.5, 0.13), (-22.0, 0.03),
+           (-29.0, 0.22), (-36.0, 0.14), (-48.0, 0.0), (-62.0, 0.0))
 
 
-def _handle(mb, rig, joint):
-    """Ring pommel, leather grip under the hand, pale shaft with bands, silver collar."""
-    G, d, up, side = rig.G, rig.d, rig.up, rig.side
-    _hoop(mb, G + d * -4.55, d, side, 0.5, 0.11, joint, segments=8)
-    M._along(mb, G, d, up, [(-4.1, 0.14), (-3.9, 0.3), (-3.65, 0.5), (-3.35, 0.56)], 10, "metal", joint,
-             smooth_angle=50)
-    M._along(mb, G, d, up, [(-3.4, 0.6), (-3.2, 0.64), (2.2, 0.64), (2.4, 0.56)], 12, "wrap", joint)
-    M._along(mb, G, d, up, [(2.3, 0.6), (2.5, 0.62), (2.9, 0.5)], 12, "metal", joint)
-    M._along(mb, G, d, up, [(2.8, 0.47), (6.0, 0.38), (9.6, 0.27)], 12, "wood", joint)
-    for at, radius in ((3.6, 0.45), (5.9, 0.38), (8.2, 0.31)):
-        _band(mb, G, d, up, at, radius, joint)
-    M._along(mb, G, d, up, [(9.4, 0.28), (9.6, 0.36), (9.9, 0.34), (10.0, 0.22)], 10, "metal", joint,
-             cap_end="cap_metal", smooth_angle=50)
+def _moon_outline() -> np.ndarray:
+    """The crescent with the profile of a face on its inner edge, in inches from its middle."""
+    back = np.array([math.cos(math.radians(BACK)), math.sin(math.radians(BACK))])
+    up = np.array([-back[1], back[0]])
+    horn = math.degrees(math.acos((BITE_R ** 2 - MOON_R ** 2 - BITE_AT ** 2) / (2.0 * MOON_R * BITE_AT)))
+    rim = np.concatenate([[-horn], np.linspace(15.0 - horn, horn - 15.0, 37), [horn]])       # the horns stay sharp
+    out = [MOON_R * (back * math.cos(a) + up * math.sin(a)) for a in np.radians(rim)]
+    tip = np.array(out[-1]) @ np.column_stack([back, up]) + (BITE_AT, 0.0)
+    end = math.degrees(math.atan2(tip[1], tip[0]))
+    turns = np.concatenate([np.linspace(end - 19.0, 48.0, 8), np.linspace(44.0, -48.0, 47),
+                            np.linspace(-52.0, 19.0 - end, 8)])
+    curve = spline(PROFILE, 6)[::-1]
+    for turn in turns:
+        a, r = math.radians(turn), BITE_R - float(np.interp(turn, curve[:, 0], curve[:, 1], left=0.0, right=0.0))
+        out.append(-back * BITE_AT + r * (back * math.cos(a) + up * math.sin(a)))
+    return np.array(out)
 
 
-def _fork(mb, rig, joint):
-    """Two prongs from the collar to the gimbal pin on either side."""
-    G, d, side = rig.G, rig.d, rig.side
-    for s in (-1.0, 1.0):
-        pts = [G + d * 9.8 + side * s * 0.22, G + d * 10.3 + side * s * FORK_R, G + d * LANTERN_AT + side * s * FORK_R]
-        M._through(mb, pts, 0.075, rig.up, "metal", joint, sides=4)
+def _shaft(s) -> None:
+    """A slender branch of ash that bends into the plane of the moon, a silver vine round it, a drop at its end."""
+    foot = _round_moon(FOOT - BACK, MOON_R - 0.1)
+    path = [s.at(2.3), s.at(3.4) - _SIDE * 0.06, s.at(4.6) + _SIDE * 0.10, s.at(5.8) + _SIDE * 0.08 + _UP * 0.02,
+            s.at(6.6) + _UP * 0.06, foot]
+    s.sweep(path, [0.46, 0.42, 0.38, 0.36, 0.34, 0.26], "wood", "staff", sides=12, up=_UP, v=(0.9, 0.0))
+    for k in range(2):
+        vine = [s.at(a, 0.46 - 0.018 * (a - 2.6), 180.0 * k + 165.0 * (a - 2.6)) +
+                _SIDE * (0.08 * math.sin(1.4 * (a - 2.6))) for a in np.linspace(2.7, 6.9, 19)]
+        s.sweep(vine, [0.09] * 17 + [0.07, 0.0], "metal", "staff", sides=5, up=_UP, upto=1)
+    for along, az in ((3.4, 20.0), (4.3, 300.0), (5.3, 60.0), (6.1, 320.0)):
+        out = s.radial(az)
+        root = s.at(along, 0.42, az)
+        s.blade([root, root + out * 0.22 + _D * 0.30, root + out * 0.34 + _D * 0.85], [0.06, 0.22, 0.0], 0.08, "metal",
+                face=out, upto=1)
+    s.wrap(-2.8, 2.3, 0.58)
+    s.lathe([(2.15, 0.56), (2.25, 0.74), (2.45, 0.78), (2.6, 0.62), (2.75, 0.50)], "metal", sides=20)
+    s.lathe([(-4.9, 0.0), (-4.6, 0.20), (-4.2, 0.42), (-3.8, 0.50), (-3.4, 0.40), (-3.15, 0.44), (-3.0, 0.70),
+             (-2.8, 0.72), (-2.65, 0.56)], "metal", sides=20)
 
 
-def _gimbal(mb, rig, joint):
-    """The ring the cage spins in and its pin stubs into the fork."""
-    P = np.asarray(_PIN)
-    _hoop(mb, P, rig.side, rig.up, GIMBAL_R, 0.06, joint, segments=12)
-    for s in (-1.0, 1.0):
-        M._through(mb, [P + rig.side * s * (GIMBAL_R - 0.02), P + rig.side * s * (FORK_R + 0.1)], 0.07,
-                   rig.up, "metal", joint, sides=4)
+def _moon(s) -> None:
+    """The moon's plate, rays on its back, leaves that clasp its foot, the eye that comes to the surface."""
+    s.plate(_moon_outline(), 0.44, "moon", _MOON, RIGHT, TOP, bevel=0.06, edge="metal")
+    for degrees, long in ((2.0, 0.60), (22.0, 0.85), (42.0, 1.10), (62.0, 0.85), (82.0, 0.60)):
+        s.blade([_round_moon(degrees, MOON_R - 0.12), _round_moon(degrees, MOON_R + 0.25 * long),
+                 _round_moon(degrees, MOON_R + long)], [0.20, 0.17, 0.0], 0.20, "metal", face=FACE)
+    for degrees, out in ((-62.0, 0.20), (-34.0, 0.20), (-62.0, -0.20), (-34.0, -0.20)):
+        foot = _round_moon(FOOT - BACK, MOON_R + 0.30)
+        s.blade([foot, _round_moon(0.5 * (degrees + FOOT - BACK), MOON_R - 0.05, 1.5 * out),
+                 _round_moon(degrees, MOON_R - 0.55, 1.35 * out)], [0.16, 0.24, 0.0], 0.14, "metal", face=FACE, upto=1)
+    seat = _round_moon(FOOT - BACK, MOON_R + 0.02, 0.26)
+    s.lathe([(0.0, 0.30), (0.12, 0.30), (0.18, 0.20)], "trim", base=seat, axis=FACE, sides=16, upto=1)
+    s.cut(seat + FACE * 0.18, FACE, 0.22, 0.40, "crystal", upto=1)
+    with s.no_outline():
+        s.plate(_lens(0.40, 0.27), 0.10, "eye", _EYE, Q.normalize(_EYE - _MOON), _face_up(), "eye", bevel=0.02, upto=0)
 
 
-def _cage(mb, rig, joint):
-    """Lantern cage: a base cup, four bowed bars, a domed cap with a finial, the crystal inside."""
-    P, d, up, side = np.asarray(_PIN), rig.d, rig.up, rig.side
-    M._along(mb, P, d, up, [(-1.0, 0.12), (-0.86, 0.42), (-0.66, 0.6), (-0.5, 0.53)], 8, "metal", joint,
-             cap_start="cap_metal", cap_end="cap_metal", phase=math.pi / 8, smooth_angle=50)
-    M._along(mb, P, d, up, [(0.5, 0.53), (0.66, 0.6), (0.86, 0.38), (1.05, 0.14), (1.4, 0.02)], 8, "metal", joint,
-             cap_start="cap_metal", phase=math.pi / 8, smooth_angle=50)
-    for k in range(4):
-        ang = math.pi / 4 + k * math.pi / 2
-        radial = up * math.cos(ang) + side * math.sin(ang)
-        pts = [P + d * a + radial * r for a, r in ((-0.58, CAGE_R - 0.04), (0.0, CAGE_R + 0.05), (0.58, CAGE_R - 0.04))]
-        M._through(mb, pts, 0.055, d, "metal", joint, sides=4, caps=False)
-    prof = ((-0.5, 0.02), (-0.28, 0.27), (0.05, 0.33), (0.3, 0.25), (0.54, 0.02))
-    rings = [Ring(tuple(P + d * a), r, r, i / (len(prof) - 1), joint) for i, (a, r) in enumerate(prof)]
-    mb.tube(rings, 6, d, up, "crystal", smooth_angle=20)
+def _face_up() -> np.ndarray:
+    """The way from the moon's chin to its brow."""
+    return _round_moon(90.0, 1.0) - _MOON
 
 
-def build(mb, rig):
-    """The wand in the hand; returns the focus tip's offset from the grip (the crystal)."""
-    staff = rig.j("staff")
-    _handle(mb, rig, staff)
-    _fork(mb, rig, staff)
-    _gimbal(mb, rig, rig.j("gimbal"))
-    _cage(mb, rig, rig.j("cage"))
-    return rig.d * LANTERN_AT
+def _lens(wide: float, high: float) -> list:
+    xs = np.linspace(-1.0, 1.0, 9)
+    return [(wide * x, -high * (1.0 - x * x)) for x in xs] + [(wide * x, high * (1.0 - x * x)) for x in xs[-2:0:-1]]
 
 
-# Every clip is an arm pose (root, arms, hand, staff) plus the lantern.
-
-SWING_HZ = 2.6              # the lantern's own swing frequency
-SWING_DAMPING = 0.24        # damping ratio of the swing
-SWING_PUSH = 0.06           # how strongly the fork's acceleration (in/s^2) swings the lantern (rad/s^2 each)
-SWING_LIMIT = 38.0          # degrees: the swing never exceeds this
-SIM_STEP = 1.0 / 240.0
-_swings: dict = {}
-
-
-def _world(rig, arm):
-    """Rotation of the staff and position of the pin for an arm pose."""
-    r, p = rig.frame(arm)
-    return r, p + Q.rotate(r, np.asarray(_PIN) - rig.G)
-
-
-def _level(rig, staff_rot):
-    """Gimbal angle (degrees about rig.side) that stands the cage upright."""
-    up = Q.rotate(Q.conj(staff_rot), np.array([0.0, 1.0, 0.0]))
-    across = np.cross(rig.side, rig.d)
-    return math.degrees(math.atan2(float(up @ across), float(up @ rig.d)))
+def _lantern(s) -> None:
+    """A ring on the horn, a six-sided roof, bowed bars and a cup that ends in a drop; in the cage a star."""
+    s.torus(_HOOK + HANG * 0.12, RIGHT, 0.24, 0.055, "metal", "lantern", steps=18, sides=5, upto=1)
+    s.torus(_HOOK + HANG * 0.40, FACE, 0.13, 0.05, "metal", "lantern", steps=14, sides=5, upto=1)
+    s.lathe([(0.50, 0.05), (0.56, 0.20), (0.72, 0.38), (0.88, 0.74), (0.95, 0.82), (1.02, 0.70)], "metal", "lantern",
+            sides=6, base=_HOOK, axis=HANG, smooth=K.CRISP, caps=(None, "trim"))
+    s.lathe([(1.93, 0.66), (2.00, 0.75), (2.10, 0.70), (2.28, 0.34), (2.38, 0.16), (2.48, 0.20), (2.80, 0.0)], "metal",
+            "cage", sides=6, base=_HOOK, axis=HANG, smooth=K.CRISP, caps=("trim", None), v=(0.8, 0.3))
+    for k in range(6):
+        a = math.radians(60.0 * k)
+        out = FACE * math.cos(a) + np.cross(HANG, FACE) * math.sin(a)
+        bar = [_HOOK + HANG * z + out * r
+               for z, r in ((0.98, 0.64), (1.22, 0.71), (1.48, 0.74), (1.72, 0.70), (1.98, 0.62))]
+        s.sweep(bar, 0.055, "metal", "cage", sides=5, up=out, cap_start=False, cap_end=False)
+    with s.no_outline():
+        s.cut(_LIGHT, HANG, 0.42, 0.96, "crystal", "light", sides=6)
+        s.plate(_sparkle(1.05, 1.18, 0.19), 0.03, "star", _LIGHT + FACE * 0.02, np.cross(HANG, FACE), -HANG, "light",
+                bevel=0.004, upto=1)
 
 
-def _swing_track(rig, arm_fn, dur):
-    """Swing (degrees off level) of a one-shot clip at SIM_STEP, integrated from rest."""
-    n = int(round(dur / SIM_STEP)) + 1
-    ts = np.linspace(0.0, dur, n)
-    frames = [_world(rig, arm_fn(rig, t, dur)) for t in ts]
-    level = np.radians([_level(rig, r) for r, _ in frames])
-    pins = np.array([p for _, p in frames])
-    omega = 2.0 * math.pi * SWING_HZ
-    swing, speed, out = 0.0, 0.0, [0.0]
-    for i in range(1, n - 1):
-        accel = (pins[i + 1] - 2.0 * pins[i] + pins[i - 1]) / SIM_STEP ** 2
-        tilt = Q.rotate(frames[i][0], np.cross(rig.side, rig.d))
-        turn = (level[i + 1] - level[i - 1]) / (2.0 * SIM_STEP)
-        drag = 2.0 * SWING_DAMPING * omega * (speed + turn)  # the pin's friction against the fork
-        speed += (SWING_PUSH * float(accel @ tilt) - omega * omega * swing - drag) * SIM_STEP
-        swing += speed * SIM_STEP
-        out.append(swing)
-    out.append(swing)
-    limit = math.radians(SWING_LIMIT)
-    return ts, np.degrees(limit * np.tanh(np.array(out) / limit))
+def _sparkle(high: float, wide: float, waist: float) -> list:
+    """A four-pointed star."""
+    return [(0.0, -high), (waist, -waist), (wide, 0.0), (waist, waist), (0.0, high), (-waist, waist), (-wide, 0.0),
+            (-waist, -waist)]
 
 
-def _swing(rig, name, arm_fn, t, dur):
-    """The cached swing of a one-shot clip at time t, faded out over its last quarter second."""
-    if (name, dur) not in _swings:
-        _swings[name, dur] = _swing_track(rig, arm_fn, dur)
-    ts, track = _swings[name, dur]
-    fade = 1.0 - K.smooth((t - (dur - 0.25)) / 0.25)
-    return float(np.interp(t, ts, track)) * fade
+def build(s):
+    """The wand in the hand; returns the focus tip's offset from the grip: the star in the lantern."""
+    _shaft(s)
+    _moon(s)
+    _lantern(s)
+    return _LIGHT - _G
 
 
-def _rock(t):
-    """Idle's small rocking of the lantern on its pin (degrees); loops over IDLE_SECONDS."""
-    return 2.5 * K.wave(t, IDLE_SECONDS / 2.0, 0.15) + 1.0 * K.wave(t, IDLE_SECONDS / 4.0, 0.4)
+# ---- paint ----
+
+def paint(atlas, _rng) -> None:
+    """The moon's sleeping face, its open eye, the star."""
+    _paint_moon(atlas)
+    u, v = K.uv(atlas, "eye")
+    x, y = (u - 0.5) * 0.80, (0.5 - v) * 0.54
+    r = np.hypot(x + 0.02, y)
+    img = X.mix(X.flat(u, HOT), WARM, r < 0.215)
+    img = X.mix(X.mix(img, (46, 92, 190), r < 0.17), (24, 34, 104), r < 0.09)
+    img = X.mix(img, (255, 255, 255), np.hypot(x + 0.07, y - 0.07) < 0.045)
+    lid = 0.27 * (1.0 - (x / 0.40) ** 2)
+    atlas.put("eye", X.mix(img, SILVER.pen, np.maximum(y > lid - 0.055, np.abs(x) > 0.365)), illum=0.9, detail=0.5)
+    u, v = K.uv(atlas, "star")
+    r = np.hypot((u - 0.5) * 2.0, (v - 0.5) * 2.0)
+    atlas.put("star", X.mix(X.mix(X.flat(u, WARM), (255, 232, 150), r < 0.62), HOT, r < 0.36), illum=1.0, detail=0.5)
 
 
-def _with_lantern(rig, arm, swing, spin=0.0):
-    """The arm pose plus the gimbal (levelled, then swung) and the cage spun about its axis."""
-    rot, move = arm
-    angle = _level(rig, _world(rig, arm)[0]) + swing
-    rot = dict(rot, gimbal=Q.axis_angle(rig.side, angle), cage=K.spin(rig, spin))
-    return rot, move
+def _paint_moon(atlas) -> None:
+    """Silver, in shadow toward its back; an engraved rim, stars, a closed eye with lashes, a warm cheek."""
+    outline = _moon_outline()
+    u, v = K.uv(atlas, "moon")
+    lo, hi = outline.min(axis=0), outline.max(axis=0)
+    x, y = lo[0] + u * (hi[0] - lo[0]), hi[1] - v * (hi[1] - lo[1])
+    depth = X.depth(x, y, outline)
+    a = math.radians(BACK)
+    back, up = x * math.cos(a) + y * math.sin(a), y * math.cos(a) - x * math.sin(a)     # the face's own axes
+    r = np.hypot(x, y)
+    img = X.mix(X.flat(x, MOONLIGHT.base), MOONLIGHT.dark, X.edge(np.hypot(back + 0.30, up - 0.18), 1.80, 0.01))
+    rim = X.edge(r, MOON_R - 0.25, 0.008) * X.edge(depth, 0.09, 0.008)
+    img = X.mix(X.mix(img, SKY.base, rim), SKY.light,
+                rim * X.band((math.degrees(1.0) * np.arctan2(up, back) + 4.0) % 24.0, 0.0, 4.0))
+    img = X.mix(img, SILVER.pen, X.edge(-np.abs(r - (MOON_R - 0.27)), -0.018, 0.008) * X.edge(depth, 0.09, 0.01))
+    for degrees, size in ((-82.0, 0.10), (-62.0, 0.13), (-40.0, 0.09), (44.0, 0.13), (62.0, 0.10), (78.0, 0.14),
+                          (94.0, 0.09)):
+        b, far = math.radians(degrees), 1.76 if abs(degrees) > 70.0 else 1.60
+        sx, sy = back - far * math.cos(b), up - far * math.sin(b)
+        img = X.mix(img, WARM, (np.abs(sx) ** 0.6 + np.abs(sy) ** 0.6 < (1.6 * size) ** 0.6).astype(np.float32))
+    b, far = math.radians(EYE_AT[0]), EYE_AT[1]
+    ex, ey = back - far * math.cos(b), up - far * math.sin(b)
+    lash = 0.075 - 0.16 * (1.0 - (ex / 0.27) ** 2)
+    img = X.mix(img, SILVER.pen, X.edge(0.030 - np.abs(ey - lash), 0.0, 0.008) * (np.abs(ex) < 0.27))
+    for lx, bend in ((-0.18, -0.07), (0.0, -0.01), (0.16, 0.06)):
+        root = 0.075 - 0.16 * (1.0 - (lx / 0.27) ** 2)
+        hair = X.edge(0.017 - np.abs(ex - lx - bend * (root - ey) / 0.12), 0.0, 0.006)
+        img = X.mix(img, SILVER.pen, hair * (ey < root) * (ey > root - 0.12))
+    brow = 0.24 + 0.10 * (1.0 - (ex / 0.32) ** 2)
+    img = X.mix(img, SILVER.pen, X.edge(0.020 - np.abs(ey - brow), 0.0, 0.008) * (np.abs(ex - 0.02) < 0.28))
+    img = X.mix(img, (246, 190, 190), np.hypot((ex + 0.10) / 0.17, (ey + 0.36) / 0.10) < 1.0)
+    mouth = X.edge(0.022 - np.abs(up + 0.36 + 0.10 * (back - 0.80)), 0.0, 0.008) * (back < 0.98)
+    atlas.put("moon", X.mix(img, SILVER.pen, mouth), spec=0.4, detail=0.5)
 
 
-def one_shot(name, arm_fn, spin_fn=None):
-    """A one-shot clip from an arm clip: the lantern swings in its wake and settles on idle's rock."""
+# ---- clips ----
+
+DOWN = np.array([0.0, -1.0, 0.0])
+AHEAD = np.array([0.55, 0.60, 0.62])     # the way the lantern flies in a cast
+FIRST = _LIGHT - _HOOK                   # from the hook to the star in the bind pose
+
+# A key of the arm: (time, where the grip shows (u, v, depth), the way the moon looks, the way of its top, the shoulders
+# (yaw left, roll clockwise, pitch down), their step). The arm passes the keys without a stop.
+STILL = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+READY = ((0.80, -1.12, 13.8), (0.10, 0.20, -0.97), (0.16, 0.95, 0.22), *STILL)
+# A key of the magic: (time, (the moon's eye open 0..1, the lantern thrown ahead 0..1, turns of the star, of the cage)).
+ASLEEP = (0.0, 0.0, 0.0, 0.0)
+
+
+def _sway(t: float) -> K.Pose:
+    """A quiet, exact hand; its first frame lies under every clip."""
+    wrist = K.pose({"hand_r": Q.chain(Q.rx(0.6 * K.wave(t, IDLE_SECONDS / 2.0, 0.6)),
+                                      Q.rz(1.0 * K.wave(t, IDLE_SECONDS, 0.2)))})
+    return K.add(K.breathe(t, IDLE_SECONDS, lift=0.09, pitch=0.4, yaw=0.3), wrist)
+
+
+def _through(rig, keys, t: float, sway: float = 0.0) -> K.Pose:
+    """The arm on its way through the keys, posed by where the moon looks."""
+    row = V.flow([(time, np.concatenate(what)) for time, *what in keys], t)
+    turn = Q.turn(FACE, TOP, row[3:6], row[6:9])
+    body = K.pose({"root": Q.chain(Q.ry(row[9]), Q.rz(row[10]), Q.rx(row[11]))}, {"root": row[12:]})
+    return K.add(K.held(rig, K.spot(*row[:3]), Q.rotate(turn, rig.d), Q.rotate(turn, rig.side), body), _sway(sway))
+
+
+def _idle_arm(rig, t, _dur) -> K.Pose:
+    """Upright like a foil, breathing with the sleeping moon."""
+    return _through(rig, [(0.0, *READY)], 0.0, t)
+
+
+IDLE_MAGIC = ((0.0, ASLEEP), (IDLE_SECONDS, ASLEEP))
+
+
+def _draw_arm(rig, t, dur) -> K.Pose:
+    """Moonrise: up from below in one long curve, past its place and back; the moon blinks at the light."""
+    return _through(rig, [
+        (0.0, (0.98, -1.80, 12.6), (-0.30, 0.55, -0.78), (0.95, 0.25, 0.05), (-2.0, -6.0, 5.0), (0.0, 0.0, -0.6)),
+        (0.15, (0.84, -1.20, 13.4), (-0.05, 0.36, -0.93), (0.66, 0.74, 0.20), (0.0, -2.0, 1.0), (0.0, 0.0, 0.0)),
+        (0.29, (0.76, -0.96, 14.2), (0.14, 0.12, -0.98), (-0.10, 0.98, 0.15), (0.5, 1.5, -1.0), (0.1, 0.2, 0.2)),
+        (0.39, (0.805, -1.15, 13.7), (0.09, 0.22, -0.96), (0.21, 0.94, 0.24), (0.0, -0.4, 0.4), (0.0, -0.08, 0.0)),
+        (dur, *READY)], t)
+
+
+DRAW_MAGIC = ((0.0, ASLEEP), (0.17, (0.0, 0.0, 0.3, 0.2)), (0.24, (1.0, 0.0, 0.6, 0.4)), (0.36, (1.0, 0.0, 1.0, 0.8)),
+              (0.43, (0.0, 0.0, 1.0, 0.95)), (K.DEPLOY_SECONDS, (0.0, 0.0, 1.0, 1.0)))
+
+
+def _cast_arm(rig, t, dur) -> K.Pose:
+    """The flick: the wrist cocks for a frame, throws the moon's top at the mark, and lets the kick lift it home."""
+    return _through(rig, [
+        (0.0, *READY),
+        (0.034, (0.84, -1.08, 13.2), (0.12, 0.02, -0.99), (0.02, 0.99, -0.06), (-0.5, -1.0, -1.0), (-0.1, 0.1, -0.5)),
+        (0.067, (0.66, -1.02, 15.0), (-0.02, 0.62, -0.78), (0.42, 0.66, 0.62), (1.0, 1.0, 0.5), (0.3, 0.0, 0.8)),
+        (0.10, (0.65, -1.05, 15.1), (-0.04, 0.68, -0.73), (0.44, 0.60, 0.67), (1.0, 1.0, 0.8), (0.3, 0.0, 0.9)),
+        (0.18, (0.78, -1.00, 13.6), (0.14, 0.08, -0.98), (0.04, 0.98, 0.08), (0.0, -0.8, -0.8), (0.0, 0.15, -0.2)),
+        (0.28, (0.80, -1.14, 13.7), (0.09, 0.23, -0.96), (0.18, 0.94, 0.25), (0.0, 0.3, 0.3), (0.0, -0.05, 0.0)),
+        (dur, *READY)], t)
+
+
+CAST_MAGIC = ((0.0, ASLEEP), (0.034, (0.7, -0.35, 0.0, 0.0)), (0.067, (1.0, 0.9, 0.5, 0.2)),
+              (0.10, (1.0, 1.0, 0.8, 0.4)), (0.15, (1.0, 0.55, 1.0, 0.7)), (0.24, (1.0, 0.0, 1.0, 0.95)),
+              (0.31, (0.0, 0.0, 1.0, 1.0)), (0.4, (0.0, 0.0, 1.0, 1.0)))
+
+
+def _recharge_arm(rig, t, dur) -> K.Pose:
+    """The wand before the face; a shake lets the burnt star fall out of the lantern, the left hand brings a new one,
+    and the moon looks on until it burns."""
+    return _through(rig, [
+        (0.0, *READY),
+        (0.22, (0.56, -1.02, 14.4), (0.16, 0.04, -0.98), (-0.06, 0.99, 0.02), *STILL),
+        (0.32, (0.54, -1.18, 14.4), (0.12, 0.16, -0.97), (0.16, 0.97, 0.18), (0.0, 0.0, 0.8), (0.0, -0.1, 0.0)),
+        (0.60, (0.48, -1.12, 14.6), (0.10, 0.08, -0.99), (0.04, 0.99, 0.08), *STILL),
+        (1.00, (0.46, -1.08, 14.6), (0.12, 0.06, -0.99), (0.10, 0.98, 0.08), *STILL),
+        (1.12, (0.46, -1.00, 14.4), (0.14, 0.0, -0.99), (-0.04, 0.99, 0.0), (0.0, -0.5, -0.5), (0.0, 0.1, 0.0)),
+        (1.30, (0.47, -1.10, 14.4), (0.12, 0.08, -0.98), (0.10, 0.98, 0.10), *STILL),
+        (1.62, (0.48, -1.10, 14.4), (0.12, 0.08, -0.98), (0.08, 0.98, 0.10), *STILL),
+        (1.92, (0.77, -1.00, 13.9), (0.12, 0.10, -0.98), (0.02, 0.98, 0.12), (0.0, 0.6, -0.8), (0.0, 0.15, 0.0)),
+        (2.05, (0.805, -1.14, 13.8), (0.10, 0.22, -0.97), (0.19, 0.94, 0.24), (0.0, -0.2, 0.3), (0.0, -0.05, 0.0)),
+        (dur, *READY)], t)
+
+
+RECHARGE_MAGIC = ((0.0, ASLEEP), (0.70, ASLEEP), (0.80, (1.0, 0.0, 0.0, 0.0)), (1.02, (1.0, 0.0, 0.6, 0.0)),
+                  (1.10, (1.0, 0.0, 1.1, 0.1)), (1.55, (1.0, 0.0, 2.0, 1.75)), (1.66, (0.0, 0.0, 2.0, 1.9)),
+                  (1.95, (0.0, 0.0, 2.0, 2.0)), (RECHARGE_SECONDS, (0.0, 0.0, 2.0, 2.0)))
+FALL = (0.26, 0.62)                 # the burnt star drops out of sight
+SET, LEAVE = 1.10, 1.42             # the new one is home, the hand that brought it is gone
+FINGERS = 5.7                       # inches from the wrist to where the fingers carry it
+
+
+def _new_star(rig, p, t: float) -> K.Pose:
+    """The star that falls and the one that the fingers of the left hand lift into the lantern."""
+    hung, at = rig.frame(p, "lantern")
+    home = at + Q.rotate(hung, FIRST)
+    place = home
+    if FALL[0] < t < FALL[1]:
+        place = home + DOWN * (90.0 * (t - FALL[0]) ** 2) + np.array([1.2 * (t - FALL[0]), 0.0, -2.0 * (t - FALL[0])])
+    if FALL[1] <= t < LEAVE:
+        w = K.track(((FALL[1], 0.0), (0.90, 1.0, K.ease_out), (SET, 1.0), (LEAVE, 0.0, K.ease_in)), t)
+        under = home + np.array([0.5, -2.2, -0.3])
+        p = K.raise_left(p, V.left_on(rig, p, under, DOWN, np.array([-0.60, 0.42, 0.68]), reach=FINGERS), w)
+        if t < SET:
+            s = K.smooth((t - 0.90) / (SET - 0.90))
+            _, wrist, along, palm, _ = K.LEFT_HAND_FRAME
+            hand = rig.at(p, "hand_l", wrist + along * FINGERS + palm * 0.85)
+            place = hand + (home - hand) * s + np.array([0.0, 1.1 * (1.0 - s) + 1.2 * s * (1.0 - s), 0.0])
+    return K.set_joints(p, None, {"light": Q.rotate(Q.conj(hung), place - at) - FIRST})
+
+
+def _inspect_arm(rig, t, dur) -> K.Pose:
+    """The moon is held up and hums in its sleep; a finger nudges the lantern against its nose; it looks at the player,
+    then nods off again, and the wand is twirled back to its place."""
+    near = ((0.40, -1.10, 12.8), (0.14, 0.06, -0.99), (0.06, 0.99, 0.06), *STILL)
+    arm = _through(rig, [
+        (0.0, *READY),
+        (0.15, (0.82, -1.18, 13.6), (0.08, 0.28, -0.95), (0.26, 0.92, 0.28), (0.0, 0.4, 0.6), (0.0, -0.1, 0.0)),
+        (0.55, *near), (1.18, *near),
+        (1.30, (0.42, -1.08, 13.0), (0.16, 0.0, -0.99), (-0.10, 0.99, 0.0), (0.0, 0.0, -0.4), (0.0, 0.0, 0.0)),
+        (1.60, (0.38, -1.08, 12.2), (0.34, 0.02, -0.94), (0.16, 0.98, 0.06), *STILL),
+        (2.05, (0.39, -1.08, 12.4), (0.02, 0.04, -1.0), (0.0, 0.99, 0.04), *STILL),
+        (2.45, (0.40, -1.16, 12.8), (0.10, 0.22, -0.97), (0.24, 0.94, 0.22), *STILL),
+        (3.10, (0.76, -1.04, 13.8), (0.10, 0.12, -0.98), (0.04, 0.98, 0.14), (0.0, 0.5, -0.6), (0.0, 0.1, 0.0)),
+        (3.40, (0.805, -1.14, 13.8), (0.10, 0.22, -0.97), (0.19, 0.94, 0.24), (0.0, 0.0, 0.2), (0.0, -0.05, 0.0)),
+        (dur, *READY)], t)
+    return K.add(arm, K.pose({"staff": K.spin(rig, 360.0 * K.smooth((t - 2.46) / 0.66))}))
+
+
+INSPECT_MAGIC = ((0.0, ASLEEP), (1.20, ASLEEP), (1.28, (1.0, 0.0, 0.1, 0.0)), (1.40, (0.0, 0.0, 0.2, 0.0)),
+                 (1.50, (1.0, 0.0, 0.3, 0.0)), (2.10, (1.0, 0.0, 0.7, 0.0)), (2.30, (0.0, 0.0, 0.8, 0.0)),
+                 (3.2, (0.0, 0.0, 1.0, 0.0)), (4.0, (0.0, 0.0, 1.0, 0.0)))
+NUDGE = 1.16                # seconds: the finger pushes the lantern
+
+
+def _nudging(rig, p, t: float) -> K.Pose:
+    """The left finger tips push the lantern from the left."""
+    w = K.track(((0.62, 0.0), (0.98, 1.0, K.ease_out), (1.24, 1.0), (1.56, 0.0, K.ease_in)), t)
+    if w <= 0.0:
+        return p
+    gap = K.track(((0.98, 1.0), (1.06, 1.2), (NUDGE, 0.0, K.ease_in), (1.24, 0.1), (1.40, 1.6, K.ease_out)), t)
+    hung, at = rig.frame(p, "lantern")
+    left = np.array([1.0, 0.0, 0.0])
+    point = at + Q.rotate(hung, FIRST) + left * (0.78 + gap)
+    return K.raise_left(p, V.left_on(rig, p, point, left, np.array([-0.20, 0.72, 0.66]), reach=6.4), w)
+
+
+# ---- the loose parts ----
+
+def _knock(t: float, at: float, size: float) -> float:
+    """What a push at the time `at` leaves of a swing: to the right first, dying away."""
+    return 0.0 if t <= at else size * math.exp(-2.4 * (t - at)) * math.sin(2.0 * math.pi * (t - at) / 0.62)
+
+
+def _magic(rig, arm, keys, t: float, dur: float, knock) -> K.Pose:
+    """The lantern swings from its horn behind the hand, or flies ahead when it is thrown, and the star leaps out of
+    it; the moon opens its eye."""
+    loop = arm is _idle_arm
+    fade = 0.0 if loop else K.smooth((t - 0.7 * dur) / (0.3 * dur))
+
+    def drag(clip, x, length, loops):
+        far = 0.32 * K.lag(rig, clip, "lantern", x, length, 0.62, loops)
+        size = float(np.linalg.norm(far))
+        rock = np.array([0.05 * K.wave(x, 2.0), 0.0, 0.04 * K.wave(x, 4.0, 0.2)])
+        return far * (math.tanh(size) / max(size, 1e-6)) + rock
+    eye, thrown, star, cage = V.flow(keys, t)
+    way = DOWN + drag(_idle_arm, 0.0, IDLE_SECONDS, True) * fade + drag(arm, t, dur, loop) * (1.0 - fade)
+    if knock:
+        way = way - np.array([_knock(t, *knock) * (1.0 - fade), 0.0, 0.0])
+    world = rig.frame(arm(rig, t, dur))[0]
+    way = Q.rotate(Q.conj(world), way + (AHEAD - way) * thrown)
+    across = float(np.clip(way @ RIGHT / np.linalg.norm(way), -0.9, 0.22))           # the moon's nose stops it
+    flat = Q.normalize(way - RIGHT * float(way @ RIGHT))
+    way = flat * math.sqrt(1.0 - across * across) + RIGHT * across
+    twinkle = 9.0 * K.wave(t, 2.0) + 4.0 * K.wave(t, 0.8, 0.3) * (1.0 - fade)
+    leap = 1.7 * K.smooth(2.0 * thrown - 1.0)
+    return K.pose({"lantern": Q.between(HANG, way), "cage": Q.axis_angle(HANG, 360.0 * cage),
+                   "light": Q.axis_angle(FACE, 180.0 * star + twinkle)},
+                  {"eye": FACE * (0.30 * eye), "light": HANG * leap})
+
+
+def _clip(arm, magic, left=None, knock=None):
+    """A clip of the arm with the lantern, the star, the moon's eye and the left hand."""
     def clip(rig, t, dur):
-        swing = _rock(0.0) + _swing(rig, name, arm_fn, t, dur)
-        return _with_lantern(rig, arm_fn(rig, t, dur), swing, spin_fn(t, dur) if spin_fn else _idle_spin(0.0))
+        p = K.merge(arm(rig, t, dur), _magic(rig, arm, magic, t, dur, knock))
+        return left(rig, p, t) if left else p
     return clip
 
 
-def _idle_spin(t):
-    return 5.0 * K.wave(t, IDLE_SECONDS, 0.3)
-
-
-def _guard():
-    """The ready position: the wand upright like a foil, the lantern right of the crosshair."""
-    return K.pose({"hand_r": Q.chain(Q.ry(-3.0), Q.rx(-14.0))})
-
-
-def _idle_arm(rig, t, dur):
-    breath = K.breathe(t, dur, lift=0.06, pitch=0.3, yaw=0.2)
-    wrist = K.pose({"hand_r": Q.chain(Q.rx(0.4 * K.wave(t, dur / 2.0, 0.6)), Q.rz(0.3 * K.wave(t, dur, 0.2)))})
-    return K.add(K.add(_guard(), breath), wrist)
-
-
-def idle(rig, t, dur):
-    """Held like a foil: a slow breath, a precise wrist, the lantern rocking level on its pin."""
-    return _with_lantern(rig, _idle_arm(rig, t, dur), _rock(t), _idle_spin(t))
-
-
-def _home(rig):
-    return _idle_arm(rig, 0.0, IDLE_SECONDS)
-
-
-def _draw_arm(rig, t, dur):
-    """A salute: the wand rises vertical before the face, then cuts down to guard."""
-    low = K.add(K.lowered(12.0), K.pose({"hand_r": Q.rx(-40.0)}))
-    salute = K.pose({"root": Q.rz(-4.0), "arm_r": Q.rx(-8.0), "hand_r": Q.chain(Q.ry(-6.0), Q.rx(-64.0))},
-                    {"root": (4.0, -4.2, 6.6)})
-    held = K.pose({"root": Q.rz(-3.0), "arm_r": Q.rx(-8.0), "hand_r": Q.chain(Q.ry(-6.0), Q.rx(-62.0))},
-                  {"root": (4.0, -4.4, 6.4)})
-    cut = K.add(_home(rig), K.pose({"root": Q.rx(1.5), "hand_r": Q.rx(4.0)}, {"root": (0.0, -0.3, 0.2)}))
-    return K.keyframed([(0.0, low), (0.17, salute, K.ease_out), (0.25, held), (0.36, cut, K.ease_in),
-                        (dur, _home(rig))], t)
-
-
-def _cast_arm(rig, t, dur):
-    """The point: the wrist cocks (1 frame), the arm extends and levels the tip at the crosshair."""
-    home = _home(rig)
-    cock = K.add(home, K.pose({"arm_r": Q.rx(1.0), "hand_r": Q.chain(Q.ry(-2.0), Q.rx(-4.0))},
-                              {"root": (-0.1, 0.1, -0.5)}))
-    point = K.add(home, K.pose({"arm_r": Q.rx(-2.0), "hand_r": Q.chain(Q.ry(6.0), Q.rx(12.0))},
-                               {"root": (0.7, 0.3, 2.3)}))
-    kick = K.add(home, K.pose({"arm_r": Q.rx(-1.0), "hand_r": Q.chain(Q.ry(2.0), Q.rx(-3.5))},
-                              {"root": (0.3, 0.2, 0.8)}))
-    settle = K.add(home, K.pose({"hand_r": Q.rx(1.0)}, {"root": (0.0, -0.05, -0.1)}))
-    return K.keyframed([(0.0, home), (1.0 / 30.0, cock, K.ease_out), (2.0 / 30.0, point, K.ease_out),
-                        (0.13, kick, K.ease_out), (0.24, settle), (dur, home)], t)
-
-
-def _raised():
-    """The wand held up before the face for the left hand, the lantern just right of centre."""
-    return K.pose({"root": Q.rz(-2.0), "arm_r": Q.rx(-6.0), "hand_r": Q.chain(Q.ry(-12.0), Q.rx(-30.0))},
-                  {"root": (0.6, -3.2, 3.6)})
-
-
-def _left_palm(rig, arm, palm_at, fingers, faces):
-    """arm_l pose that puts the left palm at `palm_at` with the fingers along `fingers` and the palm facing `faces`."""
-    inv = Q.conj(arm[0].get("root", Q.IDENTITY))
-    elbow, wrist, af, palm, _ = K.LEFT_HAND_FRAME
-    q = Q.turn(af, palm, Q.rotate(inv, fingers), Q.rotate(inv, faces))
-    local = Q.rotate(inv, np.asarray(palm_at, np.float64) - np.asarray(arm[1].get("root", (0.0, 0.0, 0.0)), np.float64))
-    return K.pose({"arm_l": q}, {"arm_l": local - Q.rotate(q, wrist + af * 2.4 + palm * 0.7 - elbow) - elbow})
-
-
-def _cupping(rig, arm, close):
-    """The left hand hoods the lantern from behind, its fingers curled over the top, as `close` goes 0 .. 1: it
-    rises behind the lantern first, then comes forward over it (and leaves the same way)."""
-    pin = _world(rig, arm)[1]
-    rise, forward = K.ease_out(close * 1.6), K.smooth(close)
-    below = np.array([1.5 * (1.0 - rise), -16.0 * (1.0 - rise), 3.0 * (1.0 - forward)])
-    palm_at = pin + np.array([0.4, -1.6, 1.4]) + below
-    return _left_palm(rig, arm, palm_at, (-0.15, 0.85, -0.45), (-0.3, -0.3, -0.9))
-
-
-def _recharge_arm(rig, t, dur):
-    """Raise the wand; the left hand hoods the lantern while the wand traces a small circle."""
-    s = t / dur
-    arm = K.keyframed([(0.0, _home(rig)), (0.18, _raised()), (0.8, _raised()), (1.0, _home(rig), K.back_out)], s)
-    radius = 2.5 * math.sin(math.pi * K.linear((s - 0.2) / 0.55))
-    angle = 2.0 * math.pi * K.smooth((s - 0.2) / 0.55)
-    lift = math.sin(math.pi * K.linear((s - 0.74) / 0.1))
-    trace = K.pose({"hand_r": Q.chain(Q.rx(radius * math.sin(angle)), Q.ry(radius * (math.cos(angle) - 1.0)))},
-                   {"root": (0.0, 0.35 * lift, 0.0)})
-    arm = K.add(arm, trace)
-    if s < 0.1 or s > 0.88:
-        return arm
-    close = K.ease_out((s - 0.1) / 0.18) if s < 0.5 else 1.0 - K.ease_in((s - 0.72) / 0.16)
-    return K.add(arm, _cupping(rig, arm, close))
-
-
-def _recharge_spin(t, dur):
-    """The cage spins up three turns while cupped and stops where idle holds it."""
-    return _idle_spin(0.0) + 1080.0 * K.smooth((t / dur - 0.22) / 0.55)
-
-
-def _balanced(rock):
-    """The wand level across the view, rocking about the hand like a balance beam."""
-    return K.pose({"root": Q.rz(-3.0), "arm_r": Q.chain(Q.ry(6.0), Q.rx(-4.0)),
-                   "hand_r": Q.chain(Q.rz(rock), Q.ry(30.0), Q.rx(16.0))}, {"root": (-1.0, 0.0, 4.0)})
-
-
-def _looking(rig, turn):
-    """The wand upright before the eye, turned `turn` degrees about its axis to show the lantern."""
-    return K.pose({"root": Q.rz(-3.0), "arm_r": Q.rx(-6.0), "hand_r": Q.chain(Q.ry(4.0), Q.rx(-20.0)),
-                   "staff": K.spin(rig, turn)}, {"root": (2.6, -2.0, -3.0)})
-
-
-def _inspect_arm(rig, t, dur):
-    """Balance it level (a wobble that dies away), raise it before the eye and turn it to look into the lantern,
-    back to guard."""
-    wobble = K.linear((t - 0.5) / 1.3)
-    rock = 10.0 * math.sin(2.0 * math.pi * 2.5 * wobble) * (1.0 - wobble)
-    return K.keyframed([(0.0, _home(rig)), (0.5, _balanced(rock), K.back_out), (1.8, _balanced(rock)),
-                        (2.3, _looking(rig, -30.0)), (3.1, _looking(rig, 35.0)), (dur, _home(rig), K.back_out)], t)
-
-
-def _inspect_spin(t, dur):
-    """The cage given a half turn while it is looked at."""
-    return _idle_spin(0.0) + 180.0 * K.smooth((t - 2.3) / 1.0)
-
-
-draw = one_shot("draw", _draw_arm)
-cast = one_shot("cast", _cast_arm)
-recharge = one_shot("recharge", _recharge_arm, _recharge_spin)
-inspect = one_shot("inspect", _inspect_arm, _inspect_spin)
-
-ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(0.4, cast), recharge=(RECHARGE_SECONDS, recharge),
-                inspect=(4.0, inspect))
+ANIMS = K.clips(
+    idle=(IDLE_SECONDS, _clip(_idle_arm, IDLE_MAGIC)), draw=_clip(_draw_arm, DRAW_MAGIC),
+    cast=(0.4, _clip(_cast_arm, CAST_MAGIC)),
+    recharge=(RECHARGE_SECONDS, _clip(_recharge_arm, RECHARGE_MAGIC, _new_star, (SET, 0.8))),
+    inspect=(4.0, _clip(_inspect_arm, INSPECT_MAGIC, _nudging, (NUDGE, 0.9))))
 EVENTS = [("cast", 2, "cast_release")]

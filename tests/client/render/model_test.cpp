@@ -189,6 +189,12 @@ TEST_CASE("models: entity transform and viewmodel points in the main view") {
     CHECK(transform_point(view.view, world).z == Approx(transform_point(view.view, tip).z).epsilon(1e-4));
     const Vec3 centre = view.origin + view.forward * 50.0f;
     CHECK(near(model_viewmodel_to_world(view, centre, 68.0f), centre, 1e-2f));  // the view axis stays
+    // The client maps the tip before the renderer completes the view: origin, angles and field of view are enough.
+    RenderView early;
+    early.origin = view.origin;
+    early.angles = view.angles;
+    early.fov_x_deg = view.fov_x_deg;
+    CHECK(near(model_viewmodel_to_world(early, tip, 68.0f), world, 1e-3f));
     const Vec3 behind = view.origin - view.forward * 10.0f;
     CHECK(near(model_viewmodel_to_world(view, behind, 68.0f), behind));
 }

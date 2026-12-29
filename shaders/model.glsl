@@ -276,7 +276,107 @@ void main() {
 }
 @end
 
+// ---- Cel shading: characters, their foci and the viewmodels, drawn like hand-inked animation ----
+// A model with outline vertices (gmdl::Vertex::outline) takes this program at every quality level. Its shell of
+// inverted faces is pushed out along the normals by a width that is constant on the screen: the ink line. The surface
+// has two flat tones with a hard edge between them. In the multipurpose map A moves that edge (0.5 = where the light
+// puts it, 0 = always in shadow, 1 = always lit), so folds, the fringe's shadow and a lit face are drawn, not computed.
+@vs model_skin_cel_vs
+@include_block model_decode
+@include_block model_skin_uniforms
+layout(binding=2) uniform model_vs_dlights {
+@include_block model_dlight_members
+};
+@include_block model_light_fn
+layout(binding=4) uniform model_vs_cel {
+    vec4 ink;           // x = line thickness per unit of distance to the eye, y = its limit in units
+};
+
+in vec4 position;       // w: 0 = surface, else the share of the line's thickness
+in vec2 normal;
+in vec2 texcoord0;
+in vec4 skin;
+
+out vec2 uv;
+out vec3 world_normal;
+out vec4 view_line;     // xyz from the surface to the eye, w 1 = ink line
+out vec3 grid_level;
+out vec3 grid_dir;
+out vec3 dynamic_light;
+
+void main() {
+@include_block model_skin_body
+    vec3 to_eye = eye_pos.xyz - wp;
+    if (position.w > 0.0) {
+        wp += wn * min(ink.x * length(to_eye), ink.y) * position.w;
+        gl_Position = view_proj * vec4(wp, 1.0);
+    }
+    world_normal = wn;
+    view_line = vec4(to_eye, position.w > 0.0 ? 1.0 : 0.0);
+    grid_level = ambient.rgb + directed.rgb * 0.8;
+    // The key light is lifted, so that nobody is lit from below.
+    grid_dir = normalize(light_dir.xyz + vec3(0.0, 0.0, 0.35));
+    dynamic_light = model_dlight_sum(wp, wn);
+}
+@end
+
+@fs model_cel_fs
+@include_block gamma
+@include_block model_fs_common
+layout(binding=5) uniform model_fs_cel {
+    vec4 cel;           // x = rim exponent
+};
+
+in vec2 uv;
+in vec3 world_normal;
+in vec4 view_line;
+in vec3 grid_level;
+in vec3 grid_dir;
+in vec3 dynamic_light;
+out vec4 frag_color;
+
+// 0 below the edge, 1 above it, blended over about one pixel.
+float cel_step(float edge, float x) {
+    float w = max(fwidth(x), 0.004);
+    return clamp((x - edge) / w + 0.5, 0.0, 1.0);
+}
+
+void main() {
+    vec4 albedo = texture(sampler2D(model_albedo, model_smp), uv);
+    vec4 mp = texture(sampler2D(model_mp, model_smp), uv);
+    vec3 base = albedo.rgb * mix(vec3(1.0), team.rgb, mp.b * team.a);
+    vec3 n = normalize(world_normal);
+    vec3 v = normalize(view_line.xyz);
+    float is_line = step(0.5, view_line.w);
+
+    // The colour of the light tints the whole figure, a little washed out: flat colours have to stay themselves.
+    float strength = dot(grid_level, vec3(0.299, 0.587, 0.114));
+    // Full sun shows the painted colour, never more: pale cloth and metal would bleach out.
+    vec3 level = max(mix(vec3(strength), grid_level, 0.6), vec3(look.a));
+    level *= min(1.0, 1.06 / max(max(level.r, level.g), level.b));
+    level = mix(level, vec3(1.0), params.z);
+
+    float lit = cel_step(-0.06, dot(n, grid_dir) + (mp.a - 0.5) * 2.0);
+    // The shadow tone: darker, more saturated and toward violet, as a colourist picks it.
+    vec3 shade = base * mix(vec3(0.80, 0.74, 0.90), base, 0.28);
+    vec3 c = mix(shade, base, max(lit, is_line)) * level;
+    c += base * dynamic_light * (1.0 - is_line);
+
+    float facing = clamp(dot(n, v), 0.0, 1.0);
+    float rim = cel_step(0.42, pow(1.0 - facing, cel.x)) * (1.0 - is_line);
+    c += look.rgb * rim * (0.35 + 0.65 * lit);
+
+    // A hard glint on metal and glass, cut out of a highlight that moves with the eye.
+    float glint = pow(max(dot(n, normalize(grid_dir + v)), 0.0), 26.0);
+    c += level * mp.r * 0.55 * cel_step(1.02 - 0.55 * mp.r, glint) * step(0.2, mp.r) * (1.0 - is_line);
+
+    c = mix(c, base * params.w, mp.g);
+    frag_color = vec4(grim_apply_gamma(c, params.x), params.y);
+}
+@end
+
 @program model_skin_vl model_skin_vl_vs model_vl_fs
 @program model_skin_pl model_skin_pl_vs model_pl_fs
+@program model_skin_cel model_skin_cel_vs model_cel_fs
 @program model_inst_vl model_inst_vl_vs model_vl_fs
 @program model_inst_pl model_inst_pl_vs model_pl_fs

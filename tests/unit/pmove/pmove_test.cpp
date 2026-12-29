@@ -166,8 +166,8 @@ TEST_CASE("pmove: strafe-jump landing speed; bunny-hop chains with the cap and t
         u32 penalty;
         f32 average;
     };
-    for (const Case& c : {Case{250, 1.15f, 1, 272}, Case{250, 1.15f, 0, 316}, Case{250, 1.0f, 1, 249},
-                          Case{250, 0.0f, 1, 493}, Case{221, 1.15f, 1, 249}, Case{221, 1.15f, 0, 287}}) {
+    for (const Case& c : {Case{250, 1.20f, 1, 280}, Case{250, 1.20f, 0, 326}, Case{250, 1.0f, 1, 249},
+                          Case{250, 0.0f, 1, 493}, Case{221, 1.20f, 1, 256}, Case{221, 1.20f, 0, 296}}) {
         CAPTURE(c.item);
         CAPTURE(c.cap);
         CAPTURE(c.penalty);

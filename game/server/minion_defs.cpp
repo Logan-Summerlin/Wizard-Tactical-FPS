@@ -4,34 +4,11 @@
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "game/shared/builtin_defs.h"
 
 namespace game {
 
 namespace {
-
-// The skeleton of content/defs/items.gdf (unit_game: minion_test keeps them equal).
-constexpr std::string_view kBuiltin = R"GDF(
-minion skeleton {
-    display_name    "Skeleton"
-    health          60
-    move_speed      230
-    damage          20
-    attack_interval 1.0
-    attack_range    64
-    sight_range     600
-    advance         1500
-    cap_per_team    4
-    kill_reward     50
-    owner_kill_reward 300
-    think_rate      10
-    windup          0.4
-    rise_time       1.0
-    model           "models/characters/blockout"
-    rise_sound      "minions/skeleton_rise"
-    swing_sound     "minions/skeleton_swing"
-    death_sound     "minions/skeleton_collapse"
-}
-)GDF";
 
 f32 clamped(const grim::GdfNode& n, f32 fallback, f32 lo, f32 hi) {
     f32 v = fallback;
@@ -91,7 +68,7 @@ grim::Status MinionTable::load(std::string_view text, const char* source_name) {
 }
 
 void MinionTable::load_builtin() {
-    const grim::Status st = load(kBuiltin, "items.gdf minions (built-in)");
+    const grim::Status st = load(builtin_items_gdf(), "items.gdf (built-in)");
     GRIM_ASSERT(st.ok());
 }
 

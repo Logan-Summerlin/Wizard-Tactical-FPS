@@ -114,7 +114,7 @@ decoder has a fuzz target. Inside, data is trusted.
 
 **Memory.** The client must run on a PC with 2 GB: 640 MB process ceiling, about 480 MB in a match. Every heap byte has
 a `MemTag` with a budget (`engine/core/memory.cpp`; `mem_report` prints them): map 64 MB, textures 64, lightmaps 32,
-buffers 32, models 64, effects 24, sounds 48, streams 16, UI 16, network and demo 4 each, game 16. GPU memory is tracked
+buffers 32, models 96, effects 24, sounds 48, streams 16, UI 16, network and demo 4 each, game 16. GPU memory is tracked
 as an estimate. A client with a listen server holds the map twice, which is why one map may use at most 26 MB.
 
 **Threads** are created only by the audio device, the network library and the platform layer; the game runs on one. The audio callback never locks,
@@ -136,9 +136,9 @@ presentation, and `role spawn_point` / `role nav_blocker` for the tools. From it
 2. run `python3 tools/dev.py validate --fix` (regenerates the FGD, checks all maps);
 3. run the tests: `unit_game` compares the class list and the defaults of schema and spawner.
 
-`content/defs/defschema.gdf` types the other definition files (`items.gdf`, `fx.gdf`, `materials.gdf` and more) and
-names the assets they refer to; `defc defs` reports unknown keys, wrong types and missing models, sounds, effects or
-textures.
+`content/defs/defschema.gdf` types every other definition file
+([content.md](content.md#2-definition-files-contentdefsgdf)) and names the assets they refer to; `defc defs` reports
+unknown keys, wrong types and missing models, sounds, effects or textures.
 
 ## 8. Files at run time
 

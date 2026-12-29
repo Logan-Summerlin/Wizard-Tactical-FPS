@@ -1,5 +1,5 @@
 """Skeleton and animation of the roster characters: the blockout's 20 joints and the shared clips (so hit boxes,
-attachments and clip names agree on every model), plus each character's own swinging joints."""
+attachments and clip names agree on every model), the joints of the hem, and each character's own swinging joints."""
 
 import math
 from dataclasses import dataclass
@@ -15,6 +15,10 @@ BASE_NAMES = tuple(j[0] for j in M.BLOCKOUT_JOINTS)
 STANCE_JOINTS = ("spine", "chest", "neck", "head", "clavicle_l", "clavicle_r", "upper_arm_l", "upper_arm_r",
                  "forearm_l", "forearm_r", "hand_l", "hand_r")
 STANCE_LIMIT_DEG = 25.0  # the picture has to stay on the blockout's hit boxes
+# The joints a long hem hangs on: a row from the left foot to the right one, so that the cloth between two crossing feet
+# stays between them (a vertex has two joints at most). They follow the feet with half their roll.
+HEM = tuple(f"hem_{k}" for k in range(5))
+HEM_ROLL = 0.5
 SUBSTEPS = 3
 SETTLE_FRAMES = 45                    # a one-shot clip starts with its cloth at rest in the first pose
 LOOP_PASSES = 3                       # a loop is recorded on its third pass, when the swing repeats
@@ -51,7 +55,10 @@ class Rig:
 def make_rig(mod) -> Rig:
     """The character's skeleton. mod.JOINTS: [(name, parent, bind position, Dangle or None)]."""
     extra = list(getattr(mod, "JOINTS", []))
-    spec = list(M.BLOCKOUT_JOINTS) + [(n, p, pos) for n, p, pos, _ in extra]
+    feet = {n: np.asarray(pos) for n, _, pos in M.BLOCKOUT_JOINTS if n in ("foot_l", "foot_r")}
+    hem = [(n, "pelvis", tuple(feet["foot_l"] + (feet["foot_r"] - feet["foot_l"]) * k / (len(HEM) - 1)))
+           for k, n in enumerate(HEM)]
+    spec = list(M.BLOCKOUT_JOINTS) + hem + [(n, p, pos) for n, p, pos, _ in extra]
     names = [s[0] for s in spec]
     if len(set(names)) != len(names):
         raise ValueError(f"{mod.NAME}: duplicate joint names")
@@ -107,8 +114,21 @@ def _base_frames(rig: Rig, hit_mesh, stance: dict, name: str, dur: float, loop: 
         if name not in CL.DEATHS:
             for joint, q in stance.items():
                 rot[joint] = Q.normalize(Q.mul(rot.get(joint, Q.IDENTITY), q))
-        frames.append((rot, dict(trans)))
+        frames.append(_hang_hem(rig.base, rot, dict(trans)))
     return frames
+
+
+def _hang_hem(sk: M.Skeleton, rot: dict, trans: dict) -> tuple:
+    """The pose with the joints of HEM between its feet."""
+    wr, wp = sk.fk(rot, trans)
+    hips, left, right = (sk.index[n] for n in ("pelvis", "foot_l", "foot_r"))
+    back = Q.conj(wr[hips])
+    for k, name in enumerate(HEM):
+        s = k / (len(HEM) - 1)
+        roll = Q.slerp(Q.IDENTITY, Q.slerp(wr[left], wr[right], s), HEM_ROLL)
+        rot[name] = Q.normalize(Q.mul(back, roll))
+        trans[name] = Q.rotate(back, wp[left] + (wp[right] - wp[left]) * s - wp[hips])
+    return rot, trans
 
 
 def _unit(v):
@@ -188,11 +208,20 @@ class _Swing:
         return pos + d * length
 
 
-def bake_clips(mod, rig: Rig, hit_mesh) -> list:
-    """The character's clips as M._export_skeletal wants them: (name, duration, loop, function)."""
+def _lay_down(frames: list, times: list[float], joints) -> None:
+    """The last picture of a death stays on the floor: her hair and cloth come to lie along the body, not in the air."""
+    for (rot, _), t in zip(frames, times):
+        s = Q.ease((t / times[-1] - 0.55) / 0.45)
+        for j in joints:
+            rot[j] = Q.slerp(rot[j], Q.IDENTITY, s)
+
+
+def bake_clips(mod, rig: Rig, hit_mesh, only=None) -> list:
+    """The character's clips as M.write_skeletal wants them: (name, duration, loop, function). `only` limits them to
+    some names (a quick preview)."""
     stance = _stance(mod)
     clips = []
-    for name, dur, loop, func in CL.ANIMS:
+    for name, dur, loop, func in (c for c in CL.ANIMS if only is None or c[0] in only):
         base = _base_frames(rig, hit_mesh, stance, name, dur, loop, func)
         frames = [(dict(r), t) for r, t in base]
         if rig.dangles:
@@ -211,6 +240,8 @@ def bake_clips(mod, rig: Rig, hit_mesh) -> list:
                     swing.step(base[0], dt, settle=False)
                 for i, f in enumerate(base):
                     frames[i][0].update(swing.step(f, dt))
+                if name in CL.DEATHS:
+                    _lay_down(frames, _frame_times(dur), swing.order)
         clips.append((name, dur, loop, _lookup(frames, dur)))
     return clips
 

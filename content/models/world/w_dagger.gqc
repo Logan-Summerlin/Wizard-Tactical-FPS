@@ -3,5 +3,6 @@ model w_dagger {
     source "models/world/w_dagger.glb"
     scale 39.3701
     lod 0 "w_dagger"
-    attachment { name tip  bone root  offset 2.8 -10.01 0 }
+    lod 1 "w_dagger_lod1" 0.06
+    attachment { name tip  bone root  offset 5.71 -13.16 0 }
 }

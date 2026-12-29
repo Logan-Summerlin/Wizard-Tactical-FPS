@@ -36,7 +36,7 @@ constexpr TagInfo kTagInfo[kMemTagCount] = {
     {"render.textures", 64 * kMiB},
     {"render.lightmaps", 32 * kMiB},
     {"render.buffers", 32 * kMiB},  // not in the plan table: from driver/misc 96 MB
-    {"models", 64 * kMiB},
+    {"models", 96 * kMiB},
     {"effects", 24 * kMiB},
     {"audio.sfx", 48 * kMiB},     // audio 64 MB split: decoded SFX
     {"audio.stream", 16 * kMiB},  //                    streaming + VoIP

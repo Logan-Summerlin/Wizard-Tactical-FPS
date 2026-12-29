@@ -3,64 +3,27 @@
 
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
+#include "engine/core/math.h"
+#include "engine/core/string_util.h"
+#include "game/shared/builtin_defs.h"
 
 namespace game {
 
 namespace {
 
-// The built-in copy of content/defs/bots.gdf (kept equal to it by bot_defs_test).
-constexpr std::string_view kBuiltin = R"GDF(
-skill easy {
-    reaction     0.55
-    aim_error    9
-    aim_floor    2.5
-    track_lag    0.22
-    turn_rate    170
-    overshoot    0.4
-    head_chance  0
-    stop_chance  0
-    tap_interval 0.40
-    utility      [ fog_scroll ]
-}
-skill normal {
-    reaction     0.42
-    aim_error    6
-    aim_floor    1.6
-    track_lag    0.15
-    turn_rate    260
-    overshoot    0.25
-    head_chance  0.2
-    stop_chance  0.5
-    tap_interval 0.30
-    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune sanctuary_rune snare_glyph stone_bulwark ]
-}
-skill hard {
-    reaction     0.30
-    aim_error    4
-    aim_floor    0.9
-    track_lag    0.10
-    turn_rate    380
-    overshoot    0.15
-    head_chance  0.45
-    stop_chance  1
-    tap_interval 0.22
-    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune sanctuary_rune snare_glyph stone_bulwark ]
-}
-names [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
-buy covenant {
-    primary [ stormcaller_staff fireball_staff hellfire_censer chain_lightning_tome frostshard_staff hunters_longbow void_lance ]
-    force   [ frostshard_staff hellfire_censer prism_wand thunder_rod ]
-    armour  [ ward_hood ward ]
-    utility [ fog_scroll sunburst_rune thunder_rune dragonfire_flask grave_bell rime_rune snare_glyph stone_bulwark sanctuary_rune ]
-}
-buy wardens {
-    primary [ arcane_lancet frostshard_staff gale_staff chain_lightning_tome fireball_staff hunters_longbow void_lance ]
-    force   [ frostshard_staff gale_staff prism_wand thunder_rod ]
-    armour  [ ward_hood ward ]
-    utility [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune snare_glyph sanctuary_rune ]
-    sigil   [ sealing_sigil ]
-}
-)GDF";
+struct SkillSetting {
+    std::string_view key;
+    f32 BotSkill::*member;
+    f32 lo, hi;
+};
+// The numbers of a `skill` block; BotSkill says what each means.
+constexpr SkillSetting kSkillSettings[] = {
+    {"reaction", &BotSkill::reaction, 0.0f, 5.0f},         {"aim_error", &BotSkill::aim_error, 0.0f, 45.0f},
+    {"aim_floor", &BotSkill::aim_floor, 0.0f, 20.0f},      {"track_lag", &BotSkill::track_lag, 0.0f, 2.0f},
+    {"turn_rate", &BotSkill::turn_rate, 30.0f, 3600.0f},   {"overshoot", &BotSkill::overshoot, 0.0f, 1.0f},
+    {"head_chance", &BotSkill::head_chance, 0.0f, 1.0f},   {"stop_chance", &BotSkill::stop_chance, 0.0f, 1.0f},
+    {"tap_interval", &BotSkill::tap_interval, 0.0f, 5.0f},
+};
 
 constexpr const char* kDifficultyNames[] = {"easy", "normal", "hard"};
 
@@ -72,26 +35,34 @@ void read_list(const grim::GdfNode& n, const ItemTable& items, const char* sourc
             grim::log_warn("%s:%u: unknown item '%.*s'", source, n.line, static_cast<int>(name.size()), name.data());
             continue;
         }
-        if (out->count < kMaxBotListItems) out->ids[out->count++] = static_cast<u16>(id);
+        if (out->count >= kMaxBotListItems) {
+            grim::log_warn("%s:%u: more than %u items, the rest are ignored", source, n.line, kMaxBotListItems);
+            return;
+        }
+        out->ids[out->count++] = static_cast<u16>(id);
     }
 }
 
-f32 clamped(const grim::GdfNode& block, std::string_view key, f32 fallback, f32 lo, f32 hi) {
-    const f32 v = block.get_f32(key, fallback);
-    return v < lo ? lo : (v > hi ? hi : v);
+bool read_skill_number(const grim::GdfNode& n, const char* source, BotSkill* s) {
+    for (const SkillSetting& k : kSkillSettings) {
+        if (n.key != k.key) continue;
+        f32 v = 0.0f;
+        if (!grim::parse_f32(n.value(0), &v) || !grim::is_finite(v)) {
+            grim::log_warn("%s:%u: '%.*s' needs a number", source, n.line, static_cast<int>(n.key.size()),
+                           n.key.data());
+        } else {
+            s->*k.member = grim::clamp(v, k.lo, k.hi);
+        }
+        return true;
+    }
+    return false;
 }
 
-void read_skill(const grim::GdfNode& n, const ItemTable& items, const char* source, BotSkill* s) {
-    s->reaction = clamped(n, "reaction", s->reaction, 0.0f, 5.0f);
-    s->aim_error = clamped(n, "aim_error", s->aim_error, 0.0f, 45.0f);
-    s->aim_floor = clamped(n, "aim_floor", s->aim_floor, 0.0f, 20.0f);
-    s->track_lag = clamped(n, "track_lag", s->track_lag, 0.0f, 2.0f);
-    s->turn_rate = clamped(n, "turn_rate", s->turn_rate, 30.0f, 3600.0f);
-    s->overshoot = clamped(n, "overshoot", s->overshoot, 0.0f, 1.0f);
-    s->head_chance = clamped(n, "head_chance", s->head_chance, 0.0f, 1.0f);
-    s->stop_chance = clamped(n, "stop_chance", s->stop_chance, 0.0f, 1.0f);
-    s->tap_interval = clamped(n, "tap_interval", s->tap_interval, 0.0f, 5.0f);
-    if (const grim::GdfNode* u = n.find("utility")) read_list(*u, items, source, &s->utility);
+void read_skill(const grim::GdfNode& block, const ItemTable& items, const char* source, BotSkill* s) {
+    for (const grim::GdfNode& n : block.children()) {
+        if (n.key == "utility") read_list(n, items, source, &s->utility);
+        else if (!read_skill_number(n, source, s)) grim::gdf_warn_unknown_key(source, n, "skill");
+    }
 }
 
 void read_buy(const grim::GdfNode& n, const ItemTable& items, const char* source, BotBuyList* b) {
@@ -111,10 +82,7 @@ void read_buy(const grim::GdfNode& n, const ItemTable& items, const char* source
             read_list(c, items, source, f.list);
             known = true;
         }
-        if (!known) {
-            grim::log_warn("%s:%u: unknown buy key '%.*s'", source, c.line, static_cast<int>(c.key.size()),
-                           c.key.data());
-        }
+        if (!known) grim::gdf_warn_unknown_key(source, c, "buy");
     }
 }
 
@@ -131,7 +99,7 @@ const BotSkill& BotDefs::skill(BotDifficulty d) const {
 }
 
 void BotDefs::load_builtin(const ItemTable& items) {
-    const grim::Status st = load(kBuiltin, "bots.gdf (built-in)", items);
+    const grim::Status st = load(builtin_bots_gdf(), "bots.gdf (built-in)", items);
     GRIM_ASSERT(st.ok());
 }
 
@@ -149,8 +117,11 @@ grim::Status BotDefs::load(std::string_view text, const char* source_name, const
             }
             if (!known) grim::log_warn("%s:%u: unknown skill level", source_name, n.line);
         } else if (n.key == "names") {
-            for (const std::string_view name : n.list) {
-                if (name_count_ < kMaxBotNames) names_[name_count_++].assign(name);
+            for (const grim::GdfNode& c : n.children()) {
+                if (c.key != "list") grim::gdf_warn_unknown_key(source_name, c, "names");
+                for (const std::string_view name : c.list) {
+                    if (name_count_ < kMaxBotNames) names_[name_count_++].assign(name);
+                }
             }
         } else if (n.key == "buy") {
             const std::string_view side = n.value(0);

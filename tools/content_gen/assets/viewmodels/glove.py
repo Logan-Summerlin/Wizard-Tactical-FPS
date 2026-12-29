@@ -7,11 +7,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .. import common as C, layout as L, models as M, modeltex as T, quat as Q, noise as N
+from .. import layout as L, models as M, modeltex as T, quat as Q
+from ..mesh import spline
+from . import paint as X
 
 # How far the fist is turned round the grip, in degrees: 0 shows the player the finger tips, 90 the thumb and the web
 # of the hand, 180 the back of the hand.
 FIST_ROLL = 122.0
+_SIDES = 20    # points round the hand and the forearm
 
 
 @dataclass(frozen=True)
@@ -34,9 +37,11 @@ def _section(centre, out, side, thick: float, width: float, sides: int, square: 
     return pts
 
 
-def _digit(mb, frame: _Frame, rings, outward, skin, rect: str, sides: int = 8) -> None:
+def _digit(mb, frame: _Frame, rings, outward, skin, rect: str, sides: int = 12) -> None:
     """A finger: rings = [((x, y, z), half thickness, half width, v), ...] from the knuckle to the tip, its nail
     side (u = 0.5) facing outward(p); the tip is rounded off."""
+    table = spline([(*r[0], *r[1:]) for r in rings], 2)
+    rings = [(row[:3], *row[3:]) for row in table]
     pts = [np.asarray(r[0], np.float64) for r in rings]
     rows = []
     for i, (p, thick, width, v) in enumerate(rings):
@@ -90,8 +95,8 @@ def _fist(mb, frame: _Frame, skin) -> None:
         _digit(mb, frame, rings, lambda p: (p[0], p[1], 0.0), skin, "glove_finger")
     _digit(mb, frame, _FIST_THUMB, lambda p: (p[0], p[1], 0.0), skin, "glove_thumb")
     x, y = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
-    rows = [([frame.at(q) for q in _section((cx, cy, z), x, y, thick, width, 12)], v, skin)
-            for z, cx, cy, thick, width, v in _FIST_BACK]
+    rows = [([frame.at(q) for q in _section((cx, cy, z), x, y, thick, width, _SIDES)], v, skin)
+            for z, cx, cy, thick, width, v in spline(_FIST_BACK, 2)]
     M.loft(mb, rows, "glove_back", tip=frame.at((0.98, 0.0, 1.74)))
     _back_plate(mb, frame, _FIST_PLATE, x, y, np.array([0.0, 0.0, 1.0]), skin)
 
@@ -108,7 +113,7 @@ def _back_plate(mb, frame: _Frame, centre, up, side, along, skin) -> None:
     """A bevelled plate on the back of the hand with a round gem in it. `along` runs to the fingers' end."""
     centre = np.asarray(centre, np.float64)
     pos, uvs, tris = [], [], []
-    n = 12
+    n = 20
     for height, half_side, half_along in _PLATE:
         for q in _section(centre + up * height, along, side, half_along, half_side, n, 3.4):
             pos.append(frame.at(q))
@@ -126,7 +131,7 @@ def _back_plate(mb, frame: _Frame, centre, up, side, along, skin) -> None:
         tris = [(a, c, b) for a, b, c in tris]
     mb.triangles(pos, uvs, tris, [skin] * len(pos), 30.0)
     seat = centre + up * _PLATE[-1][0]
-    rows = [([frame.at(q) for q in _section(seat + up * h, along, side, r, r, 8, 2.0)], h / 0.24, skin)
+    rows = [([frame.at(q) for q in _section(seat + up * h, along, side, r, r, 12, 2.0)], h / 0.24, skin)
             for h, r in _GEM]
     M.loft(mb, rows, "glove_gem", tip=frame.at(seat + up * 0.24), smooth=40.0)
 
@@ -148,12 +153,13 @@ def _forearm(mb, elbow, wrist, up, arm: int) -> None:
     up = Q.normalize(np.asarray(up, np.float64) - along * float(np.asarray(up) @ along))
     side = np.cross(along, up)
     length = _SLEEVE[-1][0] - _SLEEVE[0][0]
-    rows = [(_section(wrist + along * at, up, side, rf, rs, 14, 2.0), (at - _SLEEVE[0][0]) / length, skin)
+    rows = [(_section(wrist + along * at, up, side, rf, rs, _SIDES, 2.0), (at - _SLEEVE[0][0]) / length, skin)
             for at, rs, rf in _SLEEVE]
     M.loft(mb, rows, "sleeve")
-    rows = [(_section(wrist + along * at, up, side, rf, rs, 16, 2.2), v, skin) for at, rs, rf, v in _GAUNTLET]
+    rows = [(_section(wrist + along * at, up, side, rf, rs, _SIDES + 4, 2.2), v, skin) for at, rs, rf, v in _GAUNTLET]
     M.loft(mb, rows, "gauntlet")
-    rows = [(_section(wrist + along * at, up, side, 1.55 + out, 1.45 + out, 16, 2.2), i / (len(_STRAP) - 1), skin)
+    rows = [(_section(wrist + along * at, up, side, 1.55 + out, 1.45 + out, _SIDES + 4, 2.2), i / (len(_STRAP) - 1),
+             skin)
             for i, (at, out) in enumerate(_STRAP)]
     M.loft(mb, rows, "glove_strap", smooth=40.0)
     mb.box(wrist - along * 0.57 + up * 1.80, (0.46, 0.10, 0.42), axes=(side, up, -along), rects={"*": "glove_metal"},
@@ -212,8 +218,8 @@ def _open_hand(mb, frame: _Frame, skin) -> None:
     for z, length, size in _OPEN_FINGERS:
         _digit(mb, frame, _open_finger(z, length, size), lambda p: back, skin, "glove_finger")
     _digit(mb, frame, _OPEN_THUMB, lambda p: (0.6, 0.0, 0.8), skin, "glove_thumb")
-    rows = [([frame.at(q) for q in _section((0.0, y, 0.0), back, np.array([0.0, 0.0, 1.0]), thick, width, 12)], v, skin)
-            for y, thick, width, v in _OPEN_PALM]
+    rows = [([frame.at(q) for q in _section((0.0, y, 0.0), back, np.array([0.0, 0.0, 1.0]), thick, width, _SIDES)],
+             v, skin) for y, thick, width, v in spline(_OPEN_PALM, 2)]
     M.loft(mb, rows, "glove_open", tip=frame.at((0.0, 4.1, 0.0)))
     _back_plate(mb, frame, _OPEN_PLATE, back, np.array([0.0, 0.0, 1.0]), np.array([0.0, 1.0, 0.0]), skin)
 
@@ -227,182 +233,180 @@ def left_arm(mb, sk) -> None:
     _open_hand(mb, frame, (hand, hand, 1.0))
 
 
-def _leather(rng, u, colour, grain: float = 0.10):
-    """Leather in `colour` with a soft mottle and fine grain."""
-    h, w = u.shape
-    mottle = N.fbm(rng, h, w, 5, 4)
-    fine = N.spectral(rng, h, w, beta=0.6, fmin=0.15)
-    return C.rgb(colour) * ((1.0 - grain + 2.0 * grain * mottle) * (1.0 + 0.03 * fine))[..., None]
+# ---- Painting: flat tones and pen lines ----
+
+def _dashes(img, across, along, half: float, pitch: float, thread):
+    """A row of stitches where across = 0."""
+    dash = X.edge(-np.abs(across), -half, half * 0.35) * (((along / pitch) % 1.0) < 0.58)
+    return X.mix(img, thread, dash)
 
 
-def _times(img, factor):
-    return img * np.asarray(factor)[..., None]
+def _pen(img, tone, distance, half: float, soft: float = 0.004):
+    """A pen line where distance = 0."""
+    return X.mix(img, tone.pen, X.edge(-np.abs(distance), -half, soft))
 
 
-def _ridge(x, half: float):
-    """A soft line at x = 0: 1 on it, gone at about twice `half`."""
-    return np.exp(-(x / half) ** 2)
-
-
-def _seam(img, across, along, half: float, pitch: float, thread, depth: float = 0.5):
-    """A sewn seam: a dark groove where across = 0 and a dashed row of light stitches in it."""
-    img = _times(img, 1.0 - depth * _ridge(across, half * 2.6))
-    dash = C.smoothstep(half * 1.35, half * 0.65, np.abs(across)) * (((along / pitch) % 1.0) < 0.58)
-    return C.lerp(img, C.rgb(thread), (0.8 * dash)[..., None])
-
-
-def _pad(img, u, v, centre, size):
-    """A raised pad (a knuckle): lighter, lit from the wrist side, a dark rim round it."""
-    x, y = (u - centre[0]) / size[0], (v - centre[1]) / size[1]
-    r = (np.abs(x) ** 2.6 + np.abs(y) ** 2.6) ** (1.0 / 2.6)
-    lit = C.smoothstep(1.02, 0.86, r) * (0.24 - 0.16 * np.clip(y, -1.0, 1.0))
-    return _times(img, (1.0 - 0.45 * _ridge(r - 1.06, 0.10)) * (1.0 + lit))
-
-
-def _paint_digit(rng, u, v, palette, pads, creases, tip: float):
-    """One finger: rounded shading (the sides fall into the gaps between the fingers), a pad on each knuckle, dark
-    creases behind the joints, side seams and a reinforced tip."""
+def _paint_digit(u, v, palette, pads, creases, tip: float):
+    """One finger: its flanks in shadow, a light on every knuckle, creases behind the joints, a reinforced tip."""
+    tone, thread = palette["glove"], palette["stitch"]
     side = np.abs(u - 0.5)
-    outer = C.smoothstep(0.34, 0.12, side)
-    cap = C.smoothstep(tip - 0.01, tip + 0.01, v)[..., None]
-    img = C.lerp(_leather(rng, u, palette["glove"]), _leather(rng, u, palette["glove_dark"]), cap)
-    img = _times(img, 1.16 - 0.66 * C.smoothstep(0.03, 0.30, side))
-    img = _times(img, 1.0 - 0.3 * C.smoothstep(0.08, 0.0, v))  # it dips under the palm
-    for at in creases:
-        img = _times(img, 1.0 - 0.42 * _ridge(v - at, 0.022) * outer + 0.16 * _ridge(v - at - 0.05, 0.02) * outer)
+    img = X.mix(X.flat(u, tone.base), tone.dark, X.edge(side, 0.215 + 0.02 * np.sin(v * 19.0), 0.006))
     for at, half in pads:
-        img = _pad(img, u, v, (0.5, at), (0.135, half))
-    img = _seam(img, side - 0.22, v, 0.008, 0.032, palette["stitch"], depth=0.35)
-    return _seam(img, v - tip, u, 0.005, 0.07, palette["stitch"])
+        r = np.hypot((u - 0.5) / 0.135, (v - at) / half)
+        img = X.mix(img, tone.light,
+                    0.6 * X.edge(-np.hypot((u - 0.44) / 0.036, (v - at + 0.012) / (half * 0.66)), -1.0, 0.08))
+        img = _pen(img, tone, np.where(v > at, r - 1.0, 9.0), 0.055, 0.03)
+    for at in creases:
+        bow = v - at - 0.9 * (u - 0.5) ** 2
+        img = _pen(img, tone, np.where(side < 0.17, bow, 9.0), 0.006)
+    cap = X.edge(v - 0.35 * (u - 0.5) ** 2, tip, 0.004)
+    img = X.mix(img, X.mix(X.flat(u, palette["glove_dark"].base), palette["glove_dark"].dark, X.edge(side, 0.2, 0.006)),
+                cap)
+    img = _pen(img, tone, v - 0.35 * (u - 0.5) ** 2 - tip, 0.008)
+    return _dashes(img, v - 0.35 * (u - 0.5) ** 2 - tip - 0.025, u, 0.006, 0.06, thread)
 
 
 def _across(u, thick: float, width: float):
-    """Inches from the middle of the back of a 12-sided hand section, per texel (the palm mirrors it)."""
+    """Inches from the middle of the back of a hand section, per texel (the palm mirrors it)."""
     zero, out, side = np.zeros(3), np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
-    loop = _section(zero, out, side, thick, width, 12)
+    loop = _section(zero, out, side, thick, width, _SIDES)
     return np.interp(u, M.around(loop), [p[1] for p in loop + loop[:1]])
 
 
-def _paint_back(rng, u, palette, y, z, plate, knuckle_y: float):
-    """The back and the palm of a hand from the texels' places in its frame, in inches."""
-    back = C.smoothstep(0.31, 0.29, np.abs(u - 0.5))
+def _paint_back(u, palette, y, z, plate, knuckle_y: float):
+    """The back and the palm of a hand from the texels' places in its frame, in inches: a trimmed inlay round the
+    plate, sewn rays to the knuckles, an arc over each of them."""
+    tone, trim, thread = palette["glove"], palette["glove_trim"], palette["stitch"]
+    back = X.edge(-np.abs(u - 0.5), -0.30, 0.004)
     py, pz, hy, hz = plate
-    img = _times(_leather(rng, u, palette["glove"]), 1.14 - 0.34 * C.smoothstep(0.5, 2.3, np.hypot(y - py, z - pz)))
     r = (np.abs((y - py) / hy) ** 3.4 + np.abs((z - pz) / hz) ** 3.4) ** (1.0 / 3.4)
-    inlay = C.smoothstep(1.34, 1.31, r)
-    img = C.lerp(img, _leather(rng, u, palette["glove_trim"]), inlay[..., None])
-    img = _seam(img, r - 1.38, np.arctan2(y - py, z - pz), 0.030, 0.10, palette["stitch"], depth=0.45)
-    img = _times(img, 1.0 - 0.5 * C.smoothstep(1.16, 0.98, r))
+    img = X.mix(X.flat(u, tone.base), tone.dark, X.edge(np.hypot(y - py, z - pz) + 0.15 * np.sin(3.0 * z), 1.95, 0.03))
+    img = X.mix(img, tone.light, X.edge(-np.abs(r - 1.62), -0.07, 0.02) * (z > pz))
+    inlay = X.edge(-r, -1.36, 0.012)
+    img = X.mix(img, trim.base, inlay)
+    img = X.mix(img, trim.dark, inlay * (z < pz - 0.1))
+    img = _pen(img, tone, r - 1.36, 0.035, 0.012)
+    img = _dashes(img, r - 1.50, np.arctan2(y - py, z - pz), 0.028, 0.10, thread)
     places = [f[0] for f in _FIST_FINGERS]
     for a, b in zip(places, places[1:]):  # rays between the knuckles
         gap = (a + b) / 2.0
         s = np.clip((y - py - hy) / (knuckle_y - py - hy), 0.0, 1.0)
-        on = (y > py + 1.42 * hy) & (y < knuckle_y - 0.1)
-        img = _seam(img, np.where(on, z - (pz + (gap - pz) * (0.5 + 0.5 * s)), 9.0), y, 0.030, 0.13, palette["stitch"])
-    for at in places:  # the leather rises to each knuckle
+        on = (y > py + 1.55 * hy) & (y < knuckle_y - 0.1)
+        img = _pen(img, tone, np.where(on, z - (pz + (gap - pz) * (0.5 + 0.5 * s)), 9.0), 0.026, 0.01)
+    for at in places:
         ring = np.hypot(y - knuckle_y, (z - at) * 1.05)
-        img = _times(img, 1.0 - 0.38 * _ridge(ring - 0.60, 0.10) * (y < knuckle_y + 0.2))
-    return C.lerp(_paint_palm(rng, u, palette, y, z, knuckle_y), img, back[..., None])
+        img = X.mix(img, tone.light, X.edge(-np.hypot(y - knuckle_y + 0.12, (z - at) * 1.2), -0.27, 0.02))
+        img = _pen(img, tone, np.where(y < knuckle_y - 0.05, ring - 0.48, 9.0), 0.028, 0.01)
+    return X.mix(_paint_palm(u, palette, y, z, knuckle_y), img, back)
 
 
-def _paint_palm(rng, u, palette, y, z, knuckle_y: float):
-    """The palm: dark leather, a lighter worn pad under the fingers and one under the thumb."""
-    img = _leather(rng, u, palette["glove_dark"]) * 0.92
+def _paint_palm(u, palette, y, z, knuckle_y: float):
+    """The palm: dark leather with a worn pad under the fingers and one under the thumb."""
+    tone = palette["glove_dark"]
+    img = X.flat(u, tone.base)
     for cy, cz, ry, rz in ((knuckle_y - 0.55, -0.1, 0.42, 1.35), (knuckle_y - 2.3, 0.75, 0.85, 0.62)):
         r = (np.abs((y - cy) / ry) ** 2.6 + np.abs((z - cz) / rz) ** 2.6) ** (1.0 / 2.6)
-        img = _times(img, 1.0 + 0.30 * C.smoothstep(1.02, 0.9, r) - 0.35 * _ridge(r - 1.06, 0.07))
+        img = X.mix(img, tone.light, 0.6 * X.edge(-r, -1.0, 0.03))
+        img = _pen(img, tone, r - 1.0, 0.05, 0.02)
     return img
 
 
-def _paint_fist(rng, u, v, palette):
+def _paint_fist(u, v, palette):
     z = np.interp(v, [row[5] for row in _FIST_BACK], [row[0] for row in _FIST_BACK])
     y = _across(u, 0.68, 1.36)
     _, py, pz = _FIST_PLATE
-    img = _paint_back(rng, u, palette, y, z, (py, pz, _PLATE[0][1], _PLATE[0][2]), 1.28)
-    img = _times(img, 1.0 - 0.4 * C.smoothstep(-1.6, -2.3, z))  # under the cuff
-    return _seam(img, np.where(np.abs(u - 0.5) < 0.31, y + 1.10, 9.0), z, 0.030, 0.13, palette["stitch"])
+    img = _paint_back(u, palette, y, z, (py, pz, _PLATE[0][1], _PLATE[0][2]), 1.28)
+    return X.mix(img, palette["glove"].dark, X.edge(-z, 2.0, 0.03))  # under the cuff
 
 
-def _paint_open(rng, u, v, palette):
+def _paint_open(u, v, palette):
     y = np.interp(v, [row[3] for row in _OPEN_PALM], [row[0] for row in _OPEN_PALM])
     z = _across(u, 0.75, 1.88)
     _, py, pz = _OPEN_PLATE
-    img = _paint_back(rng, u, palette, y, z, (py, pz, _PLATE[0][2], _PLATE[0][1]), KNUCKLES_Y)
-    return _times(img, 1.0 - 0.4 * C.smoothstep(0.5, -0.3, y))
+    img = _paint_back(u, palette, y, z, (py, pz, _PLATE[0][2], _PLATE[0][1]), KNUCKLES_Y)
+    return X.mix(img, palette["glove"].dark, X.edge(-y, 0.0, 0.03))
 
 
-def _paint_gauntlet(rng, u, v, palette):
-    """The cuff: a bound rim, a band of lozenges under it, darts down its panels, folds at the wrist."""
-    img = _times(_leather(rng, u, palette["glove"]), 0.78 + 0.36 * C.smoothstep(1.0, 0.15, v))
+def _paint_gauntlet(u, v, palette):
+    """The cuff: a bound rim, a band of lozenges set in metal, panels with sewn darts, folds at the wrist."""
+    tone, trim, gold, thread = palette["glove"], palette["glove_trim"], palette["glove_metal"], palette["stitch"]
     panel = ((u * 8.0) % 1.0) - 0.5
-    img = _times(img, 1.0 - 0.18 * np.abs(panel) * 2.0)
-    img = _seam(img, np.where(v > 0.36, 0.5 - np.abs(panel), 1.0), v, 0.028, 0.03, palette["stitch"], depth=0.4)
-    trim = _leather(rng, u, palette["glove_trim"])
-    band = C.smoothstep(0.345, 0.335, v) * C.smoothstep(0.155, 0.165, v)
-    img = C.lerp(img, trim * 0.62, band[..., None])
-    lozenge = np.abs(((u * 16.0) % 1.0) - 0.5) * 2.0 + np.abs(v - 0.25) / 0.065
-    img = C.lerp(img, C.rgb(palette["glove_metal"]), (0.9 * C.smoothstep(1.05, 0.9, lozenge))[..., None])
-    rim = C.smoothstep(0.15, 0.14, v)
-    img = C.lerp(img, _times(trim, 1.12 - 1.6 * np.abs(v - 0.075)), rim[..., None])
-    for at in (0.15, 0.35):
-        img = _seam(img, v - at, u, 0.007, 1.0 / 64.0, palette["stitch"])
-    wave = np.sin(v * 60.0 + 1.3 * np.sin(u * 25.1) + 0.8 * np.sin(u * 12.6 + 2.0))
-    return _times(img, 1.0 + 0.13 * wave * C.smoothstep(0.62, 0.8, v))
+    img = X.mix(X.flat(u, tone.base), tone.dark, X.edge(panel + 0.12 * np.sin(v * 8.0), 0.18, 0.012))
+    img = X.mix(img, tone.light, X.edge(-np.abs(panel + 0.30), -0.035, 0.01) * (v < 0.62))
+    img = _pen(img, tone, np.where(v > 0.36, 0.5 - np.abs(panel), 9.0), 0.022, 0.008)
+    img = _dashes(img, np.where(v > 0.38, 0.44 - np.abs(panel), 9.0), v, 0.014, 0.028, thread)
+    band = X.edge(v, 0.15, 0.003) * X.edge(-v, -0.35, 0.003)
+    img = X.mix(img, trim.dark, band)
+    lozenge = np.abs(((u * 16.0) % 1.0) - 0.5) * 2.0 + np.abs(v - 0.25) / 0.072
+    img = X.mix(img, trim.pen, X.edge(-lozenge, -1.2, 0.05) * band)
+    img = X.mix(img, gold.base, X.edge(-lozenge, -0.95, 0.05))
+    img = X.mix(img, gold.light, X.edge(-lozenge, -0.95, 0.05) * (v < 0.25))
+    rim = X.edge(-v, -0.15, 0.003)
+    img = X.mix(img, X.metal(v * 6.0, np.full_like(u, 0.5), gold), rim)
+    for at in (0.0, 0.15, 0.35):
+        img = _pen(img, gold, v - at, 0.008)
+    folds = np.abs(((v * 11.0 + 0.55 * np.sin(u * 25.1) + 0.3 * np.sin(u * 12.6 + 2.0)) % 1.0) - 0.5)
+    return X.mix(img, tone.pen, X.edge(-folds, -0.07, 0.02) * (v > 0.70) * (np.sin(u * 37.0 + v * 9.0) > -0.2))
 
 
-def _paint_strap(rng, u, v, palette):
-    """The wrist strap: light edges, a stitched border and the holes beside the buckle."""
-    img = _times(_leather(rng, u, palette["glove_dark"]), 0.85 + 0.45 * C.smoothstep(0.32, 0.5, np.abs(v - 0.5)))
-    img = _seam(img, np.abs(v - 0.5) - 0.3, u, 0.025, 1.0 / 32.0, palette["stitch"], depth=0.3)
+def _paint_strap(u, v, palette):
+    """The wrist strap: a lighter border, stitches and the holes beside the buckle."""
+    tone = palette["glove_dark"]
+    img = X.mix(X.flat(u, tone.base), tone.light, X.edge(np.abs(v - 0.5), 0.40, 0.01))
+    img = _pen(img, tone, np.abs(v - 0.5) - 0.39, 0.02)
+    img = _dashes(img, np.abs(v - 0.5) - 0.28, u, 0.022, 1.0 / 28.0, palette["stitch"])
     for k in range(3):
-        hole = np.hypot((u - 0.60 - 0.035 * k) * 4.0, v - 0.5)
-        img = _times(img, 1.0 - 0.7 * C.smoothstep(0.075, 0.05, hole))
+        img = X.mix(img, tone.pen, X.edge(-np.hypot((u - 0.60 - 0.035 * k) * 4.0, v - 0.5), -0.07, 0.01))
     return img
 
 
-def _paint_plate(rng, u, v, palette):
-    """The plate: a bright bevel, an engraved ring round the gem and rays to the edge."""
+def _paint_plate(u, v, palette):
+    """The plate: a bright bevel, an engraved ring round the gem, rays to the edge."""
+    tone = palette["glove_metal"]
     x, y = (u - 0.5) * 2.0, (v - 0.5) * 2.0
     r = (np.abs(x) ** 3.4 + np.abs(y) ** 3.4) ** (1.0 / 3.4)
-    img = T._metal(rng, *u.shape, palette["glove_metal"])
-    img = _times(img, 0.92 + 0.42 * C.smoothstep(0.74, 0.84, r) * C.smoothstep(1.0, 0.9, r) - 0.16 * y)
-    img = _times(img, 1.0 - 0.55 * _ridge(r - 0.74, 0.035))
     d, a = np.hypot(x, y), np.arctan2(y, x)
-    rays = _ridge(np.abs(np.sin(a * 4.0)) * d, 0.055) * C.smoothstep(0.44, 0.5, d) * C.smoothstep(0.72, 0.66, r)
-    return _times(img, (1.0 - 0.5 * rays) * (1.0 - 0.65 * _ridge(d - 0.42, 0.045)))
+    img = X.mix(X.flat(u, tone.base), tone.dark, X.edge(x + y, 0.18, 0.02))
+    img = X.mix(img, tone.light, X.edge(np.abs(x - y - 0.75), 0.0, 0.01) * X.edge(-np.abs(x - y - 0.75), -0.10, 0.015))
+    img = X.mix(img, tone.light, X.edge(r, 0.80, 0.01) * (x + y < 0.3))
+    img = _pen(img, tone, r - 0.78, 0.022, 0.01)
+    rays = np.abs(np.sin(a * 4.0)) * d
+    img = _pen(img, tone, np.where((d > 0.5) & (r < 0.72), rays, 9.0), 0.02, 0.012)
+    return _pen(img, tone, d - 0.44, 0.03, 0.012)
 
 
-def _paint_gem(_rng, u, v, palette):
-    """The gem, rim (v = 0) to top: a deep rim, a bright heart, facets."""
-    facet = np.abs(((u * 8.0) % 1.0) - 0.5)
-    tone = np.clip(0.30 + 0.62 * v - 0.25 * facet, 0.0, 1.0)
-    colour = palette["glove_gem"]
-    return C.ramp(tone, [(0.0, tuple(int(c * 0.25) for c in colour)), (0.6, colour),
-                         (1.0, tuple(int(c + (255 - c) * 0.7) for c in colour))])
+def _paint_gem(u, v, palette):
+    """The gem, rim (v = 0) to top: a deep rim, facets, a bright heart."""
+    gem = palette["glove_gem"]
+    facet = np.floor(u * 8.0) % 2.0
+    img = X.mix(X.flat(u, gem.deep), gem.mid, X.edge(v + 0.12 * facet, 0.30, 0.02))
+    img = X.mix(img, gem.light, X.edge(v + 0.10 * facet, 0.66, 0.02))
+    return X.mix(img, (255, 255, 255), X.edge(v, 0.86, 0.02) * (u < 0.5))
 
 
-def _paint_buckle(rng, u, v, palette):
+def _paint_buckle(u, v, palette):
     """The buckle from above: a frame round the dark strap, the prong across it."""
+    tone = palette["glove_metal"]
     x, y = np.abs(u - 0.5) * 2.0, np.abs(v - 0.5) * 2.0
-    edge = np.maximum(x, y)
-    metal = _times(T._metal(rng, *u.shape, palette["glove_metal"]), 1.15 - 0.3 * _ridge(edge - 0.8, 0.2))
-    strap = _leather(rng, u, palette["glove_dark"]) * 0.7
-    inside = C.smoothstep(0.62, 0.56, edge) * (1.0 - C.smoothstep(0.17, 0.12, y))
-    return C.lerp(metal, strap, inside[..., None])
+    ring = np.maximum(x, y)
+    img = X.mix(X.flat(u, tone.base), tone.dark, X.edge(u + v, 1.15, 0.02))
+    img = X.mix(img, tone.light, X.edge(-(u + v), -0.62, 0.02))
+    inside = X.edge(-ring, -0.58, 0.02) * (1.0 - X.edge(-y, -0.15, 0.03))
+    img = X.mix(img, palette["glove_dark"].dark, inside)
+    return _pen(img, tone, ring - 0.60, 0.05, 0.02)
 
 
-def paint(img, palette: dict, rng) -> None:
-    """Paints the glove rects of a viewmodel atlas image (at the painting resolution)."""
-    def put(name, painter, *args):
-        rect = L.VSTAFF[name]
-        u, v = T._uv(rect)
-        T._paint(img, rect, np.clip(painter(rng, u, v, palette, *args), 0.0, 1.0))
+def paint(atlas, palette: dict) -> None:
+    """Paints the glove rects of a viewmodel atlas."""
+    def put(name, painter, *args, spec=0.0, illum=0.0):
+        u, v = T._uv(L.VSTAFF[name])
+        atlas.put(name, np.clip(painter(u, v, palette, *args), 0.0, 1.0), spec=spec, illum=illum, detail=0.5)
     put("glove_back", _paint_fist)
     put("glove_open", _paint_open)
     put("glove_finger", _paint_digit, ((0.10, 0.07), (0.42, 0.06), (0.70, 0.045)), (0.25, 0.55), 0.80)
     put("glove_thumb", _paint_digit, ((0.38, 0.08), (0.69, 0.055)), (0.24, 0.54), 0.80)
     put("gauntlet", _paint_gauntlet)
     put("glove_strap", _paint_strap)
-    put("glove_plate", _paint_plate)
-    put("glove_gem", _paint_gem)
-    put("glove_metal", _paint_buckle)
+    put("glove_plate", _paint_plate, spec=0.6)
+    put("glove_gem", _paint_gem, illum=1.0)
+    put("glove_metal", _paint_buckle, spec=0.6)

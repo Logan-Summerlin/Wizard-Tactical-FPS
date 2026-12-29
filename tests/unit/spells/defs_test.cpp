@@ -4,12 +4,16 @@
 
 #include <cmath>
 #include <memory>
+#include <set>
 #include <string>
 
+#include "engine/core/entity_schema.h"
+#include "game/shared/builtin_defs.h"
 #include "game/shared/items.h"
 #include "game/shared/spell_cast.h"
 #include "game/shared/spell_defs.h"
 #include "test_support.h"
+#include "unit/core/core_test_util.h"
 
 using namespace game;
 using doctest::Approx;
@@ -243,23 +247,100 @@ TEST_CASE("spell defs: the MVP arsenal is semi-automatic, uncharged and inside t
     CHECK(slowest == Approx(lance_interval / 2.0f));
 }
 
-TEST_CASE("spell defs: the built-in definitions equal items.gdf") {
+TEST_CASE("built-in definitions: the texts are the shipped files, and the tables without content load from them") {
+    // Equal after every build: a difference means that the build did not generate them again (cmake/EmbedDefs.cmake).
+    CHECK(builtin_items_gdf() == grim_test::read_source_text("content/defs/items.gdf"));
+    CHECK(builtin_archetypes_gdf() == grim_test::read_source_text("content/defs/archetypes.gdf"));
+    CHECK(builtin_bots_gdf() == grim_test::read_source_text("content/defs/bots.gdf"));
+    CHECK(builtin_surfaces_gdf() == grim_test::read_source_text("content/defs/surfaces.gdf"));
+
     const auto content = shipped();
-    // Resolved against the content's item table and against the built-in one (ids differ, values do not).
-    ItemTable builtin_items;
-    builtin_items.load_builtin();
-    for (const ItemTable* items : {&content->items, &builtin_items}) {
-        const auto builtin = std::make_unique<SpellTable>();
-        builtin->load_builtin(*items);
-        CHECK(builtin->warnings() == 0);
-        CHECK(builtin->item_count() == 5);
-        for (const char* name : {"dagger", "hex_wand", "warden_wand", "fireball_staff", "stormcaller_staff"}) {
-            INFO(std::string(name));
-            const u64 hash = builtin->item_hash(static_cast<u32>(items->find_id(name)));
-            CHECK(hash != 0);
-            CHECK(hash == content->spells.item_hash(static_cast<u32>(content->items.find_id(name))));
-        }
+    ItemTable items;
+    items.load_builtin();
+    CHECK(items.count() == 5);
+    const auto spells = std::make_unique<SpellTable>();
+    spells->load_builtin(items);
+    CHECK(spells->warnings() == 0);
+    CHECK(spells->item_count() == 5);  // the casts of the items in the table, not of the whole file
+    for (u32 i = 0; i < items.count(); ++i) {
+        const ItemDef& d = items.at(i);
+        INFO(std::string(d.name.view()));
+        const ItemDef* const from = content->items.find(d.name.view());
+        REQUIRE(from);
+        CHECK((d.slot == from->slot && d.sides == from->sides && d.move_speed == from->move_speed));
+        CHECK((d.cost == 0 && d.viewmodel.empty()));
+        CHECK(spells->item_hash(i) == content->spells.item_hash(from->id));
     }
+}
+
+TEST_CASE("spell defs: the hash follows every setting, and an unused one changes nothing") {
+    ItemTable items;
+    items.load_builtin();
+    const u32 id = static_cast<u32>(items.find_id("hex_wand"));
+    const auto hash_with = [&](const std::string& extra) {
+        const auto t = std::make_unique<SpellTable>();
+        REQUIRE(t->load_gdf("item hex_wand {\n primary_cast {\n delivery thrown\n speed 500\n" + extra + "\n}\n}\n",
+                            "hash.gdf", items)
+                    .ok());
+        CHECK(t->warnings() == 0);
+        return t->item_hash(id);
+    };
+    const u64 plain = hash_with("");
+    CHECK(hash_with("bounce 0.45") == plain);  // the default, written out
+    std::set<u64> seen = {plain};
+    for (const char* extra : {"damage 5",
+                              "self_impulse 300",
+                              "bounce 0.5",
+                              "arm_time 1",
+                              "stick true",
+                              "splash { radius 100 }",
+                              "splash { radius 100 damage 5 }",
+                              "field { radius 100 duration 5 }",
+                              "field { radius 100 duration 5 heal 5 }",
+                              "barrier { width 100 }",
+                              "throw { long 0.9 }",
+                              "throw { short 0.9 }",
+                              "blind { range 100 }",
+                              "on_blast [ status rime 2 ]",
+                              "on_blast [ status rime 3 ]",
+                              "on_hit [ status burn 2 ]",
+                              "draw_time 1",
+                              "summon { minion skeleton count 1 }",
+                              "spread { stand 1 }",
+                              "spread { run 1 }",
+                              "falloff 0.9"}) {
+        INFO(extra);
+        CHECK(seen.insert(hash_with(extra)).second);
+    }
+    CHECK(hash_with("cast_fx hex_cast") == plain);  // presentation
+}
+
+TEST_CASE("spell defs: the loader knows every key of the schema's cast blocks") {
+    grim::EntitySchema schema(grim::MemTag::Temp);
+    REQUIRE(schema.parse(grim_test::read_source_text("content/defs/defschema.gdf"), "defschema.gdf").ok());
+    ItemTable items;
+    items.load_builtin();
+    u32 keys = 0;
+    for (const grim::SchemaClass& c : schema.classes()) {
+        const std::string name(c.name);
+        const bool cast = name == "Cast";
+        if (!cast && !name.starts_with("Cast__") && name != "item__resource") continue;
+        const std::string block = cast ? "" : name.substr(name.find("__") + 2);
+        schema.for_each_field(c, [&](const grim::SchemaField& f) {
+            const std::string key(f.name);
+            std::string cast_text =
+                cast ? key + " 1\n" : (name == "item__resource" ? "" : block + " {\n" + key + " 1\n}\n");
+            const std::string text = "item hex_wand {\n" +
+                                     (name == "item__resource" ? "resource {\n" + key + " 1\n}\n" : std::string()) +
+                                     "primary_cast {\ndelivery hitscan\n" + cast_text + "}\n}\n";
+            const grim_test::LogCapture log;
+            const auto t = std::make_unique<SpellTable>();
+            REQUIRE(t->load_gdf(text, "keys.gdf", items).ok());
+            CHECK_MESSAGE(!log.contains("unknown key"), name << "." << key);
+            ++keys;
+        });
+    }
+    CHECK(keys > 130);
 }
 
 TEST_CASE("spell defs: malformed input warns, clamps and never fails except on syntax errors") {

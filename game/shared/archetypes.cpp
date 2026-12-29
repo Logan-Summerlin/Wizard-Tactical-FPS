@@ -8,70 +8,12 @@
 #include "engine/core/hash.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "game/shared/builtin_defs.h"
 #include "game/shared/status.h"
 
 namespace game {
 
 namespace {
-
-// The playable blocks of content/defs/archetypes.gdf, compiled in (unit_game: archetypes_test).
-constexpr std::string_view kBuiltin = R"GDF(
-archetype_rules default {
-    limit_per_team  2
-}
-archetype wizard {
-    display_name    "Wizard"
-    school          arcane
-    signature       arcane_barrier
-    passive {
-        name                "Studious"
-        recharge_time_mult  0.85
-    }
-}
-archetype warlock {
-    display_name    "Warlock"
-    school          death
-    signature       hex_mark
-    passive {
-        name                "Soul Siphon"
-        heal_on_kill        15
-        heal_max_health     100
-    }
-}
-signature arcane_barrier {
-    display_name    "Arcane Barrier"
-    delivery        barrier
-    charges         1
-    kill_reward     300
-    range           900
-    size            256 128 16
-    rise_time       0.75
-    health          600
-    duration        10
-    dissolve_time   0.5
-    cast_sound      "spells/barrier_rise"
-    end_sound       "spells/barrier_break"
-    model           "models/props/barrier"
-}
-signature hex_mark {
-    display_name    "Hex Mark"
-    delivery        projectile
-    charges         1
-    max_charges     2
-    refund_on_kill  true
-    kill_reward     300
-    speed           3000
-    radius          4
-    lifetime        1.0
-    status          marked
-    status_duration 4.0
-    damage_taken_mult 1.10
-    cast_sound      "spells/hex_mark_cast"
-    end_sound       "spells/hex_mark_hit"
-    flight_fx       hex_mark_bolt
-    impact_fx       hex_mark_hit
-}
-)GDF";
 
 constexpr u32 kMaxLoggedWarnings = 32;
 
@@ -107,10 +49,7 @@ constexpr std::string_view kLaterKeys[] = {"fantasy",
                                            "allow_casting",
                                            "bash",
                                            "spot_on_radar",
-                                           "dive",
-                                           "enabled_cvar",
-                                           "limit_cvar",
-                                           "change_window"};
+                                           "dive"};
 
 // Archetype and signature names are keys (FixedString<32>): never empty, never truncated.
 bool valid_name(std::string_view name) { return !name.empty() && name.size() < 32; }
@@ -366,8 +305,13 @@ grim::Status ArchetypeTable::load_gdf(std::string_view text, const char* source_
     GRIM_TRY(grim::gdf_parse(text, source_name, doc));
     for (const grim::GdfNode& n : doc.root().children()) {
         if (n.key == "archetype_rules") {
-            if (const grim::GdfNode* l = n.find("limit_per_team")) {
-                limit_per_team_ = static_cast<u32>(num(*l, 2.0f, 1.0f, 5.0f, source_name));
+            for (const grim::GdfNode& c : n.children()) {
+                if (c.key == "limit_per_team") {
+                    limit_per_team_ = static_cast<u32>(num(c, 2.0f, 1.0f, 5.0f, source_name));
+                } else {
+                    warn(source_name, c.line, "archetype_rules: unknown key '%.*s'", static_cast<int>(c.key.size()),
+                         c.key.data());
+                }
             }
         } else if (n.key == "archetype") {
             parse_archetype(n, source_name);
@@ -390,7 +334,7 @@ grim::Status ArchetypeTable::load_gdf(std::string_view text, const char* source_
 }
 
 void ArchetypeTable::load_builtin() {
-    const grim::Status st = load_gdf(kBuiltin, "archetypes.gdf (built-in)");
+    const grim::Status st = load_gdf(builtin_archetypes_gdf(), "archetypes.gdf (built-in)");
     GRIM_ASSERT(st.ok());
 }
 

@@ -97,4 +97,8 @@ private:
 // "<source_name>:<line>: <what>".
 Status gdf_parse(std::string_view text, const char* source_name, GdfDocument& out);
 
+// Logs "<source_name>:<line>: <where>: unknown key '<key>'". Every loader calls it for a key it does not know: a typing
+// mistake must not pass as a default value.
+void gdf_warn_unknown_key(const char* source_name, const GdfNode& node, const char* where);
+
 }  // namespace grim

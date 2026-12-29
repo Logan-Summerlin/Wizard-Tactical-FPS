@@ -4,16 +4,12 @@
 
 #include "game/server/bot_defs.h"
 #include "test_support.h"
+#include "unit/core/core_test_util.h"
 
 using namespace game;
 using grim_test::read_source_text;
 
 namespace {
-
-void check_list_equal(const BotItemList& a, const BotItemList& b) {
-    REQUIRE(a.count == b.count);
-    for (u32 i = 0; i < a.count; ++i) CHECK(a.ids[i] == b.ids[i]);
-}
 
 struct Defs {
     ItemTable items;
@@ -26,36 +22,28 @@ struct Defs {
 
 }  // namespace
 
-TEST_CASE("bot defs: the shipped bots.gdf and the built-in copy agree") {
+TEST_CASE("bot defs: both sides have buy lists, and there are names for a full server of bots") {
     const Defs d;
-    BotDefs file;
-    REQUIRE(file.load(read_source_text("content/defs/bots.gdf"), "bots.gdf", d.items).ok());
-    for (u32 i = 0; i < static_cast<u32>(BotDifficulty::Count); ++i) {
-        const auto diff = static_cast<BotDifficulty>(i);
-        CAPTURE(std::string(bot_difficulty_name(diff)));
-        const BotSkill& a = file.skill(diff);
-        const BotSkill& b = d.builtin.skill(diff);
-        for (const f32 BotSkill::*field : {&BotSkill::reaction, &BotSkill::aim_error, &BotSkill::turn_rate,
-                                           &BotSkill::overshoot, &BotSkill::head_chance, &BotSkill::stop_chance,
-                                           &BotSkill::aim_floor, &BotSkill::track_lag, &BotSkill::tap_interval}) {
-            CHECK(a.*field == b.*field);
-        }
-        check_list_equal(a.utility, b.utility);
-    }
     for (const u8 team : {kTeamCovenant, kTeamWardens}) {
         CAPTURE(team);
-        const BotBuyList& a = file.buy(team);
-        const BotBuyList& b = d.builtin.buy(team);
-        check_list_equal(a.primary, b.primary);
-        check_list_equal(a.force, b.force);
-        check_list_equal(a.armour, b.armour);
-        check_list_equal(a.utility, b.utility);
-        check_list_equal(a.sigil, b.sigil);
-        CHECK(a.primary.count > 0);
+        CHECK(d.builtin.buy(team).primary.count > 0);
+        CHECK(d.builtin.buy(team).utility.count > 0);
     }
-    REQUIRE(file.name_count() == d.builtin.name_count());
-    for (u32 i = 0; i < file.name_count(); ++i) CHECK(file.name(i) == d.builtin.name(i));
-    CHECK(file.name_count() >= 10);  // a full server of bots
+    CHECK(d.builtin.name_count() >= 10);
+}
+
+TEST_CASE("bot defs: an unknown key of a skill level, a buy list or the names warns") {
+    const Defs d;
+    BotDefs defs;
+    const grim_test::LogCapture log;
+    REQUIRE(defs.load("skill hard {\n reacton 0.05\n aim_error x\n}\nbuy covenant {\n primry [ dagger ]\n}\n"
+                      "names default {\n lst [ A ]\n}\n",
+                      "typo.gdf", d.items)
+                .ok());
+    CHECK(log.contains("typo.gdf:2: skill: unknown key 'reacton'"));
+    CHECK(log.contains("typo.gdf:3: 'aim_error' needs a number"));
+    CHECK(log.contains("typo.gdf:6: buy: unknown key 'primry'"));
+    CHECK(log.contains("typo.gdf:9: names: unknown key 'lst'"));
 }
 
 TEST_CASE("bot defs: harder bots react faster, aim closer and turn quicker; none is faster than a person") {

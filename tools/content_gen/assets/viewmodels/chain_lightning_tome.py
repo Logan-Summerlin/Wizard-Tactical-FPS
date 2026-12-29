@@ -1,502 +1,633 @@
-"""Chain Lightning Tome, the Storm school's beam weapon: a thick grimoire held open from below by an iron spine
-handle. The boards hinge on `cover_l` and `cover_r`: 0 degrees lies flat open, 90 is shut. The client restarts
-`cast` every damage tick, so its first 0.05 s is the channel and the rest the release."""
+"""Chain Lightning Tome, the Storm school's beam weapon: a thick grimoire in indigo leather and gilt corners, borne open
+on an iron handle under its spine. Over the spread a storm crystal floats in a ring of runes and throws sparks at the
+pages. The boards hinge on `cover_l` and `cover_r`: 0 degrees lies flat open, 90 is shut. The client holds a channelled
+spell's cast clip at 35% of its length: there the leaves stand on end and the ring faces down-range before the stone."""
 
 import math
 from itertools import pairwise
 
 import numpy as np
 
-from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
-from . import kit as K
+from .. import models as M, quat as Q
+from . import kit as K, motion as V, paint as X
 
 NAME = "v_chain_lightning_tome"
-CAST_INTERVAL = 0.5        # seconds between casts (content/defs/items.gdf)
-RECHARGE_SECONDS = 2.5     # the overheat lock the recharge clip is authored at
+CAST_INTERVAL = 0.5         # seconds of the cast clip: the beam itself ticks faster and holds one pose of it
+CAST_SECONDS = 0.5
+HOLD_SECONDS = 0.35 * CAST_SECONDS  # the pose of the cast clip a running beam keeps
 LEFT_HAND = True
 IDLE_SECONDS = 4.0
-INSPECT_SECONDS = 4.0
+INSPECT_SECONDS = 5.0
+WORLD_SCALE = 1.15
 
-# ---- the book's frame: spine axis A (the grip axis), page normal N_ (rolled toward the player), across S (toward the
-# fore edge of the right half, screen right). Inches.
-ROLL = -30.0                    # the page normal turned from rig.up toward the screen centre
-HINGE_LIFT = 2.15               # hinge line (page surface over the spine) above the grip axis
-PAGE_LEN, PAGE_W = 4.8, 3.0     # a page along the spine and across
-BLOCK_T, BOARD_T = 0.5, 0.14    # page block and board thickness
-LIP, GUTTER = 0.16, 0.06        # board overhang; gap between a block and the hinge line
-SPINE_MID = 3.1                 # the book's middle along the spine, from the grip point
-OPEN = 9.0                      # idle: each half raised this far from flat (a shallow V)
-SHUT = 90.0                     # a board raised this far closes the book
-EDGE = GUTTER + PAGE_W + LIP    # the fore edge of a board, across from the hinge
-LEAVES = ("leaf_1", "leaf_2", "leaf_3")
-BASE = (-0.4, 1.0, 0.0)  # root offset of the held position: the book higher in view than a staff
-
+# ---- the book's frame: along the spine _A (the grip axis), the page normal _N (rolled toward the player), across _S
+# (toward the fore edge of the right half, screen right). Inches, from the hinge line in the middle of the spine.
 _G = np.array(M.VSTAFF_JOINTS[3][2], np.float64)
-A = M.STAFF_DIR
-_UP = M._perp_basis(A, np.array([0.0, 1.0, 0.0]))[0]
-N_ = Q.rotate(Q.axis_angle(A, ROLL), _UP)
-S = np.cross(A, N_)
-HINGE = _G + N_ * HINGE_LIFT + A * SPINE_MID
-ORB = HINGE + A * (PAGE_LEN / 2 + 0.5) + N_ * 1.3
-
-JOINTS = [("cover_l", "staff", tuple(HINGE)), ("cover_r", "staff", tuple(HINGE))]
-JOINTS += [(name, "cover_l", tuple(HINGE)) for name in LEAVES]
-JOINTS += [("orb", "staff", tuple(ORB))]
-
-RECTS = {
-    "tome_page": (0, 144, 64, 64),       # an open page: script around a lightning sigil
-    "tome_leaf": (64, 144, 64, 64),      # a loose leaf: lines of script
-    "tome_edge": (0, 208, 64, 16),       # the paper edges of the blocks
-    "tome_leather": (192, 128, 64, 64),  # a board: tooled border and a bolt
-}
-PALETTE = {
-    "wrap": (54, 40, 34),
-    "metal": (74, 76, 84),
-    "crystal": [(0.0, (40, 60, 170)), (0.5, (110, 140, 250)), (0.8, (190, 210, 255)), (1.0, (245, 250, 255))],
-    "crystal_edge": (235, 242, 255),
-    # The gloves (glove.py). Navy leather, storm-blue trim, silver.
-    "sleeve": (44, 48, 70), "glove": (74, 84, 122), "glove_dark": (42, 48, 76), "glove_trim": (58, 96, 204),
-    "glove_metal": (158, 164, 180), "glove_gem": (150, 200, 255), "stitch": (196, 208, 236),
-}
-STORM = (140, 166, 255)
+_A = M.STAFF_DIR
+_N = Q.rotate(Q.axis_angle(_A, -30.0), M._perp_basis(_A, np.array([0.0, 1.0, 0.0]))[0])
+_S = np.cross(_A, _N)
+HINGE_LIFT, SPINE_MID = 2.35, 3.2                # the hinge over the grip axis, the book's middle ahead of the grip
+LENGTH, WIDTH = 4.4, 2.8                         # a page along the spine and across
+BLOCK, BOARD = 0.60, 0.16                        # thickness of half the pages and of a board
+LIP = 0.22                                       # how far the boards stand out past the pages
+EDGE = WIDTH + LIP                               # the fore edge of a board, from the hinge
+OPEN, SHUT = 9.0, 90.0                           # degrees a board is raised: held open in a shallow V, closed
+_HINGE = _G + _N * HINGE_LIFT + _A * SPINE_MID
+LEAVES = ("leaf_1", "leaf_2", "leaf_3")
+RUNES = 6                                        # stones on the ring
+_HALO = 1.25                                     # its radius
 
 
 def _at(a: float, s: float, n: float) -> np.ndarray:
-    """A point in the book frame: along the spine, across, along the page normal from the hinge."""
-    return HINGE + A * a + S * s + N_ * n
+    """A point of the book: along the spine, across, along the page normal."""
+    return _HINGE + _A * a + _S * s + _N * n
 
 
-def _half(mb, rig, joint: str, side: float) -> None:
-    """One half of the open book: the board, its page block and two iron corners (side +1 right)."""
-    jw = rig.skin(joint)
-    mid = GUTTER + PAGE_W / 2
-    mb.box(_at(0.0, side * mid, -BLOCK_T / 2), (PAGE_W / 2, BLOCK_T / 2, PAGE_LEN / 2), axes=(S, N_, -A),
-           rects={"*": "tome_edge", "+y": "tome_page"}, joint=jw)
-    mb.box(_at(0.0, side * (mid + LIP / 2), -BLOCK_T - BOARD_T / 2), (PAGE_W / 2 + LIP / 2, BOARD_T / 2,
-           PAGE_LEN / 2 + LIP), axes=(S, N_, -A), rects={"*": "tome_leather"}, joint=jw)
+_STONE = _at(2.15, 0.0, 1.95)                    # the storm crystal over the head of the spine
+_CLASPS = {f"clasp_{k}": _at(a, -EDGE, -BLOCK - BOARD / 2.0) for k, a in enumerate((-1.25, 1.25))}  # their hinges
+_MARK = _at(-LENGTH / 2.0 - 0.02, -1.5, 0.02)    # where the bookmark leaves the pages
+_DOWN = np.array([0.0, -1.0, 0.0])
+_MARK_LENGTH = 1.35                              # of each of the ribbon's two joints
+
+JOINTS = [("cover_l", "staff", tuple(_HINGE)), ("cover_r", "staff", tuple(_HINGE)),
+          *((name, "cover_l", tuple(_HINGE)) for name in LEAVES), ("orb", "staff", tuple(_STONE)),
+          ("halo", "staff", tuple(_STONE)), ("spark_1", "orb", tuple(_STONE)), ("spark_2", "orb", tuple(_STONE)),
+          *((name, "cover_l", tuple(at)) for name, at in _CLASPS.items()), ("mark_1", "cover_l", tuple(_MARK)),
+          ("mark_2", "mark_1", tuple(_MARK + _DOWN * _MARK_LENGTH))]
+
+RECTS = {
+    "page_r": (0, 512, 224, 320),       # the right page: the great sigil; gutter on the left
+    "page_l": (224, 512, 224, 320),     # a leaf: script, an initial, the spell's figure; gutter on the right
+    "cover": (0, 832, 304, 192),        # a board, lying: u along the spine, v from the fore edge to the spine
+    "spine": (304, 832, 128, 96),       # the back of the book: v along it
+    "leaves": (304, 928, 128, 32),      # the edges of the pages
+    "rune_a": (448, 512, 64, 64), "rune_b": (448, 576, 64, 64), "rune_c": (448, 640, 64, 64),  # the ring's stones
+    "ribbon": (448, 704, 64, 224),      # the bookmark
+    "spark": (448, 928, 64, 32),        # lightning: u from edge to edge
+}
+
+HIDE = X.Tone((58, 62, 132), dark=(36, 36, 92), light=(112, 126, 208), pen=(16, 14, 46))
+GILT = X.Tone((232, 180, 84), dark=(166, 108, 62), light=(255, 236, 164), pen=(82, 42, 34))
+STEEL = X.Tone((104, 112, 150), dark=(64, 66, 104), light=(180, 192, 224), pen=(24, 22, 48))
+PAPER = X.Tone((244, 230, 198), dark=(212, 186, 158), light=(255, 248, 226), pen=(120, 88, 92))
+SILK = X.Tone((126, 62, 178), dark=(80, 36, 128), light=(190, 130, 234), pen=(34, 14, 60))
+INDIGO = (62, 52, 128)                           # the ink of the script
+DEEP, VOLT, HOT = (44, 86, 236), (84, 206, 255), (236, 252, 255)
+
+PALETTE = {
+    "wrap": X.Tone((86, 64, 112)), "metal": STEEL, "trim": GILT, "crystal": X.Gem(DEEP, VOLT, HOT),
+    "sleeve": X.Tone((50, 48, 92)), "glove": X.Tone((76, 82, 138)), "glove_trim": X.Tone((58, 128, 214)),
+    "glove_metal": GILT, "glove_gem": X.Gem(DEEP, VOLT, HOT), "stitch": (206, 216, 244),
+    "ink": (26, 18, 52), "ink_glow": (92, 98, 196), "dark": (22, 18, 44),
+}
+
+
+# ---- the model ----
+
+def _arch(s: float) -> float:
+    """The height of an open page over the plane of the hinge, `s` from the spine: out of the gutter, over, and down."""
+    return 0.40 * math.sin(math.pi * min(1.0, max(0.0, s) / WIDTH) ** 0.55) - 0.34 * math.exp(-max(0.0, s) / 0.16)
+
+
+def _across() -> np.ndarray:
+    """Where the page is sampled, from just past the hinge (so that the halves of the open book meet) to its edge."""
+    return np.linspace(-0.08, WIDTH, 10)
+
+
+def _handle(s) -> None:
+    """The iron handle under the spine: a wound grip, two arched arms up to the book, a hooked end."""
+    s.wrap(-2.6, 2.5, 0.58)
+    s.lathe([(-4.3, 0.0), (-4.0, 0.20), (-3.6, 0.32), (-3.3, 0.62), (-2.95, 0.72), (-2.6, 0.62), (-2.5, 0.50)], "trim",
+            sides=16)
+    s.lathe([(2.4, 0.56), (2.5, 0.76), (2.75, 0.80), (2.9, 0.62)], "trim", sides=18)
+    s.sweep([s.at(2.7, 0.0), s.at(4.2, 0.0), s.at(5.6, 0.05), s.at(6.5, 0.40), s.at(6.9, 1.05), s.at(6.5, 1.45)],
+            [0.46, 0.38, 0.30, 0.24, 0.17, 0.0], "metal", "staff", sides=8)
+    under = HINGE_LIFT - BLOCK - BOARD
+    for a, lean in ((3.5, -0.3), (5.6, 0.3)):
+        root, top = _G + _A * a, _G + _A * (a + lean) + _N * (under + 0.05)
+        s.sweep([root, root * 0.6 + top * 0.4 - _A * lean * 0.5, top], [0.30, 0.20, 0.34], "metal", "staff", sides=8)
+        s.torus((root + top) / 2.0 - _A * lean * 0.2, top - root, 0.24, (0.09, 0.12), "trim", steps=16, upto=1)
+
+
+def _spine(s) -> None:
+    """The rounded back of the book and the raised gilt bands over its cords."""
+    r = BLOCK + BOARD
+    rows = [(v, [_at(a, r * math.sin(t), -r * math.cos(t)) for t in np.radians(np.linspace(-84.0, 84.0, 9))])
+            for v, a in zip((0.0, 0.33, 0.67, 1.0), np.linspace(LENGTH / 2.0 + LIP, -LENGTH / 2.0 + 0.1, 4))]
+    s.grid(rows, "spine", "staff", outward=_at(0.0, 0.0, 0.5), back_rect="dark")
+    for a in (-1.85, -0.65, 0.65, 1.85):
+        s.torus(_at(a, 0.0, 0.0), _A, r + 0.02, (0.09, 0.14), "trim", front=-_N, arc=(-82.0, 82.0), steps=36, upto=1)
+
+
+def _pages(s, joint: str, side: float) -> None:
+    """Half the pages: the open page arched over the gutter, the edges of the leaves on three sides."""
+    across = _across() if side > 0.0 else _across()[::-1]
+    middle = _at(0.0, side * 0.5 * WIDTH, -BLOCK * 0.7)
+    rows = [(v, [_at(a, side * d, _arch(d)) for d in across]) for v, a in
+            zip((0.0, 0.33, 0.67, 1.0), np.linspace(LENGTH / 2.0, -LENGTH / 2.0, 4))]
+    s.grid(rows, "page_r" if side > 0.0 else "page_l", joint, outward=middle)
+    for a in (LENGTH / 2.0, -LENGTH / 2.0):
+        rows = [(0.0, [_at(a, side * d, _arch(d)) for d in across]), (1.0, [_at(a, side * d, -BLOCK) for d in across])]
+        s.grid(rows, "leaves", joint, outward=middle)
+    fore = [(v, [_at(a, side * (WIDTH - dip), n) for a in np.linspace(-LENGTH / 2.0, LENGTH / 2.0, 4)])
+            for v, n, dip in ((0.0, 0.0, 0.0), (0.5, -BLOCK / 2.0, 0.08), (1.0, -BLOCK, 0.0))]
+    s.grid(fore, "leaves", joint, outward=middle)
+
+
+def _board(s, joint: str, side: float) -> None:
+    """A board: tooled leather with a gilt rim, horned corner plates, a boss with a storm stone on its outside."""
+    n, a = -BLOCK - BOARD / 2.0, LENGTH / 2.0 + LIP
+    outline = [(-a, 0.12), (a, 0.12), (a, EDGE - 0.30), (a - 0.30, EDGE), (-a + 0.30, EDGE), (-a, EDGE - 0.30)]
+    s.plate(outline, BOARD, "cover", _at(0.0, 0.0, n), _A, _S * side, joint, bevel=0.05, edge="trim")
+    half = [(-0.12, -0.12), (0.42, -0.16), (0.95, -0.12), (1.50, -0.20), (1.18, 0.12), (0.82, 0.24), (0.66, 0.44)]
+    corner = half + [(y, x) for x, y in reversed(half[1:])]
     for end in (-1.0, 1.0):
-        corner = _at(end * (PAGE_LEN / 2 + LIP - 0.35), side * (GUTTER + PAGE_W + LIP - 0.35), -BLOCK_T - BOARD_T / 2)
-        mb.box(corner, (0.42, BOARD_T / 2 + 0.05, 0.42), axes=(S, N_, -A), rects={"*": "metal"}, joint=jw)
+        at = _at(end * a, side * EDGE, n)
+        s.plate(corner, BOARD + 0.20, "trim", at, -_A * end, -_S * side, joint, bevel=0.10)
+        stud = at - _A * end * 0.34 - _S * side * 0.34
+        s.rivets([(stud + face * (BOARD / 2.0 + 0.08), face) for face in (-_N, _N)], 0.13, "metal", joint)
+    boss = _at(0.0, side * (EDGE / 2.0 + 0.1), n - BOARD / 2.0)
+    s.lathe([(-0.02, 0.98), (0.08, 0.92), (0.12, 0.74), (0.22, 0.66), (0.22, 0.50)], "trim", joint, sides=20, base=boss,
+            axis=-_N)
+    s.cut(boss - _N * 0.10, _N, 0.52, 0.72, "crystal", joint, sides=8, waist=0.42, crown=0.58)
 
 
-def _spine(mb, rig) -> None:
-    r = BLOCK_T + BOARD_T
-    jw = rig.skin("staff")
+def _clasps(s) -> None:
+    """Two straps off the left board's fore edge with gilt tongues; their studs on the right board."""
+    turned = Q.normalize(_S * (1.0, 0.0, 1.0) + (0.0, 0.0, 0.9))  # they show the player their flat side
+    for name, top in _CLASPS.items():
+        path = [top + _S * 0.10, top - _S * 0.10 + _DOWN * 0.10, top - _S * 0.10 + _DOWN * 0.50, top + _DOWN * 0.95]
+        s.sweep(path, (0.22, 0.05), "wrap", name, sides=4, up=turned, smooth_angle=46.0)
+        s.blade([path[-1] - _DOWN * 0.12, path[-1] + _DOWN * 0.16, path[-1] + _DOWN * 0.60], [0.22, 0.32, 0.0], 0.16,
+                "trim", name, face=turned)
+        s.lathe([(-0.05, 0.20), (0.12, 0.20), (0.18, 0.30), (0.26, 0.28), (0.32, 0.0)], "trim", "cover_r", sides=10,
+                base=top + _S * (2.0 * EDGE - 0.05), axis=_S, upto=1)
+
+
+def _loose_leaf(s, name: str, k: int) -> None:
+    """The k-th leaf over the left half (0 = the lowest, a little smaller than those on it)."""
+    inset = 0.03 * (len(LEAVES) - k)
+    rows = [(v, [_at(a, -d * (1.0 - 0.5 * inset), _arch(d) + 0.018 * (k + 1) * min(1.0, abs(d) * 4.0))
+                 for d in _across()[::-1]])
+            for v, a in zip((0.0, 0.33, 0.67, 1.0), np.linspace(LENGTH / 2.0 - inset, -LENGTH / 2.0 + inset, 4))]
+    s.grid(rows, "page_l", name, outward=_at(0.0, -0.5 * WIDTH, -BLOCK), back_rect="page_r")
+
+
+def _bookmark(s) -> None:
+    """A silk ribbon out of the pages, over the edge of the board and down, with a swallow's tail."""
+    def skin(p):
+        return ("mark_2", "mark_1", K.smooth((float((np.asarray(p) - _MARK) @ _DOWN) / _MARK_LENGTH - 0.75) * 2.0))
+    lip = _at(-LENGTH / 2.0 - LIP - 0.10, -1.5, -0.30)
     rows = []
-    for v, a in ((0.0, PAGE_LEN / 2 + LIP), (1.0, -PAGE_LEN / 2 + 0.8)):
-        arc = [math.radians(-80.0 + 160.0 * k / 6) for k in range(7)]
-        rows.append((v, [(_at(a, r * math.sin(t), -r * math.cos(t)), jw) for t in arc]))
-    mb.sheet(rows, "tome_leather", smooth_angle=70.0)
+    for i, share in enumerate(np.linspace(0.0, 1.0, 7)):
+        p = _MARK * (1.0 - min(1.0, share * 5.0)) + lip * min(1.0, share * 5.0) + _DOWN * max(0.0, share - 0.12) * 2.9
+        half = 0.27 + 0.07 * share
+        notch = -_DOWN * 0.40 if i == 6 else np.zeros(3)
+        rows.append((share, [p - _S * half, p + notch - _A * 0.05 * math.sin(6.0 * share), p + _S * half]))
+    s.grid(rows, "ribbon", skin, back_rect="ribbon")
 
 
-def _clasp(mb, rig) -> None:
-    """A leather strap off the left board's fore edge with an iron tongue; its catch on the right."""
-    edge = GUTTER + PAGE_W + LIP
-    n = -BLOCK_T - BOARD_T / 2
-    mb.box(_at(0.0, -edge - 0.7, n), (0.75, 0.05, 0.42), axes=(S, N_, -A), rects={"*": "tome_leather"},
-           joint=rig.skin("cover_l"))
-    mb.box(_at(0.0, -edge - 1.45, n), (0.12, 0.09, 0.5), axes=(S, N_, -A), rects={"*": "metal"},
-           joint=rig.skin("cover_l"))
-    mb.box(_at(0.0, edge + 0.05, n), (0.12, 0.2, 0.55), axes=(S, N_, -A), rects={"*": "metal"},
-           joint=rig.skin("cover_r"))
-
-
-def _leaf(mb, rig, name: str, k: int) -> None:
-    """A loose leaf on the left block, curling from its hinge."""
-    lift = 0.012 * (k + 1)
-    w_leaf = (0.0, 0.6, 0.9, 1.0, 1.0)
-    rows = []
-    for v, a in ((0.0, PAGE_LEN / 2 - 0.12), (1.0, -PAGE_LEN / 2 + 0.12)):
-        pts = []
-        for j, w in enumerate(w_leaf):
-            s = -GUTTER - (PAGE_W - 0.1) * j / (len(w_leaf) - 1)
-            pts.append((_at(a, s, lift), rig.skin(name, "cover_l", w)))
-        rows.append((v, pts))
-    mb.sheet(rows, "tome_leaf", back_rect="tome_leaf", smooth_angle=80.0)
-
-
-def _handle(mb, rig) -> None:
-    """The iron spine handle the right hand closes on, and the brackets up to the spine."""
-    G, d = rig.G, rig.d
-    M._grip(mb, G, d, rig.j("staff"), -2.3, 5.4)
-    top = HINGE_LIFT - BLOCK_T - BOARD_T
-    for a in (3.3, 5.1):
-        mb.box(G + d * a + N_ * (top + 0.5) / 2, (0.22, (top - 0.4) / 2 + 0.1, 0.2), axes=(S, N_, -A),
-               rects={"*": "metal"}, joint=rig.skin("staff"))
-
-
-def build(mb, rig):
-    """The tome in the hand; returns the focus tip (the floating crystal) from the grip."""
-    _handle(mb, rig)
-    _spine(mb, rig)
-    _half(mb, rig, "cover_l", -1.0)
-    _half(mb, rig, "cover_r", 1.0)
-    _clasp(mb, rig)
-    for k, name in enumerate(LEAVES):
-        _leaf(mb, rig, name, k)
-    M._crystal(mb, ORB, N_, 0.3, rig.j("orb"))
-    _shards(mb, rig)
-    return ORB - rig.G
-
-
-def _shards(mb, rig) -> None:
-    """Three splinters of crystal circling the floating one (they turn with it)."""
-    w = np.cross(N_, S)
-    corners = ((0.5, 0.0), (0.5, 1.0), (0.0, 0.5), (1.0, 0.5), (0.25, 0.5), (0.75, 0.5))
-    uvs = [mb._uv("crystal", u, v) for u, v in corners]
-    tris = [(0, 2, 4), (0, 4, 3), (0, 3, 5), (0, 5, 2), (1, 4, 2), (1, 3, 4), (1, 5, 3), (1, 2, 5)]
+def _stone(s) -> None:
+    """The storm crystal and the splinters that circle it."""
+    s.cut(_STONE, _N, 0.44, 1.65, "crystal", "orb", sides=6, waist=0.40, crown=0.62)
     for k in range(3):
-        ang = k * 2.0 * math.pi / 3.0 + 0.5
-        radial = S * math.cos(ang) + w * math.sin(ang)
-        side = np.cross(N_, radial)
-        c = ORB + N_ * (0.35 * (k - 1)) + radial * 1.15
-        verts = [c + N_ * 0.36, c - N_ * 0.36, c + radial * 0.13, c - radial * 0.13, c + side * 0.13, c - side * 0.13]
-        mb.triangles(verts, uvs, tris, [rig.skin("orb")] * 6, smooth_angle=10.0)
+        out = Q.rotate(Q.axis_angle(_N, 120.0 * k + 20.0), _S)
+        s.cut(_STONE + out * 0.78 + _N * 0.22 * (k - 1), _N + out * 0.35, 0.12, 0.56, "crystal", "orb", sides=5, upto=1)
 
 
-def _segments_mask(h: int, w: int, segs, width: float) -> np.ndarray:
-    """Anti-aliased strokes: segs [(x0, y0, x1, y1)] in pixels, `width` the stroke radius."""
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    mask = np.zeros((h, w), np.float32)
-    for x0, y0, x1, y1 in segs:
-        dx, dy = x1 - x0, y1 - y0
-        t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / max(dx * dx + dy * dy, 1e-6), 0.0, 1.0)
-        dist = np.hypot(xx - (x0 + t * dx), yy - (y0 + t * dy))
-        mask = np.maximum(mask, np.clip(width + 0.5 - dist, 0.0, 1.0))
-    return mask
+def _halo(s) -> None:
+    """The ring round the stone: gilt, with six runes in glowing lozenges and thorns between them."""
+    s.torus(_STONE, _N, _HALO, (0.07, 0.09), "trim", "halo", steps=48, sides=5)
+    for k in range(RUNES):
+        out, thorn = (Q.rotate(Q.axis_angle(_N, 360.0 * at / RUNES), _S) for at in (k, k + 0.5))
+        lozenge = [(-0.34, 0.0), (0.0, -0.44), (0.34, 0.0), (0.0, 0.44)]
+        s.plate(lozenge, 0.16, f"rune_{'abc'[k % 3]}", _STONE + out * (_HALO + 0.02), np.cross(_N, out), out, "halo",
+                bevel=0.04, edge="trim")
+        s.blade([_STONE + thorn * (_HALO + r) for r in (-0.02, 0.18, 0.42)], [0.12, 0.08, 0.0], 0.10, "trim", "halo",
+                face=_N, upto=1)
 
 
-def _script(rng, x0, x1, y0, y1, line_h):
-    """Strokes of an invented runic script filling the box, one glyph per cell."""
-    pts = [(0.0, 0.0), (0.5, 0.0), (1.0, 0.0), (0.0, 0.5), (1.0, 0.5), (0.0, 1.0), (0.5, 1.0), (1.0, 1.0)]
-    segs = []
-    cell = line_h * 0.62
-    y = y0
-    while y + cell <= y1:
-        x = x0 + rng.uniform(0.0, cell * 0.6)
-        while x + cell <= x1:
-            for _ in range(int(rng.integers(2, 4))):
-                i, j = rng.choice(len(pts), 2, replace=False)
-                segs.append((x + pts[i][0] * cell, y + pts[i][1] * cell, x + pts[j][0] * cell, y + pts[j][1] * cell))
-            x += cell * (1.35 if rng.uniform() > 0.15 else 2.3)
-        y += line_h
-    return segs
+_FACE = np.array([0.18, 0.25, -1.0])             # sparks lie flat to the player
+_ZIGZAG = ((0.0, 0.0, 0.07), (0.17, 0.26, 0.13), (0.30, -0.10, 0.11), (0.52, 0.27, 0.13), (0.63, -0.16, 0.10),
+           (0.84, 0.08, 0.07), (1.0, 0.0, 0.0))  # a spark: (share of its length, inches aside, half width)
 
 
-def _bolt(cx, cy, size):
-    """A zigzag lightning bolt centred on (cx, cy)."""
-    zig = [(0.15, -0.5), (-0.2, -0.02), (0.12, 0.0), (-0.15, 0.5)]
-    return [(cx + a[0] * size, cy + a[1] * size, cx + b[0] * size, cy + b[1] * size) for a, b in pairwise(zig)]
+def _spark(s, joint: str, target, aside: float) -> None:
+    """A crooked bolt from the stone to a point of the page, a twig on its elbow."""
+    way = np.asarray(target) - _STONE
+    side = Q.normalize(np.cross(way, _FACE)) * aside
+    path = [_STONE + way * share + side * off for share, off, _ in _ZIGZAG]
+    twig = [path[3], path[3] + way * 0.14 + side * 0.34, path[3] + way * 0.30 + side * 0.36]
+    with s.no_outline():
+        s.blade(path, [half for *_, half in _ZIGZAG], 0.06, "spark", joint, face=_FACE, curve=False)
+        s.blade(twig, [0.10, 0.08, 0.0], 0.05, "spark", joint, face=_FACE, curve=False, upto=0)
 
 
-def _paper(rng, h, w, u, v, colour):
-    """Aged parchment, darker toward its edges."""
-    n = N.fbm(rng, h, w, 4, 4)
-    img = C.rgb(colour) * (0.86 + 0.2 * n[..., None])
-    edge = np.minimum(np.minimum(u, 1.0 - u), np.minimum(v, 1.0 - v))
-    return img * (0.72 + 0.28 * C.smoothstep(0.0, 0.12, edge))[..., None]
+def build(s):
+    """The object in the hand; returns the focus tip: where the stone is while a beam runs."""
+    _handle(s)
+    _spine(s)
+    for joint, side in (("cover_l", -1.0), ("cover_r", 1.0)):
+        _pages(s, joint, side)
+        _board(s, joint, side)
+    _clasps(s)
+    for k, name in enumerate(LEAVES):
+        _loose_leaf(s, name, k)
+    _bookmark(s)
+    _stone(s)
+    _halo(s)
+    _spark(s, "spark_1", _at(0.8, 1.35, 0.25), 1.0)
+    _spark(s, "spark_2", _at(1.0, -1.25, 0.30), -1.0)
+    held = cast(s.rig, HOLD_SECONDS, CAST_SECONDS)
+    turn, at = s.rig.frame(held)
+    return Q.rotate(Q.conj(turn), s.rig.frame(held, "orb")[1] - at)
 
 
-def _glow(atlas, name, img, ink, halo_w=2.0):
-    """Puts a page: the script glows storm blue-white with a faint halo (illum)."""
-    halo = np.clip(N.blur_clamp(ink, halo_w) * 1.6, 0.0, 1.0)
-    img = C.lerp(img, C.rgb((120, 150, 235)), (0.35 * halo)[..., None])
-    img = C.lerp(img, C.rgb((215, 228, 255)), ink[..., None])
-    atlas.put(name, img, spec=0.03)
-    atlas.masks(name)[..., 1] = np.maximum(ink, 0.45 * halo)
+# ---- the paint ----
+
+_PAGE_W, _PAGE_H = 3.2, 5.0                      # the units the pages are drawn in
+
+_BOLT = ((0.16, -0.52), (-0.17, 0.02), (0.15, -0.04), (-0.16, 0.54))   # the sign of the storm, in a unit box
 
 
-def _paint_page(atlas, rng) -> None:
-    """The open pages: two blocks of script around a ringed bolt."""
-    u, v = K.uv(atlas, "tome_page")
-    h, w = u.shape
-    img = _paper(rng, h, w, u, v, (190, 176, 140))
-    ring = np.abs(np.hypot(u - 0.5, v - 0.5) - 0.2)
-    segs = _script(rng, 0.1 * w, 0.9 * w, 0.08 * h, 0.27 * h, 0.075 * h)
-    segs += _script(rng, 0.1 * w, 0.9 * w, 0.74 * h, 0.93 * h, 0.075 * h)
-    segs += _bolt(0.5 * w, 0.5 * h, 0.3 * h)
-    ink = np.maximum(_segments_mask(h, w, segs, 1.0), np.clip(1.6 - ring * w, 0.0, 1.0))
-    _glow(atlas, "tome_page", img, ink)
+def _bolt(x, y, cx: float, cy: float, size: float, width: float = 0.17):
+    """A mask of the storm's sign, `size` high."""
+    return X.stroke(x, y, [(cx + a * size, cy + b * size) for a, b in _BOLT],
+                    [width * size * w for w in (0.55, 1.0, 1.0, 0.0)])
 
 
-def _paint_leaf(atlas, rng) -> None:
-    """A loose leaf: script edge to edge (both sides use it)."""
-    u, v = K.uv(atlas, "tome_leaf")
-    h, w = u.shape
-    img = _paper(rng, h, w, u, v, (204, 192, 160))
-    ink = _segments_mask(h, w, _script(rng, 0.12 * w, 0.88 * w, 0.1 * h, 0.9 * h, 0.085 * h), 1.0)
-    _glow(atlas, "tome_leaf", img, ink, 1.5)
+def _ring(x, y, cx: float, cy: float, radius: float, half: float):
+    return X.edge(half - np.abs(np.hypot(x - cx, y - cy) - radius), 0.0, 0.008)
 
 
-def _paint_edge(atlas, rng) -> None:
-    """The edges of the page blocks: stacked paper lines."""
-    u, v = K.uv(atlas, "tome_edge")
-    h, w = u.shape
-    img = _paper(rng, h, w, u, v, (176, 162, 128))
-    lines = 0.85 + 0.15 * np.sin(v * 2.0 * math.pi * 7.0 + N.fbm(rng, h, w, 3, 3) * 2.0)
-    atlas.put("tome_edge", img * lines[..., None], spec=0.02)
+def _script(rng, x, y, box, lines: int, letters: int):
+    """Lines of runic script in box = (left, top, right, bottom), in the pages' inches: words of uneven length."""
+    left, top, right, bottom = box
+    out, pitch = np.zeros_like(x), (bottom - top) / lines
+    for k in range(lines):
+        row = (y[:, 0] >= top + k * pitch) & (y[:, 0] < top + (k + 1) * pitch)
+        u, v = (y[row] - top - k * pitch) / pitch, (x[row] - left) / (right - left)
+        text = X.runes(rng, u, v, letters, width=0.10, size=(0.62, 0.66))
+        gap = rng.integers(2, letters - 1)
+        end = 1.0 if k < lines - 1 else 0.62
+        out[row] = text * (np.floor(v * letters) != gap) * (v < end)
+    return out
 
 
-def _paint_leather(atlas, rng) -> None:
-    """Indigo leather with a tooled double border and a glowing bolt."""
-    u, v = K.uv(atlas, "tome_leather")
-    h, w = u.shape
-    img = T._leather(rng, h, w, (44, 46, 72))
-    edge = np.minimum(np.minimum(u, 1.0 - u), np.minimum(v, 1.0 - v))
-    tooled = (np.abs(edge - 0.1) < 0.012) | (np.abs(edge - 0.14) < 0.008)
-    img[tooled] *= 0.55
-    bolt = _segments_mask(h, w, _bolt(0.5 * w, 0.5 * h, 0.55 * h), 2.2)
-    img = C.lerp(img, C.rgb(STORM), (0.8 * bolt)[..., None])
-    atlas.put("tome_leather", img, spec=0.12)
-    atlas.masks("tome_leather")[..., 1] = 0.7 * bolt
+def _paper(u, v, gutter: float):
+    """A leaf: flat parchment, the shadow of the gutter, a worn edge."""
+    from_spine = np.abs(u - gutter) + 0.012 * np.sin(v * 23.0)
+    img = X.mix(X.flat(u, PAPER.base), PAPER.dark, X.edge(-from_spine, -0.13, 0.004))
+    img = X.mix(img, PAPER.light, X.edge(from_spine, 0.30, 0.004) * X.edge(-from_spine, -0.44, 0.004))
+    rim = np.minimum(np.minimum(v, 1.0 - v) * _PAGE_H, (1.0 - from_spine) * _PAGE_W)
+    return X.mix(img, PAPER.dark, X.edge(-rim + 0.03 * np.sin((u + v) * 60.0), -0.07, 0.008))
 
 
-def paint(atlas, rng):
-    """The tome's own rects (RECTS); the staff atlas's metal and crystal come in PALETTE colours."""
-    _paint_page(atlas, rng)
-    _paint_leaf(atlas, rng)
-    _paint_edge(atlas, rng)
-    _paint_leather(atlas, rng)
+def _put_page(atlas, name: str, img, ink, glow, core) -> None:
+    """A page with its script in ink and its living signs drawn in light, white-hot where `core` is 1."""
+    atlas.put(name, X.mix(X.mix(X.mix(img, INDIGO, ink), VOLT, glow), HOT, core), spec=0.0, detail=0.5)
+    atlas.masks(name)[..., 1] = glow
 
 
-def _book(open_l=OPEN, open_r=OPEN, leaves=(0.0, 0.0, 0.0), roll=0.0, orb=0.0, orb_spin=0.0):
-    """The book's own joints: each board raised from flat (90 = shut), each leaf raised from the left block."""
-    rot = {"cover_l": Q.axis_angle(A, open_l), "cover_r": Q.axis_angle(A, -open_r),
-           "staff": Q.axis_angle(A, roll), "orb": Q.axis_angle(N_, orb_spin)}
-    for name, deg in zip(LEAVES, leaves):
-        rot[name] = Q.axis_angle(A, deg)
-    return K.pose(rot, {"orb": tuple(N_ * orb)})
+def _paint_right(atlas, rng) -> None:
+    """The great sigil: the storm's sign in a double ring with a star of six and runes, script over and under it."""
+    u, v = K.uv(atlas, "page_r")
+    x, y = u * _PAGE_W, v * _PAGE_H
+    cx, cy, r = 1.66, 2.46, 1.24
+    ink = _script(rng, x, y, (0.55, 0.28, 2.95, 0.98), 3, 13)
+    ink = np.maximum(ink, _script(rng, x, y, (0.55, 3.98, 2.95, 4.70), 3, 13))
+    points = [(cx + 0.90 * math.cos(a), cy + 0.90 * math.sin(a)) for a in np.radians(np.arange(0, 360, 60) + 30.0)]
+    for start in (0, 1):
+        star = [points[(start + 2 * k) % 6] for k in range(4)]
+        ink = np.maximum(ink, X.stroke(x, y, star, [0.035] * 4))
+    for a in np.radians(np.arange(0, 360, 30)):
+        tick = [(cx + rr * math.cos(a), cy + rr * math.sin(a)) for rr in (r - 0.24, r - 0.10)]
+        ink = np.maximum(ink, X.stroke(x, y, tick, [0.07, 0.03]))
+    img = X.mix(_paper(u, v, 0.0), (220, 222, 219), X.edge(r - np.hypot(x - cx, y - cy), 0.0, 0.008))
+    under = _bolt(x, y, cx, cy, 1.52, 0.27)
+    img = X.mix(img, DEEP, np.maximum(under, _ring(x, y, cx, cy, r, 0.10)))
+    glow = np.maximum(_ring(x, y, cx, cy, r, 0.045), _ring(x, y, cx, cy, r - 0.32, 0.022))
+    glow = np.maximum(glow, _bolt(x, y, cx, cy, 1.42, 0.19))
+    _put_page(atlas, "page_r", img, ink * (1.0 - under), glow, _bolt(x, y, cx, cy, 1.36, 0.09))
 
 
-def _euler(r) -> np.ndarray:
-    """rx, then ry, then rz (degrees) as one rotation."""
-    return Q.chain(Q.rx(r[0]), Q.ry(r[1]), Q.rz(r[2]))
+def _paint_left(atlas, rng) -> None:
+    """A page of script with a gilt initial, and the spell's figure: a bolt that leaps from man to man."""
+    u, v = K.uv(atlas, "page_l")
+    x, y = u * _PAGE_W, v * _PAGE_H
+    ink = _script(rng, x, y, (1.22, 0.36, 2.72, 1.30), 4, 8)
+    ink = np.maximum(ink, _script(rng, x, y, (0.28, 1.42, 2.72, 2.84), 6, 13))
+    ink = np.maximum(ink, _script(rng, x, y, (0.28, 4.30, 2.72, 4.76), 2, 13))
+    img = _paper(u, v, 1.0)
+    square = np.maximum(np.abs(x - 0.70), np.abs(y - 0.82))
+    img = X.mix(X.mix(img, GILT.pen, X.edge(-square, -0.45, 0.008)), GILT.base, X.edge(-square, -0.41, 0.008))
+    img = X.mix(X.mix(img, GILT.light, X.edge(-square, -0.41, 0.008) * (x + y < 1.26)), HIDE.base,
+                X.edge(-square, -0.32, 0.008))
+    glow = _bolt(x, y, 0.70, 0.82, 0.56, 0.20)
+    foes = ((0.55, 3.72), (1.52, 3.26), (2.44, 3.76))
+    for a, b in pairwise(foes):
+        mid = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+        glow = np.maximum(glow, X.stroke(x, y, [a, (mid[0] - 0.04, mid[1] - 0.20), (mid[0] + 0.05, mid[1] + 0.16), b],
+                                         [0.06, 0.09, 0.09, 0.05]))
+    for fx, fy in foes:
+        spot = np.hypot(x - fx, y - fy)
+        img = X.mix(img, DEEP, X.edge(-spot, -0.27, 0.008))
+        glow = np.maximum(glow * (spot > 0.27), X.edge(-np.abs(spot - 0.21), -0.035, 0.008))
+        ink = np.maximum(ink, _ring(x, y, fx, fy, 0.34, 0.015))
+        glow = np.maximum(glow, X.edge(-spot, -0.09, 0.008))
+    _put_page(atlas, "page_l", img, ink, glow, _bolt(x, y, 0.70, 0.82, 0.50, 0.08))
 
 
-def _body(root=(0.0, 0.0, 0.0), move=(0.0, 0.0, 0.0), arm=(0.0, 0.0, 0.0), hand=(0.0, 0.0, 0.0)):
-    """The right arm: root, elbow and wrist rotations."""
-    return K.pose({"root": _euler(root), "arm_r": _euler(arm), "hand_r": _euler(hand)}, {"root": np.add(BASE, move)})
+def _paint_cover(atlas) -> None:
+    """A board: a gilt frame, scrolls of cloud above and below a sunburst of bolts round the boss."""
+    v, u = K.uv(atlas, "cover")  # the rect lies on its side: from here u runs along the spine, v across the board
+    along, across = v * (LENGTH + 2.0 * LIP), (1.0 - u) * EDGE
+    img = X.mix(X.flat(u, HIDE.base), HIDE.dark, X.edge(along * 0.7 + across + 0.2 * np.sin(along * 3.0), 4.2, 0.01))
+    img = X.mix(img, HIDE.light, X.stroke(along, across, [(0.6, 2.75), (1.7, 3.02)], [0.02, 0.09]))
+    long = LENGTH + 2.0 * LIP
+    gilt = np.zeros_like(u)
+    for low in (0.42, long - 1.72):
+        x, y = (along - low) / 1.3, (across - 0.6) / 2.3
+        inside = (x > 0.0) & (x < 1.0) & (y > 0.0) & (y < 1.0)
+        gilt = np.maximum(gilt, X.scroll(x, np.clip(y, 0.0, 1.0), 2, 0.055) * inside)
+    for k in range(8):
+        a = math.radians(45.0 * k + 22.5)
+        ray = [(long / 2.0 + r * math.cos(a) - o * math.sin(a), EDGE / 2.0 + 0.1 + r * math.sin(a) + o * math.cos(a))
+               for r, o in ((0.95, 0.0), (1.18, 0.07), (1.22, -0.05), (1.52, 0.0))]
+        gilt = np.maximum(gilt, X.stroke(along, across, ray, [0.13, 0.12, 0.10, 0.0]))
+    rim = np.minimum(np.minimum(along, long - along), np.minimum(across - 0.12, EDGE - across))
+    gilt = np.maximum(gilt, np.maximum(X.edge(-np.abs(rim - 0.24), -0.035, 0.008),
+                                       X.edge(-np.abs(rim - 0.34), -0.015, 0.008)))
+    img = X.mix(img, GILT.pen, X.edge(gilt, 0.02, 0.02))
+    atlas.put("cover", X.mix(img, GILT.base, X.edge(gilt, 0.7, 0.2)), spec=0.2, detail=0.5)
 
 
-def _pinch(rig) -> np.ndarray:
-    """Bind position of the point between the left thumb and index finger."""
-    W, E = rig.pos("hand_l"), rig.pos("arm_l")
-    af = (W - E) / np.linalg.norm(W - E)
-    normal = M._perp_basis(af, np.array([-1.0, -0.2, 0.0]))[0]
-    return W + af * 4.6 + normal * 1.1
+def _paint_small(atlas, rng) -> None:
+    """The spine, the edges of the pages, the ring's runes, the ribbon."""
+    u, v = K.uv(atlas, "spine")
+    img = X.mix(X.flat(u, HIDE.base), HIDE.dark, X.edge(np.abs(u - 0.45), 0.30, 0.01))
+    img = X.mix(img, HIDE.light, X.edge(-np.abs(u - 0.38), -0.03, 0.006))
+    panel = np.maximum(np.abs(u - 0.5) * 2.2, np.abs(((v * 5.0) % 1.0) - 0.5) * 3.0)
+    atlas.put("spine", X.mix(img, GILT.base, X.edge(-np.abs(panel - 0.72), -0.05, 0.02)), spec=0.2, detail=0.5)
+    u, v = K.uv(atlas, "leaves")
+    img = X.mix(X.flat(u, PAPER.base), PAPER.dark, X.edge(np.sin(v * 58.0 + 1.5 * np.sin(u * 9.0)), 0.35, 0.10))
+    atlas.put("leaves", X.mix(img, PAPER.pen, X.edge(np.sin(v * 23.0 + np.sin(u * 14.0)), 0.965, 0.01)), spec=0.0,
+              detail=0.5)
+    for name in ("rune_a", "rune_b", "rune_c"):
+        u, v = K.uv(atlas, name)
+        sign = X.runes(rng, u, v, 1, width=0.09, size=(0.34, 0.46))
+        frame = np.abs(u - 0.5) + np.abs(v - 0.5)
+        img = X.mix(X.flat(u, DEEP), GILT.base, X.edge(frame, 0.40, 0.01))
+        atlas.put(name, X.mix(img, HOT, sign), spec=0.0, detail=0.5)
+        atlas.masks(name)[..., 1] = np.maximum(sign, 0.8 * (frame < 0.40))
+    u, v = K.uv(atlas, "spark")
+    img = X.mix(X.mix(X.flat(u, DEEP), VOLT, X.edge(-np.abs(u - 0.5), -0.36, 0.01)), HOT,
+                X.edge(-np.abs(u - 0.5), -0.24, 0.01))
+    atlas.put("spark", img, spec=0.0, illum=1.0, detail=0.5)
+    u, v = K.uv(atlas, "ribbon")
+    img = X.cloth(rng, u, v, SILK, count=3)
+    img = X.mix(img, GILT.base, X.edge(-np.abs(np.abs(u - 0.5) - 0.36), -0.045, 0.008))
+    atlas.put("ribbon", X.mix(img, GILT.base, _bolt(u, v * 4.0, 0.5, 3.0, 0.62, 0.20)), spec=0.1, detail=0.5)
 
 
-def _grab(joint: str, point, roll=0.0, hand=(0.0, 0.0, 0.0), elbow=(-1.0, -4.0, 4.0)):
-    """A left-hand key: the pinch on `point` (book frame: along, across, normal) carried by `joint`, the forearm
-    rolled about itself (degrees; + turns the palm down), the wrist bent (rx, ry, rz) and the elbow moved from
-    its bind position (lower and forward: the forearm comes up from below)."""
-    return (joint, _at(*point), roll, hand, np.asarray(elbow, np.float64))
+def paint(atlas, rng) -> None:
+    """Script and living signs on parchment, tooled and gilt leather, runes."""
+    _paint_right(atlas, rng)
+    _paint_left(atlas, rng)
+    _paint_cover(atlas)
+    _paint_small(atlas, rng)
 
 
-STOW = None   # a left-hand key: the arm below the screen
+# ---- the clips ----
+
+# The state of the book, a vector: the boards raised from flat (90 = shut), each leaf raised from the left half, the
+# roll of the book about its spine (degrees); the stone's way along the page normal and along the spine (inches), the
+# turn of stone and ring about the normal and how far the ring is tipped up to face down-range (degrees).
+_FIELDS = ("left", "right", "leaf_1", "leaf_2", "leaf_3", "roll", "lift", "push", "spin", "face")
+_HELD = dict.fromkeys(_FIELDS, 0.0) | {"left": OPEN, "right": OPEN, "face": -24.0}
 
 
-def _left(rig, p, key):
-    if key is STOW:
-        return K.pose(move={"arm_l": K.LEFT_STOWED})
-    joint, point, roll, hand, shift = key
-    elbow, wrist = rig.pos("arm_l"), rig.pos("hand_l")
-    q_hand = _euler(hand)
-    reach = wrist - elbow + Q.rotate(q_hand, _pinch(rig) - wrist)
-    wr, wp = rig.fk(p)
-    q_root = Q.conj(wr[rig.j("root")])
-    target = rig.at(p, joint, point)
-    aim = Q.rotate(q_root, target - wp[rig.j("root")]) - elbow - shift
-    q_arm = Q.chain(Q.between(reach, aim), Q.axis_angle(reach, roll))
-    slide = aim - Q.rotate(q_arm, reach) + shift
-    return K.pose({"arm_l": q_arm, "hand_l": q_hand}, {"arm_l": slide})
+def _state(**change) -> np.ndarray:
+    return np.array([(_HELD | change)[name] for name in _FIELDS])
 
 
-def _with_left(rig, p, keys, t):
-    """p with the left hand keyed: [(time, key), ...]."""
-    if t <= keys[0][0] or t >= keys[-1][0]:
-        key = keys[0][1] if t <= keys[0][0] else keys[-1][1]
-        return K.add(p, _left(rig, p, key)) if key is not STOW else p
-    for (t0, k0), (t1, k1) in pairwise(keys):
-        if t <= t1:
-            arm = K.blend(_left(rig, p, k0), _left(rig, p, k1), K.smooth((t - t0) / (t1 - t0)))
-            return K.add(p, arm)
-    return p
+def _dice(k: int, salt: float) -> float:
+    """-1..1 out of a number, the same every time."""
+    x = math.sin(k * 127.1 + salt * 311.7) * 43758.5453
+    return 2.0 * (x - math.floor(x)) - 1.0
 
 
-def _idle_body(t, dur):
-    """The arm in idle: the staff's breathing, quieter, around the held position."""
-    return K.add(K.breathe(t, dur, lift=0.08, pitch=0.5, yaw=0.35), _body())
+def _book(state, t: float, power: float = 0.0) -> K.Pose:
+    """The book's joints in a state; the sparks jump to a new place fifteen times a second, further with `power`."""
+    s = dict(zip(_FIELDS, state))
+    step = round(t * 30.0) // 2 % 60
+    rot = {"cover_l": Q.axis_angle(_A, s["left"]), "cover_r": Q.axis_angle(_A, -s["right"]),
+           "staff": Q.axis_angle(_A, s["roll"]), "orb": Q.axis_angle(_N, s["spin"]),
+           "halo": Q.chain(Q.axis_angle(_S, -s["face"]), Q.axis_angle(_N, -s["spin"]))}
+    for name in LEAVES:
+        rot[name] = Q.axis_angle(_A, s[name])
+    for salt, name in enumerate(("spark_1", "spark_2")):
+        wide = 16.0 + 60.0 * power
+        jump = Q.chain(Q.axis_angle(_A, wide * _dice(step, 1.0 + salt)),
+                       Q.axis_angle(_S, wide * _dice(step, 3.0 + salt)))
+        rot[name] = Q.mul(Q.axis_angle(_N, -s["spin"]), jump)
+    place = tuple(_N * s["lift"] + _A * s["push"])
+    return K.pose(rot, {"orb": place, "halo": place})
 
 
-def _idle_book(t, dur):
-    """The book in idle: the boards flex, the top leaf lifts, the crystal bobs and turns."""
-    lift = _leaf_lift(t)
-    flutter = 2.0 + 2.0 * K.wave(t, dur / 4.0)
-    return _book(open_l=OPEN + 0.6 * K.wave(t, dur, 0.25), open_r=OPEN + 0.6 * K.wave(t, dur, 0.25),
-                 leaves=(0.0, flutter * 0.5, lift + flutter), orb=0.12 * K.wave(t, dur / 2.0), orb_spin=360.0 * t / dur)
+def _body(root=(0.0, 0.0, 0.0), move=(0.0, 0.0, 0.0), arm=(0.0, 0.0, 0.0), hand=(0.0, 0.0, 0.0)) -> K.Pose:
+    """The right arm from the way the book is held: turns (rx, ry, rz) of root, elbow and wrist, the root's offset."""
+    def turn(r):
+        return Q.chain(Q.rx(r[0]), Q.ry(r[1]), Q.rz(r[2]))
+    return K.pose({"root": turn(root), "arm_r": turn(arm), "hand_r": turn(np.add(hand, (-9.0, 0.0, 0.0)))},
+                  {"root": np.add(move, (-1.1, 0.6, 2.0))})
+
+
+def _idle_body(t: float) -> K.Pose:
+    return K.add(_body(), K.breathe(t, IDLE_SECONDS, lift=0.10, pitch=0.5, yaw=0.35))
+
+
+def _idle_state(t: float) -> np.ndarray:
+    """The boards breathe, the top leaf lifts in the draught and falls back, the stone bobs and turns with its ring."""
+    draught = V.flow([(0.0, 0.0), (1.1, 0.0), (1.9, 30.0), (2.15, 26.0), (2.55, 0.0), (2.8, 6.0), (3.05, 0.0),
+                      (4.0, 0.0)], t)[0]
+    flutter = 2.0 + 2.0 * K.wave(t, 1.0)
+    breath = 0.8 * K.wave(t, IDLE_SECONDS, 0.25)
+    return _state(left=OPEN + breath, right=OPEN + breath, leaf_2=0.4 * flutter, leaf_3=draught + flutter,
+                  lift=0.12 * K.wave(t, 2.0), spin=360.0 * t / IDLE_SECONDS, face=-24.0 + 7.0 * K.wave(t, 4.0, 0.3))
 
 
 def idle(rig, t, dur):
-    """The open book breathes on the hand; the top leaf lifts in the draught and falls back; the crystal bobs and
-    its splinters circle it once per loop."""
-    return K.add(_idle_body(t, dur), _idle_book(t, dur))
+    """The open book breathes on the hand while the stone turns in its ring and spits sparks at the pages."""
+    p = K.add(_idle_body(t), _book(_idle_state(t), t))
+    for late, (joint, _) in enumerate(_LOOSE):
+        sway = Q.chain(Q.rx(2.5 * K.wave(t, 2.0) * (1.0 + 0.4 * late)), Q.rz(3.0 * K.wave(t, 4.0)))
+        parent = rig.frame(p, rig.sk.names[rig.sk.parents[rig.j(joint)]])[0]
+        p = K.set_joints(p, {joint: Q.mul(Q.conj(parent), sway)})
+    return p
 
 
-def _leaf_lift(t: float) -> float:
-    """The top leaf's lift in idle, degrees: rises slowly, drops, bounces once."""
-    keys = [(0.0, 0.0), (1.1, 0.0), (1.9, 32.0), (2.55, 0.0), (2.8, 6.0), (3.05, 0.0)]
-    for (t0, v0), (t1, v1) in pairwise(keys):
-        if t <= t1:
-            fall = v1 < v0
-            s = (t - t0) / (t1 - t0)
-            return v0 + (v1 - v0) * (K.ease_in(s) if fall else K.smooth(s))
-    return 0.0
+_LOOSE = (*((name, 1.1) for name in _CLASPS), ("mark_1", 1.6), ("mark_2", 1.2))  # what hangs, its pendulum's length
 
 
-def _home(rig):
-    return idle(rig, 0.0, IDLE_SECONDS)
+def _hanging(clip):
+    """A clip with the clasps and the two halves of the bookmark swinging as pendulums."""
+    for joint, length in _LOOSE:
+        clip = V.swinging(clip, joint, length)
+    return clip
 
 
+def _home_state(spin: float = 0.0) -> np.ndarray:
+    state = _idle_state(0.0)
+    state[_FIELDS.index("spin")] = spin
+    return state
+
+
+_REST = _idle_body(0.0)
+_BOOK_SHUT = dict(left=SHUT, right=SHUT)
+DRAW_BODY = [
+    (0.0, K.add(K.lowered(13.0), _body())),
+    (0.15, _body((-2.0, 0.0, -5.0), (-0.6, -2.0, -0.6), hand=(4.0, 0.0, 0.0)), K.ease_out),
+    (0.24, _body((-2.5, 0.0, -1.0), (-0.4, 0.2, 0.1), hand=(-7.0, 0.0, 0.0))),
+    (0.31, _body((1.4, 0.0, 0.5), (0.0, -0.45, 0.0), hand=(3.0, 0.0, 0.0)), K.ease_in),
+    (0.39, _body((-0.5, 0.0, 0.0), (0.0, 0.12, 0.0))),
+    (K.DEPLOY_SECONDS, _REST),
+]
+DRAW_BOOK = [
+    (0.0, _state(**_BOOK_SHUT, roll=-34.0, lift=-1.2, push=0.6, spin=-300.0)),
+    (0.15, _state(**_BOOK_SHUT, roll=-28.0, lift=-1.2, push=0.6, spin=-300.0)),
+    (0.23, _state(left=78.0, right=82.0, roll=-18.0, lift=-1.2, push=0.6, spin=-300.0)),
+    (0.30, _state(left=-8.0, right=-6.0, leaf_1=35.0, leaf_2=62.0, leaf_3=88.0, lift=0.9, spin=-150.0, face=60.0),
+     K.ease_in),
+    (0.38, _state(left=OPEN + 6.0, right=OPEN + 5.0, leaf_1=6.0, leaf_2=18.0, leaf_3=36.0, lift=-0.15, spin=-60.0),
+     K.ease_out),
+    (0.45, _state(left=OPEN - 1.5, right=OPEN - 1.0, leaf_3=8.0, spin=-12.0)),
+    (K.DEPLOY_SECONDS, _home_state()),
+]
+
+
+@_hanging
 def draw(rig, t, dur):
-    """Brought up shut and leaning away; the wrist tosses it, the boards fall open."""
-    low = K.add(K.lowered(13.0), _book(SHUT, SHUT, roll=-30.0, orb=-0.6))
-    rise = K.add(_body((-2.0, 0.0, -5.0), (-0.8, -1.8, -0.6), hand=(4.0, 0.0, 0.0)),
-                 _book(SHUT, SHUT, roll=-26.0, orb=-0.4))
-    toss = K.add(_body((-2.5, 0.0, -1.0), (-0.7, -0.1, 0.1), hand=(-7.0, 0.0, 0.0)),
-                 _book(SHUT - 8.0, SHUT - 8.0, roll=-18.0, orb=0.3, orb_spin=-10.0))
-    fall = K.add(_body((0.8, 0.0, 0.5), (0.0, -0.2, 0.0), hand=(2.0, 0.0, 0.0)),
-                 _book(-8.0, -6.0, (35.0, 60.0, 85.0), roll=2.0, orb=-0.1, orb_spin=-25.0))
-    bounce = K.add(_body((-0.4, 0.0, 0.0), (0.0, 0.08, 0.0)),
-                   _book(OPEN + 6.0, OPEN + 5.0, (8.0, 20.0, 34.0), roll=-1.0, orb=0.08, orb_spin=-35.0))
-    settle = K.add(_body((0.15, 0.0, 0.0)), _book(OPEN - 1.5, OPEN - 1.0, (0.0, 2.0, 6.0), orb_spin=-40.0))
-    return K.keyframed([(0.0, low), (0.15, rise, K.ease_out), (0.24, toss), (0.3, fall, K.ease_in),
-                        (0.37, bounce, K.ease_out), (0.44, settle), (dur, _home(rig))], t)
+    """Tossed up shut from below; the boards fall open with a clap, the leaves flop over and the stone leaps out."""
+    power = 0.8 * (1.0 - K.smooth((t - 0.3) / 0.2))
+    return K.add(K.keyframed(DRAW_BODY, t), _book(K.track(DRAW_BOOK, t), t, power))
 
 
-def _tremble(t: float, phase: float) -> float:
-    """+-1 on alternate 30 fps samples: a buzz that survives the client restarting the clip."""
-    return math.cos(math.pi * 30.0 * t + phase)
+CAST_BODY = [
+    (0.0, _REST),
+    (0.04, _body((1.0, 0.0, 0.0), (0.0, -0.2, -0.5), hand=(3.0, 0.0, 0.0)), K.ease_out),
+    (0.10, _body((-1.4, 0.6, 1.0), (0.2, 0.55, 1.1), hand=(-5.0, 0.0, 2.0)), K.ease_in),
+    (HOLD_SECONDS, _body((-0.8, 0.4, 0.6), (0.15, 0.35, 0.7), hand=(-3.5, 0.0, 1.0))),
+    (0.25, _body((1.8, 0.0, -0.8), (0.0, -0.2, -0.7), hand=(2.5, 0.0, 0.0)), K.ease_in),
+    (0.36, _body((-0.5, 0.0, 0.2), (0.0, 0.08, 0.12))),
+    (CAST_SECONDS, _REST),
+]
+CAST_BOOK = [
+    (0.0, _home_state()),
+    (0.04, _state(left=OPEN + 9.0, right=OPEN + 9.0, leaf_3=6.0, lift=-0.4, spin=-20.0)),
+    (0.10, _state(left=-6.0, right=-6.0, leaf_1=52.0, leaf_2=84.0, leaf_3=116.0, roll=5.0, lift=0.35, push=0.7,
+                  spin=80.0, face=74.0), K.ease_in),
+    (HOLD_SECONDS, _state(left=-3.0, right=-3.0, leaf_1=60.0, leaf_2=92.0, leaf_3=122.0, roll=4.0, lift=0.25, push=0.5,
+                          spin=120.0, face=64.0)),
+    (0.26, _state(left=OPEN + 6.0, right=OPEN + 6.0, leaf_1=-1.0, leaf_2=6.0, leaf_3=14.0, roll=2.0, lift=-0.25,
+                  spin=270.0, face=0.0), K.ease_in),
+    (0.37, _state(left=OPEN - 1.5, right=OPEN - 1.5, leaf_3=3.0, lift=0.08, spin=345.0, face=-10.0)),
+    (CAST_SECONDS, _home_state(360.0)),
+]
+CAST_POWER = [(0.0, 0.0), (0.09, 1.0), (0.18, 1.0), (0.35, 0.0)]
 
 
-def _channel(t, fade=1.0):
-    """The beam: book cracked flat open and rolled toward the crosshair, leaves on end, everything shuddering."""
-    j = [_tremble(t, ph) * fade for ph in (0.0, 2.2, 4.1)]
-    body = _body((-0.4 + 0.2 * j[0], 0.15 * j[1], 0.3 * j[2]), (0.1, 0.12 + 0.04 * j[1], 0.28 + 0.04 * j[0]),
-                 hand=(-0.5, 0.0, 0.5 * j[0]))
-    book = _book(-3.0 + 2.0 * j[1], -3.0 + 2.0 * j[2], (62.0 + 9.0 * j[0], 92.0 + 8.0 * j[1], 118.0 + 9.0 * j[2]),
-                 roll=5.0 + 1.0 * j[0], orb=0.2 + 0.08 * j[1], orb_spin=30.0 * j[2])
-    return K.add(body, book)
-
-
+@_hanging
 def cast(rig, t, dur):
-    """0-0.05 s (replayed on every tick while the beam is on): the channel."""
-    if t <= 0.1:
-        return _channel(t)
-    slap = K.add(_body((1.6, 0.0, -0.6), (0.0, -0.15, -0.45), hand=(1.5, 0.0, 0.0)),
-                 _book(OPEN + 5.0, OPEN + 5.0, (-2.0, 4.0, 10.0), roll=3.0, orb=-0.1))
-    over = K.add(_body((-0.4, 0.0, 0.2), (0.0, 0.04, 0.08)), _book(OPEN - 1.5, OPEN - 1.5, (0.0, 0.0, 3.0), orb=0.05))
-    return K.keyframed([(0.1, _channel(0.1, 0.5)), (0.17, slap, K.ease_in), (0.31, over), (dur, _home(rig))], t)
+    """The book is thrown open down-range: leaves on end, the ring swung up before the stone (the pose a beam keeps);
+    then it kicks, the leaves slap down and the ring spins out."""
+    power, frame = K.track(CAST_POWER, t), round(t * 30.0)
+    buzz = K.pose({"staff": Q.axis_angle(_A, 1.4 * power * _dice(frame, 1.0)),
+                   "root": Q.rx(0.25 * power * _dice(frame, 2.0))})
+    return K.add(K.add(K.keyframed(CAST_BODY, t), _book(K.track(CAST_BOOK, t), t, power)), buzz)
 
 
-def _recharge_book(rig, t, dur):
-    """The overheat without the left hand: a spasm, the slam shut, the covers puffing as the heat vents, the left
-    board pulled open (the hand drives it), the right falling after, the settle."""
-    home = _home(rig)
-    spasm = K.add(_body((-1.5, 0.0, 0.5), (0.0, 0.2, 0.15)), _book(-5.0, -5.0, (25.0, 45.0, 70.0), orb=0.35))
-    slam = K.add(_body((4.0, 0.0, -1.0), (-0.3, -1.4, -0.6), hand=(6.0, 0.0, 0.0)),
-                 _book(SHUT, SHUT, roll=-30.0, orb=-0.2))
-    kick = K.add(_body((1.2, 0.0, 0.0), (-0.3, -1.0, -0.4), hand=(2.0, 0.0, 0.0)),
-                 _book(SHUT - 7.0, SHUT - 7.0, roll=-33.0, orb=0.1))
-    shut = K.add(_body((2.0, 0.0, 0.0), (-0.3, -1.2, -0.5), hand=(3.0, 0.0, 0.0)), _book(SHUT, SHUT, roll=-32.0))
-    puff = K.add(_body((1.6, 0.0, 0.4), (-0.3, -1.1, -0.5), hand=(3.0, 0.0, 0.0)),
-                 _book(SHUT - 16.0, SHUT - 10.0, roll=-30.0, orb=0.15))
-    pull = K.add(_body((-1.0, 0.0, 1.5), (0.0, 0.0, 0.0)), _book(-6.0, SHUT - 10.0, roll=-4.0, orb=0.2))
-    flop = K.add(_body((0.8, 0.0, 0.0), (0.0, -0.1, 0.0)), _book(OPEN + 4.0, -4.0, (30.0, 50.0, 75.0), orb=-0.1))
-    bounce = K.add(_body((-0.3, 0.0, 0.0)), _book(OPEN - 1.0, OPEN + 6.0, (4.0, 12.0, 22.0), orb=0.05))
-    keys = [(0.0, home), (0.07, spasm, K.ease_out), (0.2, slam, K.ease_in), (0.28, kick, K.ease_out),
-            (0.38, shut), (0.6, shut), (0.67, puff, K.ease_out), (0.8, shut, K.ease_in), (0.95, puff, K.ease_out),
-            (1.07, shut, K.ease_in), (1.45, shut), (1.75, pull), (1.92, flop, K.ease_in), (2.08, bounce),
-            (2.3, K.add(_body(), _book(OPEN, OPEN, (0.0, 2.0, 4.0)))), (dur, home)]
-    heat = 1.0 - K.smooth((t - 0.3) / 1.2) if 0.3 < t < 1.5 else 0.0  # the hot book shudders, cooling
-    rattle = K.pose({"staff": Q.axis_angle(A, 2.5 * heat * _tremble(t, 0.0)),
-                     "hand_r": Q.rz(0.8 * heat * _tremble(t, 1.3))})
-    return K.add(K.keyframed(keys, t), rattle)
-
-
-def recharge(rig, t, dur):
-    """Overheated: the book slams shut and vents."""
-    fan_hi = _grab("staff", (3.0, -3.0, EDGE + 2.6), roll=40.0, hand=(-25.0, 0.0, -20.0))
-    fan_lo = _grab("staff", (-0.5, -1.6, EDGE + 3.4), roll=95.0, hand=(25.0, 0.0, 25.0))
-    edge = _grab("cover_l", (0.4, -EDGE, -BLOCK_T - BOARD_T), roll=60.0)
-    keys = [(0.3, STOW), (0.52, fan_hi), (0.66, fan_lo), (0.8, fan_hi), (0.94, fan_lo), (1.08, fan_hi),
-            (1.22, fan_lo), (1.5, edge), (1.78, edge), (2.05, STOW)]
-    return _with_left(rig, _recharge_book(rig, t, dur), keys, t)
-
-
-TURNS = (0.8, 1.55, 2.3)        # inspect: when the left hand starts turning leaf_3, leaf_2, leaf_1
-TURN = 0.5                      # seconds a turn takes
-TURNED = 176.0 - 2.0 * OPEN     # a turned leaf lies on the right block (both boards stand OPEN)
-FLICK = 105.0                   # the hand lets a leaf go when it stands this far past flat
-LOW_ELBOW = (-1.0, -5.0, 5.0)   # inspect: the left elbow a little lower, so the forearm hides less
+TURNS = (("leaf_3", 0.75), ("leaf_2", 1.40))  # inspect: the leaves the left hand turns, and when it takes them
+LET_GO, FALLEN = 0.23, 0.43                   # seconds from there until it lets go, until the leaf has fallen over
+TURNED = 176.0 - 2.0 * OPEN                   # a turned leaf lies on the right half
 
 
 def _turned(t: float, start: float) -> float:
-    """A leaf turned from start: the hand lifts it past upright and lets go."""
-    s = (t - start) / TURN
-    if s <= 0.6:
-        return FLICK * K.smooth(s / 0.6)
-    if s <= 0.85:
-        return FLICK + (TURNED - FLICK) * K.ease_in((s - 0.6) / 0.25)
-    return TURNED - 9.0 * math.sin(math.pi * min(1.0, (s - 0.85) / 0.3))
+    """A leaf turned from `start`: the hand lifts it and lets go, it falls over and springs once."""
+    return K.track([(0.0, 0.0), (LET_GO, 66.0, K.ease_in), (0.30, 112.0, K.linear), (FALLEN, TURNED, K.ease_in),
+                    (0.50, TURNED - 9.0, K.ease_out), (0.60, TURNED, K.ease_in)], t - start)
 
 
-def _riffle(t: float, start: float) -> float:
-    """A turned leaf springing back to the left block from start, with one small bounce."""
-    s = (t - start) / 0.22
-    if s <= 1.0:
-        return TURNED * (1.0 - K.ease_in(s))
-    return 7.0 * math.sin(math.pi * min(1.0, (s - 1.0) / 0.9))
+def _inspect_book(t: float) -> np.ndarray:
+    """Two leaves turned, the book clapped shut to show its cover, and shaken open again."""
+    read = dict(roll=-12.0, lift=-0.2, push=0.5) | {leaf: _turned(t, start) for leaf, start in TURNS}
+    shut = dict(_BOOK_SHUT, lift=-0.7, push=1.5)
+    return K.track([
+        (0.0, _home_state()),
+        (0.5, _state(**read, spin=60.0)),
+        (2.15, _state(**read, spin=200.0)),
+        (2.30, _state(**read, left=2.0, right=2.0, spin=230.0)),
+        (2.48, _state(**shut, roll=48.0, spin=330.0, face=30.0), K.ease_in),
+        (2.60, _state(**(shut | dict(left=84.0, right=84.0)), roll=56.0, spin=350.0), K.ease_out),
+        (2.72, _state(**shut, roll=60.0, spin=360.0)),
+        (3.70, _state(**shut, roll=66.0, spin=480.0)),
+        (3.85, _state(**shut, roll=44.0, spin=500.0)),
+        (4.02, _state(left=-8.0, right=-6.0, leaf_1=30.0, leaf_2=60.0, leaf_3=90.0, lift=0.7, spin=580.0, face=60.0),
+         K.ease_in),
+        (4.18, _state(left=OPEN + 6.0, right=OPEN + 5.0, leaf_2=14.0, leaf_3=30.0, lift=-0.1, spin=660.0), K.ease_out),
+        (4.40, _state(left=OPEN - 1.0, right=OPEN - 1.0, leaf_3=4.0, spin=705.0)),
+        (INSPECT_SECONDS, _home_state(720.0)),
+    ], t)
 
 
-def _inspect_leaves(t: float):
-    """The leaves in inspect: turned one by one, riffling back together at the end."""
-    leaves = []
-    for k, start in enumerate(TURNS):  # leaf_3 first: the top one
-        back = 3.05 + 0.07 * k
-        angle = _turned(t, start) if t < back else _riffle(t, back)
-        leaves.append(angle)
-    return tuple(reversed(leaves))
+_READ = _body((-2.0, 1.0, 2.0), (0.7, 0.3, -1.6), hand=(-12.0, 0.0, 3.0))
+_LEAN = _body((-2.4, 1.8, 3.4), (0.8, 0.4, -1.8), hand=(-14.0, 0.0, 5.0))
+_SHOW = _body((-3.0, 2.0, -2.0), (2.7, -1.5, -2.6), hand=(-10.0, 0.0, -4.0))
+INSPECT_BODY = [
+    (0.0, _REST), (0.5, _READ), (1.1, _LEAN), (1.75, _READ), (2.25, _LEAN),
+    (2.48, K.add(_SHOW, K.pose({"hand_r": Q.rx(4.0)}, {"root": (0.0, -0.4, 0.0)})), K.ease_in),
+    (2.7, _SHOW, K.ease_out),
+    (3.6, K.add(_SHOW, K.pose({"root": Q.ry(2.0), "hand_r": Q.rz(5.0)}, {"root": (0.2, 0.2, -0.3)}))),
+    (3.82, _body((-2.0, 0.0, 0.0), (0.2, 0.5, 0.0), hand=(-6.0, 0.0, 0.0))),
+    (4.02, _body((1.6, 0.0, 0.4), (0.0, -0.5, 0.1), hand=(3.0, 0.0, 0.0)), K.ease_in),
+    (4.25, _body((-0.5, 0.0, 0.0), (0.0, 0.12, 0.0))),
+    (INSPECT_SECONDS, _REST),
+]
+INSPECT_POWER = [(3.9, 0.0), (4.0, 0.6), (4.15, 0.6), (4.5, 0.0)]
 
 
-def _inspect_book(t, dur):
-    """Lifted and tipped toward the eye to read, a small lean with each new page, put back."""
-    read = _body((-2.5, 1.5, 3.0), (0.3, 0.5, -0.8), hand=(-14.0, 0.0, 4.0))
-    lean = _body((-3.0, 2.5, 5.0), (0.4, 0.6, -0.8), hand=(-16.0, 0.0, 6.0))
-    rest = _idle_body(0.0, IDLE_SECONDS)
-    body = K.keyframed([(0.0, rest), (0.55, read, K.back_out), (1.5, lean), (2.3, read), (3.0, lean),
-                        (3.2, _body((-2.0, 1.0, 2.0), (0.2, 0.4, -0.5), hand=(-8.0, 0.0, 2.0))),
-                        (3.55, _body((1.0, 0.0, -0.5)), K.ease_in),
-                        (3.75, _body((-0.3, 0.0, 0.0))), (dur, rest)], t)
-    held = K.smooth(t / 0.4) * (1.0 - K.smooth((t - 3.5) / 0.5))  # 0 at both ends: the idle book
-    book = K.blend(_idle_book(0.0, IDLE_SECONDS),
-                   _book(leaves=_inspect_leaves(t), roll=-14.0, orb=0.1 * K.wave(t, 1.0), orb_spin=-120.0), held)
-    return K.add(body, book)
+def _reaching() -> list:
+    """The left hand's keys in inspect: (time, None = out of view, or the joint and the bind point its finger tips lie
+    on and the way of the forearm)."""
+    corner, over = _at(-LENGTH / 2.0 + 0.9, 0.25 - WIDTH, 0.05), _at(-LENGTH / 2.0 + 0.6, -WIDTH - 0.4, 1.5)
+    up, away = np.array([-0.50, 0.80, 0.34]), np.array([-0.58, 0.80, 0.10])
+    keys = [(0.2, None)]
+    for leaf, start in TURNS:
+        keys += [(start - 0.15, ("cover_l", over, up)), (start, (leaf, corner, up)),
+                 (start + LET_GO, (leaf, corner, away))]
+    return keys + [(TURNS[-1][1] + LET_GO + 0.2, ("cover_l", over, up)), (2.3, None)]
 
 
+INSPECT_LEFT = _reaching()
+
+
+def _left_at(rig, p: K.Pose, key) -> K.Pose:
+    if key is None:
+        return K.LEFT_DOWN
+    joint, point, forearm = key
+    leaf = Q.rotate(rig.frame(p, joint)[0], _N)
+    return V.left_on(rig, p, rig.at(p, joint, point), leaf, forearm, reach=6.5)
+
+
+@_hanging
 def inspect(rig, t, dur):
-    """Tilts the book up to read; the left hand flicks three leaves over one after another."""
-    corner = (PAGE_LEN / 2 - 0.35, -(GUTTER + PAGE_W - 0.25), 0.04)
-    hover = _grab("cover_l", (PAGE_LEN / 2 - 0.2, -(GUTTER + PAGE_W - 0.6), 1.4), roll=45.0, elbow=LOW_ELBOW)
-    keys = [(0.3, STOW)]
-    for leaf, start in zip(reversed(LEAVES), TURNS):
-        keys += [(start - 0.12, _grab(leaf, corner, roll=55.0, hand=(10.0, 0.0, 0.0), elbow=LOW_ELBOW)),
-                 (start + 0.6 * TURN, _grab(leaf, corner, roll=35.0, hand=(-15.0, 0.0, 0.0), elbow=LOW_ELBOW)),
-                 (start + 0.6 * TURN + 0.15, hover)]
-    keys += [(3.4, STOW)]
-    return _with_left(rig, _inspect_book(t, dur), keys, t)
+    """Read: the left hand turns two leaves; then the book claps shut, shows its cover and falls open again."""
+    p = K.add(K.keyframed(INSPECT_BODY, t), _book(_inspect_book(t), t, K.track(INSPECT_POWER, t)))
+    for (t0, a), (t1, b) in pairwise(INSPECT_LEFT):
+        if t0 <= t < t1:
+            return K.merge(p, K.blend(_left_at(rig, p, a), _left_at(rig, p, b), K.smooth((t - t0) / (t1 - t0))))
+    return p
 
 
-ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_INTERVAL, cast),
-                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 0, "cast_release")]

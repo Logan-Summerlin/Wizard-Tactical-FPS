@@ -660,6 +660,7 @@ void NetClient::reconcile(const Frame& frame) {
     params.move_vars = &move_vars_;
     params.rules = &rules_;
     params.item_speeds = gamestate_.item_speed;
+    params.item_slots = gamestate_.item_slot;
     params.item_count = gamestate_.item_count;
 
     // Compare the prediction of the acknowledged command with the server's result.
@@ -825,6 +826,7 @@ void NetClient::generate_commands(f64 now, f64 dt, CmdSource* input) {
     params.move_vars = &move_vars_;
     params.rules = &rules_;
     params.item_speeds = gamestate_.item_speed;
+    params.item_slots = gamestate_.item_slot;
     params.item_count = gamestate_.item_count;
     const i64 due = static_cast<i64>(std::floor(cmd_clock_));
     u32 generated = 0;

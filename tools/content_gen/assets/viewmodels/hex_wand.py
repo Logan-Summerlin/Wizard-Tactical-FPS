@@ -1,412 +1,425 @@
-"""Hex Wand, the Ashen Covenant's sidearm: a crooked blackthorn wand whose small bird skull clamps a sickly green
-crystal."""
+"""Hex Wand, the Ashen Covenant's sidearm: crooked blackthorn that ends in the skull of a raven, which bites on a
+sickly green crystal; feathers stand round its neck and a paper talisman hangs from it. It moves like a bird: it cocks
+its head, pecks, and its beak opens for every hex."""
 
 import math
 
 import numpy as np
 
-from .. import common as C, models as M, noise as N, quat as Q
-from ..mesh import Ring
-from . import kit as K
+from .. import models as M, quat as Q
+from . import kit as K, motion as V, paint as X
 
 NAME = "v_hex_wand"
-CAST_INTERVAL = 0.375        # seconds between casts (content/defs/items.gdf)
-RECHARGE_SECONDS = 2.2       # length the recharge clip is authored at
+CAST_INTERVAL = 0.375       # seconds between casts (content/defs/items.gdf)
+RECHARGE_SECONDS = 2.2      # length the recharge clip is authored at
 LEFT_HAND = True
 IDLE_SECONDS = 4.0
 
+DOWN = np.array([0.0, -1.0, 0.0])
+_D = M.STAFF_DIR
+_UP, _SIDE = M._perp_basis(_D, np.array([0.0, 1.0, 0.0]))
+_G = np.array(M.VSTAFF_JOINTS[3][2], np.float64)
+
+# The skull's own frame: the way of the beak, the crown, and the cheek that the player sees.
+_CHEEK = Q.normalize(_UP * 0.80 - _D * 0.58)
+BEAK = Q.normalize(np.cross(_CHEEK, _SIDE) * 0.42 - _SIDE * 0.90)
+BEAK = Q.normalize(BEAK - _CHEEK * float(BEAK @ _CHEEK))
+CROWN = np.cross(BEAK, _CHEEK) * (1.0 if float(np.cross(BEAK, _CHEEK) @ _D) > 0.0 else -1.0)
+_UPRIGHT = Q.turn(BEAK, CROWN, K.WAND_AXES[0], K.WAND_AXES[1])   # others see the beak point ahead, not the shaft
+WORLD_AXES = (Q.rotate(_UPRIGHT, _D), Q.rotate(_UPRIGHT, _UP))
+_SKULL = _G + _D * 8.6 + _UP * 0.25     # the middle of the brain case
+
+
+def _on_skull(ahead: float, up: float = 0.0, cheek: float = 0.0) -> np.ndarray:
+    """A bind-space point of the skull: inches toward the beak, the crown and the visible cheek."""
+    return _SKULL + BEAK * ahead + CROWN * up + _CHEEK * cheek
+
+
+# The shaft's bends: (distance along the grip axis, up, to the right).
+SHAFT = ((2.4, 0.0, 0.0), (3.3, 0.10, -0.12), (4.2, -0.10, -0.30), (5.1, 0.06, 0.05), (6.0, 0.14, 0.34),
+         (6.9, 0.10, 0.22), (7.8, 0.20, 0.05))
+_NECK = _G + _D * 6.4 + _UP * 0.1 - _SIDE * 0.25    # where the talisman's cord is tied
+JOINTS = [("jaw", "staff", tuple(_on_skull(0.05, -0.48))), ("crystal", "staff", tuple(_on_skull(2.5, -0.42))),
+          ("crest", "staff", tuple(_on_skull(-0.55, 0.62))),
+          ("charm", "staff", tuple(_NECK)), ("charm_end", "charm", tuple(_NECK + DOWN * 2.0))]
+
 RECTS = {
-    "bone": (192, 128, 64, 64),      # skull, pommel and charm
-    "sinew": (0, 144, 64, 32),       # the twist below the head and the charm's cord
-    "socket": (64, 144, 16, 16),     # the skull's glowing eye sockets
+    "bone": (0, 512, 128, 128),     # u round the skull from its underside, v from the nape to the brow
+    "beak": (128, 512, 128, 128),   # u round the beak from its underside, v from the root to the point
+    "feather": (256, 512, 64, 128),  # a feather, its tip at the top
+    "paper": (320, 512, 128, 192),  # the talisman, its cord at the top
+    "socket": (0, 640, 64, 64),     # the eye: u round it, v from the middle to the rim
 }
+
+BONE = X.Tone((226, 212, 184), dark=(158, 134, 136), light=(255, 248, 228), pen=(58, 40, 50))
+THORN = X.Tone((74, 58, 90), dark=(46, 34, 62), light=(126, 106, 148), pen=(22, 14, 30))
+PLUME = X.Tone((48, 42, 74), dark=(30, 25, 50), light=(92, 86, 136), pen=(14, 9, 24))
+GREEN, HOT = (128, 236, 62), (236, 255, 176)
+
 PALETTE = {
-    "wood": [(0.0, (16, 12, 13)), (0.4, (32, 24, 24)), (0.75, (50, 38, 34)), (1.0, (70, 54, 46))],
-    "wood_cap": (30, 22, 20),
-    "wrap": (54, 42, 36),
-    "crystal": [(0.0, (34, 72, 18)), (0.5, (106, 184, 62)), (0.8, (160, 232, 118)), (1.0, (226, 255, 200))],
-    "crystal_edge": (210, 255, 180),
-    # The gloves (glove.py). Moss-brown leather, green trim, bone.
-    "sleeve": (56, 54, 46), "glove": (98, 88, 58), "glove_dark": (56, 50, 38), "glove_trim": (62, 104, 44),
-    "glove_metal": (200, 188, 152), "glove_gem": (136, 240, 86), "stitch": (206, 200, 150),
+    "wood": THORN, "wrap": X.Tone((116, 100, 92)), "metal": BONE, "trim": X.Tone((150, 122, 86)),
+    "crystal": X.Gem((20, 110, 52), GREEN, HOT),
+    "sleeve": X.Tone((54, 46, 66)), "glove": X.Tone((104, 92, 70)), "glove_trim": X.Tone((78, 50, 100)),
+    "glove_metal": BONE, "glove_gem": X.Gem((20, 110, 52), GREEN, HOT), "stitch": (210, 198, 150),
+    "ink": (26, 14, 30), "ink_glow": (92, 82, 128),
 }
 
-# Distances along the grip axis from the grip point G, inches.
-POMMEL = (-4.1, -2.5)
-GRIP = (-2.6, 2.2)
-SHAFT_END = 7.7
-CRYSTAL = 10.0               # centre of the crystal in the beak
-TIP = 11.0                   # the crystal's point: the focus tip
-CHARM_AT = 7.6               # the charm hangs from the neck, under the skull
+
+def _shaft_at(along: float) -> np.ndarray:
+    """The middle of the crooked shaft at a distance from the grip."""
+    a, up, side = zip(*SHAFT)
+    return _G + _D * along + _UP * float(np.interp(along, a, up)) + _SIDE * float(np.interp(along, a, side))
 
 
-def _charm_pivot():
-    """Bind position of the charm joint: under the skull's neck."""
-    grip = np.array(dict((name, at) for name, _, at in M.VSTAFF_JOINTS)["staff"])
-    up = M._perp_basis(M.STAFF_DIR, np.array([0.0, 1.0, 0.0]))[0]
-    return tuple(grip + M.STAFF_DIR * CHARM_AT - up * 0.48)
+def _shaft(s) -> None:
+    """Blackthorn with knots and thorns, a twig that curls away behind the skull, a claw round a bead below."""
+    points = [_G + _D * a + _UP * u + _SIDE * r for a, u, r in SHAFT]
+    s.sweep(points, [0.56, 0.50, 0.54, 0.44, 0.50, 0.46, 0.50], "wood", "staff", sides=12, up=_UP, v=(0.9, 0.0))
+    for along, az, long in ((3.6, 60.0, 1.0), (4.3, 215.0, 1.1), (5.2, 20.0, 0.9), (5.7, 130.0, 1.1)):
+        out = s.radial(az)
+        root = _shaft_at(along) + out * 0.30
+        s.sweep([root, root + out * (0.45 * long) + _D * (0.12 * long),
+                 root + out * (0.80 * long) + _D * (0.62 * long)],
+                [0.21, 0.13, 0.0], "wood", "staff", sides=6, up=_D, v=(0.5, 0.3))
+    twig = [_shaft_at(5.0) + _SIDE * 0.1, s.at(5.9, 1.10, 78.0), s.at(7.2, 1.95, 74.0), s.at(8.8, 2.30, 66.0),
+            s.at(10.2, 1.85, 58.0), s.at(11.0, 1.05, 50.0)]
+    s.sweep(twig, [0.30, 0.25, 0.21, 0.17, 0.11, 0.0], "wood", "staff", sides=8, up=_D, v=(0.6, 0.0))
+    for along, out, az, way in ((6.6, 1.65, 76.0, 0.9), (8.2, 2.25, 69.0, 0.8), (9.5, 2.15, 62.0, 0.6)):
+        root = s.at(along, out, az)
+        s.sweep([root, root + s.radial(az + 20.0) * (0.4 * way) + _D * 0.05,
+                 root + s.radial(az + 30.0) * way + _D * 0.45], [0.15, 0.09, 0.0],
+                "wood", "staff", sides=5, up=_D, upto=1)
+    s.wrap(-2.8, 2.5, 0.60)
+    s.lathe([(-3.6, 0.30), (-3.4, 0.62), (-3.1, 0.70), (-2.8, 0.62), (-2.6, 0.54)], "wood", sides=14, v=(1.0, 0.9))
+    for az in (30.0, 150.0, 270.0):
+        s.sweep([s.at(-3.2, 0.45, az), s.at(-3.9, 0.78, az), s.at(-4.7, 0.66, az), s.at(-5.2, 0.10, az)],
+                [0.24, 0.20, 0.13, 0.0], "metal", "staff", sides=6, up=s.radial(az))
+    s.cut(s.at(-4.2), _D, 0.40, 1.0, "crystal")
 
 
-JOINTS = [("charm", "staff", _charm_pivot())]
+def _skull(s) -> None:
+    """The brain case, the beak on it, brows, the sockets with their light, the jaw on its hinge."""
+    case = ((-1.18, -0.10, 0.0, 0.0), (-1.05, -0.06, 0.46, 0.44), (-0.70, 0.04, 0.82, 0.80), (-0.15, 0.10, 0.96, 0.92),
+            (0.40, 0.08, 0.84, 0.80), (0.85, 0.02, 0.60, 0.56), (1.10, 0.0, 0.46, 0.44))
+    s.sweep([_on_skull(a, u) for a, u, _, _ in case], [(w, h) for _, _, w, h in case], "bone", "staff", sides=16,
+            up=CROWN)
+    beak = ((0.62, 0.06, 0.62, 0.52), (0.95, 0.12, 0.58, 0.50), (1.5, 0.16, 0.45, 0.42), (2.1, 0.10, 0.33, 0.34),
+            (2.65, -0.06, 0.20, 0.24), (2.98, -0.34, 0.10, 0.12), (3.05, -0.62, 0.0, 0.0))
+    s.sweep([_on_skull(a, u) for a, u, _, _ in beak], [(w, h) for _, _, w, h in beak], "beak", "staff", sides=12,
+            up=CROWN)
+    for sign in (1.0, -1.0):
+        out = Q.normalize(_CHEEK * (0.92 * sign) + CROWN * 0.22 + BEAK * 0.20)
+        socket = _on_skull(0.30, 0.16, 0.70 * sign)
+        s.lathe([(0.0, 0.52), (0.18, 0.50), (0.26, 0.42), (0.22, 0.34)], "metal", base=socket, axis=out, sides=16,
+                v=(0.6, 0.5))
+        s.lathe([(0.12, 0.40), (0.17, 0.22), (0.20, 0.0)], "socket", base=socket, axis=out, sides=16)
+        brow = [_on_skull(1.05, 0.30, 0.34 * sign), _on_skull(0.70, 0.62, 0.72 * sign),
+                _on_skull(0.15, 0.80, 0.78 * sign), _on_skull(-0.45, 0.86, 0.62 * sign)]
+        s.sweep(brow, [0.05, 0.16, 0.15, 0.0], "metal", "staff", sides=6, up=out, v=(0.6, 0.5), upto=1)
+    jaw = ((-0.15, -0.60, 0.40, 0.14), (0.45, -0.80, 0.52, 0.17), (1.2, -0.88, 0.36, 0.17), (1.9, -0.84, 0.22, 0.13),
+           (2.45, -0.70, 0.0, 0.0))
+    s.sweep([_on_skull(a, u) for a, u, _, _ in jaw], [(w, h) for _, _, w, h in jaw], "beak", "jaw", sides=10, up=CROWN)
 
 
-def _rings(rig, prof):
-    """Rings along the grip axis: prof = [(distance from G, side r, front r, offset vector), ...]."""
-    staff = rig.j("staff")
-    a0, a1 = prof[0][0], prof[-1][0]
-    return [Ring(tuple(rig.G + rig.d * a + off), rs, rf, (a - a0) / (a1 - a0), staff) for a, rs, rf, off in prof]
+def _crystal(s) -> None:
+    """The crystal in the beak, two splinters beside it."""
+    s.cut(_on_skull(2.55, -0.42), BEAK - CROWN * 0.10, 0.44, 2.7, "crystal", "crystal", sides=6, waist=0.30, crown=0.52)
+    for up, cheek, length in ((-0.12, 0.34, 1.3), (-0.62, 0.24, 1.0)):
+        s.cut(_on_skull(2.0, up, cheek), BEAK + _CHEEK * 0.42 + CROWN * (0.4 * (up + 0.4)), 0.20, length, "crystal",
+              "crystal", sides=5, upto=1)
 
 
-def _spike(mb, rig, base, point, radius, rect):
-    """A four-sided cone from base to point (a thorn)."""
-    staff = rig.j("staff")
-    mb.tube([Ring(tuple(base), radius, radius, 0.0, staff), Ring(tuple(point), 0.01, 0.01, 1.0, staff)],
-            4, point - base, rig.d, rect, smooth_angle=40)
+def _feathers(s) -> None:
+    """A ruff round the neck and a crest that the bird can raise."""
+    base = _shaft_at(7.1)
+    for k in range(11):
+        az = 360.0 * k / 11 + 12.0
+        out, long = s.radial(az), 1.75 + 0.45 * math.sin(2.4 * k)
+        path = [base + out * 0.30 + _D * 0.35, base + out * (0.45 * long) - _D * 0.02,
+                base + out * (0.80 * long) - _D * (0.28 * long), base + out * (0.95 * long) - _D * (0.62 * long)]
+        s.blade(path, [0.22, 0.42, 0.34, 0.0], 0.10, "feather", face=out + _D, v=(1.0, 0.0), upto=1 if k % 2 else 2)
+    for k, (turn, long) in enumerate(((-26.0, 2.1), (-9.0, 2.9), (8.0, 3.2), (25.0, 2.5), (42.0, 1.8))):
+        a = math.radians(turn + 118.0)
+        way = BEAK * math.cos(a) + CROWN * math.sin(a)
+        bend = -BEAK * math.sin(a) + CROWN * math.cos(a)
+        root = _on_skull(-0.45 - 0.08 * k, 0.62 - 0.14 * k, 0.10 * (k % 2))
+        path = [root + way * (long * t) + bend * (0.42 * long * t * t) + _CHEEK * (0.18 * (k % 2) + 0.25 * t)
+                for t in (0.0, 0.35, 0.72, 1.0)]
+        s.blade(path, [0.16, 0.36, 0.30, 0.0], 0.12, "feather", "crest", face=_CHEEK, v=(1.0, 0.0))
 
 
-def _crook(rig, a):
-    """Sideways offset of the shaft's centre at distance a: straight in the hand, crooked above."""
-    knots = (-5.0, 2.4, 3.7, 5.0, 6.2, 7.4, 12.0)
-    ups = (0.0, 0.0, 0.10, -0.08, 0.10, 0.0, 0.0)
-    sides = (0.0, 0.0, -0.10, 0.11, -0.05, 0.0, 0.0)
-    return rig.up * float(np.interp(a, knots, ups)) + rig.side * float(np.interp(a, knots, sides))
+def _charm(s) -> None:
+    """A cord round the neck, on it a slip of paper with a hex and a bone bead."""
+    s.torus(_shaft_at(6.3), _D, 0.52, 0.11, "trim", steps=20, sides=5)
+    s.torus(_shaft_at(6.5), _D + _UP * 0.2, 0.50, 0.10, "trim", steps=20, sides=5)
+    end = _NECK - _SIDE * 0.55
+    s.sweep([_NECK - _SIDE * 0.15, end + DOWN * 0.10, end + DOWN * 0.50, end + DOWN * 0.95], 0.06, "trim", "charm",
+            sides=5)
+    top = end + DOWN * 0.85
+    s.ball(top + DOWN * 0.02, 0.20, "metal", "charm", sides=8)
+    left, fore = np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0])
+
+    def skin(p):
+        return ("charm_end", "charm", float(np.clip((_NECK[1] - p[1] - 1.3) / 1.4, 0.0, 1.0)))
+    rows = []
+    for i in range(6):
+        t = i / 5
+        mid = top + DOWN * (0.12 + 2.75 * t) + fore * (0.14 * math.sin(4.0 * t))
+        tear = (0.10, -0.16, 0.12, -0.08, 0.16) if i == 5 else (0.0,) * 5
+        rows.append((t, [mid + left * (0.62 * x) + DOWN * tear[k] + fore * (0.06 * x * x)
+                         for k, x in enumerate((-1.0, -0.5, 0.0, 0.5, 1.0))]))
+    s.grid(rows, "paper", skin, outward=top + fore * 60.0, back_rect="paper")
 
 
-def _shaft_radius(a):
-    """Radius of the shaft at distance a: tapering toward the head."""
-    return 0.44 - 0.018 * (a - 2.0)
+def build(s):
+    """The object in the hand; returns the focus tip's offset from the grip: the crystal's point."""
+    _shaft(s)
+    _skull(s)
+    _crystal(s)
+    _feathers(s)
+    _charm(s)
+    return _on_skull(3.8, -0.55) - _G
 
 
-def _shaft(mb, rig):
-    """Wrap under the hand, the knuckle-bone pommel, the crooked shaft and its thorns."""
-    G, d, up, side = rig.G, rig.d, rig.up, rig.side
-    zero = np.zeros(3)
-    wrap = [(GRIP[0], 0.56, 0.56, zero), (GRIP[0] + 0.2, 0.66, 0.66, zero), (GRIP[1] - 0.2, 0.66, 0.66, zero),
-            (GRIP[1], 0.5, 0.5, zero)]
-    mb.tube(_rings(rig, wrap), 12, d, up, "wrap", smooth_angle=60)
-    knuckle = [(POMMEL[0], 0.3, 0.22, zero), (-3.85, 0.66, 0.5, zero), (-3.4, 0.78, 0.6, zero),
-               (-2.95, 0.6, 0.52, zero), (POMMEL[1], 0.46, 0.46, zero)]
-    mb.tube(_rings(rig, knuckle), 10, d, up, "bone", cap_start="bone", smooth_angle=70, bulge_start=0.1)
-    nodes = (3.7, 5.0, 6.2)
-    prof = []
-    for a in (2.0, 2.9, 3.7, 4.4, 5.0, 5.6, 6.2, 6.9, SHAFT_END):
-        r = _shaft_radius(a) + (0.07 if a in nodes else 0.0)
-        prof.append((a, r, r * 0.93, _crook(rig, a)))
-    mb.tube(_rings(rig, prof), 8, d, up, "wood", smooth_angle=55)
-    for k, a in enumerate((3.7, 5.0, 6.2, 4.4)):
-        ang = 1.9 + 2.4 * k
-        radial = up * math.cos(ang) + side * math.sin(ang)
-        base = G + d * a + _crook(rig, a) + radial * 0.3
-        _spike(mb, rig, base, base + (radial * 0.75 + d * 0.55) * (1.0 if k < 3 else 0.7), 0.12, "wood")
+# ---- paint ----
 
-
-def _sinew(mb, rig):
-    """A twist of sinew spiralling up the neck below the skull."""
-    G, d, up, side = rig.G, rig.d, rig.up, rig.side
-    pts = []
-    for i in range(13):
-        s = i / 12
-        a = 6.3 + 1.35 * s
-        ang = 2.0 * math.pi * 2.25 * s
-        r = _shaft_radius(a) - 0.01
-        pts.append(G + d * a + _crook(rig, a) + (up * math.cos(ang) + side * math.sin(ang)) * r)
-    staff = rig.j("staff")
-    for i in range(len(pts) - 1):
-        seg = [Ring(tuple(p), 0.09, 0.09, (i + k) / 12, staff) for k, p in enumerate(pts[i:i + 2])]
-        mb.tube(seg, 3, pts[i + 1] - pts[i], d, "sinew", smooth_angle=70)
-
-
-def _skull(mb, rig):
-    """Bird skull: cranium, glowing eye sockets, an open beak clamping the crystal."""
-    G, d, up, side = rig.G, rig.d, rig.up, rig.side
-    cranium = [(7.35, 0.3, 0.3, up * 0.0), (7.6, 0.62, 0.6, up * 0.08), (8.0, 0.78, 0.76, up * 0.14),
-               (8.5, 0.78, 0.74, up * 0.16), (8.95, 0.6, 0.55, up * 0.14), (9.3, 0.42, 0.36, up * 0.1)]
-    mb.tube(_rings(rig, cranium), 10, d, up, "bone", cap_end="bone", smooth_angle=70)
-    upper = [(8.9, 0.46, 0.36, up * 0.28), (9.6, 0.38, 0.3, up * 0.4), (10.3, 0.26, 0.2, up * 0.44),
-             (10.9, 0.13, 0.12, up * 0.32), (11.35, 0.04, 0.04, up * 0.02)]
-    mb.tube(_rings(rig, upper), 6, d, up, "bone", smooth_angle=70)
-    lower = [(8.9, 0.38, 0.22, up * -0.3), (9.5, 0.24, 0.14, up * -0.42), (9.95, 0.04, 0.04, up * -0.44)]
-    mb.tube(_rings(rig, lower), 6, d, up, "bone", smooth_angle=70)
-    for sgn in (1.0, -1.0):
-        n = side * (sgn * math.cos(math.radians(35.0))) + up * math.sin(math.radians(35.0))
-        c = G + d * 8.6 + up * 0.15
-        rings = [Ring(tuple(c + n * 0.6), 0.3, 0.27, 0.0, rig.j("staff")),
-                 Ring(tuple(c + n * 0.78), 0.25, 0.22, 1.0, rig.j("staff"))]
-        mb.tube(rings, 6, n, d, "bone", cap_end="socket", smooth_angle=50, bulge_end=-0.05)
-
-
-def _crystal(mb, rig):
-    centre = rig.G + rig.d * CRYSTAL
-    prof = ((-1.0, 0.05), (-0.55, 0.3), (0.0, 0.36), (0.45, 0.28), (1.0, 0.03))
-    rings = [Ring(tuple(centre + rig.d * a), r, r, i / 4, rig.j("staff")) for i, (a, r) in enumerate(prof)]
-    mb.tube(rings, 6, rig.d, rig.up, "crystal", cap_start="crystal", cap_end="crystal", smooth_angle=20,
-            phase=math.pi / 6)
-
-
-def _charm(mb, rig):
-    """A cord, a finger bone and a green bead hanging straight down from the neck (bind pose)."""
-    j = rig.j("charm")
-    P = rig.pos("charm")
-    down = np.array([0.0, -1.0, 0.0])
-    fwd = np.array([0.0, 0.0, 1.0])
-    cord = [Ring(tuple(P), 0.05, 0.05, 0.0, j), Ring(tuple(P + down * 1.15), 0.05, 0.05, 1.0, j)]
-    mb.tube(cord, 3, down, fwd, "sinew", smooth_angle=70)
-    bone = [(1.05, 0.09, 0.08), (1.15, 0.19, 0.16), (1.35, 0.13, 0.12), (1.7, 0.12, 0.11), (1.85, 0.18, 0.15),
-            (1.95, 0.08, 0.07)]
-    rings = [Ring(tuple(P + down * a), rs, rf, i / (len(bone) - 1), j) for i, (a, rs, rf) in enumerate(bone)]
-    mb.tube(rings, 6, down, fwd, "bone", smooth_angle=70)
-    bead = [(1.95, 0.03), (2.05, 0.15), (2.2, 0.03)]
-    rings = [Ring(tuple(P + down * a), r, r, i / 2, j) for i, (a, r) in enumerate(bead)]
-    mb.tube(rings, 6, down, fwd, "crystal", smooth_angle=30)
-
-
-def build(mb, rig):
-    """The object in the hand; returns the focus tip's offset from the grip."""
-    _shaft(mb, rig)
-    _sinew(mb, rig)
-    _skull(mb, rig)
-    _crystal(mb, rig)
-    _charm(mb, rig)
-    return rig.d * TIP
-
-
-def paint(atlas, rng):
-    """Bone (pale, stained at the ends), sinew (twisted, yellowed) and the glowing sockets."""
+def paint(atlas, rng) -> None:
+    """Bone with cracks, the horn of the beak, plumes, the light in the sockets, the hex on its paper."""
     u, v = K.uv(atlas, "bone")
-    h, w = u.shape
-    n = N.fbm(rng, h, w, 6, 4)
-    bone = C.rgb((214, 204, 176)) * (0.86 + 0.2 * n[..., None])
-    stain = C.smoothstep(0.55, 0.85, N.fbm(rng, h, w, 3, 3)) * 0.35 + 0.25 * np.abs(v - 0.5) * 2.0
-    bone = C.lerp(bone, C.rgb((120, 104, 78)), np.clip(stain, 0, 0.6)[..., None])
-    cracks = C.smoothstep(0.7, 0.74, N.fbm(rng, h, w, 14, 2))
-    bone *= (1.0 - 0.3 * cracks)[..., None]
-    atlas.put("bone", bone, spec=0.12)
-    u, v = K.uv(atlas, "sinew")
-    h, w = u.shape
-    twist = 0.5 + 0.5 * np.sin((u * 3.0 + v * 9.0) * 2.0 * math.pi)
-    sinew = C.rgb((176, 150, 108)) * (0.7 + 0.35 * twist[..., None]) * (0.9 + 0.15 * N.fbm(rng, h, w, 6, 3)[..., None])
-    atlas.put("sinew", sinew, spec=0.08)
+    under = np.maximum(X.edge(np.abs(u - 0.5), 0.40, 0.006), X.edge(-v, -0.13, 0.01))
+    img = X.mix(X.flat(u, BONE.base), BONE.dark, under)
+    img = X.mix(img, BONE.light, X.edge(-np.hypot((u - 0.42) / 0.13, (v - 0.42) / 0.10), -1.0, 0.05))
+    atlas.put("bone", _cracked(img, u, v, ((0.60, 0.25, 0.25), (0.36, 0.55, 0.22), (0.52, 0.62, 0.15))), detail=0.5)
+    u, v = K.uv(atlas, "beak")
+    img = X.mix(X.flat(u, BONE.base), BONE.dark, X.edge(np.abs(u - 0.5), 0.27 + 0.04 * np.sin(v * 9.0), 0.006))
+    horn = X.edge(v + 0.10 * np.sin(u * 25.0) * (v > 0.3), 0.46, 0.01)
+    img = X.mix(X.mix(img, (120, 92, 104), horn), THORN.dark, X.edge(v + 0.07 * np.sin(u * 31.0 + 1.0), 0.66, 0.01))
+    img = X.mix(img, BONE.light, X.edge(-np.abs(u - 0.46), -0.025, 0.006) * (v < 0.60))
+    nostril = np.hypot((np.abs(u - 0.5) - 0.17) / 0.045, (v - 0.27) / 0.055) < 1.0
+    atlas.put("beak", X.mix(img, BONE.pen, nostril), spec=0.3, detail=0.5)
+    _paint_feather(atlas)
+    _paint_paper(atlas, rng)
     u, v = K.uv(atlas, "socket")
-    r = np.sqrt((u - 0.5) ** 2 + (v - 0.5) ** 2) * 2.0
-    glow = np.exp(-(r / 0.35) ** 2)[..., None]
-    sock = C.lerp(C.rgb((6, 8, 5)), C.rgb((150, 230, 96)), glow)
-    atlas.put("socket", sock, illum=0.9)
+    img = X.mix(X.mix(X.flat(u, (16, 10, 22)), (26, 104, 44), v < 0.62), GREEN, v < 0.44)
+    atlas.put("socket", X.mix(img, HOT, v < 0.24), illum=1.0, detail=0.5)
 
 
-# The idle hold: the wand low and loose under the line of aim, the wrist rolled out.
-HOLD = K.pose({"hand_r": Q.chain(Q.rx(4.0), Q.ry(4.0), Q.rz(-10.0))}, {"root": (0.2, -0.5, 0.0)})
-CIRCLE_SECONDS = 2.0  # one lap of the tip's prowl (divides IDLE_SECONDS)
+def _cracked(img, u, v, cracks):
+    """Bone with zigzag cracks: (u, v, length)."""
+    for cu, cv, length in cracks:
+        t = np.clip((v - cv) / length, 0.0, 1.0)
+        zig = cu + 0.035 * np.sin(t * 17.0) + 0.05 * t
+        img = X.mix(img, BONE.pen, X.edge(0.012 * np.sqrt(4.0 * t * (1.0 - t)) - np.abs(u - zig), 0.0, 0.004))
+    return img
 
 
-def idle(rig, t, dur):
-    """Low and loose; the tip prowls in a small uneven circle (slow on top, quick below)."""
-    th = 2.0 * math.pi * t / CIRCLE_SECONDS
-    th += 0.45 * math.sin(th)
-    prowl = K.pose({"hand_r": Q.chain(Q.ry(2.4 * math.cos(th)), Q.rx(1.8 * math.sin(th))),
-                    "staff": K.spin(rig, 4.0 * math.sin(th + 0.8))})
-    return K.add(K.add(HOLD, K.breathe(t, dur, lift=0.08, pitch=0.5, yaw=0.3)), prowl)
+def _paint_feather(atlas) -> None:
+    """A raven's plume: night blue, one half in shadow, slits in the vane, a green sheen at the tip."""
+    u, v = K.uv(atlas, "feather")
+    x = u - 0.5
+    img = X.mix(X.flat(u, PLUME.base), PLUME.dark, X.edge(x, 0.0, 0.01))
+    img = X.mix(img, (54, 108, 84), X.edge(0.30 + 0.12 * np.abs(x) - v, 0.0, 0.01) * X.edge(-x, 0.0, 0.01))
+    img = X.mix(img, PLUME.light, X.edge(-np.abs(x + 0.28), -0.05, 0.01) * X.band(v, 0.34, 0.86))
+    barb = (v * 5.0 - np.abs(x) * 2.4) % 1.0
+    img = X.mix(img, PLUME.pen, X.edge(0.10 - barb, 0.0, 0.03) * X.edge(np.abs(x), 0.20, 0.01) * (v > 0.1))
+    atlas.put("feather", X.mix(img, PLUME.light, X.edge(0.03 - np.abs(x), 0.0, 0.01)), spec=0.3, detail=0.5)
 
 
-def _home(rig):
-    return idle(rig, 0.0, IDLE_SECONDS)
+def _paint_paper(atlas, rng) -> None:
+    """Old paper with a red border; an eye in a ring, runes under it, a scorched hem."""
+    u, v = K.uv(atlas, "paper")
+    img = X.mix(X.flat(u, (232, 214, 164)), (196, 168, 124), X.edge(u + 0.05 * np.sin(v * 13.0), 0.72, 0.01))
+    frame = np.minimum(np.minimum(u, 1.0 - u), np.minimum(v, 0.94 - v) * 1.5)
+    red, ink = (150, 34, 40), (40, 18, 44)
+    img = X.mix(img, red, X.edge(-np.abs(frame - 0.09), -0.018, 0.006))
+    x, y = (u - 0.5) * 2.0, (v - 0.29) * 3.0
+    r = np.hypot(x, y)
+    img = X.mix(img, ink, X.edge(-np.abs(r - 0.60), -0.05, 0.02))
+    lid = 0.34 * (1.0 - np.clip(np.abs(x) / 0.52, 0.0, 1.0) ** 1.7)
+    img = X.mix(img, ink, X.edge(lid - np.abs(y), 0.0, 0.02))
+    glow = X.edge(0.20 - r, 0.0, 0.02)
+    img = X.mix(X.mix(img, GREEN, glow), ink, X.edge(0.05 - np.abs(x), 0.0, 0.02) * glow)
+    for column in (0.32, 0.68):
+        marks = X.runes(rng, u, (v - 0.50) / 0.40, 4, across=column, width=0.05, size=(0.20, 0.62))
+        img = X.mix(img, ink, marks * X.band(v, 0.50, 0.90))
+    img = X.mix(img, (92, 58, 56), X.edge(v + 0.02 * np.sin(u * 23.0), 0.955, 0.006))
+    atlas.put("paper", img, detail=0.5)
+    atlas.masks("paper")[..., 1] = glow
 
 
-def _on_home(rig, rot=None, move=None):
-    """A pose given as rotations and offsets layered on idle's first frame."""
-    return K.add(_home(rig), K.pose(rot, move))
+# ---- clips ----
+
+_HINGE = Q.normalize(np.cross(BEAK, -CROWN))    # the jaw opens about this axis
+
+# A key of the arm: (time, where the grip shows (u, v, depth), the way of the beak, the way of the crown, the shoulders
+# (yaw left, roll clockwise, pitch down), their step). The arm passes the keys without a stop.
+STILL = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+READY = ((0.80, -1.10, 13.8), (0.93, 0.20, 0.30), (-0.20, 0.95, 0.22), *STILL)
+SHUT = (0.0, 0.0, 0.0)      # a key of the bird: (time, (jaw open, crest raised: degrees, crystal pushed out: inches))
 
 
-AIM_AT = 40.0  # inches down the crosshair the wand points at when it casts
+def _sway(t: float) -> K.Pose:
+    """A loose wrist in a low, prowling hand; its first frame lies under every clip."""
+    prowl = 2.0 * math.pi * t / 2.0 + 0.45 * math.sin(2.0 * math.pi * t / 2.0)      # slow on top, quick below
+    wrist = K.pose({"hand_r": Q.chain(Q.ry(1.3 * math.cos(prowl)), Q.rx(1.1 * math.sin(prowl)))})
+    return K.add(K.breathe(t, IDLE_SECONDS, lift=0.09, pitch=0.5, yaw=0.3), wrist)
 
 
-def _pointed(rig, pose_, direction):
-    """pose_ with the wrist turned so the wand points along a view-space direction."""
-    wr, _ = rig.fk(pose_)
-    turn = Q.between(Q.rotate(wr[rig.j("staff")], rig.d), direction)
-    parent = wr[rig.j("arm_r")]
-    rot, move = pose_
-    return {**rot, "hand_r": Q.chain(Q.conj(parent), turn, parent, rot.get("hand_r", Q.IDENTITY))}, move
+def _through(rig, keys, t: float, sway: float = 0.0) -> K.Pose:
+    """The arm on its way through the keys, posed by where the bird looks."""
+    row = V.flow([(time, np.concatenate(what)) for time, *what in keys], t)
+    turn = Q.turn(BEAK, CROWN, row[3:6], row[6:9])
+    body = K.pose({"root": Q.chain(Q.ry(row[9]), Q.rz(row[10]), Q.rx(row[11]))}, {"root": row[12:]})
+    return K.add(K.held(rig, K.spot(*row[:3]), Q.rotate(turn, rig.d), Q.rotate(turn, rig.side), body), _sway(sway))
 
 
-def _aimed(rig, pose_):
-    """pose_ with the wrist turned so the wand points down-range, at the crosshair AIM_AT ahead."""
-    _, wp = rig.fk(pose_)
-    return _pointed(rig, pose_, np.array([0.0, 0.0, AIM_AT]) - wp[rig.j("staff")])
+def _bird(keys, t: float) -> K.Pose:
+    jaw, crest, out = V.flow(keys, t)
+    return K.pose({"jaw": Q.axis_angle(_HINGE, jaw), "crest": Q.axis_angle(_HINGE, -crest)}, {"crystal": BEAK * out})
 
 
-def draw(rig, t, dur):
-    """Swung up from below with the wand drooping and rolling, flicked up into the hold."""
-    low = K.add(K.lowered(), K.pose({"hand_r": Q.rx(45.0), "staff": K.spin(rig, -160.0)}))
-    rising = _on_home(rig, {"hand_r": Q.rx(9.0), "arm_r": Q.rx(2.0), "staff": K.spin(rig, -70.0)},
-                      {"root": (-0.4, -0.5, -0.4)})
-    flick = _on_home(rig, {"hand_r": Q.rx(-12.0), "staff": K.spin(rig, 8.0)}, {"root": (0.0, 0.25, 0.3)})
-    settle = _on_home(rig, {"hand_r": Q.rx(3.0)})
-    return K.keyframed([(0.0, low), (0.17, rising, K.ease_out), (0.3, flick, K.ease_in), (0.4, settle),
-                        (dur, _home(rig))], t)
+def _idle_arm(rig, t, _dur) -> K.Pose:
+    """Low and loose; now and then the bird cocks its head, quick as birds are."""
+    cocked = ((0.80, -1.10, 13.8), (0.90, 0.24, 0.36), (-0.34, 0.92, 0.12), *STILL)
+    return _through(rig, [(0.0, *READY), (1.30, *READY), (1.42, *cocked), (2.30, *cocked), (2.44, *READY),
+                          (IDLE_SECONDS, *READY)], t, t)
 
 
-def cast(rig, t, dur):
-    """Whip crack: the wrist cocks back for a frame, snaps the tip onto the crosshair."""
-    cock = _on_home(rig, {"hand_r": Q.chain(Q.rx(-13.0), Q.ry(-4.0), Q.rz(8.0)), "arm_r": Q.rx(-1.0)},
-                    {"root": (0.0, 0.15, -0.4)})
-    snap = _aimed(rig, _on_home(rig, {"hand_r": Q.rz(-6.0), "arm_r": Q.rx(-1.5)}, {"root": (-0.1, 0.1, 1.0)}))
-    whip = K.add(snap, K.pose({"hand_r": Q.rx(9.0)}, {"root": (0.0, -0.05, 0.25)}))
-    kick = _on_home(rig, {"hand_r": Q.rx(-8.0)}, {"root": (0.0, 0.05, 0.2)})
-    settle = _on_home(rig, {"hand_r": Q.rx(1.5)})
-    return K.keyframed([(0.0, _home(rig)), (1.0 / 30.0, cock, K.ease_out), (2.0 / 30.0, snap, K.ease_in),
-                        (0.11, whip, K.ease_out), (0.19, kick), (0.27, settle), (dur, _home(rig))], t)
+IDLE_BIRD = ((0.0, SHUT), (1.28, SHUT), (1.42, (0.0, 13.0, 0.0)), (1.8, (0.0, 5.0, 0.0)), (2.5, SHUT), (3.05, SHUT),
+             (3.13, (13.0, 6.0, 0.0)), (3.20, SHUT), (3.28, (9.0, 5.0, 0.0)), (3.36, SHUT), (IDLE_SECONDS, SHUT))
 
 
-_PALM = K.LEFT_HAND_FRAME[1] + K.LEFT_HAND_FRAME[2] * 2.2 + K.LEFT_HAND_FRAME[3] * 0.7    # where it strokes (bind)
+def _draw_arm(rig, t, dur) -> K.Pose:
+    """Swung up from the hip with the beak down, thrown past the hold, and the bird looks round for its prey."""
+    return _through(rig, [
+        (0.0, (0.90, -1.75, 12.0), (0.40, -0.80, 0.45), (0.70, 0.60, 0.35), (-2.0, -8.0, 6.0), (0.0, 0.0, -0.8)),
+        (0.13, (0.84, -1.22, 13.0), (0.80, -0.55, 0.25), (0.45, 0.85, 0.25), (0.0, -3.0, 1.0), (0.0, 0.0, 0.0)),
+        (0.25, (0.76, -0.92, 14.0), (0.80, 0.58, 0.15), (-0.60, 0.80, 0.05), (1.0, 2.0, -1.0), (0.1, 0.2, 0.3)),
+        (0.36, (0.80, -1.13, 13.7), (0.90, 0.05, 0.42), (-0.05, 0.98, 0.15), (0.0, -0.5, 0.5), (0.0, -0.1, 0.0)),
+        (dur, *READY)], t)
 
 
-def _left_to(rig, pose_, target, arm_rot):
-    """pose_ with the left forearm turned by arm_rot and the palm on `target`."""
-    return K.left_reach(rig, pose_, _PALM, target, arm_rot, Q.IDENTITY)
+DRAW_BIRD = ((0.0, (0.0, -8.0, -0.6)), (0.15, (6.0, -14.0, -0.5)), (0.27, (34.0, 30.0, 0.2)), (0.33, SHUT),
+             (0.38, (0.0, 12.0, 0.0)), (K.DEPLOY_SECONDS, SHUT))
 
 
-def _head(rig, pose_, along, off=(0.0, 0.0, 0.0)):
-    """World point on the wand `along` inches from the grip, plus a world offset."""
-    wr, wp = rig.fk(pose_)
-    s = rig.j("staff")
-    return wp[s] + Q.rotate(wr[s], rig.d * along) + np.asarray(off, np.float64)
+def _cast_arm(rig, t, dur) -> K.Pose:
+    """The peck: the head goes back for a frame, then the beak strikes round at the mark and is thrown up by the
+    hex that leaves it."""
+    return _through(rig, [
+        (0.0, *READY),
+        (0.034, (0.84, -1.05, 13.2), (0.94, 0.40, 0.02), (-0.40, 0.90, 0.10), (-1.0, -1.5, -1.0), (-0.1, 0.1, -0.5)),
+        (0.067, (0.44, -0.98, 14.4), (0.36, 0.06, 0.93), (-0.10, 0.99, 0.0), (1.0, 1.5, 0.5), (0.3, 0.0, 0.8)),
+        (0.10, (0.42, -1.04, 14.6), (0.35, -0.06, 0.93), (-0.05, 0.99, 0.08), (1.0, 1.5, 0.8), (0.3, 0.0, 0.9)),
+        (0.17, (0.66, -0.93, 13.4), (0.66, 0.46, 0.60), (-0.40, 0.88, -0.14), (0.0, -1.0, -0.8), (0.0, 0.2, -0.3)),
+        (0.26, (0.80, -1.12, 13.7), (0.93, 0.10, 0.34), (-0.12, 0.97, 0.18), (0.0, 0.4, 0.3), (0.0, -0.05, 0.0)),
+        (dur, *READY)], t)
 
 
-def recharge(rig, t, dur):
-    """The ritual: the wand is drawn in and presented, the left palm sweeps under the skull while the wand rolls
-    over it, settles as a cradle, the wand taps twice into the palm, the hand drops away and the wand twirls a
-    full turn back into the hold."""
-    af = K.LEFT_HAND_FRAME[2]
-    stowed = K.pose(move={"arm_l": K.LEFT_STOWED})
-    present = _on_home(rig, {"hand_r": Q.rx(-4.0), "arm_r": Q.rx(-6.0)}, {"root": (0.2, -1.1, -0.4)})
-    rolled = K.add(present, K.pose({"staff": K.spin(rig, 40.0)}))
-    tap = K.add(present, K.pose({"hand_r": Q.rx(8.0)}))
-    palm_up = Q.chain(Q.rx(22.0), Q.ry(-4.0), Q.axis_angle(af, -90.0))
-    cradle = _head(rig, tap, 8.3, (0.0, -0.8, 0.0))
-    give = np.array([0.0, -0.2, 0.0])
-    lift = _on_home(rig, {"hand_r": Q.rx(-9.0)}, {"root": (0.3, 0.1, 0.0)})
-    keys = [(0.0, K.add(_home(rig), stowed)),
-            (0.25, _left_to(rig, present, cradle + (3.0, -1.5, -0.5), palm_up)),
-            (0.7, _left_to(rig, rolled, cradle + (-1.6, 0.1, 0.2), Q.chain(Q.ry(-15.0), palm_up))),
-            (0.95, _left_to(rig, present, cradle, palm_up)),
-            (1.08, _left_to(rig, tap, cradle + give, palm_up), K.ease_in),
-            (1.2, _left_to(rig, present, cradle, palm_up), K.ease_out),
-            (1.3, _left_to(rig, tap, cradle + give, palm_up), K.ease_in),
-            (1.45, _left_to(rig, present, cradle, palm_up), K.ease_out),
-            (1.68, K.add(lift, stowed)),
-            (1.98, _on_home(rig, {"hand_r": Q.rx(5.0)})),
-            (2.08, _on_home(rig, {"hand_r": Q.rx(-1.5)})),
-            (dur, _home(rig))]
-    twirl = K.pose({"staff": K.spin(rig, -360.0 * K.back_out((t - 1.5) / 0.5))})
-    return K.add(K.keyframed(keys, t), twirl)
+CAST_BIRD = ((0.0, SHUT), (0.034, (8.0, -12.0, -0.5)), (0.067, (36.0, 30.0, 0.5)), (0.10, (38.0, 40.0, 0.35)),
+             (0.17, (22.0, 24.0, -0.1)), (0.225, (0.0, 10.0, 0.0)), (0.29, (4.0, 4.0, 0.0)), (0.36, SHUT))
 
 
-def _scalar(keys, t):
-    """A keyed number: keys [(time, value, ease), ...] like K.keyframed's (ease shapes the arrival)."""
-    if t <= keys[0][0]:
-        return keys[0][1]
-    for (t0, v0, _), (t1, v1, ease) in zip(keys, keys[1:]):
-        if t <= t1:
-            return v0 + (v1 - v0) * ease((t - t0) / (t1 - t0))
-    return keys[-1][1]
+def _recharge_arm(rig, t, dur) -> K.Pose:
+    """The bird is taken before the face and swallows the spent crystal, holds up its throat to be stroked, coughs up
+    a new one, shakes itself and goes back to its perch."""
+    held = ((0.46, -1.12, 14.6), (0.95, 0.10, -0.12), (-0.12, 0.98, 0.10), *STILL)
+    throat = ((0.45, -1.14, 14.4), (0.80, 0.56, -0.20), (-0.55, 0.82, 0.10), *STILL)
+    keys = [
+        (0.0, *READY),
+        (0.30, *held),
+        (0.42, (0.46, -1.18, 14.4), (0.92, -0.30, -0.10), (0.25, 0.95, 0.10), (0.0, 0.0, 1.0), (0.0, -0.2, 0.0)),
+        (0.62, *throat), (1.12, (0.44, -1.10, 14.2), (0.76, 0.62, -0.18), (-0.60, 0.78, 0.10), *STILL),
+        (1.24, (0.44, -1.18, 14.0), (0.90, 0.36, -0.10), (-0.36, 0.93, 0.10), (0.0, 0.0, 0.8), (0.0, -0.1, -0.2)),
+        (1.33, (0.42, -0.98, 14.8), (0.96, -0.05, 0.10), (0.0, 0.99, 0.10), (0.0, 1.0, -1.0), (0.2, 0.3, 0.4))]
+    for k, roll in enumerate((0.42, -0.36, 0.28, -0.18)):       # it shakes itself: the crown to and fro
+        keys.append((1.47 + 0.085 * k, (0.45, -1.06, 14.5), (0.95, 0.12, 0.0), (-0.10, 0.95, roll), *STILL))
+    keys += [(1.95, (0.76, -0.98, 13.9), (0.90, 0.36, 0.22), (-0.38, 0.90, 0.12), (0.0, 0.5, -0.8), (0.0, 0.15, 0.0)),
+             (2.07, (0.80, -1.12, 13.8), (0.93, 0.13, 0.32), (-0.13, 0.96, 0.22), (0.0, 0.0, 0.3), (0.0, -0.05, 0.0)),
+             (dur, *READY)]
+    return _through(rig, keys, t)
 
 
-# Inspect's roll of the wand in the fingers, degrees about its axis: two pushes of the thumb, three quarters of a turn
-# as it is raised (the skull's face turns to the player), two cocks of the head like a curious bird, and a quarter
-# turn back to the hold.
-INSPECT_ROLL = [(0.0, 0.0, K.smooth), (0.35, 0.0, K.smooth), (0.8, 220.0, K.ease_out), (1.0, 232.0, K.smooth),
-                (1.4, 360.0, K.back_out), (1.95, 630.0, K.smooth), (2.12, 660.0, K.ease_out),
-                (2.45, 660.0, K.smooth), (2.56, 604.0, K.ease_out), (2.8, 604.0, K.smooth),
-                (2.92, 630.0, K.smooth), (3.6, 720.0, K.smooth)]
+RECHARGE_BIRD = (
+    (0.0, SHUT), (0.24, (4.0, -10.0, 0.0)), (0.34, (32.0, 16.0, 0.35)), (0.46, (26.0, -8.0, -2.7)),
+    (0.54, (0.0, -14.0, -2.7)), (1.12, (0.0, -14.0, -2.7)), (1.24, (9.0, -16.0, -2.5)), (1.33, (40.0, 40.0, 0.7)),
+    (1.44, (20.0, 34.0, -0.15)), (1.52, (0.0, 26.0, 0.0)), (1.60, (8.0, 34.0, 0.0)), (1.68, (0.0, 22.0, 0.0)),
+    (1.95, (0.0, 4.0, 0.0)), (RECHARGE_SECONDS, SHUT))
+RECHARGE_RAISED = ((0.0, 0.0), (0.38, 0.0), (0.66, 1.0, K.ease_out), (1.27, 1.0), (1.52, 0.0, K.ease_in))
+# Where the fingers scratch: inches toward the beak.
+RECHARGE_STROKE = ((0.0, 0.1), (0.66, 0.1), (0.78, 1.0), (0.89, 0.1), (1.01, 1.1), (1.12, 0.1), (1.24, 0.8))
 
 
-def inspect(rig, t, dur):
-    """Rolled through the fingers held across the view, raised and turned so the skull stares at the player and
-    cocks its head twice, then lowered back into the hold."""
-    def held(arm, root, direction):
-        return _pointed(rig, _on_home(rig, {"arm_r": arm}, {"root": root}), np.array(direction))
-    across = held(Q.chain(Q.ry(10.0), Q.rx(-4.0)), (1.0, 0.0, 2.0), (0.8, 0.35, 0.5))
-    across_b = held(Q.chain(Q.ry(12.0), Q.rx(-6.0)), (1.2, 0.3, 2.2), (0.75, 0.42, 0.5))
-    upright = held(Q.chain(Q.ry(12.0), Q.rx(-8.0)), (2.0, -3.5, 5.0), (0.3, 0.95, 0.1))
-    stare = held(Q.chain(Q.ry(15.0), Q.rx(-10.0)), (2.8, -4.0, 8.0), (-0.15, 0.9, -0.4))
-    stare_b = held(Q.chain(Q.ry(15.0), Q.rx(-10.0)), (2.7, -3.9, 7.7), (-0.12, 0.9, -0.43))
-    settle = _on_home(rig, {"hand_r": Q.rx(3.0)})
-    keys = [(0.0, _home(rig)), (0.35, across), (1.45, across_b), (1.72, upright), (1.95, stare, K.ease_out),
-            (2.85, stare_b), (3.15, upright), (3.45, settle, K.ease_out), (dur, _home(rig))]
-    thumb = K.pose({"hand_r": Q.rz(5.0 * math.sin(2.0 * math.pi * K.linear((t - 0.35) / 1.05)))})
-    roll = K.pose({"staff": K.spin(rig, _scalar(INSPECT_ROLL, t))})
-    return K.add(K.add(K.keyframed(keys, t), thumb), roll)
+def _stroking(rig, p, t: float) -> K.Pose:
+    """The finger tips of the left hand under the bird's beak, scratching its throat, then a tap that makes it cough."""
+    w = K.track(RECHARGE_RAISED, t)
+    if w <= 0.0:
+        return p
+    ahead = K.track(RECHARGE_STROKE, t)
+    world = rig.frame(p)[0]
+    aside = Q.chain(Q.conj(world), Q.rz(-34.0 * w), world, p[0]["charm"])
+    p = K.set_joints(p, {"charm": aside})       # the hand pushes the talisman out of its way
+    point = rig.at(p, "staff", _on_skull(ahead, -0.92 - 0.5 * K.smooth((t - 1.3) / 0.1)))
+    out = Q.rotate(world, -CROWN)
+    return K.raise_left(p, V.left_on(rig, p, point, out, np.array([-0.62, 0.42, 0.66]), reach=6.3), w)
 
 
-CHARM_LENGTH = 1.6           # pivot to the charm's weight, inches
-GRAVITY = 240.0              # in/s^2: lighter than real so the swing is slow enough to read
-DAMPING = 3.5                # 1/s
-STEP = 1.0 / 240.0           # simulation step, seconds
-CORD_CLEARANCE = 0.8         # cosine of the narrowest angle between the cord and the wand's axis
-BLEND_OUT = 0.3              # a one-shot clip's charm eases onto idle's first frame over this much of it
-_tracks: dict = {}
+def _inspect_arm(rig, t, dur) -> K.Pose:
+    """The bird turns round to look at the player, cocks its head to one side and the other, snaps at the player's
+    nose, and is twirled back to its perch."""
+    def stare(roll, beak=(0.62, -0.06, -0.78), at=(0.32, -1.14, 14.6)):
+        return at, beak, (roll, 0.98, 0.10), *STILL
+    arm = _through(rig, [
+        (0.0, *READY),
+        (0.15, (0.82, -1.16, 13.6), (0.92, 0.0, 0.40), (0.0, 0.98, 0.10), (0.0, 0.5, 0.8), (0.0, -0.1, 0.0)),
+        (0.48, *stare(-0.10)), (0.80, *stare(-0.08)), (0.90, *stare(0.46)), (1.18, *stare(0.44)),
+        (1.28, *stare(-0.52)), (1.62, *stare(-0.50)),
+        (1.80, *stare(-0.05, (0.60, 0.26, -0.75), (0.36, -1.08, 15.8))),
+        (1.89, *stare(0.0, (0.42, -0.22, -0.88), (0.26, -1.16, 12.4))),
+        (2.02, *stare(-0.08, (0.62, 0.05, -0.78), (0.31, -1.10, 14.4))),
+        (2.45, *stare(-0.12)),
+        (3.05, (0.77, -1.04, 13.9), (0.92, 0.30, 0.24), (-0.30, 0.93, 0.18), (0.0, 0.5, -0.6), (0.0, 0.1, 0.0)),
+        (3.28, (0.80, -1.12, 13.8), (0.93, 0.15, 0.31), (-0.15, 0.96, 0.22), (0.0, 0.0, 0.2), (0.0, -0.05, 0.0)),
+        (dur, *READY)], t)
+    return K.add(arm, K.pose({"staff": K.spin(rig, -360.0 * K.smooth((t - 2.42) / 0.62))}))
 
 
-def _constrain(u, v, axis):
-    """Keeps the cord out of the shaft and the skull: at least CORD_CLEARANCE off the wand's axis."""
-    along = float(u @ axis)
-    if abs(along) <= CORD_CLEARANCE:
-        return u, v
-    u = u - axis * (along - math.copysign(CORD_CLEARANCE, along))
-    return u / np.linalg.norm(u), v - axis * float(v @ axis)
+INSPECT_BIRD = (
+    (0.0, SHUT), (0.50, (0.0, 12.0, 0.0)), (0.80, SHUT), (0.92, (0.0, 14.0, 0.0)), (1.18, (0.0, 4.0, 0.0)),
+    (1.30, (0.0, 16.0, 0.0)), (1.62, (0.0, 4.0, 0.0)), (1.80, (38.0, -10.0, -0.2)), (1.90, (30.0, 40.0, 0.1)),
+    (1.94, SHUT), (2.02, (0.0, 22.0, 0.0)), (2.12, (12.0, 10.0, 0.0)), (2.18, SHUT), (2.8, (0.0, -12.0, 0.0)),
+    (3.2, (0.0, 8.0, 0.0)), (3.6, SHUT))
 
 
-def _simulate(rig, fn, dur, u, v, laps):
-    """Cord directions over `laps` passes of a clip (the last pass is kept) and the end state."""
-    n = int(round(dur / STEP))
-    frames = [rig.fk(fn(rig, i * STEP, dur)) for i in range(n + 1)]
-    staff, charm = rig.j("staff"), rig.j("charm")
-    pivot = np.array([wp[charm] for _, wp in frames])
-    acc = np.zeros_like(pivot)
-    acc[1:-1] = (pivot[2:] - 2.0 * pivot[1:-1] + pivot[:-2]) / (STEP * STEP)
-    gravity = np.array([0.0, -GRAVITY, 0.0])
-    out = []
-    for _ in range(laps):
-        out = []
-        for i, (wr, _) in enumerate(frames):
-            f = gravity - acc[i] - DAMPING * v
-            v = v + (f - u * float(f @ u)) * STEP
-            v = v - u * float(v @ u)
-            u = u + v * (STEP / CHARM_LENGTH)
-            u = u / np.linalg.norm(u)
-            q = wr[staff]
-            u, v = _constrain(u, v, Q.rotate(q, rig.d))
-            out.append((q, u))
-    return out, u, v
+def _loose(rig, arm, t: float, dur: float) -> K.Pose:
+    """The talisman swings behind the wand, its paper behind the cord, and flutters."""
+    loop = arm is _idle_arm
+    fade = 0.0 if loop else K.smooth((t - 0.7 * dur) / (0.3 * dur))
+    world, rot = rig.frame(arm(rig, t, dur))[0], {}
+    for joint, seconds, gain, period in (("charm", 0.5, 0.30, 2.0), ("charm_end", 0.65, 0.42, 0.8)):
+        def drag(clip, x, length, loops):
+            far = gain * K.lag(rig, clip, "charm", x, length, seconds, loops)
+            size = float(np.linalg.norm(far))
+            flutter = np.array([0.07 * K.wave(x, period), 0.0, 0.10 * K.wave(x, period, 0.3)])
+            return far * (1.1 * math.tanh(size / 1.1) / max(size, 1e-6)) + flutter
+        way = DOWN + drag(_idle_arm, 0.0, IDLE_SECONDS, True) * fade + drag(arm, t, dur, loop) * (1.0 - fade)
+        turned = Q.chain(Q.between(Q.rotate(world, DOWN), Q.normalize(way)), world)
+        rot[joint] = Q.chain(Q.conj(world), turned)
+        world = turned
+    return K.pose(rot)
 
 
-def _track(rig, name, fn, dur):
-    """The charm's local rotations of a clip at STEP and its end state."""
-    if (name, dur) not in _tracks:
-        if name == "idle":
-            start, laps = (np.array([0.0, -1.0, 0.0]), np.zeros(3)), 3
-        else:
-            start, laps = _track(rig, "idle", idle, IDLE_SECONDS)[1], 1
-        sim, u, v = _simulate(rig, fn, dur, *start, laps)
-        rots = [Q.chain(Q.conj(q), Q.between(Q.rotate(q, (0.0, -1.0, 0.0)), cord), q) for q, cord in sim]
-        _tracks[(name, dur)] = (rots, (u, v))
-    return _tracks[(name, dur)]
-
-
-def _with_charm(name, fn):
-    """A clip with the charm's swing added; a one-shot clip's charm lands on idle's first frame."""
+def _clip(arm, bird, left=None):
+    """A clip of the arm with the bird's jaw, crest and crystal, the talisman and the left hand."""
     def clip(rig, t, dur):
-        rot, move = fn(rig, t, dur)
-        track = _track(rig, name, fn, dur)[0]
-        q = track[min(len(track) - 1, int(round(t / STEP)))]
-        if name != "idle":
-            start = dur * (1.0 - BLEND_OUT)
-            q = Q.slerp(q, _track(rig, "idle", idle, IDLE_SECONDS)[0][0], K.smooth((t - start) / (dur - start)))
-        return {**rot, "charm": q}, move
+        body = K.merge(arm(rig, t, dur), _bird(bird, t), _loose(rig, arm, t, dur))
+        return left(rig, body, t) if left else body
     return clip
 
 
-ANIMS = K.clips(idle=(IDLE_SECONDS, _with_charm("idle", idle)), draw=_with_charm("draw", draw),
-                cast=(0.36, _with_charm("cast", cast)), recharge=(RECHARGE_SECONDS, _with_charm("recharge", recharge)),
-                inspect=(3.6, _with_charm("inspect", inspect)))
+ANIMS = K.clips(
+    idle=(IDLE_SECONDS, _clip(_idle_arm, IDLE_BIRD)), draw=_clip(_draw_arm, DRAW_BIRD),
+    cast=(0.36, _clip(_cast_arm, CAST_BIRD)),
+    recharge=(RECHARGE_SECONDS, _clip(_recharge_arm, RECHARGE_BIRD, _stroking)),
+    inspect=(3.6, _clip(_inspect_arm, INSPECT_BIRD)))
 EVENTS = [("cast", 2, "cast_release")]

@@ -3,12 +3,12 @@ model v_thunder_rod {
     source "models/viewmodels/v_thunder_rod.glb"
     scale 39.3701
     lod 0 "v_thunder_rod"
-    anim idle loop    // 2 s
+    anim idle loop    // 4 s
     anim draw    // 0.5 s
     anim cast    // 0.6 s
     anim recharge    // 2.2 s
-    anim inspect    // 3.6 s
-    attachment { name focus_tip  bone staff  offset 9.77 1.47 4.1 }
+    anim inspect    // 4 s
+    attachment { name focus_tip  bone staff  offset 10.23 1.53 4.3 }
     attachment { name hand_r  bone hand_r  offset 2.3 0.7 1.5 }
     event { anim cast  frame 1  name cast_release }
 }
