@@ -58,8 +58,10 @@ recordings. The bot detour, box test and scan changes of P15 left 30,000-tick de
 **Architecture (section 5).** All seven are done. "What resets when" is a table in
 [architecture.md](architecture.md#what-resets-when), and tests play the same match again after other maps.
 
-**Tools (section 6).** All eight and the testing gaps are done. Not done is the row of the comparison table that starts
-the game at the camera of TrenchBroom: a profile can compile, but it does not know where the camera is.
+**Tools (section 6).** All eight and the testing gaps are done. Of the two maps to compile fast only `spike_d` is:
+`lab_movement` became clearly darker without bounce light, and two render references show it. Also not done is the row
+of the comparison table that starts the game at the camera of TrenchBroom: a profile can compile, but it does not know
+where the camera is.
 
 **Still to be measured or seen by a person:** everything on Windows, D3D11, Wayland, a real GPU and a real audio device,
 play between separate machines, and the release workflow, which only runs on a tag.

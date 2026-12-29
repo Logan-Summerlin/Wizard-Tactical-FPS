@@ -79,9 +79,10 @@ void on_abort(int) { report(nullptr, 0); }
 
 }  // namespace
 
-void crash_handler_install() {
+bool crash_handler_install() {
     SetUnhandledExceptionFilter(on_exception);
     std::signal(SIGABRT, on_abort);
+    return true;
 }
 
 }  // namespace grim

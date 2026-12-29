@@ -121,7 +121,7 @@ too. One face holds at most four light styles: leave the `style` off some fixtur
 
 **When a map is compiled again.** `tools/build_content.py` remembers what each map was made from: its `.map`, the sizes
 of the textures it names, the materials, the schema, the compiler and its options. A changed layout rewrites and
-compiles its own map only. `spike_d` and `lab_movement` are always compiled fast, because nobody judges their light. A
+compiles its own map only. `spike_d` is always compiled fast, because nobody judges its light. A
 map made with `--fast` is never taken for a full one. Files of a deleted layout are deleted with it.
 
 ## 5. The rules a map must pass

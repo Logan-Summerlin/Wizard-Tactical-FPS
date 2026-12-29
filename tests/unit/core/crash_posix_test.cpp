@@ -15,6 +15,8 @@
 
 namespace {
 
+constexpr int kSanitizerReports = 77;  // exit status of the child
+
 std::string read_and_remove(const std::filesystem::path& path) {
     std::ifstream in(path);
     std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
@@ -35,7 +37,7 @@ TEST_CASE("crash: the log keeps its last lines and gets the call stack, the prev
         grim::log_set_stdout_enabled(false);
         [[maybe_unused]] const bool open = grim::log_open_file(path.string().c_str());
         grim::log_info("not flushed yet");
-        grim::crash_handler_install();
+        if (!grim::crash_handler_install()) ::_exit(kSanitizerReports);
         [[maybe_unused]] const FILE* quiet = std::freopen("/dev/null", "w", stderr);
         ::raise(SIGSEGV);
         ::_exit(0);
@@ -44,14 +46,10 @@ TEST_CASE("crash: the log keeps its last lines and gets the call stack, the prev
     REQUIRE(::waitpid(child, &status, 0) == child);
     const std::string log = read_and_remove(path);
     CHECK(read_and_remove(path.string() + ".prev") == "the run before\n");
-#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-    // The sanitizer's own handler reports the crash.
-    CHECK_FALSE((WIFEXITED(status) && WEXITSTATUS(status) == 0));
-#else
+    if (WIFEXITED(status) && WEXITSTATUS(status) == kSanitizerReports) return;
     CHECK(WIFSIGNALED(status));
     CHECK(WTERMSIG(status) == SIGSEGV);
     CHECK(log.find("not flushed yet") != std::string::npos);
     CHECK(log.find("CRASH: segmentation fault, call stack:") > log.find("not flushed yet"));
     CHECK(log.find("grim_tests_core") != std::string::npos);
-#endif
 }

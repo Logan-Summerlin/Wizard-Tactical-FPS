@@ -6,7 +6,8 @@
 
 namespace grim {
 
-// Call once from main, before other threads start. Does nothing in a sanitizer build, whose own report says more.
-void crash_handler_install();
+// Call once from main, before other threads start. A sanitizer build does nothing and returns false: its own report says
+// more.
+bool crash_handler_install();
 
 }  // namespace grim

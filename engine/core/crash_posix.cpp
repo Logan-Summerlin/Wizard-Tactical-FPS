@@ -63,8 +63,8 @@ void on_crash(int signal) {
 
 }  // namespace
 
-void crash_handler_install() {
-    if (GRIM_SANITIZER_BUILD) return;
+bool crash_handler_install() {
+    if (GRIM_SANITIZER_BUILD) return false;
     // The first call loads a library, which a crashed process must not do.
     void* warm_up[1];
     ::backtrace(warm_up, 1);
@@ -77,6 +77,7 @@ void crash_handler_install() {
     action.sa_flags = static_cast<int>(SA_ONSTACK | SA_RESETHAND);
     sigemptyset(&action.sa_mask);
     for (const int signal : kSignals) ::sigaction(signal, &action, nullptr);
+    return true;
 }
 
 }  // namespace grim

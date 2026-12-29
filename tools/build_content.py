@@ -42,8 +42,8 @@ SKY_FACES = ("ft", "bk", "lf", "rt", "up", "dn")  # +X, -X, +Y, -Y, +Z, -Z: the 
 SKY_OPTIONS = ("--format", "rgba8", "--palette", "0", "--no-mips")
 PALETTE_SKIES = {"sky_dusk"}
 SPRITE_OPTIONS = ("--palette", "0", "--format", "rgba8")
-# Maps for measuring movement and spells, whose light nobody judges: the quick compile saves minutes.
-QUICK_MAPS = {"spike_d", "lab_movement"}
+# Maps whose light nobody judges: the quick compile saves a minute or two each.
+QUICK_MAPS = {"spike_d"}
 
 # Stage "copy": source directory, output directory below base/, file patterns.
 COPIES = (("content/sounds", "sounds", ("*.wav", "*.ogg", "*.gdf")), ("content/music", "music", ("*.wav", "*.ogg")),
