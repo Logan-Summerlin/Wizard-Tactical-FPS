@@ -41,14 +41,14 @@ struct RecordSpec {
 
 constexpr FieldSpec kWorldFields[] = {
     {"map", X},        {"map_sim", X}, {"seed", X},        {"sim", X},   {"live", X},
-    {"high_water", X}, {"players", X}, {"projectiles", X}, {"names", X},
+    {"high_water", X}, {"players", X}, {"projectiles", X}, {"names", X}, {"spawn_cursor", X},
 };
 // nondefault is relative to the build's defaults (a changed default would change it in
 // a faithful replay): the hash covers the values exactly.
 constexpr FieldSpec kMoveVarsFields[] = {{"hash", X}, {"nondefault", I}};
 constexpr FieldSpec kRulesFields[] = {
-    {"mode", X},    {"respawn_time", X}, {"friendly_fire", X}, {"ff_direct", X},
-    {"ff_area", X}, {"fall_damage", X},  {"cheats", X},        {"dummy_respawn_scale", X},
+    {"mode", X},        {"respawn_time", X}, {"friendly_fire", X},       {"ff_direct", X},  {"ff_area", X},
+    {"fall_damage", X}, {"cheats", X},       {"dummy_respawn_scale", X}, {"archetypes", X}, {"archetype_limit", X},
 };
 constexpr FieldSpec kCsFields[] = {{"hash", X}, {"serial", X}};
 constexpr FieldSpec kLightStyleFields[] = {{"pattern", X}};
@@ -65,12 +65,12 @@ constexpr FieldSpec kEntFields[] = {
     {"think", X},    {"fx", X},     {"loop", X}, {"anim", X}, {"event", X}, {"spawn", X},
 };
 constexpr FieldSpec kPlayerFields[] = {
-    {"slot", X},        {"name", X},    {"team", X},       {"bot", X},        {"alive", X},      {"health", Q},
-    {"ward", Q},        {"hood", X},    {"held", X},       {"last_held", X},  {"inv", X},        {"switch_tick", X},
-    {"speed_scale", F}, {"status", X},  {"cheats", X},     {"cmds", X},       {"cmd", X},        {"view", A},
-    {"move", X},        {"buttons", X}, {"queue", X},      {"spawn_tick", X}, {"death_tick", X}, {"respawn_tick", X},
-    {"kills", X},       {"deaths", X},  {"dealt", Q},      {"taken", Q},      {"attacker", X},   {"lava_tick", X},
-    {"punch", A},       {"forced", A},  {"forced_seq", X},
+    {"slot", X},    {"name", X},       {"team", X},       {"bot", X},        {"alive", X},        {"health", Q},
+    {"ward", Q},    {"hood", X},       {"held", X},       {"last_held", X},  {"inv", X},          {"switch_tick", X},
+    {"status", X},  {"cheats", X},     {"cmds", X},       {"cmd", X},        {"view", A},         {"move", X},
+    {"buttons", X}, {"queue", X},      {"spawn_tick", X}, {"death_tick", X}, {"respawn_tick", X}, {"kills", X},
+    {"deaths", X},  {"dealt", Q},      {"taken", Q},      {"attacker", X},   {"lava_tick", X},    {"punch", A},
+    {"forced", A},  {"forced_seq", X},
 };
 constexpr FieldSpec kPmoveFields[] = {
     {"origin", P},       {"velocity", V},        {"ground_normal", F}, {"wj_velocity", V}, {"view_offset", P},
@@ -81,7 +81,7 @@ constexpr FieldSpec kPmoveFields[] = {
 };
 constexpr FieldSpec kSpellFields[] = {
     {"charges", X}, {"reserve", X}, {"next_cast", X},   {"recharge_end", X}, {"charge_start", X}, {"cast_seq", X},
-    {"heat", Q},    {"drift", A},   {"drift_index", X}, {"burst", X},        {"flags", X},
+    {"heat", Q},    {"drift", A},   {"drift_index", X}, {"burst", X},        {"flags", X},        {"zoom", X},
 };
 constexpr FieldSpec kMoverFields[] = {
     {"kind", X},   {"state", X},     {"offset", P}, {"from", P},    {"to", P},        {"pos1", P},
@@ -111,7 +111,27 @@ constexpr FieldSpec kSunderFields[] = {
     {"safe", P},          {"safe_valid", X}, {"next_spot", X},
 };
 constexpr FieldSpec kEconomyFields[] = {
-    {"gold", X}, {"mode_flags", X}, {"assists", X}, {"mvps", X}, {"round_kills", X}, {"last_enemy", X},
+    {"gold", X},       {"mode_flags", X},      {"assists", X},         {"mvps", X},        {"round_kills", X},
+    {"last_enemy", X}, {"last_enemy_tick", X}, {"last_enemy_item", X}, {"damage_from", Q},
+};
+// Written only with archetypes on.
+constexpr FieldSpec kArchetypeFields[] = {
+    {"archetype", X}, {"charges", X}, {"flags", X}, {"marked_by", X}, {"marked_mult", F}, {"marked_from", P},
+};
+constexpr FieldSpec kMinionFields[] = {
+    {"kind", X},       {"state", X},      {"dead", X},   {"health", Q},   {"owner", X},      {"target", X},
+    {"state_tick", X}, {"end", X},        {"think", X},  {"swing", X},    {"next_swing", X}, {"death", X},
+    {"path_tick", X},  {"path_index", X}, {"path", P},   {"pressed", X},  {"yield", X},      {"yield_dir", F},
+    {"dir", F},        {"goal", P},       {"origin", P}, {"velocity", V}, {"pm_flags", X},
+};
+constexpr FieldSpec kBarrierFields[] = {
+    {"base", P},      {"half", P},   {"health", Q}, {"start", X},    {"rise", X}, {"end", X},       {"free", X},
+    {"signature", X}, {"broken", X}, {"item", X},   {"dissolve", X}, {"weak", X}, {"weak_mult", F}, {"walkable", X},
+};
+// A field on the ground (sv_combat.h FieldState), keyed by its entity.
+constexpr FieldSpec kFieldFields[] = {
+    {"owner", X}, {"center", P}, {"radius", P}, {"dps", Q}, {"touch", T}, {"end", X},  {"parted", X}, {"next", X},
+    {"item", X},  {"tag", X},    {"status", X}, {"fog", X}, {"slow", X},  {"heal", Q}, {"healed", X},
 };
 constexpr FieldSpec kDroppedFields[] = {
     {"item", X},    {"charges", X}, {"reserve", X}, {"resting", X}, {"fresh", X},
@@ -142,6 +162,10 @@ constexpr RecordSpec kRecordSpecs[] = {
     GRIM_DUMP_SPEC("sunder", false, kSunderFields),
     GRIM_DUMP_SPEC("economy", true, kEconomyFields),
     GRIM_DUMP_SPEC("dropped", true, kDroppedFields),
+    GRIM_DUMP_SPEC("archetype", true, kArchetypeFields),
+    GRIM_DUMP_SPEC("minion", true, kMinionFields),
+    GRIM_DUMP_SPEC("barrier", true, kBarrierFields),
+    GRIM_DUMP_SPEC("field", true, kFieldFields),
 };
 
 #undef GRIM_DUMP_SPEC
@@ -292,7 +316,9 @@ private:
     grim::TextBuilder& out_;
 };
 
-void write_player(grim::TextBuilder& out, const GameWorld& w, u32 slot, const PlayerComponent& p) {
+// Every component of GAME_COMPONENTS has a write_component.
+void write_component(grim::TextBuilder& out, const GameWorld& w, u32, const PlayerComponent& p) {
+    const u32 slot = p.slot;
     {
         RecordWriter r(out, "player", slot);
         r.u("slot", p.slot);
@@ -307,7 +333,6 @@ void write_player(grim::TextBuilder& out, const GameWorld& w, u32 slot, const Pl
         r.u("last_held", p.last_held_index);
         r.list("inv", p.inventory, p.inventory_count);
         r.u("switch_tick", p.item_switch_tick);
-        r.f("speed_scale", p.speed_scale);
         r.list("status", p.status_end_tick, kStatusCount);
         r.hex("cheats", p.cheats, 4);
         r.u("cmds", p.commands_executed);
@@ -341,6 +366,11 @@ void write_player(grim::TextBuilder& out, const GameWorld& w, u32 slot, const Pl
         r.u("mvps", p.mvps);
         r.u("round_kills", p.round_kills);
         r.ref("last_enemy", p.last_enemy_attacker);
+        r.u("last_enemy_tick", p.last_enemy_damage_tick);
+        r.u("last_enemy_item", p.last_enemy_item);
+        u32 n = kMaxPlayers;
+        while (n > 1 && p.round_damage_from[n - 1] == 0.0f) --n;  // up to the last slot that hurt the player
+        r.floats("damage_from", p.round_damage_from, n);
     }
     if (game_rules_archetypes(w.rules())) {
         RecordWriter r(out, "archetype", slot);
@@ -381,7 +411,7 @@ void write_player(grim::TextBuilder& out, const GameWorld& w, u32 slot, const Pl
         RecordWriter r(out, "spell", slot);
         r.list("charges", s.charges, kMaxInventory);
         r.list("reserve", s.reserve, kMaxInventory);
-        r.u("next_cast", s.next_cast_tick);
+        r.u("next_cast", s.next_cast());
         r.u("recharge_end", s.recharge_end_tick);
         r.u("charge_start", s.charge_start_tick);
         r.u("cast_seq", s.cast_seq);
@@ -393,8 +423,8 @@ void write_player(grim::TextBuilder& out, const GameWorld& w, u32 slot, const Pl
         r.u("drift_index", s.drift_index);
         r.u("burst", s.burst_remaining);
         r.hex("flags", s.flags, 2);
+        r.u("zoom", s.zoom);
     }
-    GRIM_UNUSED(w);
 }
 
 void write_sunder(grim::TextBuilder& out, const SunderState& s) {
@@ -469,7 +499,7 @@ void write_core(grim::TextBuilder& out, const GameWorld& w, u32 index) {
     }
 }
 
-void write_mover(grim::TextBuilder& out, u32 index, const MoverComponent& m) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const MoverComponent& m) {
     RecordWriter r(out, "mover", index);
     r.str("kind", mover_kind_name(m.kind));
     r.str("state", mover_state_name(m.state));
@@ -491,7 +521,7 @@ void write_mover(grim::TextBuilder& out, u32 index, const MoverComponent& m) {
     r.ref("link", m.link_next);
 }
 
-void write_trigger(grim::TextBuilder& out, u32 index, const TriggerComponent& t) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const TriggerComponent& t) {
     RecordWriter r(out, "trigger", index);
     r.str("kind", trigger_kind_name(t.kind));
     r.b("enabled", t.enabled);
@@ -508,7 +538,7 @@ void write_trigger(grim::TextBuilder& out, u32 index, const TriggerComponent& t)
     if (!any) o.append_char('-');
 }
 
-void write_dummy(grim::TextBuilder& out, u32 index, const DummyComponent& d) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const DummyComponent& d) {
     RecordWriter r(out, "dummy", index);
     r.f("health", d.health);
     r.f("ward", d.ward);
@@ -526,20 +556,20 @@ void write_dummy(grim::TextBuilder& out, u32 index, const DummyComponent& d) {
     r.vec("home", d.home);
 }
 
-void write_breakable(grim::TextBuilder& out, u32 index, const BreakableComponent& b) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const BreakableComponent& b) {
     RecordWriter r(out, "breakable", index);
     r.f("health", b.health);
     r.b("broken", b.broken);
 }
 
-void write_light(grim::TextBuilder& out, u32 index, const LightComponent& l) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const LightComponent& l) {
     RecordWriter r(out, "light", index);
     r.u("style", l.style);
     r.b("on", l.on);
     r.str("pattern", l.pattern.view());
 }
 
-void write_dropped(grim::TextBuilder& out, u32 index, const DroppedItemComponent& d) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const DroppedItemComponent& d) {
     RecordWriter r(out, "dropped", index);
     r.u("item", d.item);
     r.u("charges", d.charges);
@@ -553,7 +583,7 @@ void write_dropped(grim::TextBuilder& out, u32 index, const DroppedItemComponent
     r.u("rest", d.rest_tick);
 }
 
-void write_projectile(grim::TextBuilder& out, u32 index, const ProjectileComponent& pr) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const ProjectileComponent& pr) {
     RecordWriter r(out, "projectile", index);
     {
         char traj[64];
@@ -578,7 +608,7 @@ void write_projectile(grim::TextBuilder& out, u32 index, const ProjectileCompone
     r.list("user", pr.user, 8);
 }
 
-void write_minion(grim::TextBuilder& out, u32 index, const MinionComponent& m) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const MinionComponent& m) {
     RecordWriter r(out, "minion", index);
     r.u("kind", m.kind);
     r.u("state", static_cast<u32>(m.state));
@@ -586,40 +616,74 @@ void write_minion(grim::TextBuilder& out, u32 index, const MinionComponent& m) {
     r.f("health", m.health);
     r.ref("owner", m.owner);
     r.ref("target", m.target);
+    r.u("state_tick", m.state_tick);
     r.u("end", m.end_tick);
+    r.u("think", m.next_think_tick);
     r.u("swing", m.swing_tick);
     r.u("next_swing", m.next_swing_tick);
-    r.u("path", m.path_count);
+    r.u("death", m.death_tick);
+    r.u("path_tick", m.path_tick);
+    r.u("path_index", m.path_index);
+    f32 path[kMaxMinionPath * 3 + 1] = {static_cast<f32>(m.path_count)};  // the count, then the points
+    const u32 points = m.path_count < kMaxMinionPath ? m.path_count : kMaxMinionPath;
+    for (u32 i = 0; i < points; ++i) {
+        for (u32 axis = 0; axis < 3; ++axis) path[1 + i * 3 + axis] = m.path[i][axis];
+    }
+    r.floats("path", path, 1 + points * 3);
+    r.u("pressed", m.pressed);
+    r.u("yield", m.yield_until);
+    r.vec("yield_dir", m.yield_dir);
+    r.vec("dir", m.dir);
     r.vec("goal", m.goal);
     r.vec("origin", m.pm.origin);
     r.vec("velocity", m.pm.velocity);
+    r.hex("pm_flags", m.pm.flags, 8);
 }
 
-void write_barrier(grim::TextBuilder& out, u32 index, const BarrierComponent& b) {
+void write_component(grim::TextBuilder& out, const GameWorld&, u32 index, const BarrierComponent& b) {
     RecordWriter r(out, "barrier", index);
     r.vec("base", b.base);
     r.vec("half", b.half);
     r.f("health", b.health);
     r.u("start", b.start_tick);
+    r.u("rise", b.rise_ticks);
     r.u("end", b.end_tick);
     r.u("free", b.free_tick);
+    r.u("signature", b.signature);
     r.b("broken", b.broken);
-    if (b.item) r.u("item", b.item);  // an item's barrier
+    r.u("item", b.item);
+    r.u("dissolve", b.dissolve_ticks);
+    r.u("weak", b.weak_type);
+    r.f("weak_mult", b.weak_mult);
+    r.b("walkable", b.walkable);
+}
+
+void write_field(grim::TextBuilder& out, const FieldState& f) {
+    RecordWriter r(out, "field", f.entity.index());
+    r.ref("owner", f.owner);
+    r.vec("center", f.center);
+    r.f("radius", f.radius);
+    r.f("dps", f.dps);
+    r.f("touch", f.touch_seconds);
+    r.u("end", f.end_tick);
+    r.u("parted", f.parted_until);
+    r.u("next", f.next_damage_tick);
+    r.u("item", f.item);
+    r.u("tag", f.tag);
+    r.u("status", f.touch_status);
+    r.b("fog", f.blocks_vision);
+    r.b("slow", f.slow);
+    r.f("heal", f.heal);
+    r.hex("healed", f.healed, 8);
 }
 
 // Every record of entity `index`: the core, then one per component it has.
 void write_entity(grim::TextBuilder& out, const GameWorld& w, const SpellWorld* sw, u32 index) {
     write_core(out, w, index);
-    if (const PlayerComponent* p = w.players().get(index)) write_player(out, w, p->slot, *p);
-    if (const MoverComponent* m = w.movers().get(index)) write_mover(out, index, *m);
-    if (const TriggerComponent* t = w.triggers().get(index)) write_trigger(out, index, *t);
-    if (const DummyComponent* d = w.dummies().get(index)) write_dummy(out, index, *d);
-    if (const BreakableComponent* b = w.breakables().get(index)) write_breakable(out, index, *b);
-    if (const LightComponent* l = w.lights().get(index)) write_light(out, index, *l);
-    if (const DroppedItemComponent* d = w.dropped_items().get(index)) write_dropped(out, index, *d);
-    if (const ProjectileComponent* pr = w.projectiles().get(index)) write_projectile(out, index, *pr);
-    if (const MinionComponent* m = w.minions().get(index)) write_minion(out, index, *m);
-    if (const BarrierComponent* b = w.barriers().get(index)) write_barrier(out, index, *b);
+#define GAME_POOL_DUMP(type, capacity, name) \
+    if (const type* c = w.name().get(index)) write_component(out, w, index, *c);
+    GAME_COMPONENTS(GAME_POOL_DUMP)
+#undef GAME_POOL_DUMP
     if (sw && sw->burns[index].end_tick != 0) {
         const BurnState& bs = sw->burns[index];
         RecordWriter r(out, "burn", index);
@@ -801,6 +865,9 @@ void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
         u32 names = 0;
         for (u16 id = 1; id != 0 && !w.name_text(id).empty(); ++id) ++names;
         r.u("names", names);
+        u32 cursors[kTeamCount];
+        for (u8 t = 0; t < kTeamCount; ++t) cursors[t] = w.spawn_cursor(t);
+        r.list("spawn_cursor", cursors, kTeamCount);
     }
     {
         // The hash covers every field; the fields that differ from the defaults are listed by
@@ -837,10 +904,8 @@ void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
         r.u("fall_damage", g.fall_damage);
         r.u("cheats", g.cheats);
         r.f("dummy_respawn_scale", g.dummy_respawn_scale);
-        if (game_rules_archetypes(g)) {
-            r.u("archetypes", g.archetypes);
-            r.u("archetype_limit", g.archetype_limit);
-        }
+        r.u("archetypes", g.archetypes);
+        r.u("archetype_limit", g.archetype_limit);
     }
     {
         // Hash of every config string except the map checksum (relit maps, see above).
@@ -883,6 +948,9 @@ void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
     for (u32 i = 0; i < hw; ++i) {
         if (w.entities().at(i).type == EntityType::None) continue;
         write_entity(out, w, sw, i);
+    }
+    for (u32 i = 0; sw && i < std::size(sw->fields); ++i) {
+        if (sw->fields[i].entity.valid()) write_field(out, sw->fields[i]);
     }
     out.append("end\n");
 }

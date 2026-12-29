@@ -17,9 +17,11 @@ void sv_spells_shutdown();
 // registered when the map loaded, or the world is not loaded).
 SpellWorld* sv_spell_world(const GameWorld& world);
 
-// Whether fog hides `to` from `from` in this world (combat_vision_blocked; false without a
-// spell system). Bot sight and radar spotting use it on top of their world traces.
+// Whether fog or a Barrier hides `to` from `from` (combat_vision_blocked; false without a spell system).
 bool sv_vision_blocked(const GameWorld& world, Vec3 from, Vec3 to);
+// Whether an eye at `from` sees `to`: neither the map nor a Barrier nor fog is in the way. What spells pass is
+// GameWorld::path_clear.
+bool sv_sees(const GameWorld& world, Vec3 from, Vec3 to);
 
 // The process-wide character hit box model.
 const CharacterHitboxModel& sv_hitbox_model();

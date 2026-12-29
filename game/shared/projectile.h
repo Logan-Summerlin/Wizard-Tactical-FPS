@@ -9,11 +9,9 @@
 
 namespace game {
 
-inline constexpr u32 kSubTicks = 256;  // sub-tick resolution of cast times (UserCmd::fire_fraction units)
-
 // Trajectory of a projectile cast at sub-tick time `time` (tick * kSubTicks + fraction) from `origin` along unit `dir`
 // at `speed`, with `gravity` in u/s^2 (0 = Linear).
-Trajectory projectile_trajectory(Vec3 origin, Vec3 dir, f32 speed, f32 gravity, u32 time);
+Trajectory projectile_trajectory(Vec3 origin, Vec3 dir, f32 speed, f32 gravity, u64 time);
 
 // Gravity of a cast (u/s^2): CastDef::gravity x MoveVars::gravity.
 inline f32 projectile_gravity(const CastDef& cast, f32 world_gravity) { return cast.gravity * world_gravity; }

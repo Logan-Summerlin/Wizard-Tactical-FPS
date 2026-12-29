@@ -57,7 +57,7 @@ struct SpellShot {
     u8 inventory_index = 0;
     SpellMoveState move_state = SpellMoveState::Stand;
     bool first_cast = false;  // first-cast accuracy applied
-    u32 time = 0;             // sub-ticks
+    u64 time = 0;             // sub-ticks
     u32 command_number = 0;
     u32 predict_id = 0;  // spell_predict_id(command_number, slot)
     f32 spread = 0.0f;   // degrees used
@@ -113,6 +113,9 @@ SpellMoveState spell_move_state(const PmoveState& pm, f32 item_speed, const Move
 // Spread cone half-angle (degrees) of a cast in a state; `zoomed` uses the
 // cast's spread_zoomed table when it has one.
 f32 spell_spread(const CastDef& cast, SpellMoveState state, bool first_cast, bool zoomed = false);
+// What an item change does to the state: recharge, charge-up, burst, refire, drift and zoom end. `held_code` is the
+// inventory index of the item now held + 1 (0: none).
+void spell_state_switch(PlayerSpellState& state, u8 held_code);
 // Hold-to-release casts: charge-ups (charge_time) and draws (draw.time).
 inline bool spell_cast_is_charged(const CastDef& c) { return c.charge_time > 0.0f || c.draw.time > 0.0f; }
 // Draw power of a release after `held_ticks` (0 at the minimum draw, 1 at a full draw).
@@ -120,6 +123,8 @@ f32 spell_draw_power(const DrawDef& draw, u32 held_ticks);
 // The strength of a throw released after holding these buttons: the primary alone long, the alt
 // alone short, both medium.
 ThrowStrength spell_throw_strength(bool primary, bool alt);
+// Zoom levels an item's alt cast steps through (0: it does not zoom).
+u32 spell_zoom_levels(const ItemSpellDef& def);
 // The zoom magnification of the held item's alt cast at `zoom` (1 = not zoomed).
 f32 spell_zoom_factor(const ItemSpellDef& def, u8 zoom);
 // Uniform direction inside a cone of half-angle `spread_deg` around `forward`
@@ -136,7 +141,7 @@ inline Vec3 spell_eye(const PmoveState& pm) { return pmove_eye_position(pm); }
 u32 spell_seconds_to_subticks(f32 seconds);
 
 // Channels. The first tick of a channel needs a new press. Returns the channelling cast (0 or 1), or -1.
-i32 spell_channel_cast(const ItemSpellDef& def, const PlayerSpellState& st, u32 now);
+i32 spell_channel_cast(const ItemSpellDef& def, const PlayerSpellState& st, u64 now);
 // Whether an item has a channelled cast: its per-charge resource is fuel, which refills by itself
 // once the item is not casting.
 bool spell_item_has_channel(const ItemSpellDef& def);

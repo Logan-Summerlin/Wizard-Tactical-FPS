@@ -4,6 +4,7 @@
 #include <cstring>
 #include <new>
 
+#include "engine/bsp/cluster_cache.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
@@ -13,6 +14,7 @@
 #include "engine/net/connection.h"
 #include "engine/net/transport.h"
 #include "game/server/sv_cvars.h"
+#include "game/server/sv_spell.h"
 #include "game/shared/game_types.h"
 #include "game/shared/net_snapshot.h"
 
@@ -54,10 +56,14 @@ constexpr u32 kEntityRingSize = 2048;      // per-client snapshot entity storage
 constexpr u32 kEventHistoryTicks = 32;     // ticks of events kept for re-sending
 constexpr u32 kEventsPerTickStored = 128;  // events kept per tick (beyond: dropped, counted)
 constexpr u32 kMaxEventCandidates = 256;   // per-client candidate events for one snapshot
+constexpr u32 kRankedEventReserve = 32;    // of both, kept free for events that are more than sound and light
 constexpr u32 kGamestateBufferBytes = kNetGameReliableBytes;
 constexpr u32 kCmdFutureSlackTicks = 2;    // a command may claim to view at most this far ahead of the server
 constexpr u32 kCmdMaxViewAgeTicks = 128;   // ... and at most this far behind (2 s) before being clamped
 constexpr u32 kMaxMalformedPackets = 256;  // disconnect a client after this many malformed packets
+constexpr u32 kMaxRepeatedCmds = 16;  // a client that sends nothing keeps its last input this many ticks, then stands
+constexpr u32 kMaxHandshakesPerAddress = 4;  // connections of one address that have not said Hello yet ...
+constexpr f64 kHandshakeSeconds = 3.0;       // ... and how long one may take
 constexpr f32 kEventAudibleRadius = 2048.0f;
 constexpr f64 kRateBurstSeconds = 0.25;
 
@@ -92,7 +98,8 @@ struct SvClient {
     grim::NetConnection conn;
     grim::PeerId peer = grim::kInvalidPeerId;
     u32 index = 0;
-    grim::FixedString<32> name;
+    f64 connect_time = 0.0;      // when the transport connection opened
+    grim::FixedString<32> name;  // as the world spells it once the client has a player
     i32 slot = -1;
     u16 gamestate_id = 0;  // id of the last gamestate sent
     // Begin parameters.
@@ -109,6 +116,7 @@ struct SvClient {
     UserCmd last_cmd{};
     u32 last_cmd_tick = 0;
     bool starved_this_tick = false;
+    u32 repeated_cmds = 0;  // ticks in a row without a new command
     u64 buffer_depth_sum = 0;
     u64 buffer_depth_samples = 0;
     // Snapshots.
@@ -137,6 +145,9 @@ bool replicated_type(const EntityState& s) {
         case EntityType::Info:
         case EntityType::Trigger:
         case EntityType::Light: return s.model_id != 0;
+        // Glows and flames: the client draws them from the map (cl_map_fx.h). One with a brush model (a fog
+        // volume) is sent, because prediction must know that it is not solid.
+        case EntityType::Effect: return s.brush_model >= 0;
         default: return true;
     }
 }
@@ -180,7 +191,8 @@ struct NetServerState {
     EntityState* states = nullptr;  // [kMaxEntities] filled once per tick
     u8* state_valid = nullptr;      // [kMaxEntities]
     u32 state_high = 0;
-    EventTickSlot* event_history = nullptr;  // [kEventHistoryTicks]
+    grim::ClusterCache clusters[kMaxEntities];  // where each entity can be seen from
+    EventTickSlot* event_history = nullptr;     // [kEventHistoryTicks]
     SnapshotEntity relevant[kMaxSnapshotEntities];
     GameEvent candidates[kMaxEventCandidates];
     u8 relevant_bits[kMaxEntities / 8] = {};
@@ -266,6 +278,7 @@ void reset_commands(SvClient& c) {
     c.last_cmd = UserCmd{};
     c.last_cmd_tick = 0;
     c.starved_this_tick = false;
+    c.repeated_cmds = 0;
 }
 
 void on_delivery(void* user, u16 sequence, bool delivered) {
@@ -343,9 +356,15 @@ void send_gamestate(NetServerState& s, SvClient& c) {
     info.rules = w.rules();
     info.cs_serial = w.config_strings().serial();
     info.item_count = w.items().count() < kCsMaxItems ? w.items().count() : kCsMaxItems;
-    for (u32 i = 0; i < info.item_count; ++i) {
-        info.item_speed[i] = w.items().at(i).move_speed;
-        info.item_slot[i] = w.items().at(i).slot;
+    const SpellWorld* spells = sv_spell_world(w);
+    for (u32 i = 0; i < info.item_count && i < kCsMaxItems; ++i) {
+        const ItemDef& def = w.items().at(i);
+        const ItemSpellDef* spell = spells ? spells->spells.item(static_cast<u16>(i)) : nullptr;
+        PlayerItem& item = info.items[i];
+        item.move_speed = def.move_speed;
+        item.move_speed_zoomed = def.move_speed_zoomed;
+        item.slot = def.slot;
+        item.zoom_levels = spell ? static_cast<u8>(spell_zoom_levels(*spell)) : u8{0};
     }
     const u32 n =
         net_write_gamestate(info, w.config_strings(), *s.baselines, s.gamestate_buffer, kGamestateBufferBytes);
@@ -396,6 +415,8 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
             drop_client(s, c, kNetGameDisconnectWorldFull, "no free player slot");
             return;
         }
+        // The world cleans names: keep its spelling, by which a restart finds the player again.
+        c.name.assign(w.player(static_cast<u32>(c.slot))->name.view());
     }
     c.rate = b.rate < kMinRate ? kMinRate : (b.rate > kMaxRate ? kMaxRate : b.rate);
     c.interp_ticks = b.interp_ticks > 8 ? 8 : b.interp_ticks;
@@ -676,6 +697,17 @@ void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
     }
 }
 
+// Connections from the address of `address` that have not completed the handshake. This machine is trusted.
+u32 waiting_handshakes(const NetServerState& s, const grim::NetAddress& address) {
+    if (!address.is_ipv4() || (address.ipv4 >> 24) == 127u) return 0;
+    u32 n = 0;
+    for (u32 i = 0; i < s.max_clients; ++i) {
+        const SvClient& c = s.clients[i];
+        if (c.state == ClientState::Handshaking && c.conn.address().ipv4 == address.ipv4) ++n;
+    }
+    return n;
+}
+
 void poll_transport(NetServerState& s) {
     grim::NetEvent ev;
     while (s.transport->poll(&ev)) {
@@ -687,7 +719,7 @@ void poll_transport(NetServerState& s) {
                     break;
                 }
             }
-            if (!c) {
+            if (!c || waiting_handshakes(s, ev.address) >= kMaxHandshakesPerAddress) {
                 s.transport->disconnect(ev.peer, grim::kNetDisconnectServerFull);
                 ++s.stats.rejects;
                 continue;
@@ -700,6 +732,7 @@ void poll_transport(NetServerState& s) {
             c->conn.set_delivery_callback(&on_delivery, c);
             c->peer = ev.peer;
             c->state = ClientState::Handshaking;
+            c->connect_time = s.now();
             c->slot = -1;
             reset_commands(*c);
             reset_snapshots(*c);
@@ -715,6 +748,9 @@ void poll_transport(NetServerState& s) {
         if (c.state == ClientState::Free) continue;
         grim::NetMessage m;
         if (c.conn.update(&m)) handle_message(s, c, m);
+        if (c.state == ClientState::Handshaking && s.now() - c.connect_time > kHandshakeSeconds) {
+            drop_client(s, c, grim::kNetDisconnectTimeout, "no handshake");
+        }
     }
 }
 
@@ -766,15 +802,18 @@ void feed_commands(NetServerState& s, GameWorld& w) {
             c.last_cmd = cmd;
             c.last_cmd_tick = cmd.tick;
             ++st.cmds_executed;
+            c.repeated_cmds = 0;
             w.set_player_cmd(static_cast<u32>(c.slot), cmd);
         } else {
+            ++st.cmds_starved;
+            c.starved_this_tick = true;
+            // A client that is gone for longer stands still: the world idles a player without a command.
+            if (++c.repeated_cmds > kMaxRepeatedCmds) continue;
             // Starved: repeat the last command (movement and held buttons; no one-shot actions). It keeps the last
             // command number, so the acknowledgement does not advance.
             UserCmd dup = c.last_cmd;
             dup.item_select = 0;
             dup.buttons = static_cast<u16>(dup.buttons & ~(kButtonDrop | kButtonInspect));
-            ++st.cmds_starved;
-            c.starved_this_tick = true;
             w.set_player_cmd(static_cast<u32>(c.slot), dup);
         }
         c.buffer_depth_sum += c.cmd_count;
@@ -792,7 +831,8 @@ void record_events(NetServerState& s, const GameWorld& w) {
     slot.tick = tick;
     slot.count = 0;
     for (const GameEvent& e : w.events()) {
-        if (slot.count >= kEventsPerTickStored) {
+        const u32 room = kEventsPerTickStored - (event_is_cosmetic(e.type) ? kRankedEventReserve : 0u);
+        if (slot.count >= room) {
             ++s.stats.events_history_dropped;
             continue;
         }
@@ -838,11 +878,8 @@ struct ClientEyes {
         pvs = (count == 0 || pvs) && cluster[count] >= 0;
         ++count;
     }
-    bool bounds_visible(const GameWorld& w, const grim::Bounds& bounds) const {
-        for (u32 i = 0; pvs && i < count; ++i) {
-            if (w.bsp().bounds_visible_from(cluster[i], bounds)) return true;
-        }
-        return !pvs;
+    bool bounds_visible(const GameWorld& w, grim::ClusterCache& clusters, const grim::Bounds& bounds) const {
+        return !pvs || clusters.visible_from(w.bsp(), cluster, count, bounds);
     }
     bool point_visible(const GameWorld& w, Vec3 point) const {
         const i32 target = pvs ? w.bsp().cluster_for_point(point) : -1;
@@ -894,7 +931,7 @@ u32 select_entities(NetServerState& s, const GameWorld& w, const SvClient& c, co
             (static_cast<EntityType>(e.type) == EntityType::Player && team != kTeamNone && e.team == team) ||
             // a Hex Mark of the client's team shows its target through walls; Barriers are walls to predict
             (e.mode_bits & mode_bit_marked_by(team)) != 0 || static_cast<EntityType>(e.type) == EntityType::Barrier ||
-            eyes.bounds_visible(w, entity_bounds(e));
+            eyes.bounds_visible(w, s.clusters[i], entity_bounds(e));
         if (!relevant) continue;
         s.relevant[n].number = static_cast<u16>(i);
         s.relevant[n].state = e;
@@ -909,11 +946,41 @@ bool event_relevant(const NetServerState& s, const GameWorld& w, const GameEvent
     if (own != 0 && index == own) return true;
     if (global_event(e.type)) return true;
     if (index != 0 && index < kMaxEntities && (s.relevant_bits[index >> 3] & (1u << (index & 7)))) return true;
+    if (e.type == GameEventType::Footstep && e.iparam == 0) return false;  // silent: nothing to tell
     // An event of no entity and no place (RoundLive, RoundEnd) is for everyone; one of an entity the
     // client does not see, at no place, for nobody.
     const bool placeless = e.position.x == 0.0f && e.position.y == 0.0f && e.position.z == 0.0f;
     if (placeless) return !e.entity.valid();
     return eyes.within(e.position, kEventAudibleRadius) || eyes.point_visible(w, e.position);
+}
+
+// Whether the client may know where event `e` happened: it sees the place, or could hear it.
+bool event_place_known(const NetServerState& s, const GameWorld& w, const GameEvent& e, u32 own,
+                       const ClientEyes& eyes) {
+    const u32 index = e.entity.index();
+    if (own != 0 && (index == own || e.other.index() == own)) return true;
+    if (index != 0 && index < kMaxEntities && (s.relevant_bits[index >> 3] & (1u << (index & 7)))) return true;
+    return eyes.within(e.position, kEventAudibleRadius) || eyes.point_visible(w, e.position);
+}
+
+// The events of the ticks (from, tick) that the client may know, oldest first, into s.candidates. When there are more
+// than fit, the oldest go first; the last places are for events that are more than sound and light.
+grim::Span<const GameEvent> collect_events(NetServerState& s, const GameWorld& w, u32 from, u32 own,
+                                           const ClientEyes& eyes) {
+    u32 begin = kMaxEventCandidates;
+    for (u32 t = w.tick(); --t > from && begin > 0;) {
+        const EventTickSlot& slot = s.event_history[t % kEventHistoryTicks];
+        if (!slot.valid || slot.tick != t) continue;
+        for (u32 k = slot.count; k-- > 0 && begin > 0;) {
+            const GameEvent& e = slot.events[k];
+            if (begin <= kRankedEventReserve && event_is_cosmetic(e.type)) continue;
+            if (!event_relevant(s, w, e, own, eyes)) continue;
+            GameEvent& out = s.candidates[--begin];
+            out = e;
+            if (e.type == GameEventType::Kill && !event_place_known(s, w, e, own, eyes)) out.position = Vec3();
+        }
+    }
+    return grim::Span<const GameEvent>(s.candidates + begin, kMaxEventCandidates - begin);
 }
 
 const SvFrame* choose_base(const SvClient& c, u32 tick, u64 new_pos) {
@@ -954,14 +1021,6 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     // Events of the unacknowledged ticks.
     u32 from = base ? base->events_complete_tick : c.events_acked_tick;
     if (tick > kMaxEventBackTicks + 1 && from + kMaxEventBackTicks + 1 < tick) from = tick - kMaxEventBackTicks - 1;
-    u32 ncand = 0;
-    for (u32 t = from + 1; t < tick && ncand < kMaxEventCandidates; ++t) {
-        const EventTickSlot& slot = s.event_history[t % kEventHistoryTicks];
-        if (!slot.valid || slot.tick != t) continue;
-        for (u32 k = 0; k < slot.count && ncand < kMaxEventCandidates; ++k) {
-            if (event_relevant(s, w, slot.events[k], own, eyes)) s.candidates[ncand++] = slot.events[k];
-        }
-    }
 
     const u64 mv_hash = move_vars_hash(w.move_vars());
     const u64 rules_hash = game_rules_hash(w.rules());
@@ -988,7 +1047,7 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     in.cs_from_serial = cs_from;
     in.base_player = base && base->has_player ? &base->player : nullptr;
     in.player = has_player ? &ps : nullptr;
-    in.events = grim::Span<const GameEvent>(s.candidates, ncand);
+    in.events = collect_events(s, w, from, own, eyes);
     in.events_from_tick = from;
     in.events_through_tick = tick - 1;
     if (base) {
@@ -1007,7 +1066,8 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     }
     if (res.cs_overflow) {
         // Too many config string changes for a snapshot: send them reliably.
-        const u32 n = net_write_config_strings(c.gamestate_id, w.config_strings(), cs_from, s.gamestate_buffer,
+        const u32 n = net_write_config_strings(c.gamestate_id, w.config_strings(), cs_from,
+                                               has_player ? ps.team : static_cast<u8>(kTeamNone), s.gamestate_buffer,
                                                kGamestateBufferBytes);
         if (n == 0 || !c.conn.send_reliable(s.gamestate_buffer, n)) {
             drop_client(s, c, grim::kNetDisconnectProtocolError, "cannot send config strings");
@@ -1190,6 +1250,7 @@ void NetServer::on_map_loaded(GameWorld& world) {
     s.gamestate_rules_hash = game_rules_hash(world.rules());
     s.gamestate_cs_serial = world.config_strings().serial();
     for (u32 i = 0; i < kEventHistoryTicks; ++i) s.event_history[i].valid = false;
+    for (grim::ClusterCache& clusters : s.clusters) clusters.clear();
     for (u32 i = 0; i < s.max_clients; ++i) {
         SvClient& c = s.clients[i];
         if (c.state != ClientState::Connected && c.state != ClientState::Primed && c.state != ClientState::Active)

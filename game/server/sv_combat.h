@@ -34,8 +34,9 @@ public:
     u32 character_entity(u32 i) const override;
 
     // Live hit boxes of one character (false when not a live character).
-    static bool live_boxes(const GameWorld& w, const CharacterHitboxModel& model, u32 entity, CharacterHitboxSet& out,
-                           LagCompRecord* record = nullptr);
+    static bool live_boxes(const GameWorld& w, const CharacterHitboxModel& model, u32 entity, CharacterHitboxSet& out);
+    // The pose of a character as the lag compensation keeps it; false for anything else.
+    static bool live_pose(const GameWorld& w, u32 entity, LagCompRecord& out);
 
 private:
     const GameWorld* world_ = nullptr;
@@ -73,7 +74,7 @@ struct BurnState {
     f32 ward_pen = 0.0f;
 };
 
-// ProjectileComponent::user[] words of a spell projectile: [0] the shot index, [1] the cast time, then the ricochets so
+// ProjectileComponent::user[] words of a spell projectile: [0] the shot index, then the ricochets so
 // far and the tick of the next aura pulse.
 inline constexpr u32 kProjectileBounces = 2;
 inline constexpr u32 kProjectileNextAura = 3;

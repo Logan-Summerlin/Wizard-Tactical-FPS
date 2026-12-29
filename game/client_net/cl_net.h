@@ -108,7 +108,7 @@ struct NetClientStats {
     u64 cmd_resnaps = 0;  // command clock re-synchronisations
     // Prediction.
     u64 pred_checked = 0;  // commands whose prediction was compared with the server
-    u64 pred_errors = 0;   // ... that differed by more than the threshold
+    u64 pred_errors = 0;   // times it differed by more than the threshold, from its beginning to its correction
     u64 pred_errors_kind[kPredErrKinds] = {};
     f64 pred_error_sum[kPredErrKinds] = {};
     f32 pred_error_max[kPredErrKinds] = {};
@@ -272,6 +272,7 @@ private:
     void handle_snapshot(const u8* data, u32 size, f64 now);
     void apply_config_string(u32 index, u32 serial, std::string_view text);
     void reconcile(const Frame& frame);
+    void note_prediction_error(u32 ack, u32 kind, f32 err);
     void generate_commands(f64 now, f64 dt, CmdSource* input);
     void send_cmd_packet();
     void interpolate(f64 now);
@@ -331,6 +332,11 @@ private:
     u32 prev_forced_seq_ = 0;
     u8 prev_alive_ = 0;
     u8 window_flags_ = 0;  // PredictFlags OR'ed over commands not yet compared
+    // The last counted prediction error: it covers the commands up to error_last_cmd_.
+    bool error_open_ = false;
+    u32 error_kind_ = 0;
+    u32 error_last_cmd_ = 0;
+    f32 error_size_ = 0.0f;
     bool window_server_input_ = false;
 
     // Command clock.

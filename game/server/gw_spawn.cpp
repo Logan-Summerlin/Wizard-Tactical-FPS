@@ -289,6 +289,7 @@ struct Spawner {
             return;
         }
         b->health = key_f32(ents, i, "health", 100.0f, 1.0f, 1000000.0f);
+        b->max_health = b->health;
         b->material = static_cast<u8>(grim::clamp(ents.value_i32(i, "material", 0), 0, 4));
         b->spawnflags = key_flags(ents, i);
         EntityCore& e = *w.entity(h);

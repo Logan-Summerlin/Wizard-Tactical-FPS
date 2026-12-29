@@ -23,6 +23,7 @@ std::vector<u8> sunder_map() {
     MapBuilder b;
     b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 512));
     b.world_box(Vec3(-128, 700, 0), Vec3(128, 900, 48), grim::gbsp::kContentsLava);
+    b.entity("func_breakable", b.model_box(Vec3(600, 600, 0), Vec3(616, 700, 96)), "health 50; material 0");
     b.entity("func_portcullis", b.model_box(Vec3(-64, -900, 0), Vec3(64, -884, 160)), "open_delay 2; speed 320; lip 8");
     const u32 cov_zone = b.model_box(Vec3(-2048, -1024, 0), Vec3(-1500, 1024, 128), grim::gbsp::kContentsBuyZone);
     const u32 war_zone = b.model_box(Vec3(1500, -1024, 0), Vec3(2048, 1024, 128), grim::gbsp::kContentsBuyZone);
@@ -202,7 +203,9 @@ TEST_CASE("sunder world: the match starts after the countdown with kits, gold an
     CHECK(hud.phase == MatchPhase::Live);
     CHECK(hud.round_number == 1);
     CHECK(hud.live_end_tick == m.s().live_end_tick);
-    CHECK(m.w->config_strings().get(kCsPlayers + kCov0).find("\\0\\0\\0\\800\\0\\1") != std::string_view::npos);
+    CHECK(m.w->config_strings().get(kCsPlayers + kCov0).find("\\0\\0\\0\\0\\1") != std::string_view::npos);
+    CHECK(sunder_gold_of(m.w->config_strings().get(team_gold_string(kTeamCovenant)), kCov0) == 800);
+    CHECK(sunder_gold_of(m.w->config_strings().get(team_gold_string(kTeamWardens)), kCov0) == -1);
 }
 
 TEST_CASE("sunder world: buying and selling are validated by the server") {
@@ -551,4 +554,191 @@ TEST_CASE("sunder world: fog hides players from the radar's spotting") {
     m.go_off("fog_scroll", Vec3(-350, -600, 0));
     m.step(8);
     CHECK((m.mode_bits(kWar0) & kMbSpottedByCovenant) == 0);
+}
+
+TEST_CASE("sunder world: crouching does not cancel a plant, walking away does") {
+    Match m;
+    m.until_live();
+    const u32 c = m.carrier();
+    m.start_plant(c);
+    m.step(5);
+    REQUIRE(m.s().planter == c + 1);
+    m.cmds[c].buttons = kButtonUse | kButtonDuck;
+    m.step(60);
+    CHECK(pmove_ducked(m.p(c).pm));
+    CHECK(m.s().planter == c + 1);
+    m.p(c).pm.origin.x += 9.0f;
+    m.step();
+    CHECK(m.s().planter == 0);
+}
+
+TEST_CASE("sunder world: nothing of the warmup or the last match comes into a new one") {
+    SunderRules r = short_rules();
+    r.warmup_time = 5.0f;
+    r.max_rounds = 2;
+    r.round_time = 5.0f;
+    Match m(r, 1, 1);
+    m.step(4);
+    REQUIRE(m.s().phase == MatchPhase::Warmup);
+    REQUIRE(m.buy(0, "fireball_staff") == BuyRefusal::None);
+    REQUIRE(m.buy(0, "ward_hood") == BuyRefusal::None);
+    const auto fresh = [&] {
+        m.until(MatchPhase::FreezeTime);
+        CHECK(m.s().round_number == 1);
+        CHECK(m.p(0).gold == 800);
+        CHECK(m.p(0).ward == 0.0f);
+        CHECK_FALSE(m.p(0).has_hood);
+        CHECK_FALSE(m.owns(0, "fireball_staff"));
+        CHECK(m.owns(0, "dagger"));
+    };
+    fresh();
+    // The Covenant wins both rounds; the survivor's kit ends with the match.
+    for (int round = 0; round < 2; ++round) {
+        m.until(MatchPhase::Live);
+        const u32 winner = m.p(0).alive ? 0 : 1;
+        m.w->add_inventory_item(winner, m.id("fireball_staff"));
+        m.p(winner).ward = 100.0f;
+        m.hit(0, 1, 1000.0f, "dagger");
+        m.until(MatchPhase::RoundEnd);
+    }
+    m.until(MatchPhase::MatchEnd);
+    m.until(MatchPhase::Warmup);
+    fresh();
+}
+
+TEST_CASE("sunder world: the Rift Seed drops even when the ground is full of items") {
+    Match m;
+    m.until_live();
+    const u32 c = m.carrier();
+    const u16 wand = m.id("hex_wand");
+    for (u32 i = 0; i < kMaxDroppedItems + 20; ++i) {
+        REQUIRE(m.w->spawn_dropped_item(wand, Vec3(-1000, 500, 40), Vec3(), 0, 0, true, kNullEntity));
+        if (i == 5) m.step();
+    }
+    CHECK(m.w->dropped_items().size() == kMaxDroppedItems);
+    m.kill(c);
+    m.step();
+    const EntityHandle seed = m.s().seed;
+    const DroppedItemComponent* d = m.w->dropped_items().get(seed.index());
+    REQUIRE(d);
+    CHECK(d->item == m.id("rift_seed") + 1u);
+    // Later drops push out wands, never the seed.
+    for (u32 i = 0; i < kMaxDroppedItems + 20; ++i) {
+        m.w->spawn_dropped_item(wand, Vec3(-1000, 500, 40), Vec3(), 0, 0, true, kNullEntity);
+    }
+    CHECK(m.w->entity(seed));
+}
+
+TEST_CASE("sunder world: a Warden killed by a projectile on the last tick of the Seal has not Sealed") {
+    Match m;
+    m.until_live();
+    m.plant();
+    m.start_seal(kWar0);
+    SunderState& s = m.s();
+    // A lethal bolt that arrives on the tick the Seal completes: both are decided in one tick.
+    const EntityHandle h = m.w->spawn_entity(EntityType::Projectile, "test_bolt");
+    ProjectileComponent* pc = m.w->projectiles().add(h.index());
+    REQUIRE(pc);
+    const ItemSpellDef& staff = m.def("fireball_staff");
+    const Vec3 at = m.p(kWar0).pm.origin;
+    pc->owner = m.handle(kCov1);
+    pc->item = static_cast<u16>(staff.item_id + 1u);
+    pc->spell = static_cast<u16>(staff.item_id * 2u);
+    pc->direct_damage = 500.0f;
+    pc->radius = 2.0f;
+    pc->expire_tick = m.w->tick() + 64;
+    pc->traj = projectile_trajectory(at + Vec3(30, 0, 0), Vec3(-1, 0, 0), 2000.0f, 0.0f, sub_ticks(m.w->tick()));
+    m.w->entity(h)->origin = at + Vec3(30, 0, 0);
+    s.seal_progress = sunder_seal_total(m.w->rules().sunder) - s.seal_rate;
+    m.step();
+    REQUIRE_FALSE(m.p(kWar0).alive);
+    CHECK(m.count(ModeEventKind::Sealed) == 0);
+    CHECK(s.phase == MatchPhase::RiftPlanted);
+}
+
+TEST_CASE("sunder world: a new round mends what was broken") {
+    SunderRules r = short_rules();
+    r.round_time = 5.0f;
+    Match m(r);
+    m.until_live();
+    const u32 index = stest::find_entity(*m.w, "func_breakable");
+    const EntityHandle crate = m.w->entities().handle_of(index);
+    const auto solid = [&] {
+        return m.w->collision()
+            .trace(Vec3(500, 650, 40), Vec3(700, 650, 40), Vec3(), Vec3(), grim::gbsp::kMaskShot)
+            .hit();
+    };
+    CHECK(solid());
+    m.damage(crate, 60.0f);
+    CHECK(m.w->breakables().get(index)->broken);
+    CHECK_FALSE(solid());
+    m.until(MatchPhase::FreezeTime);
+    CHECK_FALSE(m.w->breakables().get(index)->broken);
+    CHECK(m.w->breakables().get(index)->health == 50.0f);
+    CHECK(solid());
+    EntityState state;
+    REQUIRE(m.w->fill_entity_state(index, state));
+    CHECK(state.solid == static_cast<u8>(SolidKind::BrushModel));
+    CHECK((state.effect_bits & kEfHidden) == 0);
+}
+
+TEST_CASE("sunder world: a sold ward gives back what was worn before") {
+    Match m;
+    m.until(MatchPhase::FreezeTime);
+    m.step();
+    PlayerComponent& p = m.p(kWar0);
+    p.gold = 5000;
+    p.ward = 60.0f;
+    p.has_hood = true;
+    REQUIRE(m.buy(kWar0, "ward") == BuyRefusal::None);
+    CHECK(p.ward == 100.0f);
+    REQUIRE(m.sell(kWar0, "ward") == BuyRefusal::None);
+    CHECK(p.ward == 60.0f);
+    CHECK(p.has_hood);
+    CHECK(p.gold == 5000);
+    // Selling the lower tier takes the upgrade bought on top of it back too.
+    p.ward = 0.0f;
+    p.has_hood = false;
+    REQUIRE(m.buy(kWar0, "ward") == BuyRefusal::None);
+    REQUIRE(m.buy(kWar0, "ward_hood") == BuyRefusal::None);
+    REQUIRE(m.sell(kWar0, "ward") == BuyRefusal::None);
+    CHECK(p.ward == 0.0f);
+    CHECK_FALSE(p.has_hood);
+    CHECK(p.gold == 5000);
+    CHECK(m.sell(kWar0, "ward_hood") == BuyRefusal::NotForSale);
+}
+
+TEST_CASE("sunder world: more players than spawn points stand beside their own side's, not at the enemy's") {
+    Match m(short_rules(), 7, 5);
+    m.until(MatchPhase::FreezeTime);
+    m.step();
+    for (u32 slot = 0; slot < 12; ++slot) {
+        CAPTURE(slot);
+        const Vec3 at = m.p(slot).pm.origin;
+        CHECK(m.p(slot).alive);
+        CHECK(((at.x < 0.0f) == (m.p(slot).team == kTeamCovenant)));
+        for (u32 other = 0; other < slot; ++other) {
+            const Vec3 d = m.p(other).pm.origin - at;
+            CHECK(grim::max(grim::abs(d.x), grim::abs(d.y)) >= 32.0f);
+        }
+    }
+}
+
+TEST_CASE("sunder world: dropping a recharging focus leaves the wand ready") {
+    Match m;
+    m.until_live();
+    place(*m.w, kWar0, Vec3(1000, 600, 40));
+    m.give(kWar0, "frostshard_staff");
+    PlayerComponent& p = m.p(kWar0);
+    p.spell.charges[p.held_index] = 1;
+    m.cmds[kWar0].buttons = kButtonRecharge;
+    m.step(2);
+    REQUIRE(p.spell.recharge_end_tick != 0);
+    m.cmds[kWar0].buttons = 0;
+    REQUIRE(m.w->player_action(kWar0, PlayerAction::Drop, 0));
+    CHECK(p.spell.recharge_end_tick == 0);
+    m.step(40);  // the deploy
+    const u32 casts = p.spell.cast_seq;
+    m.tap(kWar0, kButtonCast);
+    CHECK(p.spell.cast_seq == casts + 1);
 }

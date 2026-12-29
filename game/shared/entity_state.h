@@ -119,7 +119,7 @@ static_assert(std::is_trivially_copyable_v<EntityState>, "EntityState must be PO
 static_assert(std::is_standard_layout_v<EntityState>, "EntityState must be standard layout");
 static_assert(sizeof(EntityState) == 120, "EntityState: explicit padding only");
 
-// ---- Status effects (pmove reads speed_scale) ----
+// ---- Status effects ----
 enum StatusEffect : u8 {
     kStatusBurn = 0,
     kStatusChill,
@@ -132,12 +132,17 @@ enum StatusEffect : u8 {
     kStatusCount = 8,
 };
 
+// Cast times are sub-ticks: tick * kSubTicks + UserCmd::fire_fraction. In 32 bits they would end after three days on one
+// map, so they are 64 bits wide and stored as tick and fraction.
+inline constexpr u32 kSubTicks = 256;
+constexpr u64 sub_ticks(u32 tick, u32 fraction = 0) { return static_cast<u64>(tick) * kSubTicks + fraction; }
+
 // Spell/resource state of one player, owned by the spell system: the world only stores, resets (on spawn) and
 // replicates it. Indices of the per-item arrays are inventory indices.
 struct PlayerSpellState {
     u16 charges[kMaxInventory] = {};  // charges loaded per carried item
     u16 reserve[kMaxInventory] = {};  // reserve per carried item
-    u32 next_cast_tick = 0;           // primary/alt fire ready at this tick
+    u32 next_cast_tick = 0;           // primary/alt fire ready at next_cast() (0: since the switch)
     u32 recharge_end_tick = 0;        // recharge (reload) completes at this tick (0 none)
     u32 charge_start_tick = 0;        // draw/charge-up started (0 none)
     u32 cast_seq = 0;                 // increments per cast (prediction ids)
@@ -148,8 +153,14 @@ struct PlayerSpellState {
     u8 burst_remaining = 0;
     u8 flags = 0;  // spell-system defined
     u8 zoom = 0;   // zoom level of the held item (0 = not zoomed; index + 1 into its zoom_levels)
-    u8 pad0 = 0;
+    u8 next_cast_fraction = 0;
     u16 pad1 = 0;
+
+    u64 next_cast() const { return sub_ticks(next_cast_tick, next_cast_fraction); }
+    void set_next_cast(u64 time) {
+        next_cast_tick = static_cast<u32>(time / kSubTicks);
+        next_cast_fraction = static_cast<u8>(time % kSubTicks);
+    }
 };
 static_assert(std::is_trivially_copyable_v<PlayerSpellState>, "PlayerSpellState must be POD");
 
@@ -197,8 +208,7 @@ struct PlayerState {
     u8 held_index = 0;  // inventory index of the held item (0xFF none)
     u8 inventory_count = 0;
     u16 inventory[kMaxInventory] = {};       // ItemTable ids + 1 (0 empty)
-    f32 item_move_speed = 250.0f;            // held item's move speed (PmoveInput::max_speed)
-    f32 speed_scale = 1.0f;                  // status-effect speed multiplier (PmoveInput::speed_scale)
+    f32 item_move_speed = 250.0f;            // held item's move speed (player_item_speed)
     u32 item_switch_tick = 0;                // the held item becomes ready at this tick (deploy)
     u32 status_end_tick[kStatusCount] = {};  // StatusEffect expiry ticks (0 = inactive)
     f32 view_height = kEyeOffsetStand;       // smoothed eye height above the origin (= pm.view_offset)
@@ -220,6 +230,6 @@ struct PlayerState {
 static_assert(std::is_trivially_copyable_v<PlayerState>, "PlayerState must be POD");
 static_assert(std::is_standard_layout_v<PlayerState>, "PlayerState must be standard layout");
 static_assert(sizeof(PlayerSpellState) == 68, "PlayerSpellState: explicit padding only");
-static_assert(sizeof(PlayerState) == 320, "PlayerState: explicit padding only");
+static_assert(sizeof(PlayerState) == 316, "PlayerState: explicit padding only");
 
 }  // namespace game

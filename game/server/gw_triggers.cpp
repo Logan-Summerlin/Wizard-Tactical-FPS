@@ -258,6 +258,21 @@ void WorldAccess::breakable_break(GameWorld& w, EntityHandle self, EntityHandle 
     if (e->target) w.fire_targets(e->target, attacker);
 }
 
+void GameWorld::restore_breakables() {
+    const u32 hw = entities_.high_water();
+    for (u32 i = 0; i < hw; ++i) {
+        BreakableComponent* b = breakables_.get(i);
+        if (!b || !entities_.live(i)) continue;
+        b->health = b->max_health;
+        if (!b->broken) continue;
+        b->broken = false;
+        EntityCore& e = entities_.at(i);
+        if (e.brush_model >= 0) collision_.set_model_solid(static_cast<u32>(e.brush_model), true);
+        e.flags = static_cast<u16>((e.flags & ~kEntDead) | kEntSolid | kEntDamageable);
+        e.effect_bits = static_cast<u16>(e.effect_bits & ~kEfHidden);
+    }
+}
+
 // ---- Targets, use, lights, zones ----
 
 u32 GameWorld::fire_targets(u16 name, EntityHandle activator) {

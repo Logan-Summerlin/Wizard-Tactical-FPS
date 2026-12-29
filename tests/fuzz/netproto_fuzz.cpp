@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "engine/core/project.h"
+#include "game/shared/spell_defs.h"
 #include "tests/fuzz/fuzz_common.h"
 #include "tests/fuzz/game_fuzz_common.h"
 
@@ -86,7 +87,7 @@ void on_config_string(void* user, const NetConfigString& e) {
     check(e.index < kCsCount && e.index > s.last);
     check(e.text.size() < kConfigStringLength && printable(e.text));
     s.last = e.index;
-    check(s.table->set(e.index, e.text));
+    if (config_string_visible(e.index, kTeamCovenant)) check(s.table->set(e.index, e.text));
 }
 
 struct ConfigStringsMessage {
@@ -104,10 +105,10 @@ bool read_strings(const u8* data, u32 size, ConfigStringsMessage* m) {
 }
 
 bool decode_config_strings(const u8* data, u32 size, bool ours) {
-    return check_round_trip<ConfigStringsMessage>(data, size, ours, read_strings,
-                                                  [](const ConfigStringsMessage& m, u8* out, u32 capacity) {
-                                                      return net_write_config_strings(m.id, m.table, 0, out, capacity);
-                                                  });
+    return check_round_trip<ConfigStringsMessage>(
+        data, size, ours, read_strings, [](const ConfigStringsMessage& m, u8* out, u32 capacity) {
+            return net_write_config_strings(m.id, m.table, 0, kTeamCovenant, out, capacity);
+        });
 }
 
 bool read_gamestate(const u8* data, u32 size, Gamestate* m) {
@@ -118,7 +119,10 @@ bool read_gamestate(const u8* data, u32 size, Gamestate* m) {
     check(grim::project_is_map_name(g.map_name.view(), 63));
     check(g.item_count <= kCsMaxItems);
     for (u32 i = 0; i < g.item_count; ++i) {
-        check(std::isfinite(g.item_speed[i]) && g.item_speed[i] >= 0.0f && g.item_slot[i] < ItemSlot::Count);
+        const PlayerItem& item = g.items[i];
+        check(std::isfinite(item.move_speed) && item.move_speed >= 0.0f && item.slot < ItemSlot::Count);
+        check(std::isfinite(item.move_speed_zoomed) && item.move_speed_zoomed >= 0.0f);
+        check(item.zoom_levels <= kMaxZoomLevels);
     }
     check(move_vars_sane(g.move_vars) && rules_sane(g.rules));
     for (u32 i = 0; i < kCsCount; ++i) check(printable(m->cs.get(i)));
@@ -192,11 +196,12 @@ u32 gen_config_strings(Reader& in) {
     read_config_strings(in, 24, kCsCount + 2, &g_cs);  // a few out-of-range indices (rejected by set)
     const u16 id = in.u16();
     const u32 from = in.u8() % (g_cs.serial() + 1);
-    const u32 n = net_write_config_strings(id, g_cs, from, g_encoded, kBufBytes);
+    const u32 n = net_write_config_strings(id, g_cs, from, kTeamCovenant, g_encoded, kBufBytes);
     static ConfigStringsMessage got;
     check(read_strings(g_encoded, n, &got) && got.id == id);
-    for (u32 i = 0; i < kCsCount; ++i) {  // exactly the strings modified after `from`
-        check(got.table.get(i) == (g_cs.modified_serial(i) > from ? net_text(g_cs.get(i)) : std::string()));
+    for (u32 i = 0; i < kCsCount; ++i) {  // exactly the strings modified after `from` that the team may read
+        const bool sent = g_cs.modified_serial(i) > from && config_string_visible(i, kTeamCovenant);
+        check(got.table.get(i) == (sent ? net_text(g_cs.get(i)) : std::string()));
     }
     return n;
 }
@@ -216,8 +221,10 @@ u32 gen_gamestate(Reader& in) {
     edit_rules(in, g.rules);
     g.item_count = in.u8() % (kCsMaxItems + 8);  // the writer sends at most kCsMaxItems
     for (u32 i = 0; i < g.item_count && i < kCsMaxItems; ++i) {
-        g.item_speed[i] = in.f32();
-        g.item_slot[i] = static_cast<ItemSlot>(i % static_cast<u32>(ItemSlot::Count));
+        g.items[i].move_speed = in.f32();
+        g.items[i].move_speed_zoomed = g.items[i].move_speed * 0.5f;
+        g.items[i].slot = static_cast<ItemSlot>(i % static_cast<u32>(ItemSlot::Count));
+        g.items[i].zoom_levels = static_cast<u8>(i % (kMaxZoomLevels + 1));
     }
     read_config_strings(in, 24, kCsCount, &g_sent.cs);
     NetBaselines& b = g_sent.baselines;
@@ -248,10 +255,14 @@ u32 gen_gamestate(Reader& in) {
     game_rules_sanitize(g.rules);
     check(move_vars_equal(g.move_vars, d.move_vars) && rules_bits_equal(g.rules, d.rules));
     for (u32 i = 0; i < d.item_count; ++i) {
-        const f32 s = g.item_speed[i];
-        check(d.item_speed[i] == (std::isfinite(s) && s >= 0.0f ? s : 250.0f) && d.item_slot[i] == g.item_slot[i]);
+        const auto expected = [](f32 sent, f32 fallback) {
+            return std::isfinite(sent) && sent >= 0.0f ? sent : fallback;
+        };
+        check(d.items[i].move_speed == expected(g.items[i].move_speed, kNoItemMoveSpeed));
+        check(d.items[i].move_speed_zoomed == expected(g.items[i].move_speed_zoomed, 0.0f));
+        check(d.items[i].slot == g.items[i].slot && d.items[i].zoom_levels == g.items[i].zoom_levels);
     }
-    for (u32 i = 0; i < kCsCount; ++i) check(got.cs.get(i) == net_text(g_sent.cs.get(i)));
+    for (u32 i = 0; i < kCsTeamGold; ++i) check(got.cs.get(i) == net_text(g_sent.cs.get(i)));
     for (u32 i = 0; i < kMaxEntities; ++i) {
         check(got.baselines.valid[i] == b.valid[i]);
         check(!b.valid[i] || wire_equal(entity_state_fields(), &got.baselines.states[i], &b.states[i]));

@@ -8,6 +8,7 @@
 #include "engine/core/math.h"
 #include "game/shared/game_types.h"
 #include "game/shared/net_fields.h"
+#include "game/shared/spell_defs.h"
 
 namespace game {
 
@@ -223,10 +224,10 @@ bool net_read_cmd_packet(const u8* data, u32 size, NetCmdPacket* out) {
 
 namespace {
 
-void write_cs_entries(grim::BitWriter& w, const ConfigStrings& cs, u32 from_serial, u32 to_serial) {
+void write_cs_entries(grim::BitWriter& w, const ConfigStrings& cs, u32 from_serial, u32 to_serial, u8 team) {
     for (u32 i = 0; i < kCsCount; ++i) {
         const u32 serial = cs.modified_serial(i);
-        if (serial <= from_serial || serial > to_serial) continue;
+        if (serial <= from_serial || serial > to_serial || !config_string_visible(i, team)) continue;
         w.write_bool(true);
         w.write_var_u32(i);
         w.write_var_u32(to_serial - serial);
@@ -268,12 +269,13 @@ bool read_cs_entries(grim::BitReader& r, u32 to_serial, u32 max_entries, NetConf
 
 }  // namespace
 
-u32 net_write_config_strings(u16 gamestate_id, const ConfigStrings& cs, u32 from_serial, u8* out, u32 capacity) {
+u32 net_write_config_strings(u16 gamestate_id, const ConfigStrings& cs, u32 from_serial, u8 team, u8* out,
+                             u32 capacity) {
     grim::BitWriter w(out, capacity);
     w.write_u8(kSvcConfigStrings);
     w.write_u16(gamestate_id);
     w.write_var_u32(cs.serial());
-    write_cs_entries(w, cs, from_serial, cs.serial());
+    write_cs_entries(w, cs, from_serial, cs.serial(), team);
     return w.overflowed() ? 0 : net_bytes(w);
 }
 
@@ -309,14 +311,17 @@ u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, c
     net_write_rules(w, info.rules);
     w.write_u8(static_cast<u8>(info.item_count > kCsMaxItems ? kCsMaxItems : info.item_count));
     for (u32 i = 0; i < info.item_count && i < kCsMaxItems; ++i) {
-        w.write_f32(info.item_speed[i]);
-        w.write_u8(static_cast<u8>(info.item_slot[i]));
+        const PlayerItem& item = info.items[i];
+        w.write_f32(item.move_speed);
+        w.write_f32(item.move_speed_zoomed);
+        w.write_u8(static_cast<u8>(item.slot));
+        w.write_u8(item.zoom_levels);
     }
     // Every non-empty config string (as of cs.serial()).
     w.write_var_u32(cs.serial());
     for (u32 i = 0; i < kCsCount; ++i) {
         const std::string_view s = cs.get(i);
-        if (s.empty()) continue;
+        if (s.empty() || i >= kCsTeamGold) continue;
         w.write_bool(true);
         w.write_var_u32(i);
         w.write_string(s, kMaxCsText);
@@ -365,10 +370,15 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
     g.item_count = r.read_u8();
     if (r.has_error() || g.item_count > kCsMaxItems) return false;
     for (u32 i = 0; i < g.item_count; ++i) {
-        const f32 s = r.read_f32();
-        g.item_speed[i] = grim::is_finite(s) && s >= 0.0f ? s : 250.0f;
+        PlayerItem& item = g.items[i];
+        const f32 speed = r.read_f32();
+        item.move_speed = grim::is_finite(speed) && speed >= 0.0f ? speed : kNoItemMoveSpeed;
+        const f32 zoomed = r.read_f32();
+        item.move_speed_zoomed = grim::is_finite(zoomed) && zoomed >= 0.0f ? zoomed : 0.0f;
         const u8 slot = r.read_u8();
-        g.item_slot[i] = slot < static_cast<u8>(ItemSlot::Count) ? static_cast<ItemSlot>(slot) : ItemSlot::None;
+        item.slot = slot < static_cast<u8>(ItemSlot::Count) ? static_cast<ItemSlot>(slot) : ItemSlot::None;
+        const u8 levels = r.read_u8();
+        item.zoom_levels = levels <= kMaxZoomLevels ? levels : u8{0};
     }
     if (r.has_error() || g.gamestate_id == 0 || g.tick_rate == 0 || g.snapshot_interval == 0 ||
         (g.client_slot != 0xFF && g.client_slot >= kMaxPlayers)) {
@@ -390,7 +400,7 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
         if (++count > kCsCount) return false;
         const u32 index = r.read_var_u32();
         if (!r.read_string(text, sizeof(text), kMaxCsText)) return false;
-        if (r.has_error() || index >= kCsCount || static_cast<i32>(index) <= prev_index) return false;
+        if (r.has_error() || index >= kCsTeamGold || static_cast<i32>(index) <= prev_index) return false;
         prev_index = static_cast<i32>(index);
         sanitize_text(text);
         cs->set(index, text);

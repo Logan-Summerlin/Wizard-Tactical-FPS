@@ -4,7 +4,9 @@
 #include <string_view>
 #include <type_traits>
 
+#include "engine/core/fixed_string.h"
 #include "engine/core/math.h"
+#include "game/shared/config_strings.h"
 #include "game/shared/entity.h"
 #include "game/shared/game_rules.h"
 
@@ -194,6 +196,11 @@ struct SunderHud {
 bool sunder_hud_encode(const SunderState& s, const SunderRules& r, u8 match_winner, char* out, usize capacity);
 // Parses a kCsModeState string; false (and `out` untouched) when malformed.
 bool sunder_hud_decode(std::string_view text, SunderHud* out);
+// The kCsTeamGold string of a team: "<slot><gold>" per player, a character from '0' on and four hexadecimal digits.
+// Players beyond the length of a config string are left out (19 fit).
+void sunder_gold_append(grim::FixedString<kConfigStringLength>& text, u32 slot, u32 gold);
+// The gold of `slot` in that string; -1 when it is not there (or not the reader's to know).
+i32 sunder_gold_of(std::string_view text, u32 slot);
 // Seal progress shown at `tick` (0..total).
 u32 sunder_hud_seal_progress(const SunderHud& h, u32 tick);
 

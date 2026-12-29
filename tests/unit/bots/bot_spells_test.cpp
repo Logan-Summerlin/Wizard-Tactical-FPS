@@ -89,7 +89,7 @@ TEST_CASE("bot utility: the solver's throws go off where they aim") {
             // The aim it returns flies there again (the flight the server runs).
             const Vec3 dir = grim::angles_forward(grim::Angles(aim.pitch, aim.yaw, 0.0f));
             const f32 v = cd.speed * cd.thrown.strength[static_cast<u32>(aim.strength)];
-            const ThrownBody body = thrown_launch(eye, dir, v, Vec3(), g, t.w->tick() * kSubTicks);
+            const ThrownBody body = thrown_launch(eye, dir, v, Vec3(), g, sub_ticks(t.w->tick()));
             Vec3 again;
             REQUIRE(thrown_simulate(t.sw->trace, cd.thrown, g, body, t.w->tick(), kNoEntity, &again));
             CHECK(grim::bit_equal(again, aim.lands));
@@ -198,7 +198,7 @@ TEST_CASE("bot utility: a Covenant bot throws its Grave Bell onto the site as th
 
 // ---- Signatures ----
 
-TEST_CASE("bot signatures: five a side pick by role, two of each archetype at most") {
+TEST_CASE("bot signatures: five a side all pick, by role, three of each archetype at most") {
     World t(with_archetypes());
     t.add_bots(5, 5);
     t.until(MatchPhase::Live);
@@ -207,15 +207,14 @@ TEST_CASE("bot signatures: five a side pick by role, two of each archetype at mo
     u32 of_wardens[3] = {};
     for (u32 slot = 0; slot < 10; ++slot) {
         CAPTURE(slot);
-        // The Covenant bots that lead the execute (even slots) throw the bolt, the others raise Barriers; both are full
-        // for the fifth.
-        const u32 role = slot == 4 ? 0 : slot % 2 == 0 ? warlock : wizard;
+        // The Covenant bots that lead the execute (even slots) throw the bolt, the others raise Barriers.
+        const u32 role = slot % 2 == 0 ? warlock : wizard;
         if (slot < 5) CHECK(t.p(slot).archetype == role);
         if (slot >= 5) ++of_wardens[t.p(slot).archetype];
         Context c;
         CHECK(bot_archetype_pick(c.of(t), t.p(slot), slot) == 0);  // picks are closed in the Live phase
     }
-    CHECK(of_wardens[wizard] == 2);
+    CHECK(of_wardens[wizard] == 3);
     CHECK(of_wardens[warlock] == 2);
 }
 

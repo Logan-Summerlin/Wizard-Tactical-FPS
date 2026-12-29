@@ -146,6 +146,7 @@ void time_gates(GameWorld& w) {
 // ---- Phases ----
 
 void start_round(GameWorld& w);
+void reset_economy(GameWorld& w);
 
 void enter_warmup(GameWorld& w) {
     SunderState& s = w.sunder();
@@ -168,22 +169,18 @@ void enter_warmup(GameWorld& w) {
 
 void start_match(GameWorld& w) {
     SunderState& s = w.sunder();
-    const SunderRules& r = rules_of(w);
     s = SunderState{};
     s.match_started = 1;
-    for (u8& l : s.loss_level) l = static_cast<u8>(r.starting_loss_level);
-    SunderScratch& sc = sunder_scratch(w);
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         PlayerComponent* p = w.player(slot);
         if (!p) continue;
-        p->gold = r.start_money;
         p->kills = 0;
         p->deaths = 0;
         p->assists = 0;
         p->mvps = 0;
         p->mode_flags = 0;
-        sc.kits[slot] = SunderKit{};
     }
+    reset_economy(w);
     sunder_event(w, ModeEventKind::MatchStart, kNullEntity);
     start_round(w);
 }
@@ -213,6 +210,7 @@ void start_round(GameWorld& w) {
     SunderScratch& sc = sunder_scratch(w);
     stash_survivors(w);
     clear_round_entities(w);
+    w.restore_breakables();
     close_gates(w);
     ++s.round_number;
     s.result = RoundEndReason::None;
@@ -259,7 +257,7 @@ void go_live(GameWorld& w) {
     sunder_event(w, ModeEventKind::RoundLive, kNullEntity);
 }
 
-// Halftime and overtime halves: the economy and the kits start over.
+// A new match, halftime and overtime halves: the economy and the kits start over.
 void reset_economy(GameWorld& w) {
     SunderState& s = w.sunder();
     SunderScratch& sc = sunder_scratch(w);
@@ -421,16 +419,20 @@ void run_round_rules(GameWorld& w) {
     if (r.reason != RoundEndReason::None) sunder_end_round(w, r.reason, r.winner);
 }
 
-// The scoreboard part of the player config strings ("\kills\deaths\assists\gold\mvps\alive").
+// The scoreboard part of the player config strings ("\kills\deaths\assists\mvps\alive") and the gold, which only
+// the own team may read.
 void write_player_strings(GameWorld& w) {
+    grim::FixedString<kConfigStringLength> gold[kTeamCount];
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         const PlayerComponent* p = w.player(slot);
         if (!p) continue;
         char extra[64];
-        grim::str_format(extra, sizeof(extra), "\\%u\\%u\\%u\\%u\\%u\\%d", p->kills, p->deaths, p->assists, p->gold,
-                         p->mvps, p->alive ? 1 : 0);
+        grim::str_format(extra, sizeof(extra), "\\%u\\%u\\%u\\%u\\%d", p->kills, p->deaths, p->assists, p->mvps,
+                         p->alive ? 1 : 0);
         w.set_player_info(slot, extra);
+        if (playing_team(p->team)) sunder_gold_append(gold[p->team], slot, p->gold);
     }
+    for (u32 team = 0; team < kTeamCount; ++team) w.config_strings().set(team_gold_string(team), gold[team].view());
 }
 
 void write_hud_string(GameWorld& w) {
@@ -714,14 +716,21 @@ void sv_sunder_init() {
     s.on_player_cmd = hook_player_cmd;
     s.on_player_death = hook_player_death;
     s.on_damage = hook_damage;
-    s.on_tick_end = hook_tick_end;
     s.on_entity_free = hook_entity_free;
     s.on_player_action = hook_player_action;
     register_game_system(s);
+
+    // The round rules judge a finished tick: every projectile, field and minion has done its damage.
+    GameSystem rules;
+    rules.name = "sunder_rules";
+    rules.order = 900;
+    rules.on_tick_end = hook_tick_end;
+    register_game_system(rules);
 }
 
 void sv_sunder_shutdown() {
     unregister_game_system("sunder");
+    unregister_game_system("sunder_rules");
     Registry& r = registry();
     for (u32 i = 0; i < kMaxScratchWorlds; ++i) {
         if (r.scratch[i]) grim::mem_delete(r.scratch[i]);

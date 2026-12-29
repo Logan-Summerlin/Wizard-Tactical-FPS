@@ -66,7 +66,7 @@ TEST_CASE("archetypes: the file parses without warnings; two are playable") {
     CHECK(file.warnings() == 0);
     CHECK(file.count() == 6);
     CHECK(file.playable_count() == 2);
-    CHECK(file.limit_per_team() == 2);
+    CHECK(file.limit_per_team() == 3);
     const i32 wizard = file.find_id("wizard");
     const i32 warlock = file.find_id("warlock");
     REQUIRE(wizard >= 0);
@@ -253,4 +253,26 @@ TEST_CASE("archetypes: the Hex Mark: +10% damage for 4 s, seen by the caster's t
     CHECK_FALSE(t.p(enemy).alive);
     CHECK(t.p(lock).signature_charges == 1);
     CHECK(t.signature_event(kSignatureEvRefund));
+}
+
+TEST_CASE("archetypes: a blast does not pass a Barrier, nor hurt who stands behind it") {
+    World t;
+    const u32 wiz = t.add("wizard", kTeamCovenant, Vec3(-600, 0, 40), "wizard");
+    t.look_at(wiz, Vec3(-200, 0, 0));
+    t.signature(wiz);
+    REQUIRE(t.barrier());
+    t.run(64);
+    const u32 behind = t.add("behind", kTeamCovenant, Vec3(-230, 0, 40));
+    const u32 open = t.add("open", kTeamCovenant, Vec3(-130, 60, 40));
+    GameWorld::RadiusDamage rd;
+    rd.center = Vec3(-160, 0, 40);
+    rd.radius = 200.0f;
+    rd.damage = 50.0f;
+    const f32 wall = t.w->barriers().get(t.barrier().index())->health;
+    t.w->apply_radius_damage(rd);
+    CHECK(t.health(behind) == 100.0f);
+    CHECK(t.health(open) < 100.0f);
+    CHECK(t.w->barriers().get(t.barrier().index())->health < wall);  // the wall itself is hit
+    CHECK_FALSE(t.w->path_clear(rd.center, t.p(behind).pm.origin));
+    CHECK(t.w->path_clear(rd.center, t.p(open).pm.origin));
 }

@@ -12,6 +12,7 @@
 #include "game/shared/game_rules.h"
 #include "game/shared/items.h"
 #include "game/shared/move_vars.h"
+#include "game/shared/player_step.h"
 #include "game/shared/usercmd.h"
 
 namespace game {
@@ -20,7 +21,7 @@ namespace game {
 
 // NetConnectionConfig::protocol_version of the game protocol (Hello/Welcome
 // reject other values). Bump on any wire change.
-inline constexpr u32 kNetGameProtocol = 0x53500004u;  // "SP" v4: the items' slots in the gamestate
+inline constexpr u32 kNetGameProtocol = 0x53500005u;  // "SP" v5: gold per team, zoom data of the items
 
 // Unreliable payload budget (engine/net kNetMaxUnreliablePayload = 1,200 - 10 header bytes).
 inline constexpr u32 kNetGamePayloadBytes = 1190;
@@ -110,8 +111,9 @@ struct NetConfigString {
 };
 
 // kSvcConfigStrings (reliable): entries in ascending index order.
-// Encoder: every string of `cs` whose modified_serial is in (from_serial, cs.serial()].
-u32 net_write_config_strings(u16 gamestate_id, const ConfigStrings& cs, u32 from_serial, u8* out, u32 capacity);
+// Encoder: every string of `cs` that `team` may read and whose modified_serial is in (from_serial, cs.serial()].
+u32 net_write_config_strings(u16 gamestate_id, const ConfigStrings& cs, u32 from_serial, u8 team, u8* out,
+                             u32 capacity);
 // Decoder: calls fn(user, entry) per string (entry.text is valid during the call only; control characters are replaced
 // with '?').
 using NetConfigStringFn = void (*)(void* user, const NetConfigString& entry);
@@ -133,11 +135,9 @@ struct NetGamestateInfo {
     u64 map_checksum = 0;  // .gbsp source checksum (BspMap header)
     MoveVars move_vars = move_vars_default();
     GameRules rules;
-    u32 cs_serial = 0;   // ConfigStrings::serial() of the strings below
-    u32 item_count = 0;  // ItemTable entries (ids 0..count-1)
-    // Per item id, for the prediction of item switches: ItemDef::move_speed and ItemDef::slot.
-    f32 item_speed[kCsMaxItems] = {};
-    ItemSlot item_slot[kCsMaxItems] = {};
+    u32 cs_serial = 0;              // ConfigStrings::serial() of the strings below
+    u32 item_count = 0;             // ItemTable entries (ids 0..count-1)
+    PlayerItem items[kCsMaxItems];  // per item id, for the prediction
 };
 
 // Baselines: the state of every entity at map load. Entities that appear in a snapshot without a delta base are
@@ -151,7 +151,8 @@ struct NetBaselines {
 const EntityState& net_default_entity_state();
 const PlayerState& net_default_player_state();
 
-// Writes a kSvcGamestate message. Returns the byte size, or 0 when it does not fit.
+// Writes a kSvcGamestate message (without the strings of one team only: the first snapshots bring those). Returns the
+// byte size, or 0 when it does not fit.
 u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, const NetBaselines& baselines, u8* out,
                         u32 capacity);
 // Parses a kSvcGamestate message. `cs` is cleared and filled; `baselines`

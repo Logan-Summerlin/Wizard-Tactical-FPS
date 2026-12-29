@@ -72,7 +72,7 @@ struct World : Sim {
         shot.item_id = id("snare_glyph");
         shot.origin = floor_point + Vec3(0, 0, 6);
         shot.dir = shot.aim = Vec3(0, 0, -1);
-        shot.time = w->tick() * kSubTicks;
+        shot.time = sub_ticks(w->tick());
         combat_spawn_thrown(*sw, handle(owner), def("snare_glyph"), shot);
     }
     u32 glyphs(u32* out = nullptr) const { return projectiles("snare_glyph", out); }
@@ -426,6 +426,49 @@ TEST_CASE("arsenal: a glyph fizzles after 75 s, as the oldest of a team's four, 
     CHECK(t.glyphs(&left) == 1);
     CHECK(t.w->entities().at(left).origin.y == Approx(0.0f));
     CHECK(t.seen[kSpellEvExplosion] == 0);
+}
+
+TEST_CASE("arsenal: a glyph that arms as the oldest goes still belongs to its owner") {
+    World t(floor_room());
+    const u32 owner = t.add("owner", Vec3(-800, 0, 40), kTeamCovenant);
+    const u32 mate = t.add("mate", Vec3(-800, 300, 40), kTeamCovenant);
+    // The owner's glyph is the last in the pool, so removing the oldest moves it.
+    for (u32 k = 0; k < 3; ++k) {
+        t.drop_glyph(mate, Vec3(-500, -900 + 150.0f * static_cast<f32>(k), 0));
+        t.run(4);
+    }
+    t.run(seconds_to_ticks(1.5f) + 8);
+    REQUIRE(t.glyphs() == 3);
+    t.drop_glyph(owner, Vec3(300, 600, 0));
+    const u32 enemy = t.add("enemy", Vec3(300, 600, 40), kTeamWardens);  // sets it off on the tick it arms
+    EntityHandle attacker;
+    for (u32 k = 0; k < 200 && !attacker; ++k) {
+        t.run();
+        for (const GameEvent& e : t.w->events()) {
+            if (e.type == GameEventType::DamageTaken && e.entity == t.handle(enemy)) attacker = e.other;
+        }
+    }
+    CHECK(attacker == t.handle(owner));
+}
+
+TEST_CASE("arsenal: a glyph thrown at a body falls to the floor before it arms") {
+    World t(floor_room());
+    const u32 owner = t.add("owner", Vec3(-800, 0, 40), kTeamCovenant);
+    const u32 enemy = t.add("enemy", Vec3(-500, 0, 40), kTeamWardens);
+    t.give(owner, "snare_glyph");
+    t.look_at(owner, t.eye(enemy), kButtonCast);
+    t.run(4);
+    t.cmds[owner].buttons = 0;
+    u32 glyph = 0;
+    for (u32 k = 0; k < 64 && t.glyphs(&glyph) == 0; ++k) t.run();
+    REQUIRE(t.glyphs(&glyph) == 1);
+    for (u32 k = 0; k < 128 && t.w->entity(t.w->entities().handle_of(glyph)); ++k) {
+        t.run();
+        if (t.w->projectiles().get(glyph) && t.w->projectiles().get(glyph)->traj.type == TrajectoryType::Stationary)
+            break;
+    }
+    REQUIRE(t.glyphs(&glyph) == 1);
+    CHECK(t.w->entities().at(glyph).origin.z < 4.0f);
 }
 
 // ---- Barriers and the leap ----

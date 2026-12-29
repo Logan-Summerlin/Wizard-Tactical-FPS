@@ -475,6 +475,39 @@ void checkpoints_format_summary(const CheckpointCompareResult& r, grim::TextBuil
 
 // ---- Settings drift ----
 
+namespace {
+
+// The name of the GameRules field at byte `offset`.
+const char* rule_name(u32 offset) {
+    struct Name {
+        usize offset;
+        const char* name;
+    };
+    static constexpr Name kNames[] = {
+        {offsetof(GameRules, mode), "mode"},
+        {offsetof(GameRules, respawn_time), "respawn_time"},
+        {offsetof(GameRules, friendly_fire), "friendly_fire"},
+        {offsetof(GameRules, friendly_fire_direct), "friendly_fire_direct"},
+        {offsetof(GameRules, friendly_fire_area), "friendly_fire_area"},
+        {offsetof(GameRules, fall_damage), "fall_damage"},
+        {offsetof(GameRules, cheats), "cheats"},
+        {offsetof(GameRules, dummy_respawn_scale), "dummy_respawn_scale"},
+        {offsetof(GameRules, archetypes), "archetypes"},
+        {offsetof(GameRules, archetype_limit), "archetype_limit"},
+    };
+    for (const Name& n : kNames) {
+        if (n.offset == offset) return n.name;
+    }
+    for (u32 i = 0; i < kSunderRuleCount; ++i) {
+        const SunderRuleInfo& r = sunder_rule_info(static_cast<SunderRuleIndex>(i));
+        const usize first = offsetof(GameRules, sunder) + r.offset;
+        if (offset >= first && offset < first + 4 * static_cast<usize>(r.count)) return r.key;
+    }
+    return "?";
+}
+
+}  // namespace
+
 u32 replay_settings_drift(const DemoHeader& recorded, const MoveVars& current_move_vars, const GameRules& current_rules,
                           grim::TextBuilder* description) {
     u32 n = 0;
@@ -493,17 +526,13 @@ u32 replay_settings_drift(const DemoHeader& recorded, const MoveVars& current_mo
         }
         ++n;
     }
-    static const char* const kRuleNames[kGameRulesFieldCount] = {
-        "mode",        "respawn_time", "friendly_fire",       "friendly_fire_direct", "friendly_fire_area",
-        "fall_damage", "cheats",       "dummy_respawn_scale",
-    };
     for (u32 i = 0; i < kGameRulesFieldCount; ++i) {
         u32 a = 0, b = 0;
         std::memcpy(&a, reinterpret_cast<const u8*>(&recorded.rules) + 4 * i, 4);
         std::memcpy(&b, reinterpret_cast<const u8*>(&current_rules) + 4 * i, 4);
         if (a == b) continue;
         if (description) {
-            description->appendf("%srules %s: recorded 0x%08x, now 0x%08x", n ? "; " : "", kRuleNames[i], a, b);
+            description->appendf("%srules %s: recorded 0x%08x, now 0x%08x", n ? "; " : "", rule_name(4 * i), a, b);
         }
         ++n;
     }

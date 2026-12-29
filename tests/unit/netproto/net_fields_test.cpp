@@ -81,7 +81,7 @@ TEST_CASE("netfields: the tables are consistent and cover every byte of their st
     check_coverage(player_state_fields(), {{offsetof(PlayerState, server_tick), 4},
                                            {offsetof(PlayerState, pad), 2},
                                            {offsetof(PlayerState, pad2), 2},
-                                           {offsetof(PlayerState, spell) + offsetof(PlayerSpellState, pad0), 3}});
+                                           {offsetof(PlayerState, spell) + offsetof(PlayerSpellState, pad1), 2}});
     check_coverage(game_event_fields(), {{offsetof(GameEvent, tick), 4}, {offsetof(GameEvent, pad), 8}});
     check_coverage(usercmd_fields(), {});
 }

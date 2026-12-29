@@ -21,7 +21,7 @@ using grim::usize;
 
 // Bumped whenever simulation behaviour changes in a way that makes old demos (command streams) re-simulate differently.
 // Written into every demo header and into the "version" config string.
-inline constexpr u32 kGameSimVersion = 1;
+inline constexpr u32 kGameSimVersion = 2;
 
 // ---- Capacities ----
 inline constexpr u32 kMaxEntities = 2048;  // EntityHandle index is 11 bits

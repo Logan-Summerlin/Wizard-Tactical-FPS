@@ -20,6 +20,8 @@ struct SunderKit {
 struct SunderPurchase {
     u16 item = 0;  // id + 1
     u32 cost = 0;
+    f32 old_ward = 0.0f;  // what the buyer wore before
+    bool old_hood = false;
 };
 inline constexpr u32 kMaxPurchases = 12;
 

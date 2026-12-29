@@ -316,10 +316,7 @@ EntityHandle visible_enemy_minion(const GameWorld& w, const PlayerComponent& p, 
         const Vec3 to = head - eye;
         const f32 d = grim::length(to);
         if (d >= best || d < 1.0f || grim::dot(view, to * (1.0f / d)) < 0.5f) continue;  // 120 degree view
-        if (w.collision().trace(eye, head, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit() ||
-            sv_vision_blocked(w, eye, head)) {
-            continue;
-        }
+        if (!sv_sees(w, eye, head)) continue;
         best = d;
         found = w.entities().handle_of(i);
     }
@@ -1619,7 +1616,7 @@ void SunderBot::aim(const BotContext& ctx, f32 dt, f32 sway) {
 
 // Whether the trigger may be pressed this tick.
 bool SunderBot::trigger_ready(const BotSkill& skill, const CastDef& def, const PlayerComponent& p, u32 tick) {
-    if (tick < next_press_tick_ || p.spell.next_cast_tick >= (tick + 1) * kSubTicks) return false;
+    if (tick < next_press_tick_ || p.spell.next_cast() >= sub_ticks(tick + 1)) return false;
     grim::Rng rng = grim::rng_stream(seed_, tick, 19);
     const f32 tap = skill.tap_interval * rng.range_f32(0.85f, 1.3f);
     const f32 refire = def.interval + skill.tap_interval * rng.range_f32(0.0f, 0.5f);
@@ -1658,9 +1655,9 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, Vec3 at, b
     if (def->channel) {
         // A channel starts only on a new press. A trigger that was already down when the bot drew the item, or was
         // pressed before the item could cast, runs no channel however long it is held: it is let go and pressed again.
-        const u32 now = w.tick() * kSubTicks;
+        const u64 now = sub_ticks(w.tick());
         const bool ready =
-            attack_held_ ? sd && spell_channel_cast(*sd, p.spell, now) >= 0 : p.spell.next_cast_tick < now + kSubTicks;
+            attack_held_ ? sd && spell_channel_cast(*sd, p.spell, now) >= 0 : p.spell.next_cast() < now + kSubTicks;
         if (!ready || (def->range > 0.0f && dist > def->range)) {
             attack_held_ = false;
             return;

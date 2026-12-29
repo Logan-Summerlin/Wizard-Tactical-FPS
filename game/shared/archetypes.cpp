@@ -307,7 +307,7 @@ grim::Status ArchetypeTable::load_gdf(std::string_view text, const char* source_
         if (n.key == "archetype_rules") {
             for (const grim::GdfNode& c : n.children()) {
                 if (c.key == "limit_per_team") {
-                    limit_per_team_ = static_cast<u32>(num(c, 2.0f, 1.0f, 5.0f, source_name));
+                    limit_per_team_ = static_cast<u32>(num(c, 3.0f, 1.0f, 5.0f, source_name));
                 } else {
                     warn(source_name, c.line, "archetype_rules: unknown key '%.*s'", static_cast<int>(c.key.size()),
                          c.key.data());

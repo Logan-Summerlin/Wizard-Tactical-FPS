@@ -27,7 +27,7 @@ enum class ThrownEvent : u8 { None = 0, Bounce, Rest, Impact, Sky };
 
 // A body thrown at sub-tick time `time` from `origin` along unit `dir` at `speed`, plus the
 // thrower's velocity, under `gravity` (u/s^2).
-ThrownBody thrown_launch(Vec3 origin, Vec3 dir, f32 speed, Vec3 carrier_velocity, f32 gravity, u32 time);
+ThrownBody thrown_launch(Vec3 origin, Vec3 dir, f32 speed, Vec3 carrier_velocity, f32 gravity, u64 time);
 
 // One tick of flight of `body` (ignoring character `ignore_entity`, the thrower). Returns what
 // happened; `hit` (optional) receives the trace of a Bounce, Rest, Impact or Sky.

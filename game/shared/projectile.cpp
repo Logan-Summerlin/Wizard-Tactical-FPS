@@ -3,9 +3,9 @@
 
 namespace game {
 
-Trajectory projectile_trajectory(Vec3 origin, Vec3 dir, f32 speed, f32 gravity, u32 time) {
+Trajectory projectile_trajectory(Vec3 origin, Vec3 dir, f32 speed, f32 gravity, u64 time) {
     Trajectory tr;
-    tr.start_tick = time / kSubTicks;
+    tr.start_tick = static_cast<u32>(time / kSubTicks);
     const f32 tf = static_cast<f32>(time % kSubTicks) / static_cast<f32>(kSubTicks) *
                    grim::kTickSecondsF;  // seconds after start_tick
     const Vec3 v = dir * speed;

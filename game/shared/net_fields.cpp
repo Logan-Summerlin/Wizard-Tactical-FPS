@@ -162,8 +162,8 @@ const NetField kPlayerStateFields[] = {
     f_uint("spell.reserve[6]", SPA(reserve, 6, 2), 2, 16), f_uint("spell.reserve[7]", SPA(reserve, 7, 2), 2, 16),
     // Health, items, status.
     f_sint("health", PS(health), 2, 16), f_sint("ward", PS(ward), 2, 16), f_uint("held_index", PS(held_index), 1, 8),
-    f_float("item_move_speed", PS(item_move_speed)), f_float("speed_scale", PS(speed_scale)),
-    f_vdelta("item_switch_tick", PS(item_switch_tick)), f_vdelta("status_end_tick[0]", PSA(status_end_tick, 0, 4)),
+    f_float("item_move_speed", PS(item_move_speed)), f_vdelta("item_switch_tick", PS(item_switch_tick)),
+    f_vdelta("status_end_tick[0]", PSA(status_end_tick, 0, 4)),
     f_vdelta("status_end_tick[1]", PSA(status_end_tick, 1, 4)),
     f_vdelta("status_end_tick[2]", PSA(status_end_tick, 2, 4)),
     f_vdelta("status_end_tick[3]", PSA(status_end_tick, 3, 4)),
@@ -182,8 +182,8 @@ const NetField kPlayerStateFields[] = {
     f_uint("inventory[7]", PSA(inventory, 7, 2), 2, 16), f_uint("entity", PS(entity), 2, 16),
     f_uint("slot", PS(slot), 1, 8), f_uint("team", PS(team), 1, 8),
     // Game modes and zoom.
-    f_uint("spell.zoom", SP(zoom), 1, 8), f_uint("gold", PS(gold), 2, 16), f_uint("mode_flags", PS(mode_flags), 2, 16),
-    f_uint("assists", PS(assists), 2, 16),
+    f_uint("spell.zoom", SP(zoom), 1, 8), f_uint("spell.next_cast_fraction", SP(next_cast_fraction), 1, 8),
+    f_uint("gold", PS(gold), 2, 16), f_uint("mode_flags", PS(mode_flags), 2, 16), f_uint("assists", PS(assists), 2, 16),
     // server_tick travels in the snapshot header; the pads are not sent.
 };
 #undef PS

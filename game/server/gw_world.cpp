@@ -1,11 +1,9 @@
-// GameWorld: life cycle, inputs, the tick, names, entities, events, state hashing and replication helpers.
+// GameWorld: life cycle, inputs, the tick, names, entities, events and the game log.
 #include <cmath>
 #include <cstdarg>
-#include <cstddef>
 #include <cstring>
 
 #include "engine/core/bit_equal.h"
-#include "engine/core/hash.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
 #include "engine/fs/fs.h"
@@ -116,18 +114,7 @@ void GameWorld::unload() {
     bsp_.unload();
     brush_surfaces_.reset();
     model_entity_.reset();
-    entities_.clear();
-    players_.clear();
-    movers_.clear();
-    triggers_.clear();
-    dummies_.clear();
-    breakables_.clear();
-    lights_.clear();
-    projectiles_.clear();
-    dropped_.clear();
-    minions_.clear();
-    barriers_.clear();
-    spawn_points_.clear();
+    clear_entities();
     config_strings_.clear();
     events_.clear();
     name_count_ = 0;
@@ -135,20 +122,17 @@ void GameWorld::unload() {
     recorder_open_tick_ = -1;
 }
 
-void GameWorld::reset_simulation(const GameWorldConfig& config) {
+void GameWorld::clear_entities() {
     entities_.clear();
     for (EntityFuncs& funcs : funcs_) funcs = EntityFuncs{};
-    players_.clear();
-    movers_.clear();
-    triggers_.clear();
-    dummies_.clear();
-    breakables_.clear();
-    lights_.clear();
-    projectiles_.clear();
-    dropped_.clear();
-    minions_.clear();
-    barriers_.clear();
+#define GAME_POOL_CLEAR(type, capacity, name) name##_.clear();
+    GAME_COMPONENTS(GAME_POOL_CLEAR)
+#undef GAME_POOL_CLEAR
     spawn_points_.clear();
+}
+
+void GameWorld::reset_simulation(const GameWorldConfig& config) {
+    clear_entities();
     for (u32& c : spawn_cursor_) c = 0;
     for (u32 i = 0; i < name_count_; ++i) names_[i].clear();
     name_count_ = 0;
@@ -482,15 +466,9 @@ void GameWorld::free_entity(EntityHandle h) {
         model_entity_[static_cast<usize>(e->brush_model)] = -1;
         collision_.set_model_solid(static_cast<u32>(e->brush_model), false);
     }
-    movers_.remove(index);
-    triggers_.remove(index);
-    dummies_.remove(index);
-    breakables_.remove(index);
-    lights_.remove(index);
-    projectiles_.remove(index);
-    dropped_.remove(index);
-    minions_.remove(index);
-    barriers_.remove(index);
+#define GAME_POOL_REMOVE(type, capacity, name) name##_.remove(index);
+    GAME_COMPONENTS(GAME_POOL_REMOVE)
+#undef GAME_POOL_REMOVE
     funcs_[index] = EntityFuncs{};
     entities_.free(h);
 }
@@ -515,151 +493,6 @@ void GameWorld::entity_event(EntityHandle h, GameEventType type, u8 parm) {
     e->event_type = static_cast<u8>(type);
     e->event_parm = parm;
     ++e->event_seq;
-}
-
-// ---- Hashing ----
-
-namespace {
-
-struct StateHasher {
-    grim::Hasher64 h{0x47414D4553544154ull};  // "GAMESTAT"
-    template <typename T>
-    void pod(const T& v) {
-        static_assert(std::is_trivially_copyable_v<T>);
-        h.update(&v, sizeof(T));
-    }
-    void vec(Vec3 v) {
-        pod(v.x);
-        pod(v.y);
-        pod(v.z);
-    }
-};
-
-}  // namespace
-
-u64 GameWorld::state_hash() const {
-    StateHasher s;
-    s.pod(tick_);
-    s.pod(move_vars_hash(move_vars_));
-    s.pod(game_rules_hash(rules_));
-    s.pod(entities_.live_count());
-    const u32 hw = entities_.high_water();
-    for (u32 i = 0; i < hw; ++i) {
-        const EntityCore& e = entities_.at(i);
-        if (e.type == EntityType::None) continue;
-        s.pod(i);
-        s.pod(e.generation);
-        s.pod(static_cast<u8>(e.type));
-        s.pod(e.team);
-        s.pod(e.flags);
-        s.vec(e.origin);
-        s.vec(e.velocity);
-        s.pod(e.angles.pitch);
-        s.pod(e.angles.yaw);
-        s.pod(e.angles.roll);
-        s.vec(e.mins);
-        s.vec(e.maxs);
-        s.pod(e.owner.value);
-        s.pod(e.model_id);
-        s.pod(e.next_think);
-        s.pod(e.effect_bits);
-        s.pod(e.event_seq);
-        if (e.mode_bits) s.pod(e.mode_bits);  // game modes only
-        if (const PlayerComponent* p = players_.get(i)) {
-            s.pod(p->pm);
-            s.pod(p->health);
-            s.pod(p->ward);
-            s.pod(p->alive);
-            s.pod(p->has_hood);
-            s.pod(p->held_index);
-            s.pod(p->inventory);
-            s.pod(p->item_switch_tick);
-            s.pod(p->speed_scale);
-            s.pod(p->status_end_tick);
-            s.pod(p->cheats);
-            s.pod(p->respawn_tick);
-            s.pod(p->kills);
-            s.pod(p->deaths);
-            s.pod(p->commands_executed);
-            // PlayerSpellState up to the zoom level, then the zoom when used.
-            s.h.update(&p->spell, offsetof(PlayerSpellState, zoom));
-            if (p->spell.zoom) s.pod(p->spell.zoom);
-            // Archetype fields only when used, so Classic hashes stay comparable.
-            if (p->archetype || p->signature_charges || p->signature_flags || p->marked_by.valid()) {
-                s.pod(p->archetype);
-                s.pod(p->signature_charges);
-                s.pod(p->signature_flags);
-                s.pod(p->marked_by.value);
-                s.pod(p->marked_damage_mult);
-                s.vec(p->marked_from);
-            }
-            // Game-mode fields only when used, so sandbox hashes stay comparable.
-            if (p->gold || p->mode_flags || p->assists || p->mvps) {
-                s.pod(p->gold);
-                s.pod(p->mode_flags);
-                s.pod(p->assists);
-                s.pod(p->mvps);
-                s.pod(p->round_damage_from);
-                s.pod(p->last_enemy_attacker.value);
-                s.pod(p->last_enemy_damage_tick);
-                s.pod(p->last_enemy_item);
-            }
-        }
-        if (const MoverComponent* m = movers_.get(i)) {
-            s.pod(static_cast<u8>(m->state));
-            s.vec(m->offset);
-            s.pod(m->move_start_tick);
-            s.pod(m->move_ticks);
-            s.pod(m->return_tick);
-            s.pod(m->open_tick);
-            s.pod(m->health);
-        }
-        if (const TriggerComponent* t = triggers_.get(i)) {
-            s.pod(t->enabled);
-            s.pod(t->fired);
-            s.pod(t->next_hurt_tick);
-        }
-        if (const DummyComponent* d = dummies_.get(i)) {
-            s.pod(d->health);
-            s.pod(d->ward);
-            s.pod(d->dead);
-            s.pod(d->ducked);
-            s.pod(d->respawn_tick);
-            s.pod(d->hits);
-            s.pod(d->total_damage);
-        }
-        if (const BreakableComponent* b = breakables_.get(i)) {
-            s.pod(b->health);
-            s.pod(b->broken);
-        }
-        if (const LightComponent* l = lights_.get(i)) {
-            s.pod(l->style);
-            s.pod(l->on);
-        }
-        if (const ProjectileComponent* pr = projectiles_.get(i)) s.pod(*pr);
-        if (const DroppedItemComponent* d = dropped_.get(i)) s.pod(*d);
-        if (const MinionComponent* m = minions_.get(i)) {
-            s.pod(m->kind);
-            s.pod(static_cast<u8>(m->state));
-            s.pod(m->dead);
-            s.pod(m->health);
-            s.pod(m->owner.value);
-            s.pod(m->target.value);
-            s.pod(m->end_tick);
-            s.pod(m->swing_tick);
-            s.pod(m->next_swing_tick);
-            s.vec(m->goal);
-            s.pod(m->pm);
-        }
-        if (const BarrierComponent* b = barriers_.get(i)) {
-            // The Wizard's Barrier fields; an item's barrier's fields when it is one.
-            s.h.update(b, offsetof(BarrierComponent, item));
-            if (b->item) s.h.update(&b->item, sizeof(BarrierComponent) - offsetof(BarrierComponent, item));
-        }
-    }
-    s.pod(config_strings_.hash());
-    if (game_rules_sunder(rules_)) s.pod(sunder_);
-    return s.h.digest();
 }
 
 // ---- Game log ----

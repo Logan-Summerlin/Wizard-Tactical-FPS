@@ -40,13 +40,20 @@ struct SnapshotEntity {
 // One event with its tick (GameEvent::tick is the authority).
 using SnapshotEvent = GameEvent;
 
+// What to keep first when not every event can be stored or sent: 0 kills, 1 hits and round events, 2 what only sounds
+// or glows.
+inline constexpr u32 kEventRanks = 3;
+u32 event_rank(GameEventType type);
+inline bool event_is_cosmetic(GameEventType type) { return event_rank(type) + 1 == kEventRanks; }
+
 // ---- Encoder (server) ----
 
 struct SnapshotEncodeInput {
-    SnapshotHeader header;                          // events_complete_tick is computed by the encoder
-    const MoveVars* move_vars = nullptr;            // non-null: written (sets kSnapMoveVars)
-    const GameRules* rules = nullptr;               // non-null: written (sets kSnapRules)
-    const ConfigStrings* config_strings = nullptr;  // with cs_from_serial: strings modified in (from, header.cs_serial]
+    SnapshotHeader header;                // events_complete_tick is computed by the encoder
+    const MoveVars* move_vars = nullptr;  // non-null: written (sets kSnapMoveVars)
+    const GameRules* rules = nullptr;     // non-null: written (sets kSnapRules)
+    // With cs_from_serial: the strings the player's team may read, modified in (from, header.cs_serial].
+    const ConfigStrings* config_strings = nullptr;
     u32 cs_from_serial = 0;
     const PlayerState* base_player = nullptr;  // nullptr: the default PlayerState
     const PlayerState* player = nullptr;       // nullptr: the default (kSnapNoPlayer is set)
@@ -64,7 +71,7 @@ struct SnapshotEncodeResult {
     u32 bytes = 0;  // message size (0 = failure: the fixed part did not fit)
     u32 events_written = 0;
     u32 events_complete_tick = 0;
-    u32 events_dropped = 0;  // candidate events not sent (budget/cap; re-sent next time)
+    u32 events_dropped = 0;  // candidate events left out for good (budget/cap), lowest rank first
     u32 cs_written = 0;
     bool cs_overflow = false;   // too many config string changes: send kSvcConfigStrings
     u32 entities_written = 0;   // updates + adds + removals

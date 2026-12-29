@@ -98,7 +98,7 @@ struct NetClient::CmdSlot {
     u8 flags = 0;
     u32 exec_tick = 0;
     UserCmd cmd{};
-    PlayerState state;
+    PlayerState state;  // as predicted when the command was made: what the player saw, never overwritten by a replay
 };
 
 struct NetClient::Impl {
@@ -268,6 +268,7 @@ void NetClient::reset_game_state() {
     lead_window_high_ = 0;
     lead_window_starved_ = false;
     window_flags_ = 0;
+    error_open_ = false;
     window_server_input_ = false;
     correction_start_ = Vec3();
     correction_time_ = 0.0;
@@ -640,6 +641,25 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
 
 // ---- Prediction ----
 
+// Counts a difference of `err` units found at command `ack`. The commands made before a correction reached the screen
+// all carry the same mistake: they are one error, as large as the largest of them.
+void NetClient::note_prediction_error(u32 ack, u32 kind, f32 err) {
+    if (error_open_ && static_cast<i32>(ack - error_last_cmd_) <= 0) {
+        kind = error_kind_;
+        if (err <= error_size_) return;
+        stats_.pred_error_sum[kind] += err - error_size_;
+    } else {
+        ++stats_.pred_errors;
+        ++stats_.pred_errors_kind[kind];
+        stats_.pred_error_sum[kind] += err;
+        error_open_ = true;
+        error_kind_ = kind;
+        error_last_cmd_ = last_cmd_number_;
+    }
+    error_size_ = err;
+    if (err > stats_.pred_error_max[kind]) stats_.pred_error_max[kind] = err;
+}
+
 void NetClient::reconcile(const Frame& frame) {
     ++stats_.reconciles;
     if (!frame.has_player) {
@@ -659,8 +679,7 @@ void NetClient::reconcile(const Frame& frame) {
     PredictParams params;
     params.move_vars = &move_vars_;
     params.rules = &rules_;
-    params.item_speeds = gamestate_.item_speed;
-    params.item_slots = gamestate_.item_slot;
+    params.items = gamestate_.items;
     params.item_count = gamestate_.item_count;
 
     // Compare the prediction of the acknowledged command with the server's result.
@@ -686,10 +705,7 @@ void NetClient::reconcile(const Frame& frame) {
                 } else if (window_server_input_ || (frame.header.flags & kSnapCmdStarved)) {
                     kind = kPredErrServerInput;
                 }
-                ++stats_.pred_errors;
-                ++stats_.pred_errors_kind[kind];
-                stats_.pred_error_sum[kind] += err;
-                if (err > stats_.pred_error_max[kind]) stats_.pred_error_max[kind] = err;
+                note_prediction_error(ack, kind, err);
                 graph_.last_prediction_error = err;
                 if (config_.show_error) {
                     const NetField* field = net_first_difference(player_state_fields(), &s.state, &sp);
@@ -739,8 +755,7 @@ void NetClient::reconcile(const Frame& frame) {
             if (!s.valid || s.cmd.command_number != n) break;
             const u32 exec = frame.tick - 1 + (n - last_ack_);
             prev = st;
-            s.flags = predict_player_cmd(st, s.cmd, exec, pworld_, params, nullptr);
-            s.state = st;
+            s.flags |= predict_player_cmd(st, s.cmd, exec, pworld_, params, nullptr);
             s.exec_tick = exec;
             ++replayed;
         }
@@ -825,8 +840,7 @@ void NetClient::generate_commands(f64 now, f64 dt, CmdSource* input) {
     PredictParams params;
     params.move_vars = &move_vars_;
     params.rules = &rules_;
-    params.item_speeds = gamestate_.item_speed;
-    params.item_slots = gamestate_.item_slot;
+    params.items = gamestate_.items;
     params.item_count = gamestate_.item_count;
     const i64 due = static_cast<i64>(std::floor(cmd_clock_));
     u32 generated = 0;

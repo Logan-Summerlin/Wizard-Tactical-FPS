@@ -37,7 +37,7 @@ char nexus_at_feet(const GameWorld& w, const PlayerComponent& p) {
 }
 
 bool displaced(const SunderState& s, const PlayerComponent& p) {
-    return grim::length(p.pm.origin - s.channel_origin) > kChannelMaxDisplacement;
+    return grim::length(feet_of(p) - s.channel_origin) > kChannelMaxDisplacement;
 }
 
 const EntityCore* rift_entity(const GameWorld& w) {
@@ -45,16 +45,11 @@ const EntityCore* rift_entity(const GameWorld& w) {
     return e && e->type == EntityType::RiftSeed ? e : nullptr;
 }
 
-bool line_of_sight(const GameWorld& w, Vec3 from, Vec3 to) {
-    const grim::TraceResult tr = w.collision().trace(from, to, Vec3(), Vec3(), grim::gbsp::kMaskShot);
-    return !tr.hit();
-}
-
 bool can_seal_from(const GameWorld& w, const PlayerComponent& p) {
     const EntityCore* rift = rift_entity(w);
     if (!rift || !on_solid_ground(p)) return false;
     if (grim::length2d(p.pm.origin - rift->origin) > kSealRange) return false;
-    return line_of_sight(w, eye_of(p), rift->origin + Vec3(0.0f, 0.0f, 12.0f));
+    return w.path_clear(eye_of(p), rift->origin + Vec3(0.0f, 0.0f, 12.0f));
 }
 
 void set_channel_flags(GameWorld& w, u32 slot, u16 flags) {
@@ -70,7 +65,7 @@ void start_plant(GameWorld& w, u32 slot) {
     const PlayerComponent* p = w.player(slot);
     s.planter = static_cast<u8>(slot + 1);
     s.plant_start_tick = w.tick();
-    s.channel_origin = p->pm.origin;
+    s.channel_origin = feet_of(*p);
     set_channel_flags(w, slot, kModeRooted | kModePlanting);
     sunder_event(w, ModeEventKind::PlantStart, w.player_handle(slot));
 }
@@ -82,7 +77,7 @@ void start_seal(GameWorld& w, u32 slot) {
     s.seal_start_tick = w.tick();
     s.seal_progress_base = s.seal_progress;
     s.seal_rate = sunder_seal_rate(rules_of(w), (p->mode_flags & kModeHasSigil) != 0);
-    s.channel_origin = p->pm.origin;
+    s.channel_origin = feet_of(*p);
     set_channel_flags(w, slot, kModeRooted | kModeSealing);
     sunder_event(w, ModeEventKind::SealStart, w.player_handle(slot));
 }
@@ -394,8 +389,7 @@ void sunder_run_spotting(GameWorld& w) {
             const Vec3 to = target - eye;
             const f32 len = grim::length(to);
             if (len < 1.0f) return true;
-            return grim::dot(fwd, to / len) >= kSpotFovCos && line_of_sight(w, eye, target) &&
-                   !sv_vision_blocked(w, eye, target);
+            return grim::dot(fwd, to / len) >= kSpotFovCos && sv_sees(w, eye, target);
         };
         for (u32 t = 0; t < kMaxPlayers; ++t) {
             const PlayerComponent* target = w.player(t);

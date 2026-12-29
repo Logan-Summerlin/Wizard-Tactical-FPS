@@ -5,27 +5,27 @@ demo movers_triggers.gdem
 map replay_movers
 ticks 960
 interval 256
-final_hash 0x44392fcec0dcb44a
+final_hash 0x48530e7f7eaca013
 recorded_by gcc 13.3.0
 spells_hash 0x874ce3a8283a7a51
-map_sim_hash 0x6b5ab681eb2ef744
-reason Built-in definitions are generated from items.gdf (the hand copy lacked the sounds dagger_swing and *_cast_far: config string hash and sound ids); the spell hash has a new layout
-statedump 1
+map_sim_hash 0x2fd90c60e25ea296
+reason Sunder and network fixes: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
+statedump 2
 tick 0
-world map=replay_movers map_sim=0x6b5ab681eb2ef744 seed=0x5350454c4c534545 sim=1 live=12 high_water=42 players=2 projectiles=0 names=2
+world map=replay_movers map_sim=0x2fd90c60e25ea296 seed=0x5350454c4c534545 sim=2 live=13 high_water=43 players=2 projectiles=0 names=2 spawn_cursor=2,0,0
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
-rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
-cs hash=0x2af2e592e9987a64 serial=48
+rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1 archetypes=0 archetype_limit=3
+cs hash=0xcf4e90a7902049fd serial=49
 spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0023 origin=-200,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=10,0
-player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0023 origin=-200,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=11,0
+player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
 pmove 0 origin=-200,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 0 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
-ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0023 origin=-100,300,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=11,0
-player 1 slot=1 name=blocker team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
+spell 0 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81 zoom=0
+ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0023 origin=-100,300,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=12,0
+player 1 slot=1 name=blocker team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
 pmove 1 origin=-100,300,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 1 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 1 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81 zoom=0
 ent 33 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin=-200,0,40 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=1,0
 ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin=-100,300,40 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=2 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=2,0
 ent 35 gen=1 type=mover cls=func_door tn= tgt= team=0 flags=0x0001 origin=0,0,0 velocity=0,0,0 angles=0,-1,0 mins=192,-512,0 maxs=208,512,256 owner=- model=1 brush=1 mapent=3 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=3,0
@@ -41,22 +41,24 @@ ent 40 gen=1 type=trigger cls=trigger_hurt tn= tgt= team=0 flags=0x0018 origin=0
 trigger 40 kind=hurt enabled=1 fired=0 next_hurt=-
 ent 41 gen=1 type=light cls=light tn=lamp tgt= team=0 flags=0x0018 origin=0,0,300 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=9 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 light 41 style=32 on=1 pattern=
+ent 42 gen=1 type=brush cls=func_breakable tn= tgt= team=0 flags=0x0003 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-512,440,0 maxs=-440,512,64 owner=- model=6 brush=6 mapent=10 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=10,0
+breakable 42 health=50 broken=0
 end
-statedump 1
+statedump 2
 tick 256
 world =
 movevars =
 rules =
-cs hash=0x439a3509816326d4 serial=49
+cs hash=0xa99f1f6b6b9ba224 serial=50
 lightstyle 32 pattern=a
 spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=442.6313,0,80.03125 velocity=215,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=10,0
-player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=442.6313,0,80.03125 velocity=215,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=11,0
+player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 origin=442.6313,0,80.03125 velocity=215,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=2.6312866 ground_model=2 ground_brush=8 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-100,300,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=11,0
-player 1 slot=1 name=blocker team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-100,300,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=12,0
+player 1 slot=1 name=blocker team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
@@ -74,8 +76,10 @@ ent 40 =
 trigger 40 =
 ent 41 =
 light 41 style=32 on=0 pattern=
+ent 42 =
+breakable 42 =
 end
-statedump 1
+statedump 2
 tick 512
 world =
 movevars =
@@ -84,12 +88,12 @@ cs =
 lightstyle 32 =
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=759.10004,0,309.82422 velocity=30,0,-375 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=10,0
-player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=759.10004,0,309.82422 velocity=30,0,-375 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=11,0
+player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 origin=759.10004,0,309.82422 velocity=30,0,-375 ground_normal=0,0,0 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=375 step=4.5687866 ground_model=-1 ground_brush=-1 ground_contents=0x00000000 flags=0x00000000 water=0 water_contents=0x00000000 air_ticks=159
 spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=209.0025,300,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=11,0
-player 1 slot=1 name=blocker team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=209.0025,300,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=12,0
+player 1 slot=1 name=blocker team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 origin=209.0025,300,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=69.00251 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 1 =
 ent 33 =
@@ -107,22 +111,24 @@ ent 40 =
 trigger 40 =
 ent 41 =
 light 41 =
+ent 42 =
+breakable 42 =
 end
-statedump 1
+statedump 2
 tick 768
 world =
 movevars =
 rules =
-cs hash=0x0c95485ab10457f4 serial=50
+cs hash=0x7194f1c23d159e49 serial=51
 lightstyle 32 pattern=m
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-300,-300,36.03125 velocity=0,0,0 angles=0,90,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=0,0,0 spawn=10,0
-player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=75.4955 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0,90,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=24.504505 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=2
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-300,-300,36.03125 velocity=0,0,0 angles=0,90,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=0,0,0 spawn=11,0
+player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=75.4955 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0,90,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=24.504505 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=2
 pmove 0 origin=-300,-300,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.24375 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0004 origin=-153.8879,300,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,0,1 spawn=11,0
-player 1 slot=1 name=blocker team=0 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=720 cmd=768 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=720 respawn_tick=912 kills=0 deaths=1 dealt=0 taken=100 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0004 origin=-153.8879,300,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,0,1 spawn=12,0
+player 1 slot=1 name=blocker team=0 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=720 cmd=768 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=720 respawn_tick=912 kills=0 deaths=1 dealt=0 taken=100 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 origin=-153.8879,300,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=31.892906 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 1 =
 ent 33 =
@@ -140,22 +146,24 @@ ent 40 =
 trigger 40 kind=hurt enabled=1 fired=4 next_hurt=0:773
 ent 41 =
 light 41 style=32 on=1 pattern=
+ent 42 =
+breakable 42 =
 end
-statedump 1
+statedump 2
 tick 960
-world =
+world map=replay_movers map_sim=0x2fd90c60e25ea296 seed=0x5350454c4c534545 sim=2 live=13 high_water=43 players=2 projectiles=0 names=2 spawn_cursor=1,0,0
 movevars =
 rules =
 cs =
 lightstyle 32 =
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-300,94.243385,36.03125 velocity=-5.768531e-06,131.96863,0 angles=0,90,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=0,0,0 spawn=10,0
-player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=40.4955 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=960 cmd=960 view=0,90,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=59.504505 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=2
+ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-300,94.243385,36.03125 velocity=-5.768531e-06,131.96863,0 angles=0,90,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=0,0,0 spawn=11,0
+player 0 slot=0 name=traveller team=0 bot=0 alive=1 health=40.4955 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=960 cmd=960 view=0,90,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=59.504505 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=2
 pmove 0 origin=-300,94.243385,36.03125 velocity=-5.768531e-06,131.96863,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=74.243385 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-179.35555,123.86009,36.03125 velocity=35.347816,212.07431,0 angles=0,80.53528,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=5,0,1 spawn=11,0
-player 1 slot=1 name=blocker team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=912 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=767 cmd=960 view=0,80.53528,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=912 death_tick=720 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=100 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=2
+ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-179.35555,123.86009,36.03125 velocity=35.347816,212.07431,0 angles=0,80.53528,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=5,0,1 spawn=12,0
+player 1 slot=1 name=blocker team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=912 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=767 cmd=960 view=0,80.53528,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=912 death_tick=720 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=100 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=2
 pmove 1 origin=-179.35555,123.86009,36.03125 velocity=35.347816,212.07431,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=45.56877 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 1 =
 ent 33 =
@@ -173,4 +181,6 @@ ent 40 =
 trigger 40 kind=hurt enabled=1 fired=11 next_hurt=0:885
 ent 41 =
 light 41 =
+ent 42 =
+breakable 42 =
 end

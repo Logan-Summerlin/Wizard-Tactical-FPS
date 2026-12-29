@@ -4,7 +4,7 @@
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
 #include "game/server/gw_internal.h"
-#include "game/shared/status.h"
+#include "game/shared/player_step.h"
 
 namespace game {
 
@@ -71,11 +71,9 @@ const ItemDef* GameWorld::held_item(u32 slot) const {
 }
 
 f32 GameWorld::player_max_speed(const PlayerComponent& p) const {
-    if (p.held_index >= p.inventory_count) return 250.0f;
+    if (p.held_index >= p.inventory_count) return kNoItemMoveSpeed;
     const ItemDef& d = items_->at(p.inventory[p.held_index]);
-    // Zoomed (Void Lance): the slower zoomed speed.
-    if (p.spell.zoom > 0 && d.move_speed_zoomed > 0.0f) return d.move_speed_zoomed;
-    return d.move_speed;
+    return player_item_speed(d.move_speed, d.move_speed_zoomed, p.spell.zoom);
 }
 
 bool GameWorld::select_item(u32 slot, u8 item_select) {
@@ -156,35 +154,65 @@ bool GameWorld::remove_player(u32 slot) {
     return true;
 }
 
+namespace {
+
+// Whether a living player stands where someone spawning at `origin` would.
+bool spawn_occupied(const GameWorld& w, Vec3 origin) {
+    const grim::Bounds box(origin + kHullStandMins - Vec3(0.0f, 0.0f, 8.0f), origin + kHullStandMaxs);
+    for (u32 s = 0; s < kMaxPlayers; ++s) {
+        const PlayerComponent* p = w.player(s);
+        if (!p || !p->alive) continue;
+        if (boxes_overlap(box,
+                          grim::Bounds(p->pm.origin + pmove_hull_mins(p->pm), p->pm.origin + pmove_hull_maxs(p->pm)))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A free place for one more player next to a taken spawn point: reachable in a straight line and with a floor. The
+// point itself when there is none.
+Vec3 free_spot_near(const GameWorld& w, Vec3 origin) {
+    constexpr f32 kStep = 40.0f;  // hulls are 32 wide
+    constexpr f32 kFloorBelow = 64.0f;
+    for (i32 ring = 1; ring <= 2; ++ring) {
+        for (i32 x = -ring; x <= ring; ++x) {
+            for (i32 y = -ring; y <= ring; ++y) {
+                if (grim::max(grim::abs(x), grim::abs(y)) != ring) continue;
+                const Vec3 to = origin + Vec3(static_cast<f32>(x) * kStep, static_cast<f32>(y) * kStep, 0.0f);
+                const auto blocked = [&](Vec3 from, Vec3 end) {
+                    return w.collision()
+                        .trace(from, end, kHullStandMins, kHullStandMaxs, grim::gbsp::kMaskPlayerSolid)
+                        .hit();
+                };
+                if (!blocked(origin, to) && blocked(to, to - Vec3(0.0f, 0.0f, kFloorBelow)) && !spawn_occupied(w, to)) {
+                    return to;
+                }
+            }
+        }
+    }
+    return origin;
+}
+
+}  // namespace
+
 i32 GameWorld::select_spawn_point(u8 team) {
     const u32 n = static_cast<u32>(spawn_points_.size());
     if (n == 0) return -1;
-    // The team's own points first (round-robin from the team cursor), then
-    // every other point in map order; the first unoccupied one wins.
+    // The team's own points first (round-robin from the team cursor), then the neutral ones in map order; the first
+    // unoccupied one wins. A team without points uses anyone's; a team with points never spawns at the enemy's.
     u32 own[kMaxSpawnPoints];
     u32 other[kMaxSpawnPoints];
     u32 own_count = 0;
     u32 other_count = 0;
     for (u32 i = 0; i < n; ++i) {
-        if (spawn_points_[i].team == team) {
-            own[own_count++] = i;
-        } else {
-            other[other_count++] = i;
-        }
+        if (spawn_points_[i].team == team) own[own_count++] = i;
     }
-    auto occupied = [&](u32 c) {
-        const SpawnPoint& sp = spawn_points_[c];
-        const grim::Bounds box(sp.origin + kHullStandMins - Vec3(0.0f, 0.0f, 8.0f), sp.origin + kHullStandMaxs);
-        for (u32 s = 0; s < kMaxPlayers; ++s) {
-            const PlayerComponent* p = player(s);
-            if (!p || !p->alive) continue;
-            if (boxes_overlap(
-                    box, grim::Bounds(p->pm.origin + pmove_hull_mins(p->pm), p->pm.origin + pmove_hull_maxs(p->pm)))) {
-                return true;
-            }
-        }
-        return false;
-    };
+    for (u32 i = 0; i < n; ++i) {
+        const u8 owner = spawn_points_[i].team;
+        if (owner != team && (owner == kTeamNone || own_count == 0)) other[other_count++] = i;
+    }
+    const auto occupied = [&](u32 c) { return spawn_occupied(*this, spawn_points_[c].origin); };
     const u32 t = team < kTeamCount ? team : 0;
     const u32 start = own_count ? spawn_cursor_[t] % own_count : 0;
     for (u32 k = 0; k < own_count; ++k) {
@@ -214,6 +242,7 @@ void GameWorld::spawn_player(u32 slot) {
     const i32 sp = select_spawn_point(p->team);
     if (sp >= 0) {
         origin = spawn_points_[static_cast<u32>(sp)].origin;
+        if (spawn_occupied(*this, origin)) origin = free_spot_near(*this, origin);
         yaw = spawn_points_[static_cast<u32>(sp)].yaw;
     }
     CollisionPmoveWorld pw(&collision_);
@@ -229,7 +258,6 @@ void GameWorld::spawn_player(u32 slot) {
     p->held_index = p->inventory_count > 0 ? 0 : kNoHeldItem;
     p->last_held_index = kNoHeldItem;
     p->item_switch_tick = tick_;
-    p->speed_scale = 1.0f;
     for (u32& t : p->status_end_tick) t = 0;
     p->spell = PlayerSpellState{};
     p->spawn_tick = tick_;
@@ -352,13 +380,8 @@ void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
         CollisionPmoveWorld pw(&collision_);
         pw.set_boxes(grim::Span<const PmoveBox>(boxes, nboxes));
         pw.set_brush_surfaces(brush_surfaces_.span());
-        PmoveInput in;
-        in.cmd = &cmd;
-        in.max_speed = player_max_speed(*p);
-        in.speed_scale = p->speed_scale;
-        in.no_jump = status_active(p->status_end_tick, kStatusGrounded, tick_);
         PmoveEvents ev;
-        pmove_run(p->pm, in, move_vars_, pw, &ev);
+        player_move(p->pm, cmd, player_max_speed(*p), p->status_end_tick, tick_, move_vars_, pw, &ev);
         ++stats_.pmoves;
         if (p->pm.ground_model <= -2 && static_cast<u32>(-2 - p->pm.ground_model) < nboxes) {
             slide_off_barrier(*p, owners[-2 - p->pm.ground_model]);
@@ -690,7 +713,7 @@ bool GameWorld::fill_entity_state(u32 index, EntityState& out) const {
         }
     } else if (const ProjectileComponent* pr = projectiles_.get(index)) {
         out.pos = pr->traj;
-    } else if (const DroppedItemComponent* di = dropped_.get(index)) {
+    } else if (const DroppedItemComponent* di = dropped_items_.get(index)) {
         out.held_item = di->item;  // dropped items: which item lies there
     }
     return true;
@@ -716,7 +739,6 @@ bool GameWorld::fill_player_state(u32 slot, PlayerState& out) const {
     for (u32 i = 0; i < kMaxInventory; ++i)
         out.inventory[i] = i < p->inventory_count ? static_cast<u16>(p->inventory[i] + 1) : 0;
     out.item_move_speed = player_max_speed(*p);
-    out.speed_scale = p->speed_scale;
     out.item_switch_tick = p->item_switch_tick;
     for (u32 i = 0; i < kStatusCount; ++i) out.status_end_tick[i] = p->status_end_tick[i];
     out.view_height = p->pm.view_offset;

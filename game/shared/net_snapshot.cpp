@@ -1,8 +1,10 @@
 // Snapshot encoder and decoder (see net_snapshot.h).
 #include "game/shared/net_snapshot.h"
 
+#include <algorithm>
 #include <cstring>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/math.h"
 
 namespace game {
@@ -66,6 +68,15 @@ u32 cs_entry_bytes(u32 text_len) { return 1 + 3 + 5 + 2 + text_len; }
 
 }  // namespace
 
+u32 event_rank(GameEventType type) {
+    switch (type) {
+        case GameEventType::Kill: return 0;
+        case GameEventType::DamageTaken:
+        case GameEventType::Mode: return 1;
+        default: return 2;
+    }
+}
+
 // ---- Encoder ----
 
 namespace {
@@ -110,6 +121,9 @@ struct SnapshotEncoder {
 
     void write_fixed_part();
     void write_config_strings();
+    bool config_string_due(u32 index) const;
+    bool write_event(const GameEvent& e, usize limit_bits);
+    u32 write_best_events(u32 first, u32 last, usize limit_bits);
     void write_events();
     u32 write_entities(SnapshotEntity* frame_out, u32 frame_capacity);
 };
@@ -127,17 +141,26 @@ void SnapshotEncoder::write_fixed_part() {
                     in.player ? *in.player : net_default_player_state());
 }
 
+// Whether string `index` goes into this snapshot: changed in (cs_from_serial, cs_serial], or of the team the player
+// joined since the delta base, which never got it.
+bool SnapshotEncoder::config_string_due(u32 index) const {
+    const u8 team = in.player ? in.player->team : static_cast<u8>(kTeamNone);
+    const u32 serial = in.config_strings->modified_serial(index);
+    if (serial == 0 || serial > h.cs_serial || !config_string_visible(index, team)) return false;
+    if (serial > in.cs_from_serial) return true;
+    const u8 base_team = in.base_player ? in.base_player->team : static_cast<u8>(kTeamNone);
+    return index >= kCsTeamGold && team != base_team;
+}
+
 // Writes the changed config strings and the end marker. More changes than a snapshot may carry are not written at all:
 // res.cs_overflow then tells the server to send them in a reliable kSvcConfigStrings.
 void SnapshotEncoder::write_config_strings() {
-    // Config strings modified in (cs_from_serial, cs_serial].
-    if (in.config_strings && h.cs_serial > in.cs_from_serial) {
+    if (in.config_strings) {
         const ConfigStrings& cs = *in.config_strings;
         u32 count = 0;
         u32 bytes = 0;
         for (u32 i = 0; i < kCsCount; ++i) {
-            const u32 serial = cs.modified_serial(i);
-            if (serial <= in.cs_from_serial || serial > h.cs_serial) continue;
+            if (!config_string_due(i)) continue;
             ++count;
             bytes += cs_entry_bytes(static_cast<u32>(cs.get(i).size()));
         }
@@ -145,11 +168,10 @@ void SnapshotEncoder::write_config_strings() {
             res.cs_overflow = true;
         } else {
             for (u32 i = 0; i < kCsCount; ++i) {
-                const u32 serial = cs.modified_serial(i);
-                if (serial <= in.cs_from_serial || serial > h.cs_serial) continue;
+                if (!config_string_due(i)) continue;
                 w.write_bool(true);
                 w.write_var_u32(i);
-                w.write_var_u32(h.cs_serial - serial);
+                w.write_var_u32(h.cs_serial - cs.modified_serial(i));
                 w.write_string(cs.get(i), kMaxCsText);
                 ++res.cs_written;
             }
@@ -158,52 +180,77 @@ void SnapshotEncoder::write_config_strings() {
     w.write_bool(false);
 }
 
-// Writes the candidate events of the window (events_from_tick, events_through_tick], whole ticks at a time, until a
-// tick does not fit (the budget minus room for entities, or kMaxSnapshotEvents); then the end marker and the newest
-// tick whose events are complete.
+// One event with its marker bit; false (nothing written) when it would pass `limit_bits`.
+bool SnapshotEncoder::write_event(const GameEvent& e, usize limit_bits) {
+    const BitMark mark(w, out);
+    w.write_bool(true);
+    w.write_var_u32(h.tick - e.tick);
+    net_delta_write(w, game_event_fields(), &kZeroEvent, &e);
+    if (!w.overflowed() && w.bits_written() <= limit_bits) return true;
+    mark.restore(w);
+    return false;
+}
+
+// Writes the most important of the events [first, last): by rank, then the newest ticks first, until the space or
+// kMaxSnapshotEvents is used up. They go out in their old order. Returns how many were written.
+u32 SnapshotEncoder::write_best_events(u32 first, u32 last, usize limit_bits) {
+    u32 kept[kMaxSnapshotEvents];
+    u32 n = 0;
+    usize bits = w.bits_written();
+    for (u32 rank = 0; rank < kEventRanks; ++rank) {
+        for (u32 end = last; end > first;) {
+            u32 begin = end - 1;
+            while (begin > first && in.events[begin - 1].tick == in.events[end - 1].tick) --begin;
+            for (u32 k = begin; k < end && n < kMaxSnapshotEvents; ++k) {
+                if (event_rank(in.events[k].type) != rank) continue;
+                const BitMark mark(w, out);
+                const usize before = w.bits_written();
+                if (!write_event(in.events[k], limit_bits)) continue;
+                const usize size = w.bits_written() - before;
+                mark.restore(w);
+                if (bits + size > limit_bits) continue;
+                bits += size;
+                kept[n++] = k;
+            }
+            end = begin;
+        }
+    }
+    std::sort(kept, kept + n);
+    for (u32 i = 0; i < n; ++i) write_event(in.events[kept[i]], limit_bits);
+    return n;
+}
+
+// Writes the candidate events of the window (events_from_tick, events_through_tick], then the end marker and the newest
+// tick the client is done with. When they do not all fit (the budget minus room for entities, or kMaxSnapshotEvents),
+// the most important ones go and the others are given up: holding ticks back would delay every later kill.
 void SnapshotEncoder::write_events() {
     const usize limit_bits =
         budget * 8u > (kEntityRoomBytes + 8u) * 8u ? budget * 8u - (kEntityRoomBytes + 8u) * 8u : 0u;
-    u32 complete = in.events_through_tick;
-    const u32 n = static_cast<u32>(in.events.size());
-    u32 i = 0;
+    const auto in_window = [&](u32 t) {
+        return t > in.events_from_tick && t <= in.events_through_tick && t < h.tick && h.tick - t <= kMaxEventBack;
+    };
+    u32 first = 0;
+    u32 last = static_cast<u32>(in.events.size());
+    while (first < last && !in_window(in.events[first].tick)) ++first;
+    while (last > first && !in_window(in.events[last - 1].tick)) --last;
+
+    const BitMark mark(w, out);
     u32 written = 0;
-    while (i < n) {
-        const u32 t = in.events[i].tick;
-        u32 j = i;
-        while (j < n && in.events[j].tick == t) ++j;
-        const bool in_window =
-            t > in.events_from_tick && t <= in.events_through_tick && t < h.tick && h.tick - t <= kMaxEventBack;
-        if (!in_window) {
-            i = j;
-            continue;
-        }
-        const BitMark mark(w, out);
-        bool fits = written + (j - i) <= kMaxSnapshotEvents;
-        for (u32 k = i; fits && k < j; ++k) {
-            w.write_bool(true);
-            w.write_var_u32(h.tick - t);
-            net_delta_write(w, game_event_fields(), &kZeroEvent, &in.events[k]);
-            if (w.overflowed() || w.bits_written() > limit_bits) fits = false;
-        }
-        if (!fits) {
-            mark.restore(w);
-            complete = t - 1;
-            for (u32 k = i; k < n; ++k) {
-                if (in.events[k].tick > in.events_from_tick && in.events[k].tick <= in.events_through_tick) {
-                    ++res.events_dropped;
-                }
-            }
-            break;
-        }
-        written += j - i;
-        i = j;
+    bool all = last - first <= kMaxSnapshotEvents;
+    for (u32 k = first; all && k < last; ++k) all = write_event(in.events[k], limit_bits);
+    if (all) {
+        written = last - first;
+    } else {
+        mark.restore(w);
+        written = write_best_events(first, last, limit_bits);
     }
+    u32 complete = in.events_through_tick;
     if (complete < in.events_from_tick) complete = in.events_from_tick;
     if (complete >= h.tick) complete = h.tick - 1;
     w.write_bool(false);
     w.write_var_u32(h.tick - complete);
     res.events_written = written;
+    res.events_dropped = last - first - written;
     res.events_complete_tick = complete;
 }
 
@@ -240,7 +287,8 @@ u32 SnapshotEncoder::write_entities(SnapshotEntity* frame_out, u32 frame_capacit
         if (have_b && have_n && base[bi].number == next[ni].number) {
             const SnapshotEntity& b = base[bi++];
             const SnapshotEntity& e = next[ni++];
-            if (net_delta_last_changed(entity_state_fields(), &b.state, &e.state) == 0) {
+            if (grim::bit_equal(b.state, e.state) ||
+                net_delta_last_changed(entity_state_fields(), &b.state, &e.state) == 0) {
                 push_frame(e);
             } else if (write_entity(e.number, b.state, e.state)) {
                 ++res.entities_written;

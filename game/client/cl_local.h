@@ -134,7 +134,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
 
 // Player name of a slot from the config strings ("" when empty).
 std::string_view cl_player_name(const ConfigStrings& cs, u32 slot);
-// Field `index` of a player config string ("name\team\flags[\kills\deaths\assists\gold\mvps\alive]"):
+// Field `index` of a player config string ("name\team\flags[\kills\deaths\assists\mvps\alive]"):
 // 0 = name, 1 = team, ... ("" when missing).
 std::string_view cl_player_field(const ConfigStrings& cs, u32 slot, u32 index);
 u8 cl_player_team(const ConfigStrings& cs, u32 slot);

@@ -214,7 +214,7 @@ void flash(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const Bl
         if (!p || !p->alive) continue;
         const Vec3 eye = spell_eye(p->pm);
         if (cloud ? grim::length(eye - cloud->center) >= cloud->radius : combat_vision_blocked(sw, at, eye)) continue;
-        if (w.collision().trace(at, eye, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit()) continue;
+        if (!w.path_clear(at, eye)) continue;
         const Vec3 to = at - eye;
         const f32 dist = grim::length(to);
         const f32 dot =
@@ -285,7 +285,7 @@ void combat_spawn_thrown(SpellWorld& sw, EntityHandle caster, const ItemSpellDef
     const Vec3 carrier = thrower ? thrower->pm.velocity : Vec3();
     const ThrownBody body = thrown_launch(shot.origin, shot.dir, cd.speed * shot.power, carrier,
                                           projectile_gravity(cd, w.move_vars().gravity), shot.time);
-    const u32 start = shot.time / kSubTicks;
+    const u32 start = static_cast<u32>(shot.time / kSubTicks);
     const ThrownDef& t = cd.thrown;
     u32 fuse = seconds_to_ticks(kThrownMaxSeconds);
     if (t.fuse == FuseKind::Timer) fuse = seconds_to_ticks(t.fuse_time);

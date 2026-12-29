@@ -184,7 +184,7 @@ void cast_bolt(GameWorld& w, u32 slot, const SignatureDef& sig, const UserCmd& c
     const Vec3 eye = spell_eye(p.pm);
     const Vec3 dir = grim::angles_forward(usercmd_angles(cmd));
     *pc = ProjectileComponent{};
-    pc->traj = projectile_trajectory(eye, dir, sig.speed, 0.0f, w.tick() * kSubTicks);
+    pc->traj = projectile_trajectory(eye, dir, sig.speed, 0.0f, sub_ticks(w.tick()));
     pc->owner = h;
     pc->flags = kProjectileSignature;
     pc->radius = sig.radius;
@@ -253,6 +253,10 @@ void run_bolts(GameWorld& w) {
     if (!sw) return;
     const u32 tick = w.tick();
     const ArchetypeTable& t = sv_archetypes();
+    if (w.projectiles().size() == 0) {
+        sw->live_dirty = true;
+        return;
+    }
     sw->trace.use_live();
     const u32 hw = w.entities().high_water();
     for (u32 i = 0; i < hw; ++i) {

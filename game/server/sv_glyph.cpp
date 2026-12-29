@@ -40,7 +40,7 @@ bool enemy_near(const SpellWorld& sw, const EntityCore& glyph, EntityHandle owne
         if (!e || distance_to_box(glyph.origin, e->origin + e->mins, e->origin + e->maxs) > radius) continue;
         const Vec3 eye = spell_eye(w.player(slot)->pm);
         for (const Vec3 to : {eye, e->origin}) {
-            if (!w.collision().trace(glyph.origin, to, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit()) return true;
+            if (w.path_clear(glyph.origin, to)) return true;
         }
     }
     return false;
@@ -97,15 +97,19 @@ void arm(SpellWorld& sw, u32 index, const CastDef& cd) {
 void combat_run_glyph(SpellWorld& sw, u32 index, const ItemSpellDef& def, bool settled) {
     GameWorld& w = *sw.world;
     const u32 tick = w.tick();
-    ProjectileComponent& pc = *w.projectiles().get(index);
     const CastDef& cd = def.cast[0];
-    if (settled && pc.user[kGlyphArmTick] == 0) {
-        pc.user[kGlyphArmTick] = tick + grim::max(seconds_to_ticks(cd.thrown.arm_time), 1u);
+    EntityHandle owner;
+    {
+        ProjectileComponent& pc = *w.projectiles().get(index);
+        if (settled && pc.user[kGlyphArmTick] == 0) {
+            pc.user[kGlyphArmTick] = tick + grim::max(seconds_to_ticks(cd.thrown.arm_time), 1u);
+        }
+        if (pc.user[kGlyphArmTick] == 0 || tick < pc.user[kGlyphArmTick]) return;
+        owner = w.entity(pc.owner) ? pc.owner : kNullEntity;
+        // Arming may remove the team's oldest glyph, which moves the components of the pool: `pc` ends here.
+        if (!pc.user[kGlyphArmed]) arm(sw, index, cd);
     }
-    if (pc.user[kGlyphArmTick] == 0 || tick < pc.user[kGlyphArmTick]) return;
-    if (!pc.user[kGlyphArmed]) arm(sw, index, cd);
     const EntityCore& e = w.entities().at(index);
-    const EntityHandle owner = w.entity(pc.owner) ? pc.owner : kNullEntity;
     if (!enemy_near(sw, e, owner, cd.thrown.trigger_radius)) return;
     const EntityHandle ph = w.entities().handle_of(index);
     combat_go_off(sw, owner, ph, def, e.origin, Vec3(0.0f, 0.0f, 1.0f));
@@ -123,7 +127,7 @@ void combat_clear_glyphs(SpellWorld& sw, EntityHandle inflictor, Vec3 center, f3
         if (!pc->user[kGlyphArmTick] || !is_glyph(sw, *pc)) continue;
         const Vec3 at = w.entities().at(i).origin;
         if (grim::length(at - center) > radius) continue;
-        if (w.collision().trace(center, at, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit()) continue;
+        if (!w.path_clear(center, at)) continue;
         fizzle(sw, i);
     }
 }
@@ -140,7 +144,7 @@ void combat_on_blast(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def
         if (!p || !p->alive || h == owner || (team != kTeamNone && p->team == team)) continue;
         const EntityCore* e = w.entity(h);
         if (!e || distance_to_box(center, e->origin + e->mins, e->origin + e->maxs) > cd.splash.radius) continue;
-        if (w.collision().trace(center, e->origin, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit()) continue;
+        if (!w.path_clear(center, e->origin)) continue;
         for (u32 k = 0; k < t.on_blast_count; ++k) {
             combat_apply_status(sw, h, owner, def, t.on_blast_status[k], t.on_blast_seconds[k], cd.ward_pen);
         }

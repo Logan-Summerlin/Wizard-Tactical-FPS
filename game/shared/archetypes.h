@@ -128,7 +128,7 @@ private:
     grim::FixedString<32> signature_refs_[kMaxArchetypes];  // signature names until resolved
     u32 count_ = 0;
     u32 signature_count_ = 0;
-    u32 limit_per_team_ = 2;
+    u32 limit_per_team_ = 3;
     u32 warnings_ = 0;
 };
 

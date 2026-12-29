@@ -743,6 +743,39 @@ TEST_CASE("pmove: a held jump button jumps once, with sv_autobunnyhop on every l
     }
 }
 
+TEST_CASE("pmove: walking and crouching stay silent while turning at any rate, running with taps of walk does not") {
+    for (const f32 item : {200.0f, 250.0f}) {
+        for (const f32 slow : {1.0f, 0.55f}) {
+            u32 steps = 0, loud = 0;
+            for (f32 rate = 0.0f; rate <= 720.0f; rate += 16.0f) {
+                for (const u16 key : {kWalk, kDuck}) {
+                    Runner r = runner(flat_world(), item);
+                    r.speed_scale = slow;
+                    REQUIRE(r.spawn_on_floor(0, 0, 0));
+                    for (int n = 0; n < 400; ++n) {
+                        r.step(cmd(static_cast<f32>(n) * rate / 64.0f, 0.0f, 127, 0, key));
+                        if (!r.ev.has(game::kPmEvFootstep)) continue;
+                        ++steps;
+                        loud += r.ev.footstep_audible ? 1u : 0u;
+                    }
+                }
+            }
+            CHECK(steps > 200);
+            CHECK(loud == 0);
+            Runner run = runner(flat_world(), item);
+            run.speed_scale = slow;
+            REQUIRE(run.spawn_on_floor(-3900, 0, 0));
+            run.steps(kForward, 64);
+            for (int n = 0; n < 400; ++n) {
+                // The key for just the tick that makes the step.
+                const bool due = run.s.step_distance + run.speed2d() / 64.0f >= run.vars.footstep_distance;
+                run.step(cmd(0.0f, 0.0f, 127, 0, due ? kWalk : u16(0)));
+                if (run.ev.has(game::kPmEvFootstep)) CHECK(run.ev.footstep_audible);
+            }
+        }
+    }
+}
+
 TEST_CASE("pmove: one footstep per sv_footstep_distance, silent when walking, none in deep water") {
     for (const u16 buttons : {u16(0), kWalk}) {
         CAPTURE(buttons);

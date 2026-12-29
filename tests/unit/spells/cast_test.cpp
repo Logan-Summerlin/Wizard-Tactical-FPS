@@ -11,6 +11,8 @@
 #include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/shared/items.h"
+#include "game/shared/player_step.h"
+#include "game/shared/projectile.h"
 #include "game/shared/spell_cast.h"
 #include "test_support.h"
 
@@ -115,7 +117,7 @@ struct Fixture {
         for (u32 i = 0; i < ticks; ++i) step(0);
     }
     // Runs `ticks` ticks with `buttons` held and appends the time of every shot.
-    void run(u32 ticks, u16 buttons, std::vector<u32>& times) {
+    void run(u32 ticks, u16 buttons, std::vector<u64>& times) {
         for (u32 i = 0; i < ticks; ++i) {
             const SpellStepResult r = step(buttons);
             for (u32 k = 0; k < r.shot_count; ++k) times.push_back(r.shots[k].time);
@@ -136,9 +138,9 @@ TEST_CASE(
     const SpellStepResult a = f.step(kButtonCast, 200);
     REQUIRE(a.shot_count == 1);
     CHECK(a.shots[0].delivery == CastDelivery::Projectile);
-    CHECK(a.shots[0].time == (f.tick - 1) * kSubTicks + 200u);
+    CHECK(a.shots[0].time == sub_ticks(f.tick - 1) + 200u);
     CHECK(a.shots[0].predict_id == spell_predict_id(f.number, 3));
-    std::vector<u32> times;
+    std::vector<u64> times;
     f.run(100, kButtonCast, times);  // holding does not repeat
     CHECK(times.empty());
     CHECK(f.charges() == 3);
@@ -162,7 +164,7 @@ TEST_CASE(
 
 TEST_CASE("cast step: an automatic cast repeats at the sub-tick interval, recharges when empty and goes on") {
     Fixture f(kPrimitives, {"stormcaller_staff"});
-    std::vector<u32> times;
+    std::vector<u64> times;
     while (f.charges() > 0) f.run(1, kButtonCast, times);
     REQUIRE(times.size() == 30);
     for (size_t i = 1; i < times.size(); ++i) CHECK(times[i] - times[i - 1] == 1638u);  // 0.1 s = 1638.4 sub-ticks
@@ -195,7 +197,7 @@ TEST_CASE("cast step: a manual recharge; an item switch cancels it and the deplo
     CHECK((s.events & kStepSwitched) != 0);
     CHECK((s.events & kStepRechargeCancel) != 0);
     CHECK(f.st.recharge_end_tick == 0);
-    std::vector<u32> times;
+    std::vector<u64> times;
     for (u32 t = 0; t < 31; ++t) f.run(1, t % 2 ? kButtonCast : 0, times);
     CHECK(times.empty());
     f.wait(1);
@@ -207,7 +209,7 @@ TEST_CASE("cast step: a manual recharge; an item switch cancels it and the deplo
 
 TEST_CASE("cast step: a burst, and a charge-up that casts on release or is cancelled") {
     Fixture f(kPrimitives, {"hex_wand", "fireball_staff"});
-    std::vector<u32> times;
+    std::vector<u64> times;
     f.run(1, kButtonAlt, times);
     f.run(30, 0, times);
     REQUIRE(times.size() == 3);
@@ -248,7 +250,7 @@ TEST_CASE("cast step: a channel ticks every interval while held, spends one fuel
     CHECK((empty.events & kStepChanneling) == 0);
     CHECK(f.st.recharge_end_tick == f.tick - 1 + 36);
     // Fuel comes back while the trigger stays down, but the channel needs a new press.
-    std::vector<u32> times;
+    std::vector<u64> times;
     f.run(60, kButtonCast, times);
     CHECK(times.empty());
     CHECK(f.charges() > 0);
@@ -261,7 +263,7 @@ TEST_CASE("cast step: a channel ticks every interval while held, spends one fuel
 
 TEST_CASE("cast step: fuel refills by itself after recharge_start; a press interrupts the refill") {
     Fixture f(kPrimitives, {"warden_wand"});
-    std::vector<u32> times;
+    std::vector<u64> times;
     f.run(8, kButtonCast, times);  // 2 ticks of fuel
     CHECK(f.charges() == 6);
     u32 start_tick = 0;
@@ -303,8 +305,8 @@ TEST_CASE("cast step: the movement state picks the spread cone; shots are unifor
         const PlayerSpellState saved = f.st;
         for (u32 i = 0; i < n; ++i) {
             f.st = saved;
-            f.st.next_cast_tick = f.tick * kSubTicks;  // can cast now
-            f.st.drift_index = 1;                      // drift not settled: no first-cast accuracy
+            f.st.set_next_cast(sub_ticks(f.tick));  // can cast now
+            f.st.drift_index = 1;                   // drift not settled: no first-cast accuracy
             const SpellStepResult r = f.step(kButtonCast, 0, 10.0f, 30.0f);
             REQUIRE(r.shot_count == 1);
             CHECK_FALSE(r.shots[0].first_cast);
@@ -451,7 +453,7 @@ TEST_CASE("cast step: a copy of the state casts identically, as a predicting cli
 TEST_CASE("projectile trajectory honours the sub-tick launch time") {
     const Vec3 origin(10, 20, 30);
     for (const u32 frac : {0u, 64u, 128u, 255u}) {
-        const u32 time = 500 * kSubTicks + frac;
+        const u64 time = sub_ticks(500, frac);
         const f32 launch = 500.0f + static_cast<f32>(frac) / 256.0f;
         const Trajectory line = projectile_trajectory(origin, Vec3(1, 0, 0), 1650.0f, 0.0f, time);
         CHECK(line.start_tick == 500);
@@ -461,5 +463,52 @@ TEST_CASE("projectile trajectory honours the sub-tick launch time") {
         const Trajectory arc = projectile_trajectory(origin, grim::normalize(Vec3(1, 0, 1)), 1000.0f, 800.0f, time);
         CHECK(arc.type == TrajectoryType::Gravity);
         CHECK(grim::length(trajectory_position_at(arc, launch) - origin) < 1e-3f);
+    }
+}
+
+TEST_CASE("cast step: the client's prediction of the zoom follows the server's") {
+    Fixture f(nullptr, {"void_lance", "warden_wand"});
+    PlayerSpellState predicted = f.st;
+    grim::Rng rng(5, 1);
+    u32 zoomed = 0;
+    u16 buttons = 0;
+    for (u32 i = 0; i < 4000; ++i) {
+        if (rng.next_below(6) == 0) buttons = static_cast<u16>(buttons ^ kButtonAlt);
+        if (rng.next_below(200) == 0) f.hold(1u - f.caster.held_index, 32);
+        const ItemSpellDef& def = *f.spells->item(f.caster.inventory[f.caster.held_index]);
+        const bool deployed = f.tick >= f.caster.item_switch_tick;
+        UserCmd c{};
+        c.buttons = buttons;
+        // The wand's alt cast would empty it: a recharge is not predicted.
+        if (spell_zoom_levels(def) == 0) c.buttons = 0;
+        player_predict_zoom(predicted, c, static_cast<u8>(f.caster.held_index + 1u), deployed,
+                            static_cast<u8>(spell_zoom_levels(def)));
+        f.step(c.buttons);
+        REQUIRE(predicted.zoom == f.st.zoom);
+        REQUIRE((predicted.flags & ~kSpellFlagLastAlt) == (f.st.flags & ~kSpellFlagLastAlt));
+        zoomed += predicted.zoom > 0 ? 1u : 0u;
+    }
+    CHECK(zoomed > 500);
+}
+
+TEST_CASE("cast step: times go on past the 32-bit sub-tick limit of three days on one map") {
+    for (const u32 start : {100u, (1u << 24) - 40u, 1u << 24, 1u << 30}) {
+        CAPTURE(start);
+        Fixture f(nullptr, {"fireball_staff"});
+        f.tick = start;
+        f.hold(0);
+        std::vector<u64> times;
+        for (u32 i = 0; i < 3; ++i) {
+            const SpellStepResult r = f.step(kButtonCast, 200);
+            REQUIRE(r.shot_count == 1);
+            times.push_back(r.shots[0].time);
+            const Trajectory traj = projectile_trajectory(Vec3(), Vec3(1, 0, 0), 1000.0f, 0.0f, r.shots[0].time);
+            CHECK(traj.start_tick == f.tick - 1);
+            CHECK(f.step(0).shot_count == 0);
+            CHECK(f.step(kButtonCast).shot_count == 0);  // not refired yet
+            f.wait(80);
+        }
+        CHECK(times[0] == sub_ticks(start, 200));
+        CHECK(times[2] - times[0] == 2 * 83 * kSubTicks);
     }
 }

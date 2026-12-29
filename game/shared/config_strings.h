@@ -36,14 +36,22 @@ enum ConfigStringIndex : u32 {
     kCsFx = kCsSounds + kCsMaxSounds,
     kCsLightStyles = kCsFx + kCsMaxFx,  // pattern per style 0..63 ("" = lightstyles.gdf default)
     // "name\team\bot" per player slot ("" = empty slot); Sunder appends the scoreboard:
-    // "\kills\deaths\assists\gold\mvps\alive".
+    // "\kills\deaths\assists\mvps\alive".
     kCsPlayers = kCsLightStyles + kCsMaxLightStyles,
     kCsItems = kCsPlayers + kMaxPlayers,  // item name per ItemTable id + 1
     // Archetypes (sv_archetypes.h; "" while they are off): two characters per player slot, the
     // archetype ('0' none, '1' + ArchetypeTable id) and the signature charges ('0'..'9').
     kCsArchetypes = kCsItems + kCsMaxItems,
-    kCsCount = kCsArchetypes + 1,
+    // One string per team, sent to that team only: what its players can spend (sunder_gold_encode).
+    kCsTeamGold = kCsArchetypes + 1,
+    kCsCount = kCsTeamGold + kTeamCount,
 };
+
+// The index of the gold string of `team`.
+inline u32 team_gold_string(u32 team) { return static_cast<u32>(kCsTeamGold) + team; }
+
+// Whether a client whose player is in `team` may read string `index`.
+inline bool config_string_visible(u32 index, u8 team) { return index < kCsTeamGold || index - kCsTeamGold == team; }
 
 class ConfigStrings {
 public:

@@ -298,10 +298,10 @@ TEST_CASE_FIXTURE(Menu, "menu: the controls help lists every action with its key
 
 TEST_CASE("menu: the match-end table orders the teams and reads the player strings") {
     ConfigStrings cs;
-    cs.set(kCsPlayers + 0, "player\\wardens\\0\\3\\1\\2\\800\\1\\1");
-    cs.set(kCsPlayers + 1, "Ash\\covenant\\1\\1\\4\\0\\0\\0\\0");
-    cs.set(kCsPlayers + 2, "Briar\\covenant\\1\\5\\2\\1\\0\\2\\1");
-    cs.set(kCsPlayers + 3, "Ember\\wardens\\1\\7\\0\\0\\0\\0\\1");
+    cs.set(kCsPlayers + 0, "player\\wardens\\0\\3\\1\\2\\1\\1");
+    cs.set(kCsPlayers + 1, "Ash\\covenant\\1\\1\\4\\0\\0\\0");
+    cs.set(kCsPlayers + 2, "Briar\\covenant\\1\\5\\2\\1\\2\\1");
+    cs.set(kCsPlayers + 3, "Ember\\wardens\\1\\7\\0\\0\\0\\1");
     SunderHud hud;
     hud.phase = MatchPhase::MatchEnd;
     hud.match_winner = kTeamWardens;
@@ -321,7 +321,7 @@ TEST_CASE("menu: the match-end table orders the teams and reads the player strin
 TEST_CASE_FIXTURE(Menu, "menu: the end of a Sunder match opens the match-end screen once") {
     ConfigStrings cs;
     cs.set(kCsMode, "sunder");
-    cs.set(kCsPlayers, "player\\covenant\\0\\2\\0\\0\\0\\1\\1");
+    cs.set(kCsPlayers, "player\\covenant\\0\\2\\0\\0\\1\\1");
     ClientFrame frame;
     frame.cs = &cs;
     const auto observe = [&](MatchPhase phase, u8 winner) {

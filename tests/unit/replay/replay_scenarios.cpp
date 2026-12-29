@@ -66,7 +66,7 @@ UserCmd go_and_stand(Vec3 from, Vec3 to, f32 reach) {
 // before the refire time is wasted, so it is a fresh press (even ticks only) once the held item can cast again.
 u16 tap(const GameWorld& w, u32 slot) {
     const PlayerComponent* p = w.player(slot);
-    const bool ready = p && p->spell.next_cast_tick < (w.tick() + 1) * kSubTicks;
+    const bool ready = p && p->spell.next_cast() < sub_ticks(w.tick() + 1);
     return ready && (w.tick() % 2u) == 0 ? kButtonCast : 0;
 }
 
@@ -259,6 +259,7 @@ std::vector<u8> movers_map() {
     b.entity("info_teleport_destination", "origin -300 -300 40; angle 90; targetname dest");
     b.entity("trigger_hurt", b.model_box(Vec3(-420, -420, 0), Vec3(-180, -180, 96), kTrigger), "dmg 20");
     b.entity("light", "origin 0 0 300; targetname lamp");
+    b.entity("func_breakable", b.model_box(Vec3(-512, 440, 0), Vec3(-440, 512, 64)), "health 50");
     return b.build("replay_movers");
 }
 

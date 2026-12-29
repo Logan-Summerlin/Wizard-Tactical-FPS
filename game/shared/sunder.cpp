@@ -3,6 +3,8 @@
 
 #include <cstdio>
 
+#include "engine/core/string_util.h"
+
 namespace game {
 
 const char* match_phase_name(MatchPhase phase) {
@@ -253,6 +255,29 @@ u32 sunder_hud_seal_progress(const SunderHud& h, u32 tick) {
     u32 p = h.seal_progress_base;
     if (h.sealer && tick > h.seal_start_tick) p += (tick - h.seal_start_tick) * h.seal_rate;
     return p < h.seal_total ? p : h.seal_total;
+}
+
+void sunder_gold_append(grim::FixedString<kConfigStringLength>& text, u32 slot, u32 gold) {
+    constexpr usize kEntry = 5;
+    if (text.size() + kEntry >= kConfigStringLength) return;
+    char entry[kEntry + 1];
+    grim::str_format(entry, sizeof(entry), "%c%04x", static_cast<char>('0' + slot), gold > 0xFFFFu ? 0xFFFFu : gold);
+    text.append(entry);
+}
+
+i32 sunder_gold_of(std::string_view text, u32 slot) {
+    constexpr usize kEntry = 5;
+    for (usize at = 0; at + kEntry <= text.size(); at += kEntry) {
+        if (text[at] != static_cast<char>('0' + slot)) continue;
+        i32 gold = 0;
+        for (const char c : text.substr(at + 1, kEntry - 1)) {
+            const i32 digit = c >= '0' && c <= '9' ? c - '0' : (c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1);
+            if (digit < 0) return -1;
+            gold = gold * 16 + digit;
+        }
+        return gold;
+    }
+    return -1;
 }
 
 }  // namespace game

@@ -3,6 +3,7 @@
 // tick. They need no edits to the world's files.
 #pragma once
 
+#include "engine/core/hash.h"
 #include "game/server/game_world.h"
 
 namespace game {
@@ -25,6 +26,8 @@ struct GameSystem {
     void (*on_entity_free)(GameWorld& world, EntityHandle entity, void* user) = nullptr;
     void (*on_player_action)(GameWorld& world, EntityHandle player, PlayerAction action, u16 arg, void* user) = nullptr;
     void (*on_item_added)(GameWorld& world, EntityHandle player, u32 inventory_index, bool fresh, void* user) = nullptr;
+    // Adds the state the system keeps outside the world to GameWorld::state_hash.
+    void (*on_state_hash)(const GameWorld& world, grim::Hasher64& hash, void* user) = nullptr;
 };
 
 // Registers (or replaces, by name) a system. Returns false when the table is full or the name is empty.

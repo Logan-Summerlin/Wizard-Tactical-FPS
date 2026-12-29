@@ -85,7 +85,7 @@ bool fly(const SpellTraceWorld& world, const CastDef& cd, f32 gravity, Vec3 eye,
     out->pitch = -up * kRad2Deg;
     if (grim::abs(out->pitch) > kMaxThrowPitch) return false;
     const Vec3 dir = grim::angles_forward(grim::Angles(out->pitch, out->yaw, 0.0f));
-    const ThrownBody body = thrown_launch(eye, dir, v, Vec3(), gravity, tick * kSubTicks);
+    const ThrownBody body = thrown_launch(eye, dir, v, Vec3(), gravity, sub_ticks(tick));
     return thrown_simulate(world, cd.thrown, gravity, body, tick, ignore_entity, &out->lands);
 }
 
@@ -435,7 +435,7 @@ bool aim_straight(const SpellTraceWorld& world, const CastDef& cd, Vec3 eye, Vec
     aim.pitch = a.pitch;
     aim.strength = s;
     const Vec3 dir = grim::angles_forward(grim::Angles(aim.pitch, aim.yaw, 0.0f));
-    const ThrownBody body = thrown_launch(eye, dir, v, Vec3(), 0.0f, tick * kSubTicks);
+    const ThrownBody body = thrown_launch(eye, dir, v, Vec3(), 0.0f, sub_ticks(tick));
     if (!thrown_simulate(world, cd.thrown, 0.0f, body, tick, ignore_entity, &aim.lands)) return false;
     const Vec3 miss(aim.lands.x - target.x, aim.lands.y - target.y, 0.0f);
     if (grim::length(miss) > tolerance || grim::abs(aim.lands.z - target.z) > height_tolerance) return false;

@@ -39,7 +39,7 @@ public:
     const LagCompFrame* frame_at(u32 tick) const;  // exact tick, nullptr if not stored
     // State of `entity` at fractional time `t` (ticks), interpolated between the two frames around t. False when t is
     // outside the history or the entity (with this handle) is in neither frame.
-    bool sample(u32 entity, u32 handle, f32 t, LagCompRecord* out) const;
+    bool sample(u32 entity, u32 handle, f64 t, LagCompRecord* out) const;
 
 private:
     LagCompFrame frames_[kLagCompHistoryTicks];
@@ -51,14 +51,14 @@ class LagCompensator {
 public:
     // Rewind time for a command executed at server tick `now_tick` (the time stamp of the latest snapshot is
     // `now_tick`). `shot_time` is the cast's sub-tick time (tick * 256 + fraction): its fraction is the fire_fraction.
-    static f32 target_time(const UserCmd& cmd, u32 now_tick, f32 max_unlag_seconds, u32 shot_time);
+    static f64 target_time(const UserCmd& cmd, u32 now_tick, f32 max_unlag_seconds, u64 shot_time);
 
     // Builds the hit boxes of every character alive at time `t`, except `shooter_entity`. Returns false (and stays
     // inactive) when t is the present or no frame covers it.
-    bool rewind(const LagCompHistory& history, const CharacterHitboxModel& model, f32 t, u32 shooter_entity);
+    bool rewind(const LagCompHistory& history, const CharacterHitboxModel& model, f64 t, u32 shooter_entity);
     void restore();
     bool active() const { return active_; }
-    f32 time() const { return time_; }
+    f64 time() const { return time_; }
 
     u32 count() const { return active_ ? count_ : 0; }
     u32 entity(u32 i) const { return entities_[i < count_ ? i : 0]; }
@@ -66,7 +66,7 @@ public:
 
 private:
     bool active_ = false;
-    f32 time_ = 0.0f;
+    f64 time_ = 0.0;
     u32 count_ = 0;
     u32 entities_[kLagCompMaxCharacters] = {};
     CharacterHitboxSet sets_[kLagCompMaxCharacters];

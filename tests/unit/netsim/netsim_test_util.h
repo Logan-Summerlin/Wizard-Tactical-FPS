@@ -145,7 +145,37 @@ struct MemoryMaps final : game::MapProvider {
     }
 };
 
+// A small room with an env_glow, an env_sprite and an env_fog_volume (the only brush model) next to the spawns.
+inline std::vector<u8> build_decorated_map() {
+    grim::CollisionBuilder col;
+    col.add_box(Vec3(-544, -544, -32), Vec3(544, 544, 0));
+    col.add_box(Vec3(-544, -544, 256), Vec3(544, 544, 288));
+    col.add_box(Vec3(-544, -544, 0), Vec3(-512, 544, 256));
+    col.add_box(Vec3(512, -544, 0), Vec3(544, 544, 256));
+    col.add_box(Vec3(-512, -544, 0), Vec3(512, -512, 256));
+    col.add_box(Vec3(-512, 512, 0), Vec3(512, 544, 256));
+    const u32 fog = col.begin_model(Vec3());
+    col.add_box(Vec3(100, 100, 0), Vec3(200, 200, 100));
+    col.end_model();
+    const std::string ents =
+        "{\n\"classname\" \"worldspawn\"\n}\n"
+        "{\n\"classname\" \"info_player_start\"\n\"origin\" \"0 0 40\"\n}\n"
+        "{\n\"classname\" \"env_glow\"\n\"origin\" \"64 0 64\"\n}\n"
+        "{\n\"classname\" \"env_sprite\"\n\"origin\" \"-64 0 64\"\n}\n"
+        "{\n\"classname\" \"env_fog_volume\"\n\"model\" \"*" +
+        std::to_string(fog) + "\"\n}\n";
+    grim::GbspWriter w;
+    w.set_source("netsim_room", 0x5EEDC0DE);
+    w.set_entities(ents);
+    w.set_planes(col.planes());
+    w.set_brushes(col.brushes());
+    w.set_brush_sides(col.sides());
+    w.set_models(col.models());
+    return write_map(w);
+}
+
 struct SimOptions {
+    const char* first_name = "bot0";  // of client 0; the others are bot1, bot2, ...
     const char* password = "";
     const char* build = GAME_BUILD_ID;
     u32 clients = 3;
@@ -217,6 +247,7 @@ struct Sim {
             hc.net.password.assign(o.password);
             hc.net.build_id.assign(o.build);
             hc.net.name.format("bot%u", i);
+            if (i == 0) hc.net.name.assign(o.first_name);
             hc.net.clock = &clock;
             hc.net.maps = &maps;
             hc.net.use_cvars = false;

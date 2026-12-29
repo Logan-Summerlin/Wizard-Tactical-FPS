@@ -1,6 +1,6 @@
 // Client-side player simulation for prediction (see cl_predict.h). predict_player_cmd mirrors the parts of
-// GameWorld::run_player_cmd / run_movers that change the predicted PlayerState. Keep them in sync: the netsim test
-// (tests/unit/netsim) fails with prediction errors when they diverge.
+// GameWorld::run_player_cmd / run_movers that change the predicted PlayerState; the rules both need are in
+// game/shared/player_step.h. The netsim test (tests/unit/netsim) fails with prediction errors when they diverge.
 #include "game/client_net/cl_predict.h"
 
 #include <cmath>
@@ -9,7 +9,6 @@
 #include "game/shared/entity.h"
 #include "game/shared/items.h"
 #include "game/shared/mover_push.h"
-#include "game/shared/status.h"
 
 namespace game {
 
@@ -33,6 +32,13 @@ grim::Bounds merge(const grim::Bounds& a, const grim::Bounds& b) {
         Vec3(grim::max(a.maxs.x, b.maxs.x), grim::max(a.maxs.y, b.maxs.y), grim::max(a.maxs.z, b.maxs.z)));
 }
 
+// The held item, or nullptr with empty hands.
+const PlayerItem* held_item(const PlayerState& ps, const PredictParams& params) {
+    if (ps.held_index >= ps.inventory_count || ps.held_index >= kMaxInventory) return nullptr;
+    const u32 id = ps.inventory[ps.held_index] - 1u;  // 0 (empty) wraps above every id
+    return id < params.item_count && params.items ? &params.items[id] : nullptr;
+}
+
 // GameWorld::select_item for the predicted state. `last_held` is not
 // replicated, so "last item" selections are not predicted.
 bool predict_select_item(PlayerState& ps, u8 item_select, u32 tick, const PredictParams& params) {
@@ -42,16 +48,12 @@ bool predict_select_item(PlayerState& ps, u8 item_select, u32 tick, const Predic
     ItemSlot slots[kMaxInventory] = {};
     for (u32 i = 0; i < count; ++i) {
         const u32 id = ps.inventory[i] - 1u;  // 0 (empty) wraps above every id
-        if (id < params.item_count && params.item_slots) slots[i] = params.item_slots[id];
+        if (id < params.item_count && params.items) slots[i] = params.items[id].slot;
     }
     const u32 index = inventory_select_index(slots, count, held, count, item_select);
     if (index >= count || index == ps.held_index) return false;
     ps.held_index = static_cast<u8>(index);
     ps.item_switch_tick = tick + seconds_to_ticks(kItemDeploySeconds);
-    const u32 id_plus_one = ps.inventory[index];
-    if (id_plus_one >= 1 && id_plus_one - 1 < params.item_count && params.item_speeds) {
-        ps.item_move_speed = params.item_speeds[id_plus_one - 1];
-    }
     return true;
 }
 
@@ -254,19 +256,16 @@ u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd_in, u32 exec_tick, Pre
         flags |= kPredItemSwitch;
         predict_select_item(ps, cmd.item_select, exec_tick, params);
     }
+    const PlayerItem* item = held_item(ps, params);
+    if (item) ps.item_move_speed = player_item_speed(item->move_speed, item->move_speed_zoomed, ps.spell.zoom);
     if (noclip) {
         pmove_noclip(ps.pm, cmd);
     } else if (world.collision()) {
         world.fit_boxes(ps.pm);
         CollisionPmoveWorld pw(world.collision());
         pw.set_boxes(world.boxes());
-        PmoveInput in;
-        in.cmd = &cmd;
-        in.max_speed = ps.item_move_speed;
-        in.speed_scale = ps.speed_scale;
-        in.no_jump = status_active(ps.status_end_tick, kStatusGrounded, exec_tick);
         PmoveEvents ev;
-        pmove_run(ps.pm, in, *params.move_vars, pw, &ev);
+        player_move(ps.pm, cmd, ps.item_move_speed, ps.status_end_tick, exec_tick, *params.move_vars, pw, &ev);
         if (ev.has(kPmEvFallDamage) && params.rules && params.rules->fall_damage && !(ps.flags & kEntGod)) {
             flags |= kPredFallDamage;
             if (ev.fall_lethal) {
@@ -284,6 +283,11 @@ u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd_in, u32 exec_tick, Pre
             }
         }
         if (events) *events = ev;
+    }
+    if (ps.alive) {
+        const u8 held_code = item ? static_cast<u8>(ps.held_index + 1u) : u8{0};
+        player_predict_zoom(ps.spell, cmd, held_code, exec_tick >= ps.item_switch_tick,
+                            item ? item->zoom_levels : u8{0});
     }
     ps.view_height = ps.pm.view_offset;
     flags |= world.proximity_flags(before, ps.pm, exec_tick);

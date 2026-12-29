@@ -338,12 +338,12 @@ TEST_CASE("bot fight: a bot whose trigger is down when it draws a channelled ite
     t.put(enemy, Vec3(-520, 600, 0));
     t.face(slot, 0.0f);
     t.perceive(8);
-    p.spell.next_cast_tick = (t.w->tick() + 64 * 2) * kSubTicks;
+    p.spell.set_next_cast(sub_ticks(t.w->tick() + 64 * 2));
     t.step(64);
     const f32 health = t.health(enemy);
     // As after the draw: the trigger down, no channel running, the tome ready for some time.
     p.spell.flags = static_cast<u8>(p.spell.flags | kSpellFlagPrimaryDown);
-    p.spell.next_cast_tick = (t.w->tick() - 8) * kSubTicks;
+    p.spell.set_next_cast(sub_ticks(t.w->tick() - 8));
     for (u32 k = 0; k < 32 && t.health(enemy) == health; ++k) t.step();
     CHECK(t.health(enemy) < health);  // it cast within half a second
 }

@@ -97,7 +97,7 @@ TEST_CASE("utilities: a thrown body bounces off a floor with friction and comes 
     def.bounce = 0.5f;
     const u32 tick = t.w->tick();
     const ThrownBody launched =
-        thrown_launch(Vec3(0, 0, 100), grim::normalize(Vec3(1, 0, -1)), 400.0f, Vec3(), gravity, tick * kSubTicks);
+        thrown_launch(Vec3(0, 0, 100), grim::normalize(Vec3(1, 0, -1)), 400.0f, Vec3(), gravity, sub_ticks(tick));
 
     // At the bounce the normal speed is reversed x bounce, the rest x friction.
     ThrownBody body = launched;

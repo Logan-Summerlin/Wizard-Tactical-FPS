@@ -12,7 +12,7 @@
 
 namespace game {
 
-inline constexpr u32 kStateDumpVersion = 1;
+inline constexpr u32 kStateDumpVersion = 2;
 
 // Info: never compared.
 enum class DumpClass : u8 { Exact, Position, Velocity, Angle, Amount, Fraction, Time, Info, Count };

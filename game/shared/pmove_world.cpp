@@ -29,9 +29,12 @@ void merge_trace(TraceResult& best, const TraceResult& other) {
 
 TraceResult CollisionPmoveWorld::trace(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u32 mask) const {
     TraceResult best = world_ ? world_->trace(start, end, mins, maxs, mask, skip_model_) : miss_result(end);
+    const Vec3 margin(2.0f * grim::kDistEpsilon);
+    const grim::Bounds swept(min(start, end) + min(mins, maxs) - margin, max(start, end) + max(mins, maxs) + margin);
     for (usize i = 0; i < boxes_.size(); ++i) {
         const PmoveBox& box = boxes_[i];
         if ((box.contents & mask) == 0) continue;
+        if (!swept.intersects(grim::Bounds(box.mins, box.maxs))) continue;
         TraceResult tr = grim::trace_box_vs_aabb(start, end, mins, maxs, box.mins, box.maxs, box.contents);
         if (tr.fraction >= 1.0f && !tr.start_solid) continue;
         tr.model = -2 - static_cast<i32>(i);

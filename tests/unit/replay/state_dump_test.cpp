@@ -107,8 +107,14 @@ TEST_CASE("state dump: every record follows the schema, for every record kind; e
     };
     run_scenario("spells", 960, check);
     run_scenario("movers_triggers", 160, check);
-    for (const char* kind : {"world", "movevars", "rules", "cs", "lightstyle", "spells", "ent", "player", "pmove",
-                             "spell", "mover", "trigger", "dummy", "light", "projectile", "burn"}) {
+    run_scenario("minions", 160, check);
+    run_scenario("signatures", 160, check);
+    run_scenario("utility_throws", 160, check);
+    run_scenario("sunder_drop_pickup", 160, check);
+    for (const char* kind :
+         {"world", "movevars", "rules",   "cs",      "lightstyle", "spells",    "ent",    "player",
+          "pmove", "spell",    "mover",   "trigger", "dummy",      "breakable", "light",  "projectile",
+          "burn",  "minion",   "barrier", "field",   "archetype",  "dropped",   "sunder", "economy"}) {
         CHECK_MESSAGE(kinds.count(kind) == 1, "no '" << std::string(kind) << "' record");
     }
     const std::vector<std::string> a = four_dumps(), b = four_dumps();
@@ -134,7 +140,7 @@ TEST_CASE("state dump: values may differ up to the tolerance of their class") {
                            Row{"pmove 0", "velocity", DumpClass::Velocity, 0.06, 0.07},  // 1/16
                            Row{"ent 1", "angles", DumpClass::Angle, 0.0039, 0.004},      // 1/256
                            Row{"player 0", "health", DumpClass::Amount, 0.015, 0.02},
-                           Row{"player 0", "speed_scale", DumpClass::Fraction, 0.0009, 0.0011},
+                           Row{"pmove 0", "duck", DumpClass::Fraction, 0.0009, 0.0011},
                            Row{"pmove 0", "tag", DumpClass::Time, 0.0009, 0.0011}}) {
         CAPTURE(std::string(row.field));
         const std::string value = get(base, row.key, row.field);
@@ -195,13 +201,13 @@ TEST_CASE("state dump: missing and extra records, changed layouts") {
 TEST_CASE("state dump: the parser reports malformed lines; names are escaped") {
     game::StateDump d;
     for (const char* bad :
-         {"", "statedump 2\ntick 0\nend\n", "statedump 1\nend\n", "statedump 1\ntick 5\nworld map=x\n" /* no end */}) {
+         {"", "statedump 3\ntick 0\nend\n", "statedump 2\nend\n", "statedump 2\ntick 5\nworld map=x\n" /* no end */}) {
         CHECK_FALSE(d.parse(bad).ok());
     }
-    const grim::Status bad = d.parse("statedump 1\ntick 5\nworld map=x stray\nend\n");
+    const grim::Status bad = d.parse("statedump 2\ntick 5\nworld map=x stray\nend\n");
     REQUIRE_FALSE(bad.ok());
     CHECK(std::string(bad.error().message).find("line 3") != std::string::npos);
-    REQUIRE(d.parse("# comment\nstatedump 1\ntick 7\n\nent 3 cls=a\\x20b tn=\nend\ntrailing garbage").ok());
+    REQUIRE(d.parse("# comment\nstatedump 2\ntick 7\n\nent 3 cls=a\\x20b tn=\nend\ntrailing garbage").ok());
     CHECK(d.tick() == 7);
     REQUIRE(d.record_count() == 1);
     CHECK(d.find("ent", "3") == &d.record(0));
@@ -275,7 +281,7 @@ TEST_CASE("checkpoints: compact files carry unchanged records and expand to the 
     CHECK_FALSE(parses(""));
     CHECK_FALSE(parses("replay-checkpoints 9\n"));
     CHECK_FALSE(parses("replay-checkpoints 1\nticks x\n"));
-    CHECK_FALSE(parses("replay-checkpoints 1\nstatedump 1\ntick 3\n"));
+    CHECK_FALSE(parses("replay-checkpoints 1\nstatedump 2\ntick 3\n"));
     CHECK_FALSE(parses(whole + dumps[0]));  // tick 0 twice
     // A carried record needs a previous checkpoint that has it.
     CHECK_FALSE(parses(header + replaced(dumps[0], record(dumps[0], "rules"), "rules =\n")));

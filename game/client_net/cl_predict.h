@@ -9,6 +9,7 @@
 #include "game/shared/items.h"
 #include "game/shared/move_vars.h"
 #include "game/shared/net_snapshot.h"
+#include "game/shared/player_step.h"
 #include "game/shared/pmove.h"
 #include "game/shared/usercmd.h"
 
@@ -26,8 +27,7 @@ enum PredictFlags : u8 {
 struct PredictParams {
     const MoveVars* move_vars = nullptr;
     const GameRules* rules = nullptr;
-    const f32* item_speeds = nullptr;      // ItemDef::move_speed by item id
-    const ItemSlot* item_slots = nullptr;  // ItemDef::slot by item id
+    const PlayerItem* items = nullptr;  // by item id
     u32 item_count = 0;
 };
 
