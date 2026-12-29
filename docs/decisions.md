@@ -57,7 +57,7 @@ the same commit.
 | Fire hangs on walls: amber torches lead to A, blue ones to B | Light that is out of the way and tells players where they are |
 | Teams differ by value (light against dark), characters have a light floor | Readable for everyone, in every room |
 | One hit box table for all characters | Looks never change what can be hit |
-| Characters may have 26,500 triangles at LOD 0, items 34,000 in the own hands; Classic and Low never draw a character's LOD 0 | Curved hair, cloth and ornaments are what makes a drawn figure; the next level has a fifth of that and takes over below 12% of the screen's height |
+| Characters may have 26,500 triangles at LOD 0, items 34,000 in the own hands; Classic and Low never draw a character's LOD 0 | Curved hair, cloth and ornaments are what makes a drawn figure; the next level has a fifth of that and takes over below 12% of the screen's height, 530 to 610 units away. 20% (about 335 units) was tried and rejected: the lost detail shows in ordinary fights |
 | The look is hand-drawn anime: characters and weapons cel-shaded with ink lines, the world painted like a film background | The players' wish. Flat figures on painted walls are also the most readable pair |
 | Every item has its own model in third person, not one per class | Players read what an enemy carries |
 

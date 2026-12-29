@@ -47,7 +47,7 @@ fairness.
 |---|---|
 | P1 to P7, P9, P11, P12, P14 | done, with the tests they ask for |
 | P8 one queued frame on D3D11 | **open:** the proposal wants a measurement on the target machine first |
-| P10 fewer character triangles | step 1 (hidden models) done; **step 2 open:** it changes the look, and its gain needs the target GPU |
+| P10 fewer character triangles | step 1 (hidden models) done; step 2 (the simpler model from about 335 units) tried and **rejected** by the owner: the loss of detail shows at normal fighting distance |
 | P13 sounds at their own sample rate | **open:** needs a blind listening test |
 | P15 smaller proposals | done, but for two: drawing near walls first (**open**, needs a GPU) and sky textures as BC1 (**open**, needs an eye for banding) |
 
