@@ -201,7 +201,8 @@ i32 GameWorld::select_spawn_point(u8 team) {
     const u32 n = static_cast<u32>(spawn_points_.size());
     if (n == 0) return -1;
     // The team's own points first (round-robin from the team cursor), then the neutral ones in map order; the first
-    // unoccupied one wins. A team without points uses anyone's; a team with points never spawns at the enemy's.
+    // unoccupied one wins. A team without points and a player without a team use anyone's; a team with points never spawns
+    // at the enemy's.
     u32 own[kMaxSpawnPoints];
     u32 other[kMaxSpawnPoints];
     u32 own_count = 0;
@@ -211,7 +212,7 @@ i32 GameWorld::select_spawn_point(u8 team) {
     }
     for (u32 i = 0; i < n; ++i) {
         const u8 owner = spawn_points_[i].team;
-        if (owner != team && (owner == kTeamNone || own_count == 0)) other[other_count++] = i;
+        if (owner != team && (owner == kTeamNone || team == kTeamNone || own_count == 0)) other[other_count++] = i;
     }
     const auto occupied = [&](u32 c) { return spawn_occupied(*this, spawn_points_[c].origin); };
     const u32 t = team < kTeamCount ? team : 0;

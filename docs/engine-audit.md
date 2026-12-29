@@ -33,6 +33,8 @@ fairness.
 
 ## 0. What became of it
 
+In short; the whole report, bug by bug, is [engine-audit-work.md](engine-audit-work.md).
+
 **Bugs.** All 60 are fixed, and most have a regression test. Without one are:
 
 - L6 and L22 (keyboard events), L13 and L19 (Windows console and file names), L20 (Wayland scaling), L21 (lost D3D11
