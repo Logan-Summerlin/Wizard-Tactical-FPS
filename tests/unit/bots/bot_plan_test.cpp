@@ -273,7 +273,7 @@ TEST_CASE("bot team: one bot fetches the dropped seed, also round a corner two b
     }
     sim.w->kill_player(static_cast<u32>(first));
     sim.step();
-    const i32 fetcher = sim.director.plan(kTeamCovenant).fetcher;
+    const i8 fetcher = sim.director.plan(kTeamCovenant).fetcher;
     REQUIRE(fetcher >= 0);
     CHECK(fetcher != first);
     for (u32 t = 0; t < 64 * 10 && carrier() < 0; ++t) {

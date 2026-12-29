@@ -22,34 +22,46 @@ transport is loopback, for the listen server and tests. `net_fakelag`, `net_fake
 `NetConnection` adds the handshake, 16-bit sequence numbers with acknowledgements, a reliable ordered channel and an
 unreliable sequenced one, keepalive and timeout. Unreliable messages fit one 1,200-byte datagram.
 
-Joining: Hello (protocol, build id, password) → Welcome → **gamestate** (map name and checksum, settings, config
-strings, baselines) → the client loads the map → `begin` → snapshots. The build id and the protocol number must match,
-because both sides need the same definitions; a refusal names both versions. Bump `kNetGameProtocol` whenever a message
-changes. `sv_password` guards joining and `rcon_password` the remote console, which refuses unencrypted connections;
-five wrong passwords block an address for a minute.
+Joining: Hello (protocol, build id, password) → Welcome → **gamestate** (map name and hash, settings, config strings,
+baselines) → the client loads the map → `begin` → snapshots. The build id and the protocol number must match, because
+both sides need the same definitions; a refusal names both versions. Bump `kNetGameProtocol` whenever a message changes.
+The hash covers what the simulation reads of a map (`BspMap::simulation_hash`), not the file: an edited map is refused,
+one compiled again with other light is not. A client in the server's process gets the server's copy of the map.
+
+A connection must finish its handshake within 3 s, and one address may hold four unfinished ones. `sv_password` guards
+joining and `rcon_password` the remote console, which refuses unencrypted connections; five wrong passwords block an
+address for a minute.
 
 ## 2. Server side
 
 * **Commands.** Each packet carries the newest three commands, so one lost packet costs nothing. The server keeps a
   small buffer per client and runs exactly one command per tick; when the buffer is empty it repeats the last one
-  (*starved*). It sanitises every value and rejects ticks from the future.
+  (*starved*), for up to 16 ticks; then a silent client stands still. It sanitises every value and rejects ticks from
+  the future.
 * **Snapshots.** After every tick each client gets a delta against the newest snapshot it acknowledged (ring of 32), at
   most 1,190 bytes and within its `rate`. What does not fit is sent later; both ends know exactly what the client holds.
-  Events are repeated until a snapshot carrying them is acknowledged, so none are lost.
+  Events are repeated until a snapshot carrying them is acknowledged, so none are lost. When there are more
+  than fit, the oldest go first, and the last places are kept for events that are more than sound and light: a kill is
+  never crowded out by footsteps.
 * **Fields** are described once, in the tables of `net_fields.cpp`: a replicated field needs an entry there and nothing
   else. Remote entities are quantised (origin 1/8 u); the player's own `PmoveState` is sent exactly, so prediction can
   continue from it bit for bit.
-* **Relevancy.** A client receives teammates, movers, and whatever is potentially visible (PVS) from its eye. This is
-  also the defence against wall hacks. A dead player gets what its living teammates can see, because it watches them.
-  Marked enemies and barriers are always sent to those who may see them.
+* **Relevancy.** A client receives teammates, movers, and whatever is potentially visible (PVS) from its eye; the
+  clusters an entity touches are remembered until it moves. This is also the defence against wall hacks: an enemy out of
+  sight sends no silent steps, the place of a kill goes only to those who may know it, and a team's gold only to the
+  team. Decoration that never changes (glows, sprites, ambient loops) is not sent; the client reads it from the map. A
+  dead player gets what its living teammates can see, because it watches them. Marked enemies and barriers are always
+  sent to those who may see them.
 * **Lag compensation.** Hitscan, stream, beam and melee casts of humans are traced against the hit boxes at the time the
   caster saw, at most `sv_maxunlag` (0.2 s) back. Projectiles and bots' casts are not rewound. Chain jumps and aura
   pulses use the present.
 
 ## 3. Client side
 
-* **Prediction** (`predict_player_cmd`) mirrors `GameWorld::run_player_cmd` and must be kept in step with it. It
-  includes choosing an item, for which the gamestate carries the slot of every item. On each snapshot the client
+* **Prediction** (`predict_player_cmd`) and `GameWorld::run_player_cmd` share the rules of a
+  command in `game/shared/player_step.h`: speed with item, zoom and statuses, the move itself, the zoom key. What a rule
+  adds to a player's step belongs there. The client also predicts choosing an item; the gamestate carries the slot and
+  the speeds of every item. On each snapshot the client
   restores the server's state at the acknowledged command and replays the newer ones. Corrections fade out over
   `cl_smooth_time` (0.1 s). Hits, kills, gold and health are never predicted.
 * **Command clock.** Commands should arrive just before the tick that runs them. The client steers its lead by the
@@ -58,7 +70,9 @@ five wrong passwords block an address for a minute.
   ticks, then freeze. The teleport bit prevents interpolation across a jump.
 
 **Expected prediction errors.** Alone, a player is predicted exactly at any latency; an error of kind `other` is a bug.
-Errors of kind `character` are normal: they come from bodies touching, whose commands the client cannot know.
+Errors of kind `character` are normal: they come from bodies touching, whose commands the client cannot know. An error
+counts once, at the snapshot that shows it, with its whole size. A slow by an enemy counts once: the client hears of it
+half a round trip late.
 `cl_showerror 1` logs each error with its kind, `net_graph 3` shows the counters, `net_clients` and `status` the
 server's view.
 

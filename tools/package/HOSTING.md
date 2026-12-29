@@ -42,3 +42,15 @@ WantedBy=multi-user.target
 ```
 
 Run `sudo systemctl daemon-reload` and `sudo systemctl enable --now spellstrike`. Check `journalctl -u spellstrike`. To update, stop the service, replace the binaries and base folder together, retain the private config, restart the service and distribute the matching client build. A build mismatch names both versions. A timeout can also mean different transports, a closed UDP rule or a stale DNS record.
+
+## Running for days
+
+| Setting (coop.cfg) | Meaning |
+|---|---|
+| `sv_mapcycle "ashford_keep mirewood_abbey"` | the maps after one another, one match each; empty: the same map again |
+| `sv_hibernate 60` | the world stands still after 60 s without a player, and goes on when one connects; 0: never |
+| `sv_autorecord 5` | records every match to `demos/auto_<date>_<map>.gdem` in the user directory and keeps the last five, about 1 MB per minute with ten players |
+
+A `map` command with a name that does not exist leaves the running match alone. A server that cannot start its first map exits with an error, so systemd restarts it and `journalctl` shows why.
+
+**After a crash** keep these files: the log named by `-log` (its end has the call stack; the next start renames it to `<log>.prev`, the one after that replaces it), and from the user directory the newest `demos/auto_*.gdem`. The demo holds every input of the match up to the last second, so a developer can play the crash again. It contains the players' names.

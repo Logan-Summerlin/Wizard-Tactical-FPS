@@ -680,7 +680,7 @@ void SunderBot::decide_retake(const BotContext& ctx, const PlayerComponent& p, u
     const f32 left = static_cast<f32>(s.rift_end_tick - w.tick()) * kTick;
     u32 sealer = slot;
     if (s.sealer != 0) sealer = s.sealer - 1u;
-    else if (ctx.plan.sealer >= 0) sealer = static_cast<u32>(ctx.plan.sealer);
+    else if (ctx.plan.sealer >= 0) sealer = static_cast<u8>(ctx.plan.sealer);
     const f32 need = seconds_to_seal(w, w.player(sealer) ? sealer : slot, rift->origin);
     if (s.rift_end_tick > w.tick() && left < need) {
         set_goal(BotGoal::Save, ctx.ann.spawn_center(kTeamWardens));

@@ -144,11 +144,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: render, replay, soak
+          - name: render, replay, network, soak
             key: linux-gcc
             run: |
               python3 tools/dev.py test-render --preset linux-gcc -j 4 || failed=1
               python3 tools/dev.py test-replay --preset linux-gcc -j 4 || failed=1
+              python3 tools/dev.py test-net --preset linux-gcc -j 4 || failed=1
               python3 tools/ci/soak.py --minutes 10 || failed=1
               exit ${failed:-0}
           - name: bots

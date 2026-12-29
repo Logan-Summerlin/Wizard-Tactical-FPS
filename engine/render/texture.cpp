@@ -22,12 +22,12 @@ Cvar r_anisotropy("r_anisotropy", "1", CVAR_ARCHIVE, "Anisotropic filtering 1..1
                   16.0f);
 Cvar r_lightmap_filter("r_lightmap_filter", "1", CVAR_ARCHIVE,
                        "Lightmap filtering: 0 nearest (chunky luxels), 1 bilinear", 0.0f, 1.0f);
-Cvar r_max_texture_size(
-    "r_max_texture_size", "0", CVAR_ARCHIVE,
-    "Textures are loaded no larger than this (0 = full size; applies to textures loaded from now on)", 0.0f, 16384.0f);
 
 namespace {
 
+Cvar r_max_texture_size(
+    "r_max_texture_size", "0", CVAR_ARCHIVE,
+    "Textures are loaded no larger than this (0 = full size; applies to textures loaded from now on)", 0.0f, 16384.0f);
 Cvar r_force_bc_decode("r_force_bc_decode", "0", CVAR_DEVELOPER,
                        "Decode BC textures on the CPU even when the GPU supports them (testing)", 0.0f, 1.0f);
 

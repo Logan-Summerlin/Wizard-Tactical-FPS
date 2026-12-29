@@ -2,8 +2,12 @@
 
 An audit of the Grimoire engine and the game SPELLSTRIKE at commit `8a361e1` (December 2026): how it compares with
 Quake, GoldSrc, Unreal Engine 5, CryEngine and O3DE, 60 bugs, proposals for optimizations, and changes to the
-architecture and the tools. Nothing in the repository was changed. Six optimizations were built and tested in a separate
-copy; their patch is in [section 4](#4-patch-for-p1-to-p6).
+architecture and the tools. Six optimizations were built and tested in a separate copy; their patch is in
+[section 4](#4-patch-for-p1-to-p6).
+
+> **Most of this is done.** [What became of it](#0-what-became-of-it) lists what was changed and what is still open. The
+> sections after it describe the state at the audited commit and are kept as they were: line numbers, measurements and
+> "today" refer to that commit.
 
 **The core is strong, the diagnostics are weak, and 14 of the 60 bugs are serious.** They cost kills, rounds and
 fairness.
@@ -17,6 +21,7 @@ fairness.
 | What a server crash leaves behind today | 1 log line; the demo being recorded is lost |
 | Calls from the game to the engine's debug drawing | 0 |
 
+0. [What became of it](#0-what-became-of-it)
 1. [What to do first](#1-what-to-do-first)
 2. [Comparison with other engines](#2-comparison-with-other-engines)
 3. [Optimization proposals](#3-optimization-proposals)
@@ -25,6 +30,39 @@ fairness.
 6. [Tools, iteration and testing](#6-tools-iteration-and-testing)
 7. [Bugs](#7-bugs)
 8. [How it was checked](#8-how-it-was-checked)
+
+## 0. What became of it
+
+**Bugs.** All 60 are fixed, and most have a regression test. Without one are:
+
+- L6 and L22 (keyboard events), L13 and L19 (Windows console and file names), L20 (Wayland scaling), L21 (lost D3D11
+  device) and the minidump of S8. They could not be run on the Linux machine where the work was done; the Windows code was
+  only syntax-checked with MinGW.
+- S9, S14 and L2 (the model of a spell wall in a second match, muffled sound and focus, the place of BURNING). They run,
+  but no test looks at the result.
+
+**Proposals**
+
+| | State |
+|---|---|
+| P1 to P7, P9, P11, P12, P14 | done, with the tests they ask for |
+| P8 one queued frame on D3D11 | **open:** the proposal wants a measurement on the target machine first |
+| P10 fewer character triangles | step 1 (hidden models) done; **step 2 open:** it changes the look, and its gain needs the target GPU |
+| P13 sounds at their own sample rate | **open:** needs a blind listening test |
+| P15 smaller proposals | done, but for two: drawing near walls first (**open**, needs a GPU) and sky textures as BC1 (**open**, needs an eye for banding) |
+
+P12 was to be done only if at least half of the traces belong to lights that stand still: they were 53 to 81% in four
+recordings. The bot detour, box test and scan changes of P15 left 30,000-tick demos on two maps byte-identical and took
+10% off the instructions of a headless tick. The replay goldens changed for the bug fixes, not for the proposals.
+
+**Architecture (section 5).** All seven are done. "What resets when" is a table in
+[architecture.md](architecture.md#what-resets-when), and tests play the same match again after other maps.
+
+**Tools (section 6).** All eight and the testing gaps are done. Not done is the row of the comparison table that starts
+the game at the camera of TrenchBroom: a profile can compile, but it does not know where the camera is.
+
+**Still to be measured or seen by a person:** everything on Windows, D3D11, Wayland, a real GPU and a real audio device,
+play between separate machines, and the release workflow, which only runs on a tag.
 
 ## 1. What to do first
 

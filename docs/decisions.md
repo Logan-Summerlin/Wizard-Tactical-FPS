@@ -19,7 +19,7 @@ the same commit.
 | ericw-tools compiles maps; `grimc` drives it and converts the result. No compiler of our own | It is good enough. Reconsider if a full compile takes over 10 minutes or a needed feature cannot be made |
 | Own binary formats; a reader accepts exactly one version | Simple, fast loading; content is rebuilt, never migrated |
 | Release builds link the C and C++ runtimes statically | A playtester extracts an archive and starts it |
-| Memory limits: 640 MB process, 64 MB map data, 26 MB per map | PCs with 2 GB; a listen server holds the map twice |
+| Memory limits: 640 MB process, 64 MB map data, 45 MB per map | PCs with 2 GB. A listen server and its client share one copy, and two maps are never in memory at once |
 
 ## Simulation and network
 
@@ -31,7 +31,9 @@ the same commit.
 | GameNetworkingSockets by default, ENet for private tests | Encryption and address checks without writing them |
 | Demos record inputs, not states | Small, and every demo is a determinism test |
 | Replay goldens are state dumps compared **within tolerances**; bit-exact goldens were rejected | One golden must hold on GCC, Clang and MSVC, whose maths libraries and code generation differ legitimately. The tolerances lie below what the network can transmit |
-| A demo identifies its map by a hash of the simulation data, not of the file | The external light compiler is not deterministic, so a rebuilt map has another checksum |
+| Demos and joining clients identify a map by a hash of the simulation data, not of the file | The external light compiler is not deterministic, so a rebuilt map has another checksum; an edited map must not pass |
+| Every match can be recorded and the last ones are kept | A bug report with the demo can be replayed; one minute costs about 1 MB |
+| Decoration is not sent; the client reads it from the map | More than half of the traffic was things that never change |
 | Prediction errors from bodies touching are accepted | The client cannot know the other player's commands; smoothing hides them |
 
 ## Game

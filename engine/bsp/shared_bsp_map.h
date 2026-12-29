@@ -18,7 +18,11 @@ public:
         if (node_) ++node_->owners;
     }
     SharedBspMap(SharedBspMap&& other) noexcept : node_(other.node_) { other.node_ = nullptr; }
-    SharedBspMap& operator=(SharedBspMap other) noexcept {
+    SharedBspMap& operator=(const SharedBspMap& other) {
+        if (this != &other) *this = SharedBspMap(other);
+        return *this;
+    }
+    SharedBspMap& operator=(SharedBspMap&& other) noexcept {
         Node* const mine = node_;
         node_ = other.node_;
         other.node_ = mine;

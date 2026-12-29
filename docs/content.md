@@ -7,8 +7,11 @@ have [their own guide](maps.md).
 python3 tools/build_content.py --bin build/linux-gcc/bin --out build/linux-gcc/base -j 4
 ```
 
-The build is incremental: a file is rebuilt when it is older than its source or its tool.
-`--only textures,sprites,models,maps,copy` limits it, `--pack` also writes `pak0.gpk`, `--force` rebuilds all.
+The build is incremental: it keeps a record of the command and the contents of the inputs behind every output
+(`content_work/built.json` beside the output), rebuilds what differs, and deletes outputs whose source is gone.
+`--only textures,sprites,models,maps,copy` limits it, `--pack` also writes `pak0.gpk`, `--force` rebuilds all, and
+`--watch` keeps running and builds what changes; a client started with `-dev` then shows most changes at once
+([client.md](client.md#5-live-reload)).
 
 | Source in `content/` | Compiled to | By |
 |---|---|---|
@@ -51,10 +54,10 @@ reports unknown keys, wrong types, values out of range, and names of items, soun
 not exist. The game itself warns about an unknown key with file and line, and uses the default. A new key goes into the
 code that reads it and into `defschema.gdf`; unit tests compare the two for the match rules and the casts.
 
-**Loading.** Every `map` and `map_restart` reads items, modes, economy, archetypes, minions and bots again. `reload_defs`
-(needs `sv_cheats 1`) loads them into the running game, or changes nothing when one file has an error; it refuses a
-changed list of items, archetypes or minions, which needs `map` or `map_restart`. The other files
-are not part of either: start the program again.
+**Loading.** Every `map` and `map_restart` reads items, modes, economy, archetypes, minions and bots again.
+`reload_defs` (needs `sv_cheats 1`) loads them into the running game, or changes nothing when one file has an error; it
+refuses a changed list of items, archetypes or minions, which needs `map` or `map_restart`. Effects, sounds, materials
+and held items reload by themselves with `-dev`. For the other files start the program again.
 
 **Built-in copies.** Programs and tests without content use the texts of `items.gdf`, `archetypes.gdf`, `bots.gdf` and
 `surfaces.gdf`, which the build puts into the program (`cmake/EmbedDefs.cmake`). There is no second copy to edit.
@@ -136,8 +139,8 @@ move the head or the limbs away from the hit boxes: what players see must be wha
 modest. `bone_servant` (the raised skeleton) and `straw_dummy` (the practice range) are built the same way and belong to
 no side.
 
-**Clips** (`assets/clips.py`, with the tools in `posing.py`) are staged like drawn animation: a pose with a clear line, a
-wind-up, the hips leading and the hand trailing, a held accent, a settle. The gaits are cycles of planted steps; their
+**Clips** (`assets/clips.py`, with the tools in `posing.py`) are staged like drawn animation: a pose with a clear line,
+a wind-up, the hips leading and the hand trailing, a held accent, a settle. The gaits are cycles of planted steps; their
 true speeds are in the table of `cl_character_anim.cpp`. The server takes the hit boxes from the first frame of `idle`,
 `run` and `crouch_idle`: after changing one of these, renew `game/shared/hitbox_builtin.h` ([testing.md](testing.md)).
 

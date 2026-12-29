@@ -46,8 +46,11 @@ and batches them by material and lightmap page. Nothing allocates per frame.
 * **Lightmaps** are baked by the map compiler. A luxel byte of 128 is full light, so there is room for 2× overbright.
   Faces with animated light styles live on separate pages that are recomposited at 10 Hz, at most `r_lightstyle_budget`
   luxels a frame.
+* **Lightmap uploads** go through a queue (`lightmap_queue.h`): only the rectangles of changed faces are uploaded, those
+  on the screen first, and a budget per frame bounds the rest.
 * **Dynamic lights** (at most 8 per batch, `r_dlights_max`) are tested for a clear line per face, not per pixel: a face
-  reached in part is lit as a whole.
+  reached in part is lit as a whole. The answer for a light that stands still is remembered until something solid moves
+  (`light_reach_cache.h`).
 * **Materials** come from `defs/materials.gdf`, else from the texture's name prefix ([content.md](content.md)).
 * **Fog**: linear for the map, plus up to four fog planes and four fog volumes.
 * `r_novis`, `r_lockpvs`, `r_fullbright`, `r_lightmap` and `world_stats` show what the renderer does.
@@ -59,15 +62,19 @@ and batches them by material and lightmap page. Nothing allocates per frame.
   out and widened in screen space, so the line is about two pixels wide at any distance and never thicker than 0.4 u.
   World textures and lightmaps stay painted and soft: the characters stand out from them as cels do from a background.
 * Lit by one light-grid sample per instance plus the strongest dynamic lights. LOD 0 to 2 by screen height;
-  `r_model_lod_bias` and `r_model_lod_scale` shift the choice.
-* The multipurpose map `<name>_mp` holds, by channel: **R** specular (cel: the glint), **G** self-illumination, **B** the
-  team-colour mask, **A** cel only: how early the shadow falls (0.5 neutral; darker in folds and under a fringe).
+  `r_model_lod_bias` and `r_model_lod_scale` shift the choice. A model in a part of the map that cannot be seen is not
+  drawn, nor is its shadow.
+* Indices are 16 bits, so a level of detail has at most 65,535 vertices; `modelc` refuses more.
+* What a map can show (its characters, items, minions and dummies) is loaded with it, so no first shot waits for a file.
+* The multipurpose map `<name>_mp` holds, by channel: **R** specular (cel: the glint), **G** self-illumination, **B**
+  the team-colour mask, **A** cel only: how early the shadow falls (0.5 neutral; darker in folds and under a fringe).
 * **Readability rules.** Every character gets a light floor (`r_character_light_floor` 0.45) and a rim light in the
   team's outline colour, so nobody hides in shadow. LOD 0 and 1 carry the ink. The game passes the colours; the engine
   knows no teams.
 * The viewmodel has its own field of view and a compressed depth range, so it never clips into walls. Effects that must
   leave its tip start at `model_viewmodel_to_world`.
-* Shadows: a soft disc on Classic and Low, the projected mesh on Medium and High.
+* Shadows: a soft disc on Classic and Low, the projected mesh on Medium and High. A shadow gives nobody away: it falls
+  on one plane, ends at the first wall, and shortens so that it never leaves the room of its owner.
 
 ## 5. Effects
 
@@ -86,7 +93,9 @@ The header comment of the file and `engine/render/fx_defs.h` list the keys.
 `r_preset classic|low|medium|high` sets a table of cvars (`presets.cpp`); single cvars can be changed afterwards.
 Classic aims at the look of 1998 (nearest filtering, chunky luxels, palette), Low at the weakest machines; both skip LOD
 0. Medium, which a first start sets, multisamples 4 times and filters 8 times anisotropically: ink lines and floors seen
-at a shallow angle need both. A new quality option gets a row in that table.
+at a shallow angle need both. A new quality option gets a row in that table; a row
+that names no cvar is an error in the log. `r_max_texture_size` (Classic and Low) leaves out the largest mip levels of
+world textures when they are loaded.
 
 ## 7. The look
 
@@ -103,6 +112,7 @@ chunky architecture that reads at a glance. No bloom, no depth of field, no post
 ## 8. Checking a change
 
 `modelview` shows models, clips and effects without the game: `mv_model <name>`, `mv_anim <clip>`, `mv_team crimson`,
-`mv_viewmodel <name>`, `mv_fx <effect>`, `mv_lod <n>`. `r_speeds 1` shows frame time, draws, triangles and memory. Run
-`python3 tools/dev.py test-render` before pushing ([testing.md](testing.md)). Frame times from CI or a VM say nothing
-about real GPUs.
+`mv_viewmodel <name>`, `mv_fx <effect>`, `mv_lod <n>`. `r_speeds 1` shows frame time, draws, triangles and memory;
+`r_speeds 2` adds the GPU's time per group of stages, where the driver has timer queries. `benchmark_world` writes the
+average as `gpu_ms_avg`. Run `python3 tools/dev.py test-render` before pushing ([testing.md](testing.md)). Frame times
+from CI or a VM say nothing about real GPUs.

@@ -8,9 +8,11 @@
 
 #include "engine/core/cvar.h"
 #include "engine/core/rng.h"
+#include "game/server/sv_spell.h"
 #include "game/shared/net_fields.h"
 #include "game/shared/status.h"
 #include "netsim_test_util.h"
+#include "test_support.h"
 
 using namespace game;
 using namespace netsim_test;
@@ -694,7 +696,7 @@ TEST_CASE("netsim: what a client cannot see or hear is not told: silent steps, t
     const u32 west = w.player(0)->pm.origin.x < 0.0f ? 0u : 1u, east = 1 - west;
     const NetClient* clients[2] = {};
     for (const auto& b : sim.bots)
-        clients[b->client().own_entity() == w.player_entity_index(west) ? 0 : 1] = &b->client();
+        clients[b->client().own_entity() == GameWorld::player_entity_index(west) ? 0 : 1] = &b->client();
     struct Heard {
         u32 silent = 0, loud = 0;
         Vec3 near_kill, far_kill;
@@ -779,6 +781,87 @@ TEST_CASE("netsim: the player of a client that sends nothing stops") {
     CHECK(length(stopped - start) < 150.0f);
     server_only(128);
     CHECK(length(sim.world->player(0)->pm.origin - stopped) < 0.01f);
+}
+
+TEST_CASE("netsim: a fight with the game's items: every client hears of every death and of all its own damage once") {
+    ItemTable items;
+    REQUIRE(items.load_gdf(grim_test::read_source_text("content/defs/items.gdf"), "items.gdf").ok());
+    REQUIRE(items.count() > 20);
+    struct Spells {
+        Spells() { sv_spells_init(); }
+        ~Spells() { sv_spells_shutdown(); }
+        Spells(const Spells&) = delete;
+        Spells& operator=(const Spells&) = delete;
+    } const spells;
+    SimOptions o;
+    o.clients = 4;
+    o.loss_pct = 5.0f;
+    o.behavior = HeadlessBehavior::Scripted;
+    o.respawn_time = 1.0f;
+    o.items = &items;
+    Sim sim(o);
+    // Two against two, 300 units apart in the open part of the room.
+    const char* const weapons[] = {"frostshard_staff", "chain_lightning_tome", "stormcaller_staff", "hellfire_censer"};
+    for (u32 i = 0; i < 4; ++i) {
+        ScriptStep tap;  // taps for the bolts, holds for the streams
+        tap.ticks = 24;
+        tap.buttons = kButtonCast;
+        ScriptStep rest;
+        rest.ticks = 8;
+        for (u32 n = 0; n < 32; ++n) REQUIRE((sim.bots[i]->script().add(tap) && sim.bots[i]->script().add(rest)));
+        sim.bots[i]->script().set_start_yaw(i % 2 ? 180.0f : 0.0f);
+    }
+    sim.run(1.0);
+    struct Seen {
+        u32 deaths = 0, damage = 0;
+    };
+    Seen server[4], client[4];
+    u32 last_tick = 0;
+    bool fighting = true;
+    const auto watch = [&] {
+        GameWorld& w = *sim.world;
+        if (w.tick() != last_tick) {
+            last_tick = w.tick();
+            for (const GameEvent& e : w.events()) {
+                for (u32 i = 0; i < 4; ++i) {
+                    server[i].deaths += e.type == GameEventType::Kill ? 1u : 0u;
+                    server[i].damage +=
+                        e.type == GameEventType::DamageTaken && e.entity == w.player_handle(i) ? 1u : 0u;
+                }
+            }
+            for (u32 i = 0; i < 4; ++i) {
+                PlayerComponent* p = w.player(i);
+                const Vec3 post(i % 2 ? 150.0f : -150.0f, i < 2 ? 760.0f : 840.0f, 40.0f);
+                if (!fighting || !p->alive || grim::distance(p->pm.origin, post) < 64.0f) continue;
+                p->pm = pmove_spawn_state(post);  // back from the spawn point, armed
+                w.entity(w.player_handle(i))->origin = post;
+                const i32 item = items.find_id(weapons[i]);
+                REQUIRE(item >= 0);
+                w.player_action(i, PlayerAction::Give, static_cast<u16>(item + 1));
+            }
+        }
+        for (const auto& b : sim.bots) {
+            const u32 slot = b->client().own_entity() - GameWorld::player_entity_index(0);
+            if (slot >= 4) continue;
+            for (const GameEvent& e : b->client().events()) {
+                client[slot].deaths += e.type == GameEventType::Kill ? 1u : 0u;
+                client[slot].damage +=
+                    e.type == GameEventType::DamageTaken && e.entity == sim.world->player_handle(slot) ? 1u : 0u;
+            }
+        }
+    };
+    sim.run(20.0, watch);
+    fighting = false;
+    for (const auto& b : sim.bots) b->script().clear();  // nobody casts any more
+    sim.run(2.0, watch);                                 // the last events arrive
+    CHECK(server[0].deaths > 5);
+    for (u32 i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(server[i].damage > 5);
+        CHECK(client[i].deaths == server[i].deaths);
+        CHECK(client[i].damage == server[i].damage);
+    }
+    CHECK(sim.unexpected_disconnects() == 0);
 }
 
 TEST_CASE("netsim: a slow is predicted from its end tick, and an error counts once with its whole size") {
@@ -868,7 +951,7 @@ TEST_CASE("netsim: silent connections of one address cannot hold a server full")
         REQUIRE(silent.back()->connect(grim::NetAddress::loopback()).ok());
     }
     const auto run = [&](f64 seconds) {
-        for (f64 t = 0.0; t < seconds; t += 1.0 / 64.0) {
+        for (u32 t = 0; t < static_cast<u32>(seconds * 64.0); ++t) {
             clock.advance(1.0 / 64.0);
             server.poll_idle();
         }

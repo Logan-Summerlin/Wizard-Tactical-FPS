@@ -2,7 +2,8 @@
 // demo recorded on one compiler must play on another.
 #include <doctest.h>
 
-#include <cstring>
+#include <bit>
+#include <cmath>
 #include <limits>
 
 #include "engine/collision/collision_internal.h"
@@ -19,7 +20,7 @@ bool same_answer(const SweptBox& s, Vec3 lo, Vec3 hi, f32 limit) {
     f32 a = -1.0f, b = -1.0f;
     const bool hit = segment_vs_bounds_scalar(s, lo, hi, limit, &a);
     if (segment_vs_bounds(s, load_vec3(lo), load_vec3(hi), limit, &b) != hit) return false;
-    return std::memcmp(&a, &b, sizeof(a)) == 0;
+    return std::bit_cast<u32>(a) == std::bit_cast<u32>(b);
 }
 
 }  // namespace
@@ -30,7 +31,7 @@ TEST_CASE("box test: a million random segments, bit by bit") {
         // Whole numbers are where maps have their walls: many exact touches.
         Vec3 p(rng.range_f32(-size, size), rng.range_f32(-size, size), rng.range_f32(-size, size));
         for (usize k = 0; k < 3; ++k) {
-            if (rng.range_f32(0.0f, 1.0f) < 0.5f) p[k] = static_cast<f32>(static_cast<i32>(p[k]) / 16 * 16);
+            if (rng.range_f32(0.0f, 1.0f) < 0.5f) p[k] = std::trunc(p[k] / 16.0f) * 16.0f;
         }
         return p;
     };

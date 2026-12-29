@@ -189,7 +189,8 @@ struct SimOptions {
     u32 server_max_rate = 0;  // the server's cap of a client's rate (sv_maxrate); 0 = none
     game::HeadlessBehavior behavior = game::HeadlessBehavior::Random;
     std::vector<u8> (*build_map)() = build_room_map;
-    f32 respawn_time = 3.0f;  // GameRules::respawn_time
+    f32 respawn_time = 3.0f;                 // GameRules::respawn_time
+    const game::ItemTable* items = nullptr;  // the world's; nullptr: the few built-in ones
 };
 
 struct Sim {
@@ -226,6 +227,8 @@ struct Sim {
         world = std::make_unique<game::GameWorld>();
         game::GameWorldConfig wc;
         wc.rules.respawn_time = o.respawn_time;
+        wc.items = o.items;
+        wc.rules.cheats = o.items != nullptr;  // PlayerAction::Give
         REQUIRE(world->load_map_from_memory(grim::Span<const u8>(map_bytes.data(), map_bytes.size()), "netsim_room", wc)
                     .ok());
         game::NetServerConfig sc;

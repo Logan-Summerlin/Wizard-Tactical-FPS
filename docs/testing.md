@@ -10,10 +10,11 @@ test for every bug fixed, and no warnings on GCC 13, Clang 18 and MSVC.
 | `test-sanitize` | the tests with ASan and UBSan | anything that handles memory |
 | `test-replay` | replay goldens, including those on the compiled maps | simulation, spells, movement, bots |
 | `test-render` | screenshots against references, client smoke test, memory check | rendering, client, shaders |
+| `test-net` | `spike_netsim`: ten clients and four bots with lag and loss on two shipped maps | network, prediction, spells |
 | `test-tsan` | ThreadSanitizer on the tests, `spike_netsim` and a server with bots | threads, atomics, audio, network |
 | `test-fuzz` | fuzz every parser | a loader, a decoder, a message |
 | `test-bots` | headless bot matches with balance checks | bots, maps, items, rules |
-| `validate` | manifest, all definition files, entity schema, generated FGD, maps' entities, the map rules on the shipped maps and the test keep | `content/defs`, `game.gdf`, layouts, spawn code |
+| `validate` | manifest, all definition files, entity schema, generated FGD, maps' entities, the map rules on the shipped maps and the test keep; it builds the content first | `content/defs`, `game.gdf`, layouts, spawn code |
 | `coverage` | line and branch coverage by module | – |
 | `verify` | everything a pull request needs | before pushing |
 
@@ -94,8 +95,10 @@ See [tests/fuzz/README.md](../tests/fuzz/README.md).
   through the real player movement and prints the measured speeds, heights and distances as Markdown.
 * **Memory:** `tools/ci/mem_check.py` plays each shipped map with ten players and fails above 640 MB resident or 480 MB
   tracked, or when one category is over its budget. This limit holds on any machine.
-* **Smoke:** `tools/ci/smoke.py` flies through every map, starts `modelview` and the server, and plays a demo.
-* **Soak:** `tools/ci/soak.py --minutes 60` runs the server with bots and map changes and fails when memory grows.
+* **Smoke:** `tools/ci/smoke.py` flies through every map, starts `modelview` and the server, plays a demo, changes
+  between two maps in one process and looks at every item and character. `--steps` picks single steps.
+* **Soak:** `tools/ci/soak.py --minutes 60` runs the server with short Sunder rounds, bots and map changes and fails
+  when memory grows.
 
 ## 5. Sanitizers and suppressions
 
@@ -112,4 +115,13 @@ spellstrike +map ashford_keep +sv_cheats 1 +benchmark_world
 spellstrike +timedemo bhop_ashford_mvp
 ```
 
-Both write JSON to `benchmarks/` in the user directory. The `linux-profile` preset builds with the Tracy client.
+Both write JSON to `benchmarks/` in the user directory. `gpu_ms_avg` in it is the GPU's own time, 0 where the driver has
+no timer queries. The `linux-profile` preset builds with the Tracy client; the zones cover the tick, the snapshots, the
+client's update and the render stages.
+
+## 7. After a crash
+
+The user directory has all there is: `<name>.log` with the call stack at its end (Windows: `<name>.log.dmp`, a
+minidump), `<name>.log.prev` of the start before, and with `sv_autorecord` the demo of the match up to the last second,
+which `demo_verify` runs again. A release keeps the symbols of its programs in an archive of its own: put it beside the
+program and `gdb` or Visual Studio names the lines.

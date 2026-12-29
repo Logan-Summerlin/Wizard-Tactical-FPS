@@ -114,10 +114,15 @@ too. One face holds at most four light styles: leave the `style` off some fixtur
 * `func_wall`, `func_plat` and `func_breakable` block the navmesh (`role nav_blocker`); doors do not. There are no links
   for jumps or drops.
 * A light with a `targetname` gets a switchable style from 32 up, by first appearance.
-* `grimc validate` checks the budgets of `content/game.gdf`: 26 MB in memory, 8 lightmap pages, 512 entities, at most 1%
+* `grimc validate` checks the budgets of `content/game.gdf`: 45 MB in memory, 8 lightmap pages, 512 entities, at most 1%
   of the luxels below the light floor (22%; 12% for the test rooms in `test_maps`), spawns in the open and connected on
   the navmesh.
 * `grimc info <file.gbsp>` prints what a map consists of.
+
+**When a map is compiled again.** `tools/build_content.py` remembers what each map was made from: its `.map`, the sizes
+of the textures it names, the materials, the schema, the compiler and its options. A changed layout rewrites and
+compiles its own map only. `spike_d` and `lab_movement` are always compiled fast, because nobody judges their light. A
+map made with `--fast` is never taken for a full one. Files of a deleted layout are deleted with it.
 
 ## 5. The rules a map must pass
 
@@ -137,8 +142,8 @@ it for the shipped maps and the test keep. Times are at 240 u/s along the navmes
 | Views between the buy zones, or from a spawn to where the enemy can be within 7 s | none; gratings and windows count as open |
 
 `map_report.py` adds: mean light 85–150, no room over 1,152 u long and no yard over 1,408 u, at least 90 different
-textures (a warning until the map is in `maps.gdf`), allowed cover and ledge heights. Bots should give each side 35–65% of the rounds over 20
-matches.
+textures (a warning until the map is in `maps.gdf`), allowed cover and ledge heights. Bots should give each side 35–65%
+of the rounds over 20 matches.
 
 It also fails on **clutter**: anything solid between 18 and 104 u above a floor must be at least 48 u long, enough to
 hide behind, and a solid thing against a wall must stand at least 24 u out from it. What is smaller hides nobody and

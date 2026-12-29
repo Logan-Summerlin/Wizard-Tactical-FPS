@@ -78,6 +78,7 @@ GRIM_FORCEINLINE bool segment_vs_bounds_scalar(const SweptBox& s, Vec3 lo, Vec3 
 }
 
 #if defined(__SSE2__) || defined(_M_X64)
+// NOLINTBEGIN(portability-simd-intrinsics): std::experimental::simd promises no operand order for min and max
 GRIM_FORCEINLINE __m128 load_vec3(const Vec3& v) {
     const __m128 xy = _mm_loadl_pi(_mm_setzero_ps(), reinterpret_cast<const __m64*>(&v.x));
     return _mm_movelh_ps(xy, _mm_load_ss(&v.z));
@@ -99,6 +100,7 @@ GRIM_FORCEINLINE bool segment_vs_bounds(const SweptBox& s, __m128 lo, __m128 hi,
     *t_enter = tmin > 0.0f ? tmin : 0.0f;
     return true;
 }
+// NOLINTEND(portability-simd-intrinsics)
 #endif
 
 // Swept-box test against brush/node bounds grown by the box extents and the
@@ -107,6 +109,7 @@ GRIM_FORCEINLINE bool swept_box_vs_bounds(const SweptBox& s, const Vec3& mins, c
                                           f32* t_enter) {
 #if defined(__SSE2__) || defined(_M_X64)
     const __m128 grow = load_vec3(s.grow);
+    // NOLINTNEXTLINE(portability-simd-intrinsics): as above
     return segment_vs_bounds(s, _mm_sub_ps(load_vec3(mins), grow), _mm_add_ps(load_vec3(maxs), grow), limit, t_enter);
 #else
     return segment_vs_bounds_scalar(s, mins - s.grow, maxs + s.grow, limit, t_enter);

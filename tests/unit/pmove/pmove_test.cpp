@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 
+#include "engine/core/rng.h"
 #include "pmove_test_util.h"
 
 using namespace grim;
@@ -747,7 +748,8 @@ TEST_CASE("pmove: walking and crouching stay silent while turning at any rate, r
     for (const f32 item : {200.0f, 250.0f}) {
         for (const f32 slow : {1.0f, 0.55f}) {
             u32 steps = 0, loud = 0;
-            for (f32 rate = 0.0f; rate <= 720.0f; rate += 16.0f) {
+            for (int turn = 0; turn <= 45; ++turn) {
+                const f32 rate = static_cast<f32>(turn) * 16.0f;  // degrees per second
                 for (const u16 key : {kWalk, kDuck}) {
                     Runner r = runner(flat_world(), item);
                     r.speed_scale = slow;
@@ -907,4 +909,56 @@ TEST_CASE("pmove: sv_maxvelocity clamps every axis; a bad limit falls back to 35
         const f32 expect = limit > 0.0f ? limit : 3500.0f;
         CHECK(r.s.velocity == Vec3(expect, -expect, -expect));
     }
+}
+
+// CollisionPmoveWorld skips boxes far from the move before the exact trace. That may never change an answer: every
+// result must equal the plain loop over all boxes, bit by bit.
+TEST_CASE("pmove world: skipping far boxes changes no trace (a million moves)") {
+    grim::Rng rng(4711);
+    const auto whole = [&](f32 lo, f32 hi) { return std::floor(rng.range_f32(lo, hi)); };
+    const Vec3 mins(-16.0f, -16.0f, -36.0f), maxs(16.0f, 16.0f, 36.0f);
+    constexpr u32 kBoxes = 6;
+    game::CollisionPmoveWorld world;
+    u32 different = 0, hits = 0, inside = 0;
+    for (u32 round = 0; round < 50000; ++round) {
+        game::PmoveBox boxes[kBoxes];
+        for (game::PmoveBox& b : boxes) {
+            const Vec3 at(whole(-96.0f, 96.0f), whole(-96.0f, 96.0f), whole(-64.0f, 64.0f));
+            b.mins = at + mins;
+            b.maxs = at + maxs;
+            b.contents = rng.range_f32(0.0f, 1.0f) < 0.9f ? grim::gbsp::kContentsSolid : grim::gbsp::kContentsWater;
+        }
+        world.set_boxes(boxes);
+        for (u32 move = 0; move < 20; ++move) {
+            // Whole numbers and tiny steps off them: hulls that touch, nearly touch and barely overlap.
+            Vec3 start(whole(-128.0f, 128.0f), whole(-128.0f, 128.0f), whole(-64.0f, 64.0f));
+            start[move % 3] += rng.range_f32(-2.5f, 2.5f) * grim::kDistEpsilon;
+            const Vec3 end = start + (move % 4 == 0 ? Vec3() : Vec3(whole(-24.0f, 24.0f), whole(-24.0f, 24.0f), 0.0f));
+            const u32 mask = grim::gbsp::kContentsSolid;
+            grim::TraceResult plain;
+            plain.end_pos = end;
+            for (u32 i = 0; i < kBoxes && !plain.all_solid; ++i) {
+                if (!(boxes[i].contents & mask)) continue;
+                grim::TraceResult tr =
+                    grim::trace_box_vs_aabb(start, end, mins, maxs, boxes[i].mins, boxes[i].maxs, boxes[i].contents);
+                if (tr.fraction >= 1.0f && !tr.start_solid) continue;
+                tr.model = -2 - static_cast<i32>(i);
+                tr.brush = -1;
+                const bool start_solid = plain.start_solid || tr.start_solid;
+                if (tr.all_solid || tr.fraction < plain.fraction) plain = tr;
+                if (!tr.all_solid) plain.start_solid = start_solid;
+            }
+            const grim::TraceResult r = world.trace(start, end, mins, maxs, mask);
+            different += r.fraction == plain.fraction && r.end_pos == plain.end_pos && r.normal == plain.normal &&
+                                 r.model == plain.model && r.start_solid == plain.start_solid &&
+                                 r.all_solid == plain.all_solid
+                             ? 0u
+                             : 1u;
+            hits += r.hit() ? 1u : 0u;
+            inside += r.start_solid ? 1u : 0u;
+        }
+    }
+    CHECK(different == 0);
+    CHECK(hits > 50000);
+    CHECK(inside > 50000);
 }

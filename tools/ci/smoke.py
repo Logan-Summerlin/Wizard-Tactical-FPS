@@ -10,13 +10,19 @@
                    be used in the new one
   items            every item is held once; no model may be read from the disk after the map is ready
   server           spellstrike_ds on a loopback port for 5 s
+  server_no_map    ... with a map that does not exist: it ends at once with exit status 1
+  server_job       ... as a background job of a terminal in which someone types: it must run on (POSIX)
   timedemo         the first demo of base/demos
+  timedemo_quit    ... and quit in the middle: the settings it changed for the measurement are not saved
 """
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +49,29 @@ def blank(screenshot: Path) -> str:
         return "no screenshot"
     with Image.open(screenshot) as im:
         return "the screenshot is blank" if ImageStat.Stat(im.convert("L")).stddev[0] < 2.0 else ""
+
+
+def background_job(argv: list[Any]) -> str:
+    """Runs a program like `argv &` in a shell with a terminal and types a line there. What went wrong, or ""."""
+    import pty
+
+    pid, terminal = pty.fork()
+    if pid == 0:  # the shell: it keeps the terminal, its job gets a process group of its own
+        job = os.fork()
+        if job == 0:
+            os.setpgid(0, 0)
+            os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+            os.execv(str(argv[0]), [str(w) for w in argv])
+        status = os.waitpid(job, os.WUNTRACED)[1]
+        if os.WIFSTOPPED(status):
+            os.kill(job, 9)
+            os._exit(101)
+        os._exit(os.waitstatus_to_exitcode(status) & 0xFF)
+    time.sleep(1.0)
+    os.write(terminal, b"hello\n")
+    code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+    os.close(terminal)
+    return "" if code == 0 else "the terminal stopped it" if code == 101 else f"exit status {code}"
 
 
 def main() -> int:
@@ -73,21 +102,32 @@ def main() -> int:
                   *(w for i in items for w in ("+give", i, "+wait", "4")), "+quit"],
         "server": [binary(a.build, "spellstrike_ds"), "-ip", "127.0.0.1", "-port", "0", "-ticks", "320", "+map",
                    maps[0]],
+        "server_no_map": [binary(a.build, "spellstrike_ds"), "-nonet", "-fast", "+map", "no_such_map"],
         "timedemo": [*client, "+timedemo", demo],
+        "timedemo_quit": [*client, "+timedemo", demo, "+wait", "30", "+quit"],
     }
+    if sys.platform != "win32":
+        steps["server_job"] = [binary(a.build, "spellstrike_ds"), "-nonet", "-ticks", "192", "+map", maps[0]]
     selected = [n for n in steps if not a.steps or n in a.steps.split(",") or n.split("_")[0] in a.steps.split(",")]
     for name in selected:
         out = a.out / name
         shutil.rmtree(out, ignore_errors=True)
         user = out / "user"
-        graphics = [] if name == "server" else ["-width", "1280", "-height", "720", "-gfxdebug", "-gfxstrict"]
+        server = name.startswith("server")
+        graphics = [] if server else ["-width", "1280", "-height", "720", "-gfxdebug", "-gfxstrict"]
         exe, *rest = steps[name]
+        if name == "server_job":
+            problem = background_job([exe, "-basedir", base, "-userdir", user, *rest])
+            rep.say(f"{name}: {problem or 'ran on'}")
+            if problem:
+                rep.fail(f"{name}: {problem}")
+            continue
         p = run([exe, "-basedir", base, "-userdir", user, *graphics, *rest], out, 120 + a.seconds)
-        problems = p.problems(3 if name == "selftest" else 0)
+        problems = p.problems({"selftest": 3, "server_no_map": 1}.get(name, 0))
         note = ""
         if name == "selftest":
             problems += [] if p.gfx_errors == 1 else [f"{p.gfx_errors} validation errors, expected exactly 1"]
-        elif name != "server":
+        elif not server:
             problems += p.render_problems()
         if name.startswith("client_") or name in ("modelview", "two_worlds"):
             problems += filter(None, [blank(user / "screenshots" / "shot.png")])
@@ -96,6 +136,9 @@ def main() -> int:
             n = frames(user / "benchmarks" / result)
             note = f", {n} frames"
             problems += [] if n > 0 else ["no benchmark with frames > 0"]
+        if name == "timedemo_quit":
+            saved = (user / "config.cfg").read_text(encoding="utf-8")
+            problems += [f"config.cfg has '{ln}'" for ln in re.findall(r'^seta (?:r_vsync|fps_max) "0"$', saved, re.M)]
         if name == "items":
             _, ready, after = p.log.partition(MODELS_READY)
             late = re.findall(r"models: loaded (\S+)", after)
@@ -103,7 +146,7 @@ def main() -> int:
             problems += [f"{m} was loaded in the round" for m in late]
         if name == "modelview_bench" and not re.search(r"modelview bench: \d+ frames", p.log):
             problems.append("no benchmark summary")
-        if p.rss_mb and p.rss_mb > a.max_rss_mb and name not in ("server", "two_worlds"):
+        if p.rss_mb and p.rss_mb > a.max_rss_mb and not server and name != "two_worlds":
             problems.append(f"peak memory {p.rss_mb:.0f} MB, at most {a.max_rss_mb:.0f} expected")
         rep.say(f"{name}: {p.seconds:.1f} s, peak {p.rss_mb or 0:.0f} MB{note}")
         for problem in problems:

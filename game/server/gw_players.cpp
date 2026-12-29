@@ -230,7 +230,7 @@ i32 GameWorld::select_spawn_point(u8 team) {
         spawn_cursor_[t] = start + 1;
         return static_cast<i32>(own[start]);
     }
-    return static_cast<i32>(other[0]);
+    return other_count ? static_cast<i32>(other[0]) : -1;
 }
 
 void GameWorld::spawn_player(u32 slot) {

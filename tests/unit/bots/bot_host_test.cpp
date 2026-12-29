@@ -44,3 +44,50 @@ TEST_CASE("sunder bot: runs where bot_goto sends it, stays, and plays on after b
     }
     CHECK(farthest > 1000.0f);
 }
+
+// What resets when is listed in docs/architecture.md. Whatever a match, a round or a map leaves behind shows up here as
+// a different world.
+TEST_CASE("server: the same match runs the same after another map, a restart and another match") {
+    const CvarsOf cvars{{"mp_mode", "sunder"},           {"mp_bots", "1"},       {"mp_archetypes", "1"},
+                        {"mp_match_countdown", "0"},     {"mp_freezetime", "2"}, {"mp_roundtime", "25"},
+                        {"mp_round_restart_delay", "2"}, {"sv_seed", "77"}};
+    const ServerHost host(true, with_navmesh(bots_map().build()));
+    struct Played {
+        std::vector<u64> hashes;  // of the world, once per second
+        u32 rounds = 0;
+    };
+    const auto play = [](u32 seconds) {
+        Played p;
+        for (u32 s = 0; s < seconds; ++s) {
+            for (u32 i = 0; i < 64; ++i) sv_frame();
+            p.hashes.push_back(sv_world()->state_hash());
+        }
+        p.rounds = sv_world()->sunder().round_number;
+        return p;
+    };
+    REQUIRE(sv_map("cyc_a").ok());  // with the bots of the first load in their slots
+    const Played first = play(60);
+    CHECK(first.rounds >= 2);
+    const auto same_as_first = [&] {
+        const Played again = play(60);
+        for (usize s = 0; s < first.hashes.size(); ++s) {
+            CAPTURE(s);
+            REQUIRE(again.hashes[s] == first.hashes[s]);
+        }
+    };
+    SUBCASE("map_restart") {
+        grim::cbuf_add_text("map_restart\n");
+        grim::cbuf_execute();
+        same_as_first();
+    }
+    SUBCASE("the same map again") {
+        REQUIRE(sv_map("cyc_a").ok());
+        same_as_first();
+    }
+    SUBCASE("another map in between") {
+        REQUIRE(sv_map("cyc_b").ok());
+        play(10);
+        REQUIRE(sv_map("cyc_a").ok());
+        same_as_first();
+    }
+}

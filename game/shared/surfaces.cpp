@@ -49,9 +49,12 @@ u8 SurfaceTable::find(std::string_view name) const {
 
 namespace {
 
+// A face lies on a brush side when their planes are this close.
+constexpr f32 kSamePlaneDist = 0.05f;
+
 bool same_plane(const grim::gbsp::Plane& a, const grim::gbsp::Plane& b) {
     return std::fabs(a.normal[0] - b.normal[0]) < 1e-3f && std::fabs(a.normal[1] - b.normal[1]) < 1e-3f &&
-           std::fabs(a.normal[2] - b.normal[2]) < 1e-3f && std::fabs(a.dist - b.dist) < 0.05f;
+           std::fabs(a.normal[2] - b.normal[2]) < 1e-3f && std::fabs(a.dist - b.dist) < kSamePlaneDist;
 }
 
 bool overlaps(const grim::gbsp::Face& f, const grim::gbsp::Brush& b) {
@@ -124,10 +127,10 @@ void compute_brush_surfaces(const grim::BspMap& map, const grim::GdfDocument* ma
                 const grim::gbsp::Plane& plane = planes[side.plane];
                 const bool top = plane.normal[2] >= 0.7f;
                 if (best != 0 && (best_is_top || !top)) continue;
-                const FaceRef* it = std::lower_bound(refs.begin(), refs.end(), plane.dist - 0.06f,
+                const FaceRef* it = std::lower_bound(refs.begin(), refs.end(), plane.dist - kSamePlaneDist,
                                                      [](const FaceRef& a, f32 d) { return a.dist < d; });
                 u32 found = 0xFFFFFFFFu;
-                for (; it != refs.end() && it->dist <= plane.dist + 0.06f; ++it) {
+                for (; it != refs.end() && it->dist <= plane.dist + kSamePlaneDist; ++it) {
                     if (it->face >= found) continue;
                     const grim::gbsp::Face& face = faces[it->face];
                     if (same_plane(planes[face.plane], plane) && overlaps(face, brush)) found = it->face;

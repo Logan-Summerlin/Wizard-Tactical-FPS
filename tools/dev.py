@@ -9,6 +9,7 @@
   test-tsan      the same with ThreadSanitizer (linux-tsan), then network clients and a server with live bots
   test-render    render references, the smoke test and the memory check (needs a display; uses xvfb-run without one)
   test-replay    replay goldens of the scenarios and of the compiled maps
+  test-net       network clients and bots with lag and loss on two shipped maps
   test-fuzz      every fuzz target for --seconds (linux-fuzz)
   test-bots      headless bot matches on the shipped maps, and Hard against Easy bots
   coverage       coverage report (linux-coverage)
@@ -30,8 +31,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 CI = ROOT / "tools" / "ci"
 PY = sys.executable
-TASKS = ("build", "lint", "test", "test-sanitize", "test-tsan", "test-render", "test-replay", "test-fuzz", "test-bots",
-         "coverage", "validate", "verify")
+TASKS = ("build", "lint", "test", "test-sanitize", "test-tsan", "test-render", "test-replay", "test-net", "test-fuzz",
+         "test-bots", "coverage", "validate", "verify")
 SOURCE_DIRS = ("engine", "game", "apps", "tools", "tests", "examples")
 TSAN_ENV = {"TSAN_OPTIONS": f"halt_on_error=1:second_deadlock_stack=1:suppressions={CI / 'tsan.supp'}"}
 # A project's manifest, entity schema, generated FGD and map sources; the game also has typed definition files.
@@ -172,6 +173,15 @@ class Tasks:
         self.build()
         self.content()
         self.tool("replay.py")
+
+    def test_net(self) -> None:
+        """Real server, real items, two shipped maps: the gate of spike_netsim on connections, prediction and tick time."""
+        self.build()
+        self.content()
+        tree = self.dir(self.a.preset)
+        for name in ("ashford_keep", "frostmere_harbor"):
+            step(tree / "bin" / "spike_netsim", "--clients", 10, "--seconds", 20, "--lag", 50, "--loss", 2, "--behavior",
+                 "mix", "--bots", 4, "--basedir", tree / "base", "--content", "content", "--map", name)
 
     def test_fuzz(self) -> None:
         self.build("linux-fuzz", tuple(f"grim_fuzz_{f.name[:-9]}" for f in (ROOT / "tests/fuzz").glob("*_fuzz.cpp")))
