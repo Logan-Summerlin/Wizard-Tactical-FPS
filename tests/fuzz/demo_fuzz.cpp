@@ -155,7 +155,7 @@ DemoHeader read_header(Reader& in) {
     h.sim_version = in.u32();
     h.start_tick = in.u32();
     h.rng_seed = in.u64();
-    h.map_checksum = in.u64();
+    h.map_hash = in.u64();
     h.move_vars_hash = in.u64();
     h.items_hash = in.u64();
     h.map_name.assign(printable_text(in, 63));

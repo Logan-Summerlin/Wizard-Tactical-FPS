@@ -7,7 +7,7 @@ target_include_directories(grim_formats INTERFACE "${GRIM_ROOT_DIR}")
 
 grim_add_module(grim_core      DIR "${CMAKE_CURRENT_SOURCE_DIR}/core"
                 DEPS grim_formats tp_tracy Threads::Threads
-                PRIVATE_DEPS tp_xxhash)
+                PRIVATE_DEPS tp_xxhash $<$<PLATFORM_ID:Windows>:dbghelp>)
 grim_add_module(grim_fs        DIR "${CMAKE_CURRENT_SOURCE_DIR}/fs"
                 DEPS grim_core PRIVATE_DEPS tp_lz4 tp_xxhash)
 grim_add_module(grim_bsp       DIR "${CMAKE_CURRENT_SOURCE_DIR}/bsp"

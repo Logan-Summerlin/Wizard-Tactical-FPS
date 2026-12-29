@@ -455,7 +455,8 @@ struct Spawner {
         if (!h) return;
         EntityCore& e = *w.entity(h);
         e.flags |= kEntStatic;
-        const u16 id = w.config_strings().sound_index(ents.value(i, "noise"));
+        // The client plays a loop nobody can switch from the map itself (cl_ambient.h): it is not sent.
+        const u16 id = e.targetname ? w.config_strings().sound_index(ents.value(i, "noise")) : static_cast<u16>(0);
         const u32 flags = key_flags(ents, i);
         e.loop_sound = (flags & 2u) ? 0 : id;  // play-once sounds are events on use
         e.model_id = 0;

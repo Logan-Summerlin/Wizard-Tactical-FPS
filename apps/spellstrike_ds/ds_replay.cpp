@@ -5,6 +5,7 @@
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/os.h"
 #include "engine/core/string_util.h"
 #include "engine/fs/fs.h"
 #include "game/server/sv_main.h"
@@ -19,7 +20,7 @@ using grim::u64;
 using grim::u8;
 
 bool read_file(const char* path, grim::Array<u8>* out) {
-    std::FILE* f = std::fopen(path, "rb");
+    std::FILE* f = grim::os_fopen(path, "rb");
     if (!f) return false;
     bool ok = std::fseek(f, 0, SEEK_END) == 0;
     const long size = ok ? std::ftell(f) : -1;
@@ -33,7 +34,7 @@ bool read_file(const char* path, grim::Array<u8>* out) {
 }
 
 bool write_file(const char* path, std::string_view text) {
-    std::FILE* f = std::fopen(path, "wb");
+    std::FILE* f = grim::os_fopen(path, "wb");
     if (!f) return false;
     bool ok = text.empty() || std::fwrite(text.data(), 1, text.size(), f) == text.size();
     ok = std::fclose(f) == 0 && ok;
@@ -103,7 +104,6 @@ struct CheckOutcome {
     u64 recorded_final_hash = 0;
     u32 drift = 0;
     bool spells_changed = false;
-    bool map_relit = false;
     grim::FixedString<128> recorded_by;
 };
 
@@ -116,24 +116,23 @@ void print_result(const char* demo, const CheckOutcome& o) {
     line.appendf(
         " ticks=%u checkpoints=%u compared=%u failed=%u identical=%u missing=%u hash_mismatches=%u "
         "first_hash_mismatch=%lld final_hash=0x%016llx recorded_final_hash=0x%016llx drift=%u "
-        "spells_changed=%u map_relit=%u recorded_by=",
+        "spells_changed=%u recorded_by=",
         o.ticks, o.checkpoints, o.compared, o.failed, o.identical, o.missing, o.hash_mismatches,
         static_cast<long long>(o.first_hash_mismatch), static_cast<unsigned long long>(o.final_hash),
-        static_cast<unsigned long long>(o.recorded_final_hash), o.drift, o.spells_changed ? 1u : 0u,
-        o.map_relit ? 1u : 0u);
+        static_cast<unsigned long long>(o.recorded_final_hash), o.drift, o.spells_changed ? 1u : 0u);
     append_token(line, o.recorded_by.view());
     line.append(" built_by=");
     append_token(line, game::replay_build_compiler());
     grim::log_info("%s", line.c_str());
 }
 
-// Reads the demo header's map name and checksum (to tell "map missing" and
+// Reads the demo header's map name and hash (to tell "map missing" and
 // "map changed" from other errors).
-bool demo_map(grim::Span<const u8> bytes, grim::FixedString<64>* map, u64* checksum) {
+bool demo_map(grim::Span<const u8> bytes, grim::FixedString<64>* map, u64* map_hash) {
     game::DemoReader reader;
     if (!reader.open(bytes)) return false;
     map->assign(reader.header().map_name.view());
-    *checksum = reader.header().map_checksum;
+    *map_hash = reader.header().map_hash;
     return true;
 }
 
@@ -168,8 +167,8 @@ void cmd_replay_check(const grim::CmdArgs& args) {
     }
     o.recorded_by = expected.header.recorded_by;
     o.checkpoints = static_cast<u32>(expected.checkpoints.size());
-    u64 demo_checksum = 0;
-    if (!demo_map(demo.span(), &o.map, &demo_checksum)) {
+    u64 demo_map_hash = 0;
+    if (!demo_map(demo.span(), &o.map, &demo_map_hash)) {
         grim::log_error("replay_check: ERROR '%s' is not a readable GDEM demo", demo_path);
         print_result(demo_path, o);
         return;
@@ -187,17 +186,15 @@ void cmd_replay_check(const grim::CmdArgs& args) {
     game::GameWorld* world = grim::mem_new<game::GameWorld>(grim::MemTag::Game);
     game::ReplayOptions opt;
     opt.interval = expected.header.interval;
-    opt.expected_map_sim_hash = expected.header.map_sim_hash;
     game::ReplayResult r;
     const grim::Status st = game::replay_demo(*world, demo.span(), game::sv_world_config(), opt, &r);
-    const bool map_changed = !st && world->loaded() && world->map_checksum() != demo_checksum;
+    const bool map_changed = !st && world->loaded() && world->map_hash() != demo_map_hash;
     grim::mem_delete(world);
     o.ticks = r.ticks;
     o.hash_mismatches = r.hash_mismatches;
     o.first_hash_mismatch = r.first_hash_mismatch_tick;
     o.final_hash = r.final_hash;
     o.recorded_final_hash = r.recorded_final_hash;
-    o.map_relit = r.map_relit;
     o.spells_changed =
         expected.header.spells_hash != 0 && r.spells_hash != 0 && r.spells_hash != expected.header.spells_hash;
     if (!st) {
@@ -222,12 +219,6 @@ void cmd_replay_check(const grim::CmdArgs& args) {
             if (o.drift) grim::log_warn("replay_check: DRIFT %s: %s", demo_path, text.c_str());
         }
     }
-    if (o.map_relit) {
-        grim::log_warn(
-            "replay_check: NOTE %s: maps/%s.gbsp is another build of the recorded map (checksum differs, "
-            "simulation data identical: relit); replayed",
-            demo_path, o.map.c_str());
-    }
     if (o.spells_changed) {
         grim::log_warn(
             "replay_check: NOTE %s: spell definitions differ from the recording (hash 0x%016llx, "
@@ -242,7 +233,6 @@ void cmd_replay_check(const grim::CmdArgs& args) {
     h.ticks = r.ticks;
     h.recorded_by.assign(game::replay_build_compiler());
     h.spells_hash = r.spells_hash;
-    h.map_sim_hash = r.map_sim_hash;
     h.reason.assign("replay_check output (not a golden)");
     game::checkpoints_write_header(h, actual_text);
     game::checkpoints_write_dumps(r.dumps.view(), actual_text);
@@ -324,7 +314,6 @@ void cmd_replay_checkpoints(const grim::CmdArgs& args) {
     h.final_hash = r.final_hash;
     h.recorded_by.assign(game::replay_build_compiler());
     h.spells_hash = r.spells_hash;
-    h.map_sim_hash = r.map_sim_hash;
     h.reason.assign(reason.view().substr(0, 255));
     grim::TextBuilder text(grim::MemTag::Temp);
     game::checkpoints_write_header(h, text);

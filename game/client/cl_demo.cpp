@@ -16,8 +16,6 @@
 #include "game/client/cl_local.h"
 #include "game/client/cl_sysmem.h"
 #include "game/server/sv_main.h"
-#include "game/server/sv_replay.h"
-#include "game/server/sv_state_dump.h"
 
 namespace game {
 namespace {
@@ -110,30 +108,6 @@ void capture(DemoState& s) {
     }
 }
 
-// Accepts a relit build of the demo's map when the demo ships its checkpoints
-// (map_sim_hash); see the top of the file.
-grim::Status prepare_relit_map(DemoState& s, const DemoHeader& header) {
-    s.play.accept_map_checksum(0);  // never inherit another demo's acceptance
-    const GameWorldConfig cfg = sv_world_config();
-    if (!s.world->loaded() || s.world->map_name() != header.map_name.view()) {
-        GRIM_TRY(s.world->load_map(header.map_name.view(), cfg));
-    }
-    if (s.world->map_checksum() == header.map_checksum) return {};
-    char rel[160];
-    grim::str_format(rel, sizeof(rel), "demos/%s.checkpoints", s.name.c_str());
-    if (!grim::fs_exists(rel)) return {};  // DemoPlayback reports the mismatch
-    grim::Result<grim::Blob> text = grim::fs_read_text(rel, grim::MemTag::Temp);
-    if (!text) return {};
-    CheckpointFile file;
-    if (!checkpoints_parse(text->text(), &file)) return {};
-    if (file.header.map_sim_hash != 0 && file.header.map_sim_hash == map_simulation_hash(s.world->bsp())) {
-        s.play.accept_map_checksum(s.world->map_checksum());
-        grim::log_info("demo %s: map %s was relit since the recording (same simulation data): playing", s.name.c_str(),
-                       header.map_name.c_str());
-    }
-    return {};
-}
-
 void write_report(DemoState& s) {
     const u32 n = s.frames;
     if (n == 0 || !s.frame_ms) return;
@@ -170,12 +144,8 @@ void write_report(DemoState& s) {
     j.appendf("  \"p1_low_fps\": %.1f,\n", low1);
     j.appendf("  \"sim_ms_per_tick\": %.4f,\n", r.ticks ? r.seconds * 1000.0 / static_cast<f64>(r.ticks) : 0.0);
     j.appendf("  \"hash_mismatches\": %u,\n", r.mismatches);
-    // A relit map cannot reproduce the recorded hashes (they cover the map checksum): null.
     j.appendf("  \"deterministic\": %s,\n",
-              !r.hashes_comparable
-                  ? "null"
-                  : (r.complete && r.mismatches == 0 && r.final_hash == r.recorded_final_hash ? "true" : "false"));
-    j.appendf("  \"relit_map\": %s,\n", r.hashes_comparable ? "false" : "true");
+              r.complete && r.mismatches == 0 && r.final_hash == r.recorded_final_hash ? "true" : "false");
     j.appendf("  \"world_tris_avg\": %.0f,\n", s.tris * inv);
     j.appendf("  \"draw_calls_avg\": %.1f,\n", s.draws * inv);
     j.appendf("  \"mem_tracked_peak_mb\": %.2f,\n", static_cast<f64>(s.mem_peak) / (1024.0 * 1024.0));
@@ -192,18 +162,16 @@ void write_report(DemoState& s) {
         "timedemo %s: %u frames %.2f s %.1f fps (median %.3f ms, p99 %.3f ms, 1%% low %.1f fps), %u ticks, "
         "peak RSS %.1f MB, %s",
         s.name.c_str(), n, seconds, fps, pct(0.5), pct(0.99), low1, r.ticks, rss_mb,
-        !r.hashes_comparable ? "relit map: hashes not compared"
-                             : (r.mismatches == 0 ? "deterministic" : "HASH MISMATCH"));
+        r.mismatches == 0 ? "deterministic" : "HASH MISMATCH");
 }
 
 void finish(DemoState& s) {
     if (s.finished) return;
     s.finished = true;
     const DemoPlaybackReport& r = s.play.report();
-    grim::log_info("demo %s: end after %u ticks (%s)", s.name.c_str(), r.ticks,
-                   !r.hashes_comparable ? "relit map: world hashes not compared"
-                                        : (r.mismatches == 0 ? "re-simulation matches the recording"
-                                                             : "re-simulation differs from the recording"));
+    grim::log_info(
+        "demo %s: end after %u ticks (%s)", s.name.c_str(), r.ticks,
+        r.mismatches == 0 ? "re-simulation matches the recording" : "re-simulation differs from the recording");
     if (r.mismatches) {
         grim::log_warn("demo %s: %u tick(s) differ from the recording, first at tick %u", s.name.c_str(), r.mismatches,
                        r.first_mismatch_tick);
@@ -278,11 +246,6 @@ bool demo_start(std::string_view name, bool timedemo, bool quit_when_done) {
         return false;
     }
     s.world = grim::mem_new<GameWorld>(grim::MemTag::Game);
-    if (grim::Status st = prepare_relit_map(s, probe.header()); !st) {
-        grim::log_error("demo %s: %s", rel, st.error().message);
-        demo_stop();
-        return false;
-    }
     if (grim::Status st = s.play.begin(*s.world, s.bytes.span(), sv_world_config()); !st) {
         grim::log_error("demo %s: %s", rel, st.error().message);
         demo_stop();

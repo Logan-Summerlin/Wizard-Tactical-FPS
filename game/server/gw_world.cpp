@@ -52,10 +52,12 @@ grim::Status GameWorld::load_map_from_memory(grim::Span<const u8> gbsp, std::str
                                              const GameWorldConfig& config) {
     unload();
     map_name_.assign(name);
-    if (grim::Status st = bsp_.load(gbsp, grim::MemTag::Map, name); !st) {
+    grim::Result<grim::SharedBspMap> map = grim::SharedBspMap::load(gbsp, name);
+    if (!map) {
         unload();
-        return st;
+        return map.error();
     }
+    bsp_ = *map;
     if (grim::Status st = finish_load(config); !st) {
         unload();
         return st;
@@ -64,20 +66,20 @@ grim::Status GameWorld::load_map_from_memory(grim::Span<const u8> gbsp, std::str
 }
 
 grim::Status GameWorld::finish_load(const GameWorldConfig& config) {
-    GRIM_TRY(build_world_collision(bsp_, collision_));
-    GRIM_TRY(map_entities_.parse(bsp_.entities_text()));
+    GRIM_TRY(build_world_collision(*bsp_, collision_));
+    GRIM_TRY(map_entities_.parse(bsp_->entities_text()));
     // The navmesh is for bots and minions only: a bad one costs them their paths, not the map.
-    if (grim::Status st = nav_.load(bsp_.lump_bytes(grim::gbsp::kLumpNavMesh)); !st) {
+    if (grim::Status st = nav_.load(bsp_->lump_bytes(grim::gbsp::kLumpNavMesh)); !st) {
         grim::log_warn("game: %.*s: %s (bots have no paths)", static_cast<int>(map_name_.size()), map_name_.data(),
                        st.error().message);
     }
     items_ = config.items ? config.items : &builtin_items_;
     buy_menu_ = config.buy_menu;
     if (config.surfaces) {
-        compute_brush_surfaces(bsp_, config.materials, *config.surfaces, brush_surfaces_);
+        compute_brush_surfaces(*bsp_, config.materials, *config.surfaces, brush_surfaces_);
     } else {
         brush_surfaces_.clear();
-        brush_surfaces_.resize(bsp_.brushes().size(), 0);
+        brush_surfaces_.resize(bsp_->brushes().size(), 0);
     }
     model_entity_.clear();
     model_entity_.resize(collision_.model_count(), static_cast<i16>(-1));
@@ -111,7 +113,7 @@ void GameWorld::unload() {
     collision_.clear();
     map_entities_.clear();
     nav_.unload();
-    bsp_.unload();
+    bsp_.reset();
     brush_surfaces_.reset();
     model_entity_.reset();
     clear_entities();
@@ -163,8 +165,8 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
     grim::str_format(text, sizeof(text), "spellstrike sim %u", kGameSimVersion);
     config_strings_.set(kCsVersion, text);
     config_strings_.set(kCsMapName, map_name_.view());
-    grim::str_format(text, sizeof(text), "%016llx", static_cast<unsigned long long>(map_checksum()));
-    config_strings_.set(kCsMapChecksum, text);
+    grim::str_format(text, sizeof(text), "%016llx", static_cast<unsigned long long>(map_hash()));
+    config_strings_.set(kCsMapHash, text);
     config_strings_.set(kCsMode, game_rules_sunder(rules_) ? "sunder" : "sandbox");
     for (u32 i = 0; i < items_->count() && i + 1 < kCsMaxItems; ++i) {
         config_strings_.set(kCsItems + i + 1, items_->at(i).name.view());
@@ -183,7 +185,7 @@ void GameWorld::write_buy_menu() {
     buy_menu_write(game_rules_sunder(rules_) ? buy_menu_ : nullptr, *items_, config_strings_);
 }
 
-u64 GameWorld::map_checksum() const { return bsp_.loaded() ? bsp_.header().source_checksum : 0; }
+u64 GameWorld::map_hash() const { return bsp_->simulation_hash(); }
 
 // ---- Inputs ----
 

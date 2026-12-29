@@ -5,17 +5,16 @@ demo sunder_seal.gdem
 map replay_sunder
 ticks 832
 interval 256
-final_hash 0x04d4c2066f3a70f4
+final_hash 0x77ccc1c32a0f4a62
 recorded_by gcc 13.3.0
 spells_hash 0x874ce3a8283a7a51
-map_sim_hash 0x81b44143177bd340
-reason Sunder and network fixes: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
+reason The demo names its map by what the simulation reads, so a relit map replays bit for bit; earlier: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
 statedump 2
 tick 0
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=2 live=10 high_water=40 players=2 projectiles=0 names=0 spawn_cursor=0,1,1
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1 archetypes=0 archetype_limit=3
-cs hash=0x5f2018292c50618f serial=48
+cs hash=0xa4f5b183f5b23aa1 serial=48
 spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 sunder phase=warmup result=none winner=0 ot=0 round=0 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=0 phase_end=0 live_end=0 buy_end=0 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=0,0,0 safe_valid=0 next_spot=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
@@ -45,7 +44,7 @@ tick 256
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=2 live=10 high_water=40 players=2 projectiles=0 names=0 spawn_cursor=0,2,2
 movevars =
 rules =
-cs hash=0xe692982c941af875 serial=64
+cs hash=0x92e21770649fb8a7 serial=64
 spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=1 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=158 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=12.584726,-6.7121625,0.03125 seed=- safe=15.553705,-8.295658,4.03125 safe_valid=1 next_spot=256
 ent 0 =
@@ -75,7 +74,7 @@ tick 512
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=2 live=11 high_water=41 players=2 projectiles=0 names=0 spawn_cursor=0,2,2
 movevars =
 rules =
-cs hash=0xf7aa57555e3556bc serial=67
+cs hash=0xcdeaa6cd25b8bbf7 serial=67
 spells =
 sunder phase=planted result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=2 round_planter=1 site=65 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=1130 result_tick=0 plant_start=158 seal_start=371 seal=141 seal_base=0 seal_rate=1 channel=59.073215,-3.2992198,0.03125 seed=40:1 safe=15.553705,-8.295658,4.03125 safe_valid=1 next_spot=514
 ent 0 =
@@ -106,7 +105,7 @@ tick 768
 world =
 movevars =
 rules =
-cs hash=0x9b27e4b5b28268c9 serial=69
+cs hash=0x488ee09d26058ae1 serial=69
 spells =
 sunder phase=planted result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=2 round_planter=1 site=65 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=1130 result_tick=0 plant_start=158 seal_start=625 seal=335 seal_base=192 seal_rate=1 channel=59.073215,-3.2992198,0.03125 seed=40:1 safe=15.553705,-8.295658,4.03125 safe_valid=1 next_spot=772
 ent 0 =
@@ -137,7 +136,7 @@ tick 832
 world =
 movevars =
 rules =
-cs hash=0x91f8553eb9f68b4e serial=73
+cs hash=0x054e0b0a4bda343e serial=73
 spells =
 sunder phase=roundend result=seal winner=2 ot=0 round=1 score=0,0,1 loss=0,1,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=1 site=65 started=1 phase_end=880 live_end=7408 buy_end=1328 rift_end=1130 result_tick=816 plant_start=158 seal_start=625 seal=384 seal_base=192 seal_rate=1 channel=59.073215,-3.2992198,0.03125 seed=40:1 safe=15.553705,-8.295658,4.03125 safe_valid=1 next_spot=832
 ent 0 =

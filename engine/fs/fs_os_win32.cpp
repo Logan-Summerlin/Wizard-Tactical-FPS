@@ -85,14 +85,6 @@ bool make_dir(const char* path) {
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
-bool rename_replace(const char* from, const char* to) {
-    wchar_t wfrom[kMaxRealPath];
-    wchar_t wto[kMaxRealPath];
-    if (!widen(from, wfrom, static_cast<int>(kMaxRealPath)) || !widen(to, wto, static_cast<int>(kMaxRealPath)))
-        return false;
-    return MoveFileExW(wfrom, wto, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
-}
-
 bool remove_file(const char* path) {
     wchar_t wpath[kMaxRealPath];
     if (!widen(path, wpath, static_cast<int>(kMaxRealPath))) return false;

@@ -86,10 +86,8 @@ bool parses(std::string_view checkpoints) {
     return game::checkpoints_parse(checkpoints, &f).ok();
 }
 
-grim::Status play(game::GameWorld& w, const std::string& demo, u64 expected_map_sim_hash, game::ReplayResult* r) {
-    game::ReplayOptions opt;
-    opt.expected_map_sim_hash = expected_map_sim_hash;
-    return game::replay_demo(w, as_span(demo), game::GameWorldConfig(), opt, r);
+grim::Status play(game::GameWorld& w, const std::string& demo, game::ReplayResult* r) {
+    return game::replay_demo(w, as_span(demo), game::GameWorldConfig(), game::ReplayOptions(), r);
 }
 
 }  // namespace
@@ -307,73 +305,28 @@ TEST_CASE("replay: settings drift names the changed default") {
 TEST_CASE("replay: a relit build of the recorded map plays; a changed map is refused") {
     const ReplayEnvironment env;
     const Scenario& s = find_scenario("player_collisions");
-    const std::string demo = read_golden(s.name, ".gdem"), golden = read_golden(s.name, ".checkpoints");
-    game::CheckpointFile expected;
-    REQUIRE(game::checkpoints_parse(golden, &expected).ok());
-    const u64 sim_hash = expected.header.map_sim_hash;
+    const std::string demo = read_golden(s.name, ".gdem");
     std::vector<u8> map = s.build_map();
     game::ReplayResult reference, r;
-    REQUIRE(play(*make_world(map, {}, s.map_name), demo, 0, &reference).ok());
-    CHECK_FALSE(reference.map_relit);
+    REQUIRE(play(*make_world(map, {}, s.map_name), demo, &reference).ok());
 
     // The same lumps with another source checksum, as after a new light run.
     constexpr size_t kChecksumOffset = 16 + 8 * grim::gbsp::kLumpCount;  // gbsp::Header::source_checksum
     map[kChecksumOffset] ^= 0x5A;
-    const auto relit = make_world(map, {}, s.map_name);
-    CHECK(game::map_simulation_hash(relit->bsp()) == sim_hash);
-    const grim::Status unknown = play(*relit, demo, 0, &r);
-    REQUIRE_FALSE(unknown.ok());
-    CHECK(std::string(unknown.error().message).find("differs from the recording") != std::string::npos);
-    CHECK(r.ticks == 0);
-    REQUIRE(play(*relit, demo, sim_hash, &r).ok());
-    CHECK(r.map_relit);
+    REQUIRE(play(*make_world(map, {}, s.map_name), demo, &r).ok());
     CHECK(r.complete);
-    CHECK(r.hash_mismatches == r.ticks);  // the world hash covers the checksum; the dumps do not
+    CHECK(r.hash_mismatches == 0);
     CHECK(r.dumps.view() == reference.dumps.view());
 
-    // One spawn point moved by 1 u: refused even with the expected simulation hash.
+    // One spawn point moved by 1 u.
     MapBuilder b("replay: player collisions");
     b.room(Vec3(-600, -600, 0), Vec3(600, 600, 320));
     b.spawn(Vec3(-250, 0, 40), 0.0f);
     b.spawn(Vec3(250, 0, 40), 180.0f);
     b.spawn(Vec3(0, -250, 40), 90.0f);
     b.spawn(Vec3(0, 261, 40), 270.0f);
-    const grim::Status moved = play(*make_world(b.build(s.map_name), {}, s.map_name), demo, sim_hash, &r);
+    const grim::Status moved = play(*make_world(b.build(s.map_name), {}, s.map_name), demo, &r);
     REQUIRE_FALSE(moved.ok());
     CHECK(std::string(moved.error().message).find("geometry or entities changed") != std::string::npos);
-}
-
-TEST_CASE("map_simulation_hash ignores render and network data, not simulation data") {
-    using Data = bsp_test::TestMapData;
-    const auto hash_with = [](void (*edit)(Data&)) {
-        Data d = bsp_test::make_test_map_data();
-        edit(d);
-        grim::Array<u8> bytes(grim::MemTag::Temp);
-        bsp_test::write_test_map(d, bytes);
-        grim::BspMap map;
-        REQUIRE(map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Temp, "t").ok());
-        return game::map_simulation_hash(map);
-    };
-    const u64 base = hash_with([](Data&) {});
-    // Two compiles of one map can differ in the PVS (the vis tool is not deterministic) and in the light.
-    CHECK(hash_with([](Data& d) { d.pvs_rows[2] ^= 0x01; }) == base);
-    CHECK(hash_with([](Data& d) {
-              for (grim::gbsp::Vertex& v : d.vertices) {
-                  v.lm_uv[0] = 1.0f - v.lm_uv[0];
-                  v.uv[1] += 0.25f;
-              }
-              for (grim::gbsp::Face& f : d.faces) {
-                  f.lm_vecs[0][3] += 0.5f;
-                  f.tex_vecs[1][3] += 0.5f;
-              }
-              for (u8& b : d.lightmaps) b = static_cast<u8>(b ^ 0x10);
-          }) == base);
-    CHECK(hash_with([](Data& d) { d.faces[0].maxs[2] += 1.0f; }) != base);
-    CHECK(hash_with([](Data& d) {
-              d.materials.push_back(d.materials[0]);
-              std::snprintf(d.materials.back().name, sizeof(d.materials.back().name), "other");
-              d.faces[0].material = static_cast<u32>(d.materials.size() - 1);
-          }) != base);
-    CHECK(hash_with([](Data& d) { d.brush_sides[0].flags ^= 1u; }) != base);
-    CHECK(hash_with([](Data& d) { d.entities += "{\n\"classname\" \"info_null\"\n}\n"; }) != base);
+    CHECK(r.ticks == 0);
 }

@@ -3,6 +3,7 @@
 // game/client and its tests.
 #pragma once
 
+#include "engine/audio/audio.h"
 #include "engine/bsp/bsp_map.h"
 #include "engine/core/containers.h"
 #include "engine/core/math.h"
@@ -67,7 +68,7 @@ void cl_defs_shutdown();
 
 void view_init();
 void view_shutdown();
-// Forgets every per-entity presentation state (map change, demo start/stop).
+// Forgets everything that belongs to the world shown: the state per entity and what was looked up by a config string id.
 void view_reset();
 // Builds the RenderView for the frame (player eye or free camera).
 grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 width, i32 height);
@@ -79,6 +80,8 @@ void view_play_events(const ClientFrame& frame, const grim::RenderView& view);
 void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt);
 // 0..1: how far the last drawn view is inside a fog cloud (the HUD covers the screen with fog).
 f32 view_fog_cover();
+// The ears of the last drawn view.
+grim::AudioListener view_listener();
 
 // ---- cl_music.cpp: music and the objective's map-wide sounds ----
 
@@ -180,6 +183,7 @@ void hud_sunder_event(const ClientFrame& frame, const GameEvent& e);
 // spectating, the radar and the scoreboard (Tab). On the 640x360 canvas.
 void hud_sunder_draw(const ClientFrame& frame, const SunderHud& hud, f32 cw, f32 ch, f32 dt);
 void hud_sunder_reset();
+void hud_archetype_reset();
 // The scoreboard (Tab), also outside Sunder.
 void hud_scoreboard_draw(const ClientFrame& frame, const SunderHud* hud, f32 cw, f32 ch);
 

@@ -753,7 +753,7 @@ bool offline_start_commands(const OfflineOptions& options, std::string_view map,
     const char* side = options.side == kTeamCovenant ? "covenant" : (options.side == kTeamWardens ? "wardens" : "auto");
     const usize n = grim::str_format(out, capacity,
                                      "mp_mode sunder\nmp_maxrounds %d\nmp_humanteam %s\nbot_difficulty %d\n"
-                                     "mp_archetypes %d\nmp_bots 1\nmap %.*s\n",
+                                     "mp_archetypes %d\nmp_bots 1\nsv_autorecord 3\nmap %.*s\n",
                                      options.max_rounds, side, grim::clamp(options.difficulty, 0, 2),
                                      options.archetypes ? 1 : 0, static_cast<int>(map.size()), map.data());
     return !map.empty() && n + 1 < capacity;

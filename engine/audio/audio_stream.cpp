@@ -21,6 +21,7 @@ struct StreamProducer {
     f32 stop_fade = 0.25f;
     f32 start_fade = 0.0f;
     u64 start_pos = 0;
+    u64 fade_end = 0;  // a stopped track is decoded up to this ring position, while it fades out (0: none does)
     u64 frames_since_seek = 0;
     ma_decoder* decoder = nullptr;  // mem_alloc(MemTag::AudioStream)
     Blob file;
@@ -78,9 +79,14 @@ void post_volume(u32 index) {
 void refill(u32 index) {
     AudioState& s = state();
     StreamProducer& p = *s.producers[index];
-    if (!p.active || p.eof || !p.decoder) return;
+    if (!p.decoder) return;
     StreamRing& ring = s.rings[index];
     u64 w = ring.write_pos.load(std::memory_order_relaxed);
+    if (!p.active && (p.eof || w >= p.fade_end)) {  // the rest of the fade is in the ring
+        close_decoder(p);
+        return;
+    }
+    if (p.eof) return;
     const u64 r = ring.read_pos.load(std::memory_order_acquire);
     const u64 used = w >= r ? w - r : kAudioStreamRingFrames;
     u64 space = used < kAudioStreamRingFrames ? kAudioStreamRingFrames - used : 0;
@@ -165,12 +171,13 @@ void stream_stop(u32 index, f32 fade_seconds) {
     if (!s.initialized || !s.producers[index]) return;
     StreamProducer& p = *s.producers[index];
     if (!p.active && !p.start_pending) return;
-    close_decoder(p);
     p.active = false;
     p.start_pending = false;
     p.volume_pending = false;
     p.stop_fade =
         fade_seconds == fade_seconds && fade_seconds > 0.0f ? (fade_seconds < 30.0f ? fade_seconds : 30.0f) : 0.0f;
+    const u64 fade_frames = static_cast<u64>(p.stop_fade * static_cast<f32>(s.config.sample_rate));
+    p.fade_end = s.rings[index].read_pos.load(std::memory_order_acquire) + fade_frames;
     post_stop(index);
 }
 

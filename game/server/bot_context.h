@@ -109,6 +109,7 @@ struct TeamPlan {
     BotPlay play;
     u8 group[kMaxPlayers] = {};  // the group of each Covenant bot: 0 main, 1 second
     u32 execute_tick = 0;        // staged tempos: every group moves onto play.site from this tick
+    i8 fetcher = -1;             // the bot that fetches the dropped seed, -1 = none lies around
     // Wardens: the site each slot holds ('A', 'B', or 'M' for the rotator) and which hold.
     char hold_site[kMaxPlayers] = {};
     u8 hold_index[kMaxPlayers] = {};

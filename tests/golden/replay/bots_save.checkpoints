@@ -5,17 +5,16 @@ demo bots_save.gdem
 map replay_bots
 ticks 800
 interval 256
-final_hash 0x95b75f3a7e759aa3
+final_hash 0xeedf352780f18361
 recorded_by gcc 13.3.0
 spells_hash 0x874ce3a8283a7a51
-map_sim_hash 0xb13c7c76cbf9f1da
-reason Sunder and network fixes: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
+reason The demo names its map by what the simulation reads, so a relit map replays bit for bit; earlier: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
 statedump 2
 tick 0
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=2 live=11 high_water=41 players=2 projectiles=0 names=0 spawn_cursor=0,1,1
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1 archetypes=0 archetype_limit=3
-cs hash=0xd911abf7b8037ce8 serial=49
+cs hash=0x169dad0e492c4c1d serial=49
 spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 sunder phase=warmup result=none winner=0 ot=0 round=0 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=0 phase_end=0 live_end=0 buy_end=0 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=0,0,0 safe_valid=0 next_spot=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
@@ -47,7 +46,7 @@ tick 256
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=2 live=11 high_water=41 players=2 projectiles=0 names=0 spawn_cursor=0,2,2
 movevars =
 rules =
-cs hash=0xec7366c012e17117 serial=66
+cs hash=0xea38388d3f9e2149 serial=66
 spells defs_hash=0x874ce3a8283a7a51 casts=6 shots=6 character_hits=2 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=1 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,0.03125 seed=- safe=14.570315,304.53333,4.03125 safe_valid=1 next_spot=256
 ent 0 =
@@ -79,7 +78,7 @@ tick 512
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=2 live=13 high_water=43 players=2 projectiles=0 names=0 spawn_cursor=0,2,2
 movevars =
 rules =
-cs hash=0xe9e8bb0853c4dee6 serial=69
+cs hash=0xf1f7d9202f4bf3f5 serial=69
 spells defs_hash=0x874ce3a8283a7a51 casts=8 shots=8 character_hits=4 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=planted result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=1 site=65 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=587 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,0.03125 seed=41:1 safe=14.570315,304.53333,4.03125 safe_valid=1 next_spot=514
 ent 0 =
@@ -114,7 +113,7 @@ tick 768
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=2 live=11 high_water=43 players=2 projectiles=0 names=0 spawn_cursor=0,1,1
 movevars =
 rules =
-cs hash=0x8db76eeb9879d135 serial=76
+cs hash=0x5a42a80914e72ce5 serial=76
 spells defs_hash=0x874ce3a8283a7a51 casts=9 shots=9 character_hits=5 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=2 score=0,1,0 loss=0,0,1 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=8043 buy_end=1963 rift_end=0 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,0.03125 seed=- safe=-314.02487,90.64842,4.03125 safe_valid=1 next_spot=772
 ent 0 =

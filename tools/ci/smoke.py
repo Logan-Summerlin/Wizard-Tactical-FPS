@@ -6,6 +6,8 @@
   selftest         negative control: r_gfx_selftest under -gfxstrict must exit 3 with exactly one validation error
   modelview        models, animation, effects and a viewmodel on the first map, with a screenshot
   modelview_bench  the stress scene
+  two_worlds       ten bots on one map, then on another in the same process, then a restart: nothing of the old world may
+                   be used in the new one
   server           spellstrike_ds on a loopback port for 5 s
   timedemo         the first demo of base/demos
 """
@@ -52,12 +54,15 @@ def main() -> int:
     client = [binary(a.build, "spellstrike"), "-windowed", "-nomessagebox"]
     modelview = [binary(a.build, "modelview")]
     demo = min((base / "demos").glob("*.gdem")).stem
+    match = "+mp_mode sunder +mp_bots 1 +mp_archetypes 1 +mp_match_countdown 0 +mp_freezetime 0".split()
     scene = [w for c in MODELVIEW for w in ("+" + c).split()]
     steps: dict[str, list[Any]] = {
         **{f"client_{m}": [*client, "-benchmap", m, "-benchseconds", a.seconds, "+screenshot", "shot"] for m in maps},
         "selftest": [*client, "+sv_cheats", "1", "+r_gfx_selftest", "+wait", "5", "+quit"],
         "modelview": [*modelview, "-map", maps[0], *scene],
         "modelview_bench": [*modelview, "-bench", "120"],
+        "two_worlds": [*client, "-nosound", *match, "+map", maps[0], "+wait", "150", "+map", maps[-1], "+wait", "150",
+                       "+map_restart", "+wait", "100", "+screenshot", "shot", "+wait", "2", "+quit"],
         "server": [binary(a.build, "spellstrike_ds"), "-ip", "127.0.0.1", "-port", "0", "-ticks", "320", "+map",
                    maps[0]],
         "timedemo": [*client, "+timedemo", demo],
@@ -76,7 +81,7 @@ def main() -> int:
             problems += [] if p.gfx_errors == 1 else [f"{p.gfx_errors} validation errors, expected exactly 1"]
         elif name != "server":
             problems += p.render_problems()
-        if name.startswith("client_") or name == "modelview":
+        if name.startswith("client_") or name in ("modelview", "two_worlds"):
             problems += filter(None, [blank(user / "screenshots" / "shot.png")])
         if name.startswith("client_") or name == "timedemo":
             result = f"timedemo_{demo}.json" if name == "timedemo" else f"{name.removeprefix('client_')}.json"
@@ -85,7 +90,7 @@ def main() -> int:
             problems += [] if n > 0 else ["no benchmark with frames > 0"]
         if name == "modelview_bench" and not re.search(r"modelview bench: \d+ frames", p.log):
             problems.append("no benchmark summary")
-        if p.rss_mb and p.rss_mb > a.max_rss_mb and name != "server":
+        if p.rss_mb and p.rss_mb > a.max_rss_mb and name not in ("server", "two_worlds"):
             problems.append(f"peak memory {p.rss_mb:.0f} MB, at most {a.max_rss_mb:.0f} expected")
         rep.say(f"{name}: {p.seconds:.1f} s, peak {p.rss_mb or 0:.0f} MB{note}")
         for problem in problems:

@@ -158,7 +158,7 @@ namespace {
 
 // Final state hash of a scripted 12 s spell fight on the range map with the built-in definitions (two casters, lag
 // compensation, fireball jumps): the same on every compiler.
-constexpr u64 kGoldenSpellHash = 0xa02a932a3b9ae4edull;
+constexpr u64 kGoldenSpellHash = 0xafe38b4b621b04e3ull;
 
 // Two players "a" and "b" fight for 12 s in `w`.
 void scripted_fight(GameWorld& w) {

@@ -103,7 +103,7 @@ TEST_CASE("world: spawning a programmatic map") {
     GameWorld& w = *s.w;
     const ConfigStrings& cs = w.config_strings();
     CHECK(w.map_name() == "testmap");
-    CHECK(w.map_checksum() == 0xABCDEF);
+    CHECK(w.map_hash() == w.bsp().simulation_hash());
     CHECK(w.spawn_point_count() == 3);
     CHECK(w.spawn_point(2).team == kTeamCovenant);
     CHECK(cs.get(kCsMapName) == "testmap");

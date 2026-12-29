@@ -356,3 +356,38 @@ TEST_CASE("bsp: light grid sampling") {
         CHECK(dot(BspMap::decode_grid_direction(lat, lon), d) > 0.999f);
     }
 }
+
+TEST_CASE("simulation_hash: ignores render and network data, not simulation data") {
+    using Data = bsp_test::TestMapData;
+    const auto hash_with = [](void (*edit)(Data&)) {
+        Data d = bsp_test::make_test_map_data();
+        edit(d);
+        Array<u8> bytes(MemTag::Temp);
+        bsp_test::write_test_map(d, bytes);
+        BspMap map;
+        REQUIRE(map.load(Span<const u8>(bytes.data(), bytes.size()), MemTag::Temp, "t").ok());
+        return map.simulation_hash();
+    };
+    const u64 base = hash_with([](Data&) {});
+    // Two compiles of one map can differ in the PVS (the vis tool is not deterministic) and in the light.
+    CHECK(hash_with([](Data& d) { d.pvs_rows[2] ^= 0x01; }) == base);
+    CHECK(hash_with([](Data& d) {
+              for (grim::gbsp::Vertex& v : d.vertices) {
+                  v.lm_uv[0] = 1.0f - v.lm_uv[0];
+                  v.uv[1] += 0.25f;
+              }
+              for (grim::gbsp::Face& f : d.faces) {
+                  f.lm_vecs[0][3] += 0.5f;
+                  f.tex_vecs[1][3] += 0.5f;
+              }
+              for (u8& b : d.lightmaps) b = static_cast<u8>(b ^ 0x10);
+          }) == base);
+    CHECK(hash_with([](Data& d) { d.faces[0].maxs[2] += 1.0f; }) != base);
+    CHECK(hash_with([](Data& d) {
+              d.materials.push_back(d.materials[0]);
+              std::snprintf(d.materials.back().name, sizeof(d.materials.back().name), "other");
+              d.faces[0].material = static_cast<u32>(d.materials.size() - 1);
+          }) != base);
+    CHECK(hash_with([](Data& d) { d.brush_sides[0].flags ^= 1u; }) != base);
+    CHECK(hash_with([](Data& d) { d.entities += "{\n\"classname\" \"info_null\"\n}\n"; }) != base);
+}

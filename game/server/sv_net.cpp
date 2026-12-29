@@ -148,6 +148,7 @@ bool replicated_type(const EntityState& s) {
         // Glows and flames: the client draws them from the map (cl_map_fx.h). One with a brush model (a fog
         // volume) is sent, because prediction must know that it is not solid.
         case EntityType::Effect: return s.brush_model >= 0;
+        case EntityType::Sound: return s.loop_sound != 0;  // silent, or a loop the client plays from the map
         default: return true;
     }
 }
@@ -351,7 +352,7 @@ void send_gamestate(NetServerState& s, SvClient& c) {
     info.snapshot_interval = static_cast<u16>(interval);
     info.client_slot = c.slot >= 0 ? static_cast<u8>(c.slot) : 0xFF;
     info.map_name.assign(w.map_name());
-    info.map_checksum = w.map_checksum();
+    info.map_hash = w.map_hash();
     info.move_vars = w.move_vars();
     info.rules = w.rules();
     info.cs_serial = w.config_strings().serial();
@@ -1343,6 +1344,8 @@ u32 NetServer::active_count() const {
     for (u32 i = 0; i < s_->max_clients; ++i) n += s_->clients[i].state == ClientState::Active ? 1u : 0u;
     return n;
 }
+
+u32 NetServer::connected_count() const { return s_ ? connected_clients(*s_) : 0; }
 
 bool NetServer::client_info(u32 index, NetServerClientInfo* out) const {
     if (!s_ || index >= s_->max_clients || !out) return false;

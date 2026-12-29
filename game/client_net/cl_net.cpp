@@ -70,13 +70,12 @@ const char* prediction_error_kind_name(u32 kind) {
     }
 }
 
-grim::Status VfsMapProvider::load(std::string_view name, u64 checksum, grim::BspMap& map) {
-    GRIM_UNUSED(checksum);
+grim::Result<grim::SharedBspMap> VfsMapProvider::load(std::string_view name) {
     char path[128];
     grim::str_format(path, sizeof(path), "maps/%.*s.gbsp", static_cast<int>(name.size()), name.data());
     grim::Result<grim::Blob> bytes = grim::fs_read(path, grim::MemTag::Temp);
     if (!bytes) return grim::error_with_context(bytes.error(), "client map");
-    return map.load(bytes->span(), grim::MemTag::Map, name);
+    return grim::SharedBspMap::load(bytes->span(), name);
 }
 
 // ---- Internal state ----
@@ -134,7 +133,6 @@ NetClient::~NetClient() {
         impl_ = nullptr;
     }
     collision_.clear();
-    map_.unload();
 }
 
 grim::Status NetClient::init(const NetClientConfig& config) {
@@ -374,6 +372,39 @@ void NetClient::handle_message(const void* msg_ptr) {
     }
 }
 
+void NetClient::release_map() {
+    collision_.clear();
+    map_.reset();
+}
+
+// Makes map_ and collision_ those of the gamestate's map: the copy of a server in this process, else the one loaded
+// before, else the file. A file that differs in what the simulation reads would give another world than the server's.
+grim::Status NetClient::load_gamestate_map() {
+    const std::string_view name = gamestate_.map_name.view();
+    const u64 hash = gamestate_.map_hash;
+    MapProvider& provider = config_.maps ? *config_.maps : impl_->vfs;
+    grim::SharedBspMap map = provider.in_use(name, hash);
+    const bool same = map ? &*map == &*map_ : map_->name() == name && map_->simulation_hash() == hash;
+    if (map_loaded() && same) return {};
+    collision_.clear();
+    map_.reset();
+    if (!map) {
+        grim::Result<grim::SharedBspMap> loaded = provider.load(name);
+        if (!loaded) return loaded.error();
+        map = std::move(*loaded);
+    }
+    if (map->simulation_hash() != hash) {
+        return grim::make_error(grim::ErrorCode::Corrupt,
+                                "map %s differs from the server's: hash %016llx, the server has %016llx",
+                                gamestate_.map_name.c_str(), static_cast<unsigned long long>(map->simulation_hash()),
+                                static_cast<unsigned long long>(hash));
+    }
+    map_ = std::move(map);
+    GRIM_TRY(build_world_collision(*map_, collision_));
+    ++stats_.map_loads;
+    return {};
+}
+
 void NetClient::handle_gamestate(const u8* data, u32 size) {
     NetGamestateInfo info;
     if (!net_read_gamestate(data, size, &info, &cs_, impl_->baselines)) {
@@ -394,29 +425,13 @@ void NetClient::handle_gamestate(const u8* data, u32 size) {
     for (u32 i = 0; i < kCsCount; ++i) cs_serials_[i] = cs_.get(i).empty() ? 0u : info.cs_serial;
     move_vars_ = info.move_vars;
     rules_ = info.rules;
-    if (!map_loaded() || loaded_map_.view() != info.map_name.view() || loaded_checksum_ != info.map_checksum) {
+    if (grim::Status st = load_gamestate_map(); !st) {
+        grim::log_error("client %s: %s", config_.name.c_str(), st.error().message);
         collision_.clear();
-        map_.unload();
-        loaded_map_.clear();
-        MapProvider* provider = config_.maps ? config_.maps : &impl_->vfs;
-        grim::Status st = provider->load(info.map_name.view(), info.map_checksum, map_);
-        if (st && map_.header().source_checksum != info.map_checksum) {
-            st = grim::make_error(grim::ErrorCode::Corrupt, "map %s: checksum %016llx, the server has %016llx",
-                                  info.map_name.c_str(), static_cast<unsigned long long>(map_.header().source_checksum),
-                                  static_cast<unsigned long long>(info.map_checksum));
-        }
-        if (st) st = build_world_collision(map_, collision_);
-        if (!st) {
-            grim::log_error("client %s: %s", config_.name.c_str(), st.error().message);
-            collision_.clear();
-            map_.unload();
-            impl_->conn.disconnect(kNetGameDisconnectMapLoad, "cannot load the map");
-            close(kNetGameDisconnectMapLoad, "cannot load the map", false);
-            return;
-        }
-        loaded_map_.assign(info.map_name.view());
-        loaded_checksum_ = info.map_checksum;
-        ++stats_.map_loads;
+        map_.reset();
+        impl_->conn.disconnect(kNetGameDisconnectMapLoad, "cannot load the map");
+        close(kNetGameDisconnectMapLoad, "cannot load the map", false);
+        return;
     }
     pworld_.set_collision(&collision_);
     reset_game_state();

@@ -219,7 +219,7 @@ void WorldAccess::toggle_use(GameWorld& w, EntityHandle self, EntityHandle activ
                 if (GameEvent* ev = w.push_event(GameEventType::Sound, self)) {
                     ev->id = id;
                     ev->position = e->origin;
-                    ev->fparam = 1.0f;
+                    ev->fparam = w.map_entities().value_f32(static_cast<u32>(e->map_entity), "volume", 1.0f);
                 }
                 break;
             }

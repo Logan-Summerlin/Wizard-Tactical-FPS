@@ -229,6 +229,62 @@ TEST_CASE("bot team: enemies between the sites make the Wardens rotate to the ne
     CHECK(sim.director.plan(kTeamWardens).rotate_to == 'A');
 }
 
+TEST_CASE("bot team: Wardens know of a plant under way only when one of them hears or sees the planter") {
+    for (const bool near : {false, true}) {
+        CAPTURE(near);
+        BotSim sim;
+        const u32 planter = sim.add_human(kTeamCovenant);
+        const u32 warden = sim.add_bot(kTeamWardens);
+        sim.until(MatchPhase::Live);
+        sim.put(planter, kNexusA);
+        sim.hold(planter, "rift_seed");
+        sim.cmds[planter].buttons = kButtonUse;
+        bool planting = false, knew = false;
+        for (u32 t = 0; t < 128 && sim.s().phase == MatchPhase::Live; ++t) {
+            // Behind the wall in the middle of the room, 1,340 u away, or in the far corner.
+            sim.put(warden, near ? Vec3(-400, -100, 0) : Vec3(-1900, -900, 0));
+            sim.step();
+            planting = planting || sim.s().planter != 0;
+            knew = knew || sim.director.plan(kTeamWardens).rotate_to == 'A';
+        }
+        CHECK(planting);
+        CHECK(knew == near);
+    }
+}
+
+TEST_CASE("bot team: one bot fetches the dropped seed, also round a corner two bots are equally far from") {
+    BotSim sim;
+    sim.add_bots(3, 0);
+    sim.until(MatchPhase::Live);
+    const auto carrier = [&] {
+        for (u32 slot = 0; slot < 3; ++slot) {
+            if (sim.p(slot).alive && bot_carries_seed(*sim.w, sim.p(slot))) return static_cast<i32>(slot);
+        }
+        return -1;
+    };
+    const i32 first = carrier();
+    REQUIRE(first >= 0);
+    sim.put(static_cast<u32>(first), Vec3(110, 0, 0));  // the wall is between it and the others
+    f32 y = 30.0f;
+    for (u32 slot = 0; slot < 3; ++slot) {
+        if (static_cast<i32>(slot) == first) continue;
+        sim.put(slot, Vec3(-110, y, 0));
+        y = -y;
+    }
+    sim.w->kill_player(static_cast<u32>(first));
+    sim.step();
+    const i32 fetcher = sim.director.plan(kTeamCovenant).fetcher;
+    REQUIRE(fetcher >= 0);
+    CHECK(fetcher != first);
+    for (u32 t = 0; t < 64 * 10 && carrier() < 0; ++t) {
+        CHECK(sim.director.plan(kTeamCovenant).fetcher == fetcher);
+        sim.step();
+    }
+    CHECK(carrier() == fetcher);
+    sim.step();
+    CHECK(sim.director.plan(kTeamCovenant).fetcher == -1);
+}
+
 TEST_CASE("bot team: the Covenant executes once it can have staged, also behind a gate, and not much later") {
     const std::vector<u8> gated = btest::gated_map();
     for (const u64 seed : {1u, 2u, 3u, 4u}) {

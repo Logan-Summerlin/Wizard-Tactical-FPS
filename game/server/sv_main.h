@@ -21,6 +21,8 @@ public:
     virtual void on_map_loaded(GameWorld& world) { GRIM_UNUSED(world); }
     // The world is about to be unloaded or restarted (map change, record).
     virtual void on_map_unloading(GameWorld& world) { GRIM_UNUSED(world); }
+    // The world was unloaded and another map is about to load: let go of the old one, so that two are never in memory.
+    virtual void on_map_released() {}
     // Before run_tick: poll the transport, add/remove players, queue their
     // commands (world.set_player_cmd).
     virtual void before_tick(GameWorld& world) { GRIM_UNUSED(world); }
@@ -74,6 +76,10 @@ u32 sv_definitions_version();
 i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team, i32 difficulty = -1);
 bool sv_remove_player(u32 slot);
 BotBrain* sv_bot(u32 slot);  // nullptr when the slot is not a bot
+// The brain of a bot that takes orders from the console (bot_goto, bot_use): a Sunder bot stops playing until
+// sv_release_bot() or a restart. nullptr when the slot is not a bot.
+BotBrain* sv_order_bot(u32 slot);
+void sv_release_bot(u32 slot);
 // The Sunder bots of the running server (never nullptr after sv_init).
 class BotDirector;
 const BotDirector* sv_bot_director();
@@ -92,6 +98,7 @@ bool sv_bots_make_room(u8 team);
 grim::Status sv_record(std::string_view name);
 bool sv_stop_record();
 bool sv_recording();
+bool sv_auto_recording();  // the recording is one of sv_autorecord
 // Re-simulates a demo in a separate world and reports determinism (the
 // `demo_verify` command; `playdemo` too unless a demo viewer is installed).
 grim::Status sv_playdemo(std::string_view name, DemoPlaybackReport* report);

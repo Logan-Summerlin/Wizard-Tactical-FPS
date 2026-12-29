@@ -34,7 +34,10 @@ void cl_mouse_motion(f32 dx, f32 dy);
 bool cl_key_event(grim::Key key, bool down, f32 x, f32 y);
 // The cursor position while relative mode is off (menus).
 void cl_mouse_position(f32 x, f32 y);
-void cl_focus_lost();
+// The window gained or lost the keyboard: held keys are released, `snd_mute_unfocused` takes effect.
+void cl_focus_changed(bool focused);
+// Once per frame, also without a map (menu music) or while nothing is drawn (a minimised window).
+void cl_update_audio();
 // True when the client wants relative mouse mode (a map is shown, no demo, no open menu or buy menu).
 bool cl_wants_mouse();
 

@@ -216,7 +216,7 @@ u32 gen_gamestate(Reader& in) {
     g.snapshot_interval = in.u16();
     g.client_slot = in.u8();
     g.map_name.assign(in.chunk8());
-    g.map_checksum = in.u64();
+    g.map_hash = in.u64();
     edit_move_vars(in, g.move_vars);
     edit_rules(in, g.rules);
     g.item_count = in.u8() % (kCsMaxItems + 8);  // the writer sends at most kCsMaxItems
@@ -250,7 +250,7 @@ u32 gen_gamestate(Reader& in) {
     if (!ok) return n;
     const NetGamestateInfo& d = got.info;
     check(d.sim_version == g.sim_version && d.server_tick == g.server_tick && d.client_slot == g.client_slot &&
-          d.map_name == name && d.map_checksum == g.map_checksum && d.cs_serial == g_sent.cs.serial());
+          d.map_name == name && d.map_hash == g.map_hash && d.cs_serial == g_sent.cs.serial());
     move_vars_sanitize(g.move_vars);
     game_rules_sanitize(g.rules);
     check(move_vars_equal(g.move_vars, d.move_vars) && rules_bits_equal(g.rules, d.rules));

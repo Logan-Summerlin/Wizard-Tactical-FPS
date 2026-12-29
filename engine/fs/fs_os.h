@@ -30,10 +30,6 @@ bool list_dir(const char* path, ListDirFn fn, void* user);
 // directory.
 bool make_dir(const char* path);
 
-// Renames `from` to `to`, atomically replacing `to` when it exists (POSIX
-// rename; MoveFileExW with MOVEFILE_REPLACE_EXISTING on Windows).
-bool rename_replace(const char* from, const char* to);
-
 bool remove_file(const char* path);
 
 // Plain file handles for whole-file reads and atomic writes.

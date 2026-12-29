@@ -5,8 +5,8 @@
 
 #include <string_view>
 
-#include "engine/bsp/bsp_map.h"
 #include "engine/bsp/entity_list.h"
+#include "engine/bsp/shared_bsp_map.h"
 #include "engine/collision/collision.h"
 #include "engine/core/array.h"
 #include "engine/core/fixed_array.h"
@@ -427,8 +427,9 @@ public:
 
     // ---- Map data ----
     std::string_view map_name() const { return map_name_.view(); }
-    u64 map_checksum() const;  // .gbsp source checksum
-    const grim::BspMap& bsp() const { return bsp_; }
+    u64 map_hash() const;  // BspMap::simulation_hash(); 0 without a map
+    const grim::BspMap& bsp() const { return *bsp_; }
+    const grim::SharedBspMap& shared_bsp() const { return bsp_; }
     const grim::EntityList& map_entities() const { return map_entities_; }
     const grim::CollisionWorld& collision() const { return collision_; }
     // The map's navmesh (not loaded() when the map has none): bot and minion paths.
@@ -645,7 +646,7 @@ private:
     void sync_player_core(u32 slot);
 
     // Map.
-    grim::BspMap bsp_;
+    grim::SharedBspMap bsp_;
     grim::NavMesh nav_;
     grim::EntityList map_entities_;
     grim::CollisionWorld collision_;

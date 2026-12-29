@@ -297,6 +297,12 @@ TEST_CASE("character anim: plant, seal, the round's end and death override the w
     CHECK(a.base() == CharClip::DeathLeft);
     CHECK(a.anim.base.time > 1.2f);  // held on the last frame (sampling clamps)
 
+    // A corpse that comes into view lies there; it does not fall again.
+    CharacterAnim corpse;
+    character_anim_advance(corpse, a.clips, in);
+    CHECK(corpse.base.clip == CharClip::DeathRight);
+    CHECK(corpse.base.time >= a.clips.length(CharClip::DeathRight));
+
     // The fall follows the killing hit's direction.
     CHECK(character_death_clip(Vec3(-1.0f, 0.0f, 0.0f), 0.0f) == CharClip::Death);  // from the front: backward
     CHECK(character_death_clip(Vec3(1.0f, 0.0f, 0.0f), 0.0f) == CharClip::DeathFront);

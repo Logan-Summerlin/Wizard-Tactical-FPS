@@ -5,17 +5,16 @@ demo sunder_halftime_overtime.gdem
 map replay_sunder
 ticks 320
 interval 256
-final_hash 0xd5ab055a6ba98fa7
+final_hash 0x3de01b6d9e2e1f56
 recorded_by gcc 13.3.0
 spells_hash 0x874ce3a8283a7a51
-map_sim_hash 0x81b44143177bd340
-reason Sunder and network fixes: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
+reason The demo names its map by what the simulation reads, so a relit map replays bit for bit; earlier: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
 statedump 2
 tick 0
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=2 live=10 high_water=40 players=2 projectiles=0 names=0 spawn_cursor=0,0,2
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1 archetypes=0 archetype_limit=3
-cs hash=0x3270e2450f8defeb serial=48
+cs hash=0x9cf6fe828bea73b1 serial=48
 spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 sunder phase=warmup result=none winner=0 ot=0 round=0 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=0 phase_end=0 live_end=0 buy_end=0 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=0,0,0 safe_valid=0 next_spot=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
@@ -45,7 +44,7 @@ tick 256
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=2 live=11 high_water=47 players=2 projectiles=0 names=0 spawn_cursor=0,1,2
 movevars =
 rules =
-cs hash=0xc7e0002470d96700 serial=103
+cs hash=0x96d2e65405ebdd43 serial=103
 spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=matchend result=elimination winner=1 ot=1 round=4 score=0,3,1 loss=0,0,1 ot_base=0,1,1 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=256 live_end=7560 buy_end=1480 rift_end=0 result_tick=208 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=-300,0,4.03125 safe_valid=1 next_spot=256
 ent 0 =
@@ -77,7 +76,7 @@ tick 320
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=2 live=12 high_water=49 players=2 projectiles=0 names=0 spawn_cursor=0,2,1
 movevars =
 rules =
-cs hash=0x34f30f7f9a6b5623 serial=116
+cs hash=0x3163911a05e76f8f serial=116
 spells =
 sunder phase=halftime result=elimination winner=2 ot=0 round=1 score=0,0,1 loss=0,1,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=328 live_end=7648 buy_end=1568 rift_end=0 result_tick=296 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=47:1 safe=-300,160,4.03125 safe_valid=1 next_spot=320
 ent 0 =

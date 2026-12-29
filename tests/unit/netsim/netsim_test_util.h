@@ -139,10 +139,11 @@ inline std::vector<u8> build_two_room_map() {
 
 struct MemoryMaps final : game::MapProvider {
     const std::vector<u8>* bytes = nullptr;
-    grim::Status load(std::string_view name, u64 checksum, grim::BspMap& map) override {
-        GRIM_UNUSED(checksum);
-        return map.load(grim::Span<const u8>(bytes->data(), bytes->size()), grim::MemTag::Map, name);
+    grim::SharedBspMap server_copy;  // what a server of the same process has in memory
+    grim::Result<grim::SharedBspMap> load(std::string_view name) override {
+        return grim::SharedBspMap::load(grim::Span<const u8>(bytes->data(), bytes->size()), name);
     }
+    grim::SharedBspMap in_use(std::string_view, u64) override { return server_copy; }
 };
 
 // A small room with an env_glow, an env_sprite and an env_fog_volume (the only brush model) next to the spawns.

@@ -108,7 +108,7 @@ bool DemoWriter::begin(const DemoHeader& h, SinkFn sink, void* user) {
     put_value<u32>(h.tick_rate);
     put_value<u32>(h.start_tick);
     put_value<u64>(h.rng_seed);
-    put_value<u64>(h.map_checksum);
+    put_value<u64>(h.map_hash);
     put_value<u64>(h.move_vars_hash);
     put_value<u64>(h.items_hash);
     char name[64] = {};
@@ -305,7 +305,7 @@ grim::Status DemoReader::open(grim::Span<const grim::u8> bytes) {
     h.tick_rate = get_u32_le(p + 16);
     h.start_tick = get_u32_le(p + 20);
     h.rng_seed = get_u64_le(p + 24);
-    h.map_checksum = get_u64_le(p + 32);
+    h.map_hash = get_u64_le(p + 32);
     h.move_vars_hash = get_u64_le(p + 40);
     h.items_hash = get_u64_le(p + 48);
     char name[65] = {};

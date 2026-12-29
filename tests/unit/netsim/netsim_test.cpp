@@ -477,6 +477,45 @@ TEST_CASE("netsim: a full server, a wrong password and another build are refused
     CHECK(sim.bots[0]->client().disconnect_reason() == kNetGameDisconnectVersion);
 }
 
+TEST_CASE("netsim: a client whose map was edited is refused, one with another light run is not") {
+    using grim::gbsp::Header;
+    const auto refused_with = [](void (*edit)(std::vector<u8>&, const Header&)) {
+        Sim sim(perfect_network(1));
+        std::vector<u8> bytes = sim.map_bytes;
+        Header h;
+        std::memcpy(&h, bytes.data(), sizeof(h));
+        edit(bytes, h);
+        sim.maps.bytes = &bytes;
+        sim.run(1);
+        const NetClient& c = sim.bots[0]->client();
+        return c.active() ? 0u : c.disconnect_reason();
+    };
+    CHECK(refused_with([](std::vector<u8>& b, const Header&) { b[offsetof(Header, source_checksum)] ^= 0x5A; }) == 0);
+    CHECK(refused_with([](std::vector<u8>& b, const Header& h) {
+              const u32 none = 0;  // the first brush is not solid any more
+              std::memcpy(b.data() + h.lumps[grim::gbsp::kLumpBrushes].offset + offsetof(grim::gbsp::Brush, contents),
+                          &none, sizeof(none));
+          }) == kNetGameDisconnectMapLoad);
+}
+
+TEST_CASE("netsim: a client in the server's process uses the server's copy of the map, also after another load of it") {
+    Sim sim(perfect_network(1));
+    sim.maps.server_copy = sim.world->shared_bsp();
+    sim.run(1);
+    const NetClient& c = sim.bots[0]->client();
+    REQUIRE(c.active());
+    CHECK(&*c.map() == &sim.world->bsp());
+    sim.server->on_map_unloading(*sim.world);
+    const grim::Span<const u8> bytes(sim.map_bytes.data(), sim.map_bytes.size());
+    REQUIRE(sim.world->load_map_from_memory(bytes, "netsim_room", GameWorldConfig()).ok());
+    sim.maps.server_copy = sim.world->shared_bsp();
+    sim.server->on_map_loaded(*sim.world);
+    sim.run(1);
+    REQUIRE(c.active());
+    CHECK(&*c.map() == &sim.world->bsp());
+    CHECK(c.stats().map_loads == 2);
+}
+
 TEST_CASE("netsim: a fifth password failure locks the address for sixty seconds") {
     Sim sim(perfect_network(0));
     const CvarScope password("sv_password", "friend");

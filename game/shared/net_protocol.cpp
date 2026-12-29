@@ -306,7 +306,7 @@ u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, c
     w.write_u16(info.snapshot_interval);
     w.write_u8(info.client_slot);
     w.write_string(info.map_name.view(), 63);
-    w.write_u64(info.map_checksum);
+    w.write_u64(info.map_hash);
     net_write_move_vars(w, info.move_vars);
     net_write_rules(w, info.rules);
     w.write_u8(static_cast<u8>(info.item_count > kCsMaxItems ? kCsMaxItems : info.item_count));
@@ -364,7 +364,7 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
     char name[64];
     if (!r.read_string(name, sizeof(name), 63)) return false;
     g.map_name.assign(name);
-    g.map_checksum = r.read_u64();
+    g.map_hash = r.read_u64();
     if (!net_read_move_vars(r, &g.move_vars)) return false;
     if (!net_read_rules(r, &g.rules)) return false;
     g.item_count = r.read_u8();

@@ -4,7 +4,7 @@
 
 #include <string_view>
 
-#include "engine/bsp/bsp_map.h"
+#include "engine/bsp/shared_bsp_map.h"
 #include "engine/collision/collision.h"
 #include "engine/core/fixed_string.h"
 #include "engine/core/result.h"
@@ -44,13 +44,19 @@ public:
 class MapProvider {
 public:
     virtual ~MapProvider() = default;
-    virtual grim::Status load(std::string_view name, u64 checksum, grim::BspMap& map) = 0;
+    virtual grim::Result<grim::SharedBspMap> load(std::string_view name) = 0;
+    // The map in use by a server of this process, or none: the client then shares its copy.
+    virtual grim::SharedBspMap in_use(std::string_view name, u64 map_hash) {
+        GRIM_UNUSED(name);
+        GRIM_UNUSED(map_hash);
+        return {};
+    }
 };
 
 // Reads maps/<name>.gbsp through the VFS (engine/fs must be initialised).
-class VfsMapProvider final : public MapProvider {
+class VfsMapProvider : public MapProvider {
 public:
-    grim::Status load(std::string_view name, u64 checksum, grim::BspMap& map) override;
+    grim::Result<grim::SharedBspMap> load(std::string_view name) override;
 };
 
 struct NetClientConfig {
@@ -217,9 +223,11 @@ public:
     const MoveVars& move_vars() const { return move_vars_; }
     const GameRules& rules() const { return rules_; }
     // The loaded map (valid from Primed on).
-    const grim::BspMap& map() const { return map_; }
+    const grim::SharedBspMap& map() const { return map_; }
     const grim::CollisionWorld& collision() const { return collision_; }
-    bool map_loaded() const { return map_.loaded() && collision_.built(); }
+    // Lets go of the map before the server of this process loads another; the next gamestate brings that one.
+    void release_map();
+    bool map_loaded() const { return map_->loaded() && collision_.built(); }
 
     // ---- Local player ----
     const LocalView& local_view() const { return view_; }
@@ -268,6 +276,7 @@ private:
 
     void handle_message(const void* msg);
     void handle_gamestate(const u8* data, u32 size);
+    grim::Status load_gamestate_map();
     void handle_config_strings(const u8* data, u32 size);
     void handle_snapshot(const u8* data, u32 size, f64 now);
     void apply_config_string(u32 index, u32 serial, std::string_view text);
@@ -298,10 +307,8 @@ private:
     u32 cs_serials_[kCsCount] = {};
     MoveVars move_vars_ = move_vars_default();
     GameRules rules_;
-    grim::BspMap map_;
+    grim::SharedBspMap map_;
     grim::CollisionWorld collision_;
-    grim::FixedString<64> loaded_map_;
-    u64 loaded_checksum_ = 0;
 
     // Snapshots.
     u32 newest_tick_ = 0;

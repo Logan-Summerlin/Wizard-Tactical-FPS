@@ -85,11 +85,6 @@ bool make_dir(const char* path) {
     return ::stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-bool rename_replace(const char* from, const char* to) {
-    if (!path_ok(from) || !path_ok(to)) return false;
-    return ::rename(from, to) == 0;
-}
-
 bool remove_file(const char* path) {
     if (!path_ok(path)) return false;
     return ::unlink(path) == 0;

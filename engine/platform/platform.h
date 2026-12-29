@@ -143,6 +143,7 @@ void set_relative_mouse_raw(bool raw);
 // fields turn it on; gameplay keeps it off so IMEs stay out of the way).
 void text_input_start();
 void text_input_stop();
+bool text_input_active();
 
 // Copies the clipboard text (UTF-8, truncated to cap - 1) into out. Returns
 // false when the clipboard is empty or unavailable.

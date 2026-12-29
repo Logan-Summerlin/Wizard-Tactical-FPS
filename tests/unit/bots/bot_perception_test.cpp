@@ -136,6 +136,26 @@ TEST_CASE("bot hearing: after its reaction time a bot turns toward the footsteps
     CHECK(facing * 10 >= looked * 9);
 }
 
+TEST_CASE("bot hearing: the steps of an enemy in plain sight do not blur where the team sees it") {
+    World t;
+    const u32 bot = t.add_bot(kTeamWardens), human = t.add_human(kTeamCovenant);
+    while (t.s().phase != MatchPhase::Live) t.perceive();
+    t.put(bot, Vec3(-600, 0, 0));
+    t.put(human, Vec3(-200, 0, 0));
+    u32 watched = 0;
+    for (u32 k = 0; k < 64; ++k) {
+        t.face(bot, 0.0f);
+        t.cmds[human].side = k % 32 < 16 ? 127 : -127;  // loud steps from side to side
+        t.perceive();
+        const EnemyInfo& e = t.director.knowledge(kTeamWardens).enemy[human];
+        if (!e.visible) continue;
+        ++watched;
+        CHECK(e.seen);
+        CHECK(grim::length(e.pos - t.feet(human)) < 60.0f);
+    }
+    CHECK(watched > 32);
+}
+
 TEST_CASE("bot hearing: a cast carries as far as its item's sound (the Warden Wand: 1,800 u)") {
     for (const f32 distance : {1700.0f, 1900.0f}) {
         CAPTURE(distance);
@@ -230,8 +250,8 @@ TEST_CASE("bot retake: a Warden Seals a site once it is clear, or when the Seal 
     t.until(MatchPhase::RoundEnd);
     CHECK(t.s().winner == kTeamWardens);
     CHECK(t.director.bot(0).stats().seals_started >= 1);
-    // 15 s on the Rift, a 10 s Seal and a walk of about 4 s: no time to clear the site first.
-    Retake late(15.0f);
+    // 16 s on the Rift, a 10 s Seal and a walk of about 4.5 s: no time to clear the site first.
+    Retake late(16.0f);
     late.step(12);
     CHECK(late.goal(0) == BotGoal::Seal);
 }
@@ -243,6 +263,17 @@ TEST_CASE("bot retake: too late to Seal, a Warden saves itself from the eruption
     CHECK(t.goal(0) == BotGoal::Save);
     t.until(MatchPhase::RoundEnd);
     CHECK(t.s().result == RoundEndReason::Eruption);
+    CHECK(t.director.bot(0).stats().seals_started == 0);
+    CHECK(t.p(0).alive);
+}
+
+TEST_CASE("bot retake: a Seal that cannot be finished is not started") {
+    // 11.8 s left for a 10 s Seal and a walk of about 4.5 s.
+    Retake t(12.0f);
+    t.w->kill_player(t.planter);
+    t.step(12);
+    CHECK(t.goal(0) == BotGoal::Save);
+    t.until(MatchPhase::RoundEnd);
     CHECK(t.director.bot(0).stats().seals_started == 0);
     CHECK(t.p(0).alive);
 }

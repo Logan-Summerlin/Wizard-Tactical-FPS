@@ -819,42 +819,13 @@ DumpClass state_dump_field_class(std::string_view kind, std::string_view field) 
 
 // ---- Public: writing ----
 
-u64 map_simulation_hash(const grim::BspMap& bsp) {
-    // Version 2: only what the simulation reads (collision lumps, entities, materials, and the face
-    // plane/material/flags/bounds that compute_brush_surfaces matches against brushes).
-    grim::Hasher64 h(0x4D41505349484832ull);  // "MAPSIHH2"
-    auto add = [&h](const void* data, usize bytes) {
-        const u64 n = bytes;
-        h.update(&n, sizeof(n));
-        if (bytes) h.update(data, bytes);
-    };
-    const std::string_view ents = bsp.entities_text();
-    add(ents.data(), ents.size());
-    add(bsp.planes().data(), bsp.planes().size_bytes());
-    add(bsp.materials().data(), bsp.materials().size_bytes());
-    add(bsp.models().data(), bsp.models().size_bytes());
-    add(bsp.brushes().data(), bsp.brushes().size_bytes());
-    add(bsp.brush_sides().data(), bsp.brush_sides().size_bytes());
-    const u64 faces = bsp.faces().size();
-    h.update(&faces, sizeof(faces));
-    for (const grim::gbsp::Face& f : bsp.faces()) {
-        h.update(&f.plane, sizeof(f.plane));
-        h.update(&f.material, sizeof(f.material));
-        h.update(&f.flags, sizeof(f.flags));
-        h.update(f.mins, sizeof(f.mins));
-        h.update(f.maxs, sizeof(f.maxs));
-    }
-    return h.digest();
-}
-
 void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
     out.appendf("statedump %u\n", kStateDumpVersion);
     out.appendf("tick %u\n", w.tick());
     {
         RecordWriter r(out, "world");
         r.str("map", w.map_name());
-        // Not the .gbsp checksum: it changes with every (non-deterministic) relight.
-        r.hex("map_sim", map_simulation_hash(w.bsp()), 16);
+        r.hex("map_sim", w.map_hash(), 16);
         r.hex("seed", w.rng_seed(), 16);
         r.u("sim", kGameSimVersion);
         r.u("live", w.entities().live_count());
@@ -908,10 +879,9 @@ void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
         r.u("archetype_limit", g.archetype_limit);
     }
     {
-        // Hash of every config string except the map checksum (relit maps, see above).
+        // Hash of every config string.
         grim::Hasher64 h(0x4353484153480001ull);
         for (u32 i = 0; i < kCsCount; ++i) {
-            if (i == kCsMapChecksum) continue;
             const std::string_view text = w.config_strings().get(i);
             if (i >= kCsArchetypes && text.empty()) continue;  // strings added since M8 only when used
             const u32 len = static_cast<u32>(text.size());

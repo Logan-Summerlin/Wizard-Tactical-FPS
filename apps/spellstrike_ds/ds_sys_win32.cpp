@@ -28,6 +28,7 @@ usize g_head = 0;
 usize g_count = 0;
 HANDLE g_thread = nullptr;
 volatile LONG g_quit = 0;
+HANDLE g_done = nullptr;  // signalled by quit_complete
 
 void push_line(const char* text, usize len) {
     if (len >= kLineBytes) len = kLineBytes - 1;
@@ -65,8 +66,11 @@ DWORD WINAPI reader_thread(LPVOID) {
     return 0;
 }
 
-BOOL WINAPI on_console_event(DWORD) {
+// Runs on a thread of its own. For a closed console, a log-off and a shutdown, Windows ends the process when this
+// returns, at the latest after five seconds.
+BOOL WINAPI on_console_event(DWORD event) {
     InterlockedExchange(&g_quit, 1);
+    if (event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT && g_done) WaitForSingleObject(g_done, 5000);
     return TRUE;
 }
 
@@ -77,15 +81,8 @@ void console_init() {
         InitializeCriticalSection(&g_lock);
         g_lock_ready = true;
     }
+    // Never joined: it may be blocked in ReadFile, and ends with the process.
     if (!g_thread) g_thread = CreateThread(nullptr, 0, reader_thread, nullptr, 0, nullptr);
-}
-
-void console_shutdown() {
-    // The reader thread may be blocked in ReadFile; it ends with the process.
-    if (g_thread) {
-        CloseHandle(g_thread);
-        g_thread = nullptr;
-    }
 }
 
 bool console_read_line(char* line, usize cap) {
@@ -119,8 +116,15 @@ bool user_dir(const char* name, char* out, usize cap) {
     return true;
 }
 
-void install_quit_handler() { SetConsoleCtrlHandler(on_console_event, TRUE); }
+void install_quit_handler() {
+    g_done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    SetConsoleCtrlHandler(on_console_event, TRUE);
+}
 
 bool quit_requested() { return InterlockedCompareExchange(&g_quit, 0, 0) != 0; }
+
+void quit_complete() {
+    if (g_done) SetEvent(g_done);
+}
 
 }  // namespace ds

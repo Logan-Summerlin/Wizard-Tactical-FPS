@@ -10,9 +10,10 @@ namespace grim {
 f64 time_seconds();
 u64 time_nanoseconds();
 void sleep_ms(u32 milliseconds);
-// Sleeps for `seconds` with sub-millisecond accuracy: OS sleep for all but
-// the last ~2 ms, then yields until the deadline.
-void sleep_precise(f64 seconds);
+// Sleeps for `seconds`, never less: the system's sleep for all but the last `spin_seconds`, then a busy wait. A sleep may
+// end late (Linux: about 0.1 ms, Windows: about 0.5 ms), which a frame limiter hides behind 2 ms of spinning; a server
+// needs no such accuracy and would keep a core busy for an eighth of the time.
+void sleep_precise(f64 seconds, f64 spin_seconds);
 
 struct Stopwatch {
     u64 start_ns = 0;

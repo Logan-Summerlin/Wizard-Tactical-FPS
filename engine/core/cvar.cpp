@@ -125,6 +125,18 @@ bool Cvar::is_default() const {
 
 void Cvar::set(const char* value) { set(value ? std::string_view(value) : std::string_view()); }
 void Cvar::set(std::string_view value) {
+    // A setting with a range is a number: "2,5" must not become 0, below the smallest value allowed.
+    f32 number = 0.0f;
+    bool word = false;
+    const std::string_view text = trim(value);
+    if (has_range() && !parse_f32(text, &number) && value != std::string_view(default_)) {
+        if (!parse_bool(text, &word)) {
+            log_warn("%s: '%.*s' is not a number; it stays %s", name_, static_cast<int>(value.size()), value.data(),
+                     value_);
+            return;
+        }
+        value = word ? "1" : "0";
+    }
     set_ = true;
     apply(value, true);
 }

@@ -5,17 +5,16 @@ demo minions.gdem
 map replay_minions
 ticks 900
 interval 256
-final_hash 0x065feb49f0c94cb9
+final_hash 0x63f866474d909594
 recorded_by gcc 13.3.0
 spells_hash 0x98ff0b9125639088
-map_sim_hash 0x7abf8de06d57d950
-reason Sunder and network fixes: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
+reason The demo names its map by what the simulation reads, so a relit map replays bit for bit; earlier: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
 statedump 2
 tick 0
 world map=replay_minions map_sim=0x7abf8de06d57d950 seed=0x5350454c4c534545 sim=2 live=5 high_water=35 players=2 projectiles=0 names=0 spawn_cursor=0,0,0
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1 archetypes=0 archetype_limit=3
-cs hash=0xa67bb96ddacc2b35 serial=138
+cs hash=0x8b75b174a5b10e60 serial=138
 spells defs_hash=0x98ff0b9125639088 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-800,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=3,0
@@ -34,7 +33,7 @@ tick 256
 world map=replay_minions map_sim=0x7abf8de06d57d950 seed=0x5350454c4c534545 sim=2 live=7 high_water=38 players=2 projectiles=0 names=0 spawn_cursor=0,0,0
 movevars =
 rules =
-cs hash=0x04abdd7eb85e599d serial=140
+cs hash=0xf568ea3e133abfd5 serial=140
 spells defs_hash=0x98ff0b9125639088 casts=1 shots=1 character_hits=0 world_hits=0 projectiles=1 explosions=1 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-800,0,36.03125 velocity=0,0,0 angles=-3.8781738,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=3,0
@@ -57,7 +56,7 @@ tick 512
 world =
 movevars =
 rules =
-cs hash=0xb1aa0c709e7b041b serial=141
+cs hash=0x0ea092b8c4a56f4c serial=141
 spells defs_hash=0x98ff0b9125639088 casts=2 shots=2 character_hits=2 world_hits=0 projectiles=1 explosions=1 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =

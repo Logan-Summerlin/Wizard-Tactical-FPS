@@ -33,11 +33,6 @@ f64 dump_class_tolerance(DumpClass cls, const DumpTolerances& tol);
 // Comparison class of `field` in records of `kind` (Exact for unknown names).
 DumpClass state_dump_field_class(std::string_view kind, std::string_view field);
 
-// Identity of a compiled map for simulation purposes: a hash of exactly what the simulation reads from the .gbsp
-// (entities, planes, materials, models, brushes, brush sides, and each face's plane, material, flags and bounds),
-// leaving out render and network data (vertices, indices, lightmap placement, the BSP tree, the PVS, lighting).
-u64 map_simulation_hash(const grim::BspMap& bsp);
-
 // Appends the canonical dump of `world` ("statedump" .. "end", newline
 // terminated). Includes the spell system's state when the world has one.
 void state_dump_write(const GameWorld& world, grim::TextBuilder& out);

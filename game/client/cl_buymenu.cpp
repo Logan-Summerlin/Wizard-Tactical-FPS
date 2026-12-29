@@ -175,9 +175,10 @@ void buymenu_close() {
 bool buymenu_key(grim::Key key, bool down, f32 x, f32 y) {
     MenuState& s = ms();
     if (!s.open) return false;
+    // A release belongs to whoever saw the press: swallowed here, a cast held while the menu opened never ended.
+    if (!down) return false;
     const bool digit = key >= static_cast<grim::Key>('0') && key <= static_cast<grim::Key>('9');
     if (!digit && key != grim::KEY_ESCAPE && key != grim::KEY_MOUSE1) return false;
-    if (!down) return true;  // the release of a consumed press
     if (key == grim::KEY_ESCAPE) {
         buymenu_close();
         return true;

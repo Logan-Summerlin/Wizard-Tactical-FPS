@@ -132,7 +132,7 @@ struct NetGamestateInfo {
     u16 snapshot_interval = 1;  // ticks between snapshots to this client
     u8 client_slot = 0xFF;      // the client's player slot (0xFF: not in the world yet)
     grim::FixedString<64> map_name;
-    u64 map_checksum = 0;  // .gbsp source checksum (BspMap header)
+    u64 map_hash = 0;  // BspMap::simulation_hash()
     MoveVars move_vars = move_vars_default();
     GameRules rules;
     u32 cs_serial = 0;              // ConfigStrings::serial() of the strings below

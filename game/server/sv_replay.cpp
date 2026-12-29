@@ -273,8 +273,6 @@ grim::Status checkpoints_parse(std::string_view text, CheckpointFile* out) {
             h.recorded_by.assign(value);
         } else if (key == "spells_hash") {
             ok = parse_hex64(value, &h.spells_hash);
-        } else if (key == "map_sim_hash") {
-            ok = parse_hex64(value, &h.map_sim_hash);
         } else if (key == "reason") {
             h.reason.assign(value);
         }  // unknown keys: ignored (forward compatible)
@@ -298,7 +296,6 @@ void checkpoints_write_header(const CheckpointHeader& h, grim::TextBuilder& out)
     out.appendf("final_hash 0x%016llx\n", static_cast<unsigned long long>(h.final_hash));
     out.appendf("recorded_by %s\n", h.recorded_by.c_str());
     out.appendf("spells_hash 0x%016llx\n", static_cast<unsigned long long>(h.spells_hash));
-    out.appendf("map_sim_hash 0x%016llx\n", static_cast<unsigned long long>(h.map_sim_hash));
     out.appendf("reason %s\n", h.reason.empty() ? "(none given)" : h.reason.c_str());
 }
 
@@ -343,17 +340,11 @@ grim::Status replay_demo(GameWorld& world, grim::Span<const u8> demo, const Game
     out->dumps.clear();
     out->dump_count = 0;
     out->spells_hash = 0;
-    out->map_sim_hash = 0;
-    out->map_relit = false;
 
     // Pre-pass: the recorded hash of every tick.
-    grim::FixedString<64> map_name;
-    u64 map_checksum = 0;
     {
         DemoReader reader;
         GRIM_TRY(reader.open(demo));
-        map_name = reader.header().map_name;
-        map_checksum = reader.header().map_checksum;
         DemoOp op;
         while (reader.next(&op)) {
             if (op.type == DemoOpType::TickEnd) out->recorded_hashes.push_back(op.hash);
@@ -363,24 +354,7 @@ grim::Status replay_demo(GameWorld& world, grim::Span<const u8> demo, const Game
     out->hashes.reserve(out->recorded_hashes.size());
 
     DemoPlayback play;
-    if (options.expected_map_sim_hash) {
-        // Identify the map by its simulation data: accept a relit build, refuse changed geometry.
-        if (!world.loaded() || world.map_name() != map_name.view()) GRIM_TRY(world.load_map(map_name.view(), config));
-        if (world.map_checksum() != map_checksum) {
-            const u64 sim = map_simulation_hash(world.bsp());
-            if (sim != options.expected_map_sim_hash) {
-                return grim::make_error(grim::ErrorCode::Unsupported,
-                                        "demo: map '%s' differs from the recording: geometry or entities changed "
-                                        "(simulation hash %016llx, recorded %016llx)",
-                                        map_name.c_str(), static_cast<unsigned long long>(sim),
-                                        static_cast<unsigned long long>(options.expected_map_sim_hash));
-            }
-            play.accept_map_checksum(world.map_checksum());
-            out->map_relit = true;
-        }
-    }
     GRIM_TRY(play.begin(world, demo, config));
-    out->map_sim_hash = map_simulation_hash(world.bsp());
     if (const SpellWorld* sw = sv_spell_world(world)) out->spells_hash = sw->spells.sim_hash();
     if (options.interval) dump_now(world, out);
     grim::Status status;

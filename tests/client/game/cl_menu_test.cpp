@@ -203,7 +203,8 @@ TEST_CASE("menu: Start runs a Sunder match with bots on the offline map") {
     OfflineOptions o;
     REQUIRE(offline_start_commands(o, "ashford_gb", text, sizeof(text)));
     CHECK(std::string(text) ==
-          "mp_mode sunder\nmp_maxrounds 24\nmp_humanteam auto\nbot_difficulty 1\nmp_archetypes 1\nmp_bots 1\n"
+          "mp_mode sunder\nmp_maxrounds 24\nmp_humanteam auto\nbot_difficulty 1\nmp_archetypes 1\nmp_bots "
+          "1\nsv_autorecord 3\n"
           "map ashford_gb\n");
     o.side = kTeamWardens;
     o.difficulty = 7;  // clamped to hard
@@ -211,7 +212,8 @@ TEST_CASE("menu: Start runs a Sunder match with bots on the offline map") {
     o.archetypes = false;
     REQUIRE(offline_start_commands(o, "ashford_keep", text, sizeof(text)));
     CHECK(std::string(text) ==
-          "mp_mode sunder\nmp_maxrounds 16\nmp_humanteam wardens\nbot_difficulty 2\nmp_archetypes 0\nmp_bots 1\n"
+          "mp_mode sunder\nmp_maxrounds 16\nmp_humanteam wardens\nbot_difficulty 2\nmp_archetypes 0\nmp_bots "
+          "1\nsv_autorecord 3\n"
           "map ashford_keep\n");
     CHECK_FALSE(offline_start_commands(o, "", text, sizeof(text)));
     CHECK_FALSE(offline_start_commands(o, "ashford_gb", text, 32));  // does not fit

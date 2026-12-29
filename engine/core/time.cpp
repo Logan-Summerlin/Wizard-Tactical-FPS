@@ -4,6 +4,8 @@
 #include <chrono>
 #include <thread>
 
+#include "engine/core/os.h"
+
 namespace grim {
 namespace {
 
@@ -27,20 +29,18 @@ u64 time_nanoseconds() {
 
 f64 time_seconds() { return static_cast<f64>(time_nanoseconds()) * 1e-9; }
 
-void sleep_ms(u32 milliseconds) { std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds)); }
+void sleep_ms(u32 milliseconds) { detail::os_sleep(static_cast<f64>(milliseconds) * 1e-3); }
 
-void sleep_precise(f64 seconds) {
+void sleep_precise(f64 seconds, f64 spin_seconds) {
     if (!(seconds > 0.0)) return;
     const u64 deadline = time_nanoseconds() + static_cast<u64>(seconds * 1e9);
-    // OS sleeps can overshoot by a scheduler quantum; stop ~2 ms early and
-    // yield-spin for the remainder.
-    constexpr u64 kSpinWindowNs = 2'000'000;
+    const u64 spin_ns = static_cast<u64>(spin_seconds * 1e9);
     for (;;) {
         const u64 now = time_nanoseconds();
         if (now >= deadline) return;
         const u64 remaining = deadline - now;
-        if (remaining > kSpinWindowNs) {
-            std::this_thread::sleep_for(std::chrono::nanoseconds(remaining - kSpinWindowNs));
+        if (remaining > spin_ns) {
+            detail::os_sleep(static_cast<f64>(remaining - spin_ns) * 1e-9);
         } else {
             std::this_thread::yield();
         }
