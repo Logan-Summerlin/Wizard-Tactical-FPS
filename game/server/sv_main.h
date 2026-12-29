@@ -42,15 +42,14 @@ struct ServerTiming {
     u32 last_allocs = 0;  // mem_frame_alloc_count() seen by the last tick (the app calls mem_begin_frame)
 };
 
-// Loads the item, surface and material definitions through the VFS (falls
-// back to built-ins when missing). Call after fs_init.
+// Loads the definitions through the VFS (falls back to built-ins when missing). Call after fs_init.
 bool sv_init(const ServerConfig& config);
 void sv_shutdown();
 
 // Loads maps/<name>.gbsp (+ maps/<name>.route.gdf when present) and starts a fresh world. Bots are kept (re-added with
-// the same behaviours); other players are dropped.
+// the same behaviours); other players are dropped. The definition files are read again, except surfaces and materials.
 grim::Status sv_map(std::string_view name);
-// Respawns the current map at tick 0 keeping the players and bots.
+// Respawns the current map at tick 0 keeping the players and bots. Reads the definition files again, as sv_map does.
 grim::Status sv_restart();
 bool sv_running();
 GameWorld* sv_world();
@@ -67,6 +66,8 @@ ServerNetHook* sv_net_hook();
 GameRules sv_rules_from_cvars();
 GameWorldConfig sv_world_config();
 const ItemTable& sv_items();
+// Changes whenever the definitions were read again (for copies that depend on them).
+u32 sv_definitions_version();
 
 // Bots. `behavior` is "sunder", "idle", "wander" or a route name of the current map ("" = the first route, else
 // wander). `difficulty` 0-2 (Sunder bots; -1 = the bot_difficulty cvar). Returns the slot or -1.
@@ -117,11 +118,11 @@ using PlayerCommandForwarder = void (*)(const char* line);
 void sv_set_player_command_forwarder(PlayerCommandForwarder forwarder);
 
 // ---- Game modes (game/server/sv_mode.cpp) ----
-// Reads defs/modes.gdf and defs/economy.gdf (sv_init does; again after fs changes).
-void sv_mode_load_definitions();
+// Reads defs/modes.gdf and defs/economy.gdf. After an error the rules and the buy menu are the ones from before.
+grim::Status sv_mode_load_definitions();
 // The buy menu of defs/modes.gdf (`mode sunder { buy_menu { ... } }`); sv_world_config passes it to the world.
 const BuyMenu& sv_buy_menu();
-// The mode cvar (mp_mode) and the Sunder rules: definitions, then the mp_* cvars a user changed.
+// The mode cvar (mp_mode) and the Sunder rules: definitions, then the mp_* cvars somebody set.
 GameMode sv_mode_from_cvar();
 void sv_mode_apply_cvars(GameRules& rules);
 u32 sv_mode_cvars_modified();
@@ -130,8 +131,10 @@ u8 sv_join_team();
 // The side with fewer players (ties: the Covenant).
 u8 sv_smaller_team();
 
-// Re-reads defs/items.gdf into the running game (`reload_defs`, cheat): the item list must be unchanged (names and
-// order); costs, speeds and the cast numbers take effect at once. Refused while recording a demo.
+// Re-reads the definition files into the running game (`reload_defs`, cheat): items, minions, modes, economy,
+// archetypes and bots. New numbers take effect at once (times of a phase that runs: at its next start). The lists of
+// items, minions and archetypes must be unchanged (names and order). Refused while recording a demo. After an error
+// the running game is as it was.
 grim::Status sv_reload_definitions();
 
 }  // namespace game

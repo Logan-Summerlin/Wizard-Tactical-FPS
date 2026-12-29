@@ -377,15 +377,17 @@ inline constexpr u32 kMaxPenetrationSurfaces = 64;
 struct PenetrationTable {
     f32 resistance[kMaxPenetrationSurfaces] = {};  // per surface id; [0] = unknown surfaces
     u32 count = 0;
-    // Parses surfaces.gdf (file order, as SurfaceTable does). Missing values use load_builtin's numbers.
+    // Parses surfaces.gdf (file order, as SurfaceTable does). Unknown surfaces and missing values count as stone (4).
     grim::Status load_gdf(std::string_view text, const char* source_name);
-    // stone 4, wood 1, metal 2, dirt 4, grass 4, plaster 1, water 0.5 (SurfaceTable::load_builtin order);
-    // unknown surfaces count as stone.
+    // The surfaces.gdf of the build (game/shared/builtin_defs.h).
     void load_builtin();
     f32 at(u32 surface_id) const {
         return surface_id < count && surface_id < kMaxPenetrationSurfaces ? resistance[surface_id] : resistance[0];
     }
 };
+
+template <typename T>
+struct SpellSetting;  // spell_defs.cpp: one plain setting of items.gdf
 
 class SpellTable {
 public:
@@ -397,8 +399,7 @@ public:
     // Parses items.gdf text. Item blocks are matched to `items` by name (ids follow the ItemTable); unknown items are
     // skipped with a warning.
     grim::Status load_gdf(std::string_view text, const char* source_name, const ItemTable& items);
-    // The items.gdf cast blocks of dagger, hex_wand, warden_wand, fireball_staff,
-    // stormcaller_staff and the storm drift pattern, compiled in (kept identical to content/defs/items.gdf by a test).
+    // The casts of `items` in the items.gdf of the build (game/shared/builtin_defs.h).
     void load_builtin(const ItemTable& items);
     void clear();
 
@@ -418,14 +419,11 @@ public:
     // load) and stores the ids in the definitions.
     void register_ids(ConfigStrings& cs);
 
-    // xxHash64 of every simulation-relevant value (not cosmetics): demos and
-    // the netcode compare it to detect definition mismatches.
+    // xxHash64 of every simulation-relevant value (not cosmetics): a replay reports definitions that differ from the
+    // recording's.
     u64 sim_hash() const;
     // Hash of one item's simulation values (0 when it has no cast blocks).
     u64 item_hash(u32 item_id) const;
-
-    // The compiled-in GDF text used by load_builtin (tests compare it to items.gdf).
-    static std::string_view builtin_gdf();
 
 private:
     struct CastKeysSeen;  // what parse_cast settles after the last key of a block (spell_defs.cpp)
@@ -435,18 +433,16 @@ private:
     void parse_cast(const grim::GdfNode& node, const char* source, const char* item, CastDef& c);
     // The keys of a cast block, one group of related keys each. `k` is one statement of the
     // block and `what` names the block in warnings. True when the key belongs to the group.
+    bool parse_cast_setting(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
+                            CastKeysSeen& seen);
     bool parse_cast_delivery_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
                                  CastKeysSeen& seen);
-    bool parse_cast_damage_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
-                               CastKeysSeen& seen);
     bool parse_cast_accuracy_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     bool parse_cast_effect_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     bool parse_cast_cosmetic_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
-    bool parse_cast_number_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     bool parse_cast_impact_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     bool parse_cast_thrown_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
-    bool parse_cast_arsenal_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
-                                CastKeysSeen& seen);
+    bool parse_cast_arsenal_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     void parse_chain(const grim::GdfNode& k, const char* source, const char* what, ChainDef& chain);
     void parse_aura(const grim::GdfNode& k, const char* source, const char* what, AuraDef& aura);
     // Settles the arsenal v2 keys once the block is read: what each needs of the delivery.
@@ -458,6 +454,21 @@ private:
     void parse_on_hit(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     void parse_resource(const grim::GdfNode& node, const char* source, const char* item, ResourceDef& r);
     void parse_drift(const grim::GdfNode& node, const char* source);
+    void parse_sound(const grim::GdfNode& c, const char* source, const char* what, SoundRef& s);
+    void parse_dlight(const grim::GdfNode& k, const char* source, const char* what, DlightDef& d);
+    void parse_tracer(const grim::GdfNode& k, const char* source, const char* what, TracerDef& t);
+    void parse_projectile_fx(const grim::GdfNode& k, const char* source, const char* what, ProjectileFxDef& p);
+    void parse_splash(const grim::GdfNode& k, const char* source, const char* what, SplashDef& s);
+    // Reads `k` into the member of the setting with its key. False when there is none.
+    template <typename T, usize N>
+    bool parse_setting(const SpellSetting<T> (&settings)[N], const grim::GdfNode& k, const char* source,
+                       const char* what, T& out);
+    // Reads every key of `block`: a setting, else one that `other` (bool(const GdfNode&)) knows, else a warning.
+    template <typename T, usize N, typename Other>
+    void parse_block(const SpellSetting<T> (&settings)[N], const grim::GdfNode& block, const char* source,
+                     const char* what, T& out, Other&& other);
+    void warn_unknown_key(const grim::GdfNode& k, const char* source, const char* what);
+    bool parse_flag(const grim::GdfNode& k, const char* source, const char* what);
     f32 num(const grim::GdfNode& node, usize index, f32 fallback, f32 lo, f32 hi, const char* source, const char* what);
 
     ItemSpellDef defs_[kMaxItemDefs];

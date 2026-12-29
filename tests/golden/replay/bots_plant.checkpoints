@@ -5,18 +5,18 @@ demo bots_plant.gdem
 map replay_bots
 ticks 760
 interval 256
-final_hash 0x39be0d7e86bc5640
+final_hash 0x810de88327ca3c48
 recorded_by gcc 13.3.0
-spells_hash 0x2f3abddde05e232a
+spells_hash 0x874ce3a8283a7a51
 map_sim_hash 0xb13c7c76cbf9f1da
-reason arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)
+reason Built-in definitions are generated from items.gdf (the hand copy lacked the sounds dagger_swing and *_cast_far: config string hash and sound ids); the spell hash has a new layout
 statedump 1
 tick 0
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=1 live=10 high_water=41 players=1 projectiles=0 names=0
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1
-cs hash=0x10bc6f15ab587252 serial=44
-spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+cs hash=0x3de3a276ac288e64 serial=48
+spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 sunder phase=warmup result=none winner=0 ot=0 round=0 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=0 phase_end=0 live_end=0 buy_end=0 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=0,0,0 safe_valid=0 next_spot=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0123 origin=-450,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=9,0
@@ -42,8 +42,8 @@ tick 256
 world =
 movevars =
 rules =
-cs hash=0xc5410fdfacd5ce05 serial=57
-spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs hash=0x6407ae1c8547f0d2 serial=61
+spells defs_hash=0x874ce3a8283a7a51 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=1 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=169 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=-93.1117,245.73367,36.03125 seed=- safe=-92.50465,246.01848,4.03125 safe_valid=1 next_spot=256
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0103 origin=-92.50465,246.01848,36.03125 velocity=0,0,0 angles=29.888306,29.212646,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=0,0,0 spawn=9,0
@@ -69,7 +69,7 @@ tick 512
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=1 live=11 high_water=42 players=1 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x7b10d5b6efd85b25 serial=59
+cs hash=0x9161900e1374b17d serial=63
 spells =
 sunder phase=planted result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=1 site=65 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=693 result_tick=0 plant_start=169 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=-93.1117,245.73367,36.03125 seed=41:1 safe=-92.50465,246.01848,4.03125 safe_valid=1 next_spot=514
 ent 0 =
@@ -97,7 +97,7 @@ tick 760
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=1 live=10 high_water=43 players=1 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x68670e3e432be3e9 serial=63
+cs hash=0x88b0eb08d3e9d419 serial=67
 spells =
 sunder phase=freeze result=none winner=0 ot=0 round=2 score=0,1,0 loss=0,0,1 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=789 live_end=0 buy_end=2069 rift_end=0 result_tick=0 plant_start=169 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=-93.1117,245.73367,36.03125 seed=- safe=-92.50465,246.01848,4.03125 safe_valid=0 next_spot=760
 ent 0 =

@@ -123,22 +123,28 @@ bool Cvar::is_default() const {
     return false;
 }
 
-void Cvar::set(const char* value) { apply(value ? std::string_view(value) : std::string_view(), true); }
-void Cvar::set(std::string_view value) { apply(value, true); }
+void Cvar::set(const char* value) { set(value ? std::string_view(value) : std::string_view()); }
+void Cvar::set(std::string_view value) {
+    set_ = true;
+    apply(value, true);
+}
 
 void Cvar::set_f(f32 value) {
     char buffer[64];
     str_format_float(buffer, sizeof(buffer), value);
-    apply(buffer, true);
+    set(std::string_view(buffer));
 }
 
 void Cvar::set_i(i32 value) {
     char buffer[32];
     str_format(buffer, sizeof(buffer), "%d", value);
-    apply(buffer, true);
+    set(std::string_view(buffer));
 }
 
-void Cvar::reset() { apply(default_, true); }
+void Cvar::reset() {
+    set_ = false;
+    apply(default_, true);
+}
 
 void Cvar::apply(std::string_view value, bool notify) {
     char buffer[kMaxValueLength];

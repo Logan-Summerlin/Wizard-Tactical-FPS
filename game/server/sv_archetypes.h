@@ -13,6 +13,8 @@ void sv_archetypes_shutdown();
 
 // The archetype definitions (defs/archetypes.gdf, else the built-in table), loaded once per process.
 const ArchetypeTable& sv_archetypes();
+// Reads them again. The names must be the same while a world runs: players refer to archetypes by number.
+void sv_archetypes_load_definitions();
 // Tests: definitions text used instead of the file ("" = the file).
 void sv_archetypes_set_definitions_override(std::string_view gdf_text);
 // A playable archetype by name or display name (case-insensitive), -1 when none.

@@ -788,6 +788,33 @@ f32 pmove_tag_factor(const PmoveState& state, const MoveVars& vars) {
 
 void pmove_apply_tag(PmoveState& state, const MoveVars& vars) { state.tag_timer = grim::max(vars.tagging_time, 0.0f); }
 
+void pmove_noclip(PmoveState& state, const UserCmd& cmd) {
+    constexpr f32 kSpeed = 640.0f;
+    constexpr f32 kWalkSpeed = 200.0f;
+    constexpr f32 kMaxCoord = 65536.0f;
+    Vec3 fwd, right;
+    grim::angle_vectors(usercmd_angles(cmd), &fwd, &right, nullptr);
+    const f32 fm = static_cast<f32>(cmd.forward) / 127.0f;
+    const f32 sm = static_cast<f32>(cmd.side) / 127.0f;
+    f32 um = static_cast<f32>(cmd.up) / 127.0f;
+    if (cmd.buttons & kButtonJump) um = 1.0f;
+    if (cmd.buttons & kButtonDuck) um = -1.0f;
+    Vec3 wish = fwd * fm + right * sm + Vec3(0.0f, 0.0f, um);
+    const f32 len = grim::length(wish);
+    if (len > 1.0f) wish = wish / len;
+    state.velocity = wish * ((cmd.buttons & kButtonWalk) ? kWalkSpeed : kSpeed);
+    Vec3 o = state.origin + state.velocity * grim::kTickSecondsF;
+    o.x = grim::clamp(o.x, -kMaxCoord, kMaxCoord);
+    o.y = grim::clamp(o.y, -kMaxCoord, kMaxCoord);
+    o.z = grim::clamp(o.z, -kMaxCoord, kMaxCoord);
+    state.origin = o;
+    state.flags &= ~static_cast<u32>(kPmOnGround | kPmOnLadder | kPmWaterJump | kPmStuck);
+    state.ground_model = -1;
+    state.ground_brush = -1;
+    state.air_ticks = 0;
+    state.fall_speed = 0.0f;
+}
+
 f32 pmove_fall_damage(f32 impact_speed, const MoveVars& vars, bool* lethal) {
     if (lethal) *lethal = false;
     if (!(impact_speed > vars.fall_safe)) return 0.0f;  // also NaN

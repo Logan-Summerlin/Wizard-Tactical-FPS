@@ -343,7 +343,10 @@ void send_gamestate(NetServerState& s, SvClient& c) {
     info.rules = w.rules();
     info.cs_serial = w.config_strings().serial();
     info.item_count = w.items().count() < kCsMaxItems ? w.items().count() : kCsMaxItems;
-    for (u32 i = 0; i < info.item_count; ++i) info.item_speed[i] = w.items().at(i).move_speed;
+    for (u32 i = 0; i < info.item_count; ++i) {
+        info.item_speed[i] = w.items().at(i).move_speed;
+        info.item_slot[i] = w.items().at(i).slot;
+    }
     const u32 n =
         net_write_gamestate(info, w.config_strings(), *s.baselines, s.gamestate_buffer, kGamestateBufferBytes);
     if (n == 0) {

@@ -57,7 +57,9 @@ skill hard {
 }
 
 // Names given to bots that join without one (bot_fill, mp_bots).
-names [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
+names default {
+    list         [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
+}
 
 // What a bot buys, per side, in order of preference within each list.
 //   primary   a full buy: the first one the bot can afford, reading the list from a place that

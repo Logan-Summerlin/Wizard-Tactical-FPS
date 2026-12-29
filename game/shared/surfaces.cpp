@@ -1,10 +1,13 @@
 // Brush surface mapping.
 #include "game/shared/surfaces.h"
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "game/shared/builtin_defs.h"
 
 namespace game {
 
@@ -21,14 +24,20 @@ grim::Status SurfaceTable::parse(std::string_view text, const char* source_name)
             break;
         }
         names_[count_++].assign(name);
+        // The keys other modules read: footsteps (cl_footsteps.cpp), penetration (PenetrationTable).
+        for (const grim::GdfNode& c : node.children()) {
+            static constexpr std::string_view kKeys[] = {"footsteps", "footstep_pitch", "footstep_volume", "land_sound",
+                                                         "penetration"};
+            if (std::find(std::begin(kKeys), std::end(kKeys), c.key) == std::end(kKeys))
+                grim::gdf_warn_unknown_key(source_name, c, "surface");
+        }
     }
     return {};
 }
 
 void SurfaceTable::load_builtin() {
-    static constexpr const char* kNames[] = {"stone", "wood", "metal", "dirt", "grass", "plaster", "water"};
-    count_ = 0;
-    for (const char* n : kNames) names_[count_++].assign(n);
+    const grim::Status st = parse(builtin_surfaces_gdf(), "surfaces.gdf (built-in)");
+    GRIM_ASSERT(st.ok());
 }
 
 u8 SurfaceTable::find(std::string_view name) const {

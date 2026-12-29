@@ -1,6 +1,7 @@
 // The buy menu config strings (see buy_menu.h).
 #include "game/shared/buy_menu.h"
 
+#include "engine/core/log.h"
 #include "engine/core/string_util.h"
 #include "game/shared/items.h"
 
@@ -54,7 +55,10 @@ void buy_menu_write(const BuyMenu* menu, const ItemTable& items, ConfigStrings& 
         grim::FixedString<kConfigStringLength> text(cat.name.view());
         for (u32 i = 0; i < cat.count; ++i) {
             const i32 id = items.find_id(cat.items[i].view());
-            if (id < 0 || static_cast<u32>(id) + 1 >= kCsMaxItems) continue;
+            if (id < 0 || static_cast<u32>(id) + 1 >= kCsMaxItems) {
+                grim::log_warn("buy menu %s: no item '%s'", cat.name.c_str(), cat.items[i].c_str());
+                continue;
+            }
             text.append_format(" %d", id + 1);
         }
         cs.set(kCsBuyMenu + c, text.view());

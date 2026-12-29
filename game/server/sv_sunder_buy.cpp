@@ -7,7 +7,7 @@ namespace game {
 
 namespace {
 
-constexpr u32 kMaxUtilities = 4;  // modes.gdf utility_slots
+constexpr u32 kMaxUtilities = 4;
 constexpr f32 kFullWard = 100.0f;
 
 void refuse(GameWorld& w, u32 slot, u16 item_plus_one, BuyRefusal why) {

@@ -2,10 +2,12 @@
 #include "game/shared/items.h"
 
 #include <cstring>
+#include <iterator>
 
 #include "engine/core/hash.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "game/shared/builtin_defs.h"
 
 namespace game {
 
@@ -101,33 +103,28 @@ grim::Status ItemTable::load_gdf(std::string_view text, const char* source_name)
 }
 
 void ItemTable::load_builtin() {
-    clear();
-    struct Builtin {
-        const char* name;
-        const char* display;
-        ItemSlot slot;
-        u8 sides;
-        f32 speed;
-    };
-    static constexpr Builtin kBuiltin[] = {
-        {"dagger", "Dagger", ItemSlot::Melee, kItemSideBoth, 250.0f},
-        {"hex_wand", "Hex Wand", ItemSlot::Secondary, kItemSideCovenant, 240.0f},
-        {"warden_wand", "Warden Wand", ItemSlot::Secondary, kItemSideWardens, 240.0f},
-        {"fireball_staff", "Fireball Staff", ItemSlot::Primary, kItemSideBoth, 215.0f},
-        {"stormcaller_staff", "Stormcaller Staff", ItemSlot::Primary, kItemSideCovenant, 221.0f},
-    };
-    for (const Builtin& b : kBuiltin) {
-        ItemDef& d = defs_[count_];
-        d = ItemDef{};
-        d.id = static_cast<u16>(count_);
-        d.name.assign(b.name);
-        d.display_name.assign(b.display);
-        d.slot = b.slot;
-        d.sides = b.sides;
-        d.move_speed = b.speed;
-        d.droppable = b.slot != ItemSlot::Melee;
-        ++count_;
+    // The kits of a player: what a sandbox and a round start with. Without content nothing is sold and no model exists,
+    // so the table has only what the simulation needs.
+    static constexpr const char* kNames[] = {"dagger", "hex_wand", "warden_wand", "fireball_staff",
+                                             "stormcaller_staff"};
+    const grim::Status st = load_gdf(builtin_items_gdf(), "items.gdf (built-in)");
+    GRIM_ASSERT(st.ok());
+    ItemDef kept[std::size(kNames)];
+    u32 n = 0;
+    for (const char* name : kNames) {
+        const ItemDef* const from = find(name);
+        if (!from) continue;
+        ItemDef& d = kept[n];
+        d.id = static_cast<u16>(n++);
+        d.name = from->name;
+        d.display_name = from->display_name;
+        d.slot = from->slot;
+        d.sides = from->sides;
+        d.move_speed = from->move_speed;
+        d.droppable = from->droppable;
     }
+    clear();
+    for (; count_ < n; ++count_) defs_[count_] = kept[count_];
 }
 
 i32 ItemTable::find_id(std::string_view name) const {
@@ -177,8 +174,7 @@ u32 item_slot_order(ItemSlot slot) {
     return 7;
 }
 
-u32 inventory_select_index(const ItemTable& items, const u16* inventory, u32 count, u32 held, u32 last_held,
-                           u8 item_select) {
+u32 inventory_select_index(const ItemSlot* slots, u32 count, u32 held, u32 last_held, u8 item_select) {
     if (count == 0 || item_select == 0) return count;
     const u32 cur = held < count ? held : 0;
     if (item_select == kItemSelectNext) return (cur + 1) % count;
@@ -188,11 +184,11 @@ u32 inventory_select_index(const ItemTable& items, const u16* inventory, u32 cou
     if (item_select > kItemSelectSlotBase && item_select < kItemSelectSlotBase + static_cast<u8>(ItemSlot::Count)) {
         const ItemSlot want = static_cast<ItemSlot>(item_select - kItemSelectSlotBase);
         // Holding an item of this slot: the next one of the slot (cycle); else the first.
-        const bool holding = held < count && items.at(inventory[held]).slot == want;
+        const bool holding = held < count && slots[held] == want;
         const u32 start = holding ? held + 1 : 0;
         for (u32 k = 0; k < count; ++k) {
             const u32 i = (start + k) % count;
-            if (items.at(inventory[i]).slot == want) return i;
+            if (slots[i] == want) return i;
         }
     }
     return count;

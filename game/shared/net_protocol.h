@@ -10,6 +10,7 @@
 #include "game/shared/config_strings.h"
 #include "game/shared/entity_state.h"
 #include "game/shared/game_rules.h"
+#include "game/shared/items.h"
 #include "game/shared/move_vars.h"
 #include "game/shared/usercmd.h"
 
@@ -19,7 +20,7 @@ namespace game {
 
 // NetConnectionConfig::protocol_version of the game protocol (Hello/Welcome
 // reject other values). Bump on any wire change.
-inline constexpr u32 kNetGameProtocol = 0x53500003u;  // "SP" v3: connect data, build checks and remote console
+inline constexpr u32 kNetGameProtocol = 0x53500004u;  // "SP" v4: the items' slots in the gamestate
 
 // Unreliable payload budget (engine/net kNetMaxUnreliablePayload = 1,200 - 10 header bytes).
 inline constexpr u32 kNetGamePayloadBytes = 1190;
@@ -132,9 +133,11 @@ struct NetGamestateInfo {
     u64 map_checksum = 0;  // .gbsp source checksum (BspMap header)
     MoveVars move_vars = move_vars_default();
     GameRules rules;
-    u32 cs_serial = 0;                 // ConfigStrings::serial() of the strings below
-    u32 item_count = 0;                // ItemTable entries (ids 0..count-1)
-    f32 item_speed[kCsMaxItems] = {};  // ItemDef::move_speed per item id (prediction of item switches)
+    u32 cs_serial = 0;   // ConfigStrings::serial() of the strings below
+    u32 item_count = 0;  // ItemTable entries (ids 0..count-1)
+    // Per item id, for the prediction of item switches: ItemDef::move_speed and ItemDef::slot.
+    f32 item_speed[kCsMaxItems] = {};
+    ItemSlot item_slot[kCsMaxItems] = {};
 };
 
 // Baselines: the state of every entity at map load. Entities that appear in a snapshot without a delta base are

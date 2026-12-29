@@ -44,9 +44,20 @@ sizes, formats, references between definitions and the 128 MB budget for `conten
 | `fx.gdf`, `held.gdf` | effects; how a character holds and casts each item |
 | `voices.gdf`, `maps.gdf` | voice lines; the maps offered in the menu |
 
-The header comment of each file explains its keys. `defschema.gdf` types `items`, `fx`, `materials`, `held`, `voices`
-and `maps`; `python3 tools/dev.py validate` checks them against it, and that every sound, effect, model and texture they
-name exists. The game reloads definitions with `reload_defs`.
+The header comment of each file explains its keys.
+
+**Checks.** `defschema.gdf` types every file but `entities.gdf`, which types the maps. `python3 tools/dev.py validate`
+reports unknown keys, wrong types, values out of range, and names of items, sounds, effects, models and textures that do
+not exist. The game itself warns about an unknown key with file and line, and uses the default. A new key goes into the
+code that reads it and into `defschema.gdf`; unit tests compare the two for the match rules and the casts.
+
+**Loading.** Every `map` and `map_restart` reads items, modes, economy, archetypes, minions and bots again. `reload_defs`
+(needs `sv_cheats 1`) loads them into the running game, or changes nothing when one file has an error; it refuses a
+changed list of items, archetypes or minions, which needs `map` or `map_restart`. The other files
+are not part of either: start the program again.
+
+**Built-in copies.** Programs and tests without content use the texts of `items.gdf`, `archetypes.gdf`, `bots.gdf` and
+`surfaces.gdf`, which the build puts into the program (`cmake/EmbedDefs.cmake`). There is no second copy to edit.
 
 GDF is a list of `key value` statements, blocks `{ }` and lists `[ ]`, with `//` comments. One trap: when a block is
 written **on one line**, every unquoted word after the first value starts a new key. Quote strings, and write longer

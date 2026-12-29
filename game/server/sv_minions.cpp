@@ -44,7 +44,9 @@ Registry& registry() {
     return r;
 }
 
-void load_defs() {
+}  // namespace
+
+void sv_minions_load_definitions() {
     Registry& r = registry();
     r.loaded = true;
     if (grim::fs_initialized() && grim::fs_exists("defs/items.gdf")) {
@@ -53,6 +55,8 @@ void load_defs() {
     }
     r.defs.load_builtin();
 }
+
+namespace {
 
 u32 ticks_of(f32 seconds) {
     const u32 t = seconds_to_ticks(seconds);
@@ -420,7 +424,7 @@ void run_minion(GameWorld& w, u32 index) {
 // ---- Hooks ----
 
 void hook_map_load(GameWorld& w, void*) {
-    if (!registry().loaded) load_defs();
+    if (!registry().loaded) sv_minions_load_definitions();
     registry().timing = MinionTiming{};
     GRIM_UNUSED(w);
 }
@@ -450,7 +454,7 @@ void hook_tick_end(GameWorld& w, void*) {
 }  // namespace
 
 const MinionTable& sv_minion_defs() {
-    if (!registry().loaded) load_defs();
+    if (!registry().loaded) sv_minions_load_definitions();
     return registry().defs;
 }
 

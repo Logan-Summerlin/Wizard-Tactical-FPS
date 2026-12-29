@@ -62,8 +62,8 @@ public:
     // Parses items.gdf text (every `item <name> { ... }` block; other top-level
     // statements such as minion/drift are ignored). On error the table is empty.
     grim::Status load_gdf(std::string_view text, const char* source_name);
-    // Minimal built-in table (dagger, hex_wand, warden_wand, fireball_staff, stormcaller_staff with the plan's move
-    // speeds) for tests and for running without content.
+    // The dagger, hex_wand, warden_wand, fireball_staff and stormcaller_staff of the build's items.gdf, without prices
+    // and models: for tests and for running without content.
     void load_builtin();
     void clear();
 
@@ -101,10 +101,11 @@ constexpr u8 item_select_for_slot(ItemSlot slot) {
     return static_cast<u8>(kItemSelectSlotBase + static_cast<u8>(slot));
 }
 
-// The inventory index `item_select` chooses among `count` items (ItemTable ids), or a value >= count when it chooses
-// none. Shared by the server (GameWorld::select_item) and client prediction so both agree.
-u32 inventory_select_index(const ItemTable& items, const u16* inventory, u32 count, u32 held, u32 last_held,
-                           u8 item_select);
+// The inventory index `item_select` chooses among `count` items, or a value >= count when it chooses none. `slots` holds
+// the slot of each carried item. Shared by the server (GameWorld::select_item) and client prediction so both agree;
+// the client does not know `last_held` and passes `count`.
+u32 inventory_select_index(const ItemSlot* slots, u32 count, u32 held, u32 last_held, u8 item_select);
+inline constexpr f32 kItemDeploySeconds = 0.5f;  // from the selection of an item to its first cast
 // Sort key of an inventory slot: primary, secondary, melee, utility, objective.
 u32 item_slot_order(ItemSlot slot);
 

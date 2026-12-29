@@ -1,43 +1,30 @@
 // modes.gdf -- game modes.
 //
-// Times in seconds. Cvars (Appendix A) override the matching values at run
-// time: mp_roundtime, mp_freezetime, mp_buytime, mp_rift_timer,
-// mp_maxrounds, mp_friendlyfire; maps may override round_time through
-// info_map_params.
+// Times in seconds. The game plays `mode sunder` (game/server/sv_mode.cpp); its rules are the rows of GAME_SUNDER_RULES
+// in game/shared/game_rules.h that name RuleFile::Mode. A mp_* cvar that is set (mp_roundtime, mp_maxrounds, ...)
+// overrides the value here. An unknown key warns when the file is read and fails `dev.py validate`.
+//
+// The other modes and the Spellbooks are designs without code (docs/roadmap.md).
 
 // ---- Sunder: 5v5 attack/defend two Ley Nexus sites with the Rift Seed. ----
 
 mode sunder {
-    display_name            "Sunder"
-    team_size               5
-    teams                   [ covenant wardens ]
-    attackers               covenant
-    economy                 sunder
-    respawn                 false
-
     freeze_time             15
     buy_time                20
     round_time              115
     round_end_delay         7
 
     plant_time              3.2
-    plant_requires_still    true
     rift_timer              40
     seal_time               10
     seal_time_sigil         5
     seal_progress_kept      0.5
-    attackers_eliminated_after_plant continue
 
+    // Halftime after half of the rounds, won with one more than half; the same for each overtime.
     max_rounds              24
-    halftime_after          12
-    rounds_to_win           13
-    overtime                { max_rounds 6  rounds_to_win 4  start_gold 10000 }
+    overtime_max_rounds     6
 
     friendly_fire           { direct 0.33  area 0.5 }
-    corpses_persist         true
-    utility_slots           4
-    dead_spectate           teammates_first_person
-    rift_seed               { carrier random_attacker  drops_on_death true  visible_to_attackers true }
 
     // The buy menu: categories in key order (1 primary, 2 wands, 3 utility, 4 equipment), items in
     // menu order. Side-exclusive items are offered to their side only; utilities become buyable with
@@ -51,7 +38,7 @@ mode sunder {
 }
 
 // Search-and-Destroy style: no economy, pick one of 5 saved Spellbooks per round, each built from a
-// 10-page budget.
+// 10-page budget. An item's pages are its spellbook_pages in items.gdf.
 mode spellbook {
     display_name            "Sunder: Spellbook"
     based_on                sunder
@@ -112,37 +99,6 @@ mode practice {
     respawn_delay           1
     bots                    true
     trajectory_preview      true
-    round_time              0
-}
-
-// ---- Spellbook page costs. Items not listed cost 0 (melee, default wands). ----
-
-spellbook_pages default {
-    void_lance              5
-    stormcaller_staff       4
-    arcane_lancet           4
-    chain_lightning_tome    4
-    fireball_staff          3
-    hunters_longbow         3
-    frostshard_staff        2
-    hellfire_censer         2
-    gale_staff              2
-    thunder_rod             1
-    hand_crossbow           1
-    prism_wand              1
-    fog_scroll              1
-    sunburst_rune           1
-    dragonfire_flask        1
-    thunder_rune            1
-    rime_rune               1
-    scrying_eye             1
-    grave_bell              2
-    sanctuary_rune          1
-    snare_glyph             1
-    stone_bulwark           1
-    ward                    1
-    ward_hood               2
-    sealing_sigil           1
 }
 
 // Default Spellbooks for new players (each exactly 10 pages, at most 4

@@ -32,7 +32,9 @@ Registry& registry() {
     return r;
 }
 
-void load_table() {
+}  // namespace
+
+void sv_archetypes_load_definitions() {
     Registry& r = registry();
     r.loaded = true;
     if (!r.override_text.empty() && r.table.load_gdf(r.override_text, "archetypes.gdf (override)").ok()) return;
@@ -43,6 +45,8 @@ void load_table() {
     }
     r.table.load_builtin();
 }
+
+namespace {
 
 bool on(const GameWorld& w) { return game_rules_archetypes(w.rules()); }
 
@@ -277,7 +281,7 @@ void run_bolts(GameWorld& w) {
 // ---- Hooks ----
 
 void hook_map_load(GameWorld& w, void*) {
-    if (!registry().loaded) load_table();
+    if (!registry().loaded) sv_archetypes_load_definitions();
     GRIM_UNUSED(w);
 }
 
@@ -399,7 +403,7 @@ void hook_player_action(GameWorld& w, EntityHandle h, PlayerAction action, u16 a
 // ---- API ----
 
 const ArchetypeTable& sv_archetypes() {
-    if (!registry().loaded) load_table();
+    if (!registry().loaded) sv_archetypes_load_definitions();
     return registry().table;
 }
 

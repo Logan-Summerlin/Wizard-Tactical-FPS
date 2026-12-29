@@ -37,7 +37,7 @@ public:
     // Reads every `minion` block of items.gdf text (other blocks are skipped).
     // Unknown keys warn; a syntax error fails and leaves the table empty.
     grim::Status load(std::string_view text, const char* source_name);
-    // The skeleton of content/defs/items.gdf, compiled in.
+    // The minions in the items.gdf of the build (game/shared/builtin_defs.h).
     void load_builtin();
 
     u32 count() const { return count_; }

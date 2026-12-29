@@ -5,11 +5,7 @@
 //     footstep_pitch   <f>                 // pitch multiplier
 //     footstep_volume  <f> // gain multiplier; walking is silent
 //     land_sound       "<sound>"
-//     impact_fx        <effect>            // spell/bolt impact effect name
-//     impact_sound     "<sound>"
-//     decal            <sprite>            // scorch mark left by bolts (sprites.gdf)
 //     penetration      <f> // resistance per 8 units of thickness
-//     ricochet         true|false          // bolts spark off it
 // }
 //
 // Penetration: a bolt with penetration power P loses power equal to resistance x thickness / 8 per
@@ -29,11 +25,7 @@ surface stone {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land"
-    impact_fx       impact_stone
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     4.0
-    ricochet        false
 }
 
 surface wood {
@@ -41,11 +33,7 @@ surface wood {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land"
-    impact_fx       impact_wood
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     1.0
-    ricochet        false
 }
 
 surface metal {
@@ -53,11 +41,7 @@ surface metal {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land_hard"
-    impact_fx       impact_metal
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     2.0
-    ricochet        true
 }
 
 surface dirt {
@@ -65,11 +49,7 @@ surface dirt {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land_soft"
-    impact_fx       impact_dirt
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     3.0
-    ricochet        false
 }
 
 surface grass {
@@ -77,11 +57,7 @@ surface grass {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land_soft"
-    impact_fx       impact_dirt
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     3.0
-    ricochet        false
 }
 
 surface plaster {
@@ -89,11 +65,7 @@ surface plaster {
     footstep_pitch  1.1
     footstep_volume 0.9
     land_sound      "player/land"
-    impact_fx       impact_plaster
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     1.5
-    ricochet        false
 }
 
 surface glass {
@@ -101,11 +73,7 @@ surface glass {
     footstep_pitch  1.4
     footstep_volume 0.9
     land_sound      "player/land"
-    impact_fx       impact_glass
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     0.5
-    ricochet        false
 }
 
 // Wading and swimming: splashes instead of footsteps; Storm spells hitting water electrify it.
@@ -114,33 +82,21 @@ surface water {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land_water"
-    impact_fx       impact_water
-    impact_sound    "world/water_splash"
-    decal           none
     penetration     0.25
-    ricochet        false
 }
 
 // Sky: bolts and projectiles vanish without an impact.
 surface sky {
     footsteps       [ ]
     land_sound      ""
-    impact_fx       none
-    impact_sound    ""
-    decal           none
     penetration     1000.0
-    ricochet        false
 }
 
 // Tool textures: never hit as visible surfaces.
 surface none {
     footsteps       [ ]
     land_sound      ""
-    impact_fx       none
-    impact_sound    ""
-    decal           none
     penetration     1000.0
-    ricochet        false
 }
 
 // Pre-alpha surfaces (appended; materials.gdf of the map kit names them).
@@ -150,11 +106,7 @@ surface snow {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land_soft"
-    impact_fx       impact_dirt
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     3.0
-    ricochet        false
 }
 
 // Ice: the stone steps pitched up with a squeak (footstep_ice1..2).
@@ -163,11 +115,7 @@ surface ice {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land"
-    impact_fx       impact_glass
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     4.0
-    ricochet        false
 }
 
 surface carpet {
@@ -175,11 +123,7 @@ surface carpet {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land_soft"
-    impact_fx       impact_wood
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     1.0
-    ricochet        false
 }
 
 surface mud {
@@ -187,9 +131,5 @@ surface mud {
     footstep_pitch  1.0
     footstep_volume 1.0
     land_sound      "player/land_soft"
-    impact_fx       impact_dirt
-    impact_sound    "spells/bolt_impact"
-    decal           scorch
     penetration     3.0
-    ricochet        false
 }

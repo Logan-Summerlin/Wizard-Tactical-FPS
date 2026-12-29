@@ -303,7 +303,7 @@ TEST_CASE("buy menu: the server's menu travels by item id in the config strings;
     menu.categories[0].name.assign("primary");
     menu.categories[0].count = 3;
     menu.categories[0].items[0].assign("stormcaller_staff");
-    menu.categories[0].items[1].assign("not_an_item");  // left out
+    menu.categories[0].items[1].assign("not_an_item");  // left out, with a warning
     menu.categories[0].items[2].assign("fireball_staff");
     menu.categories[1].name.assign("secondary");
     menu.categories[1].count = 1;

@@ -44,7 +44,8 @@ Run: `build/linux-gcc/bin/spellstrike +map gb_box` (`+sv_cheats 1` for cheats), 
 * **Entities** are declared in `content/defs/entities.gdf` and in the spawner table (`game/server/gw_spawn.cpp`)
   together; the FGD is generated (`dev.py validate --fix`).
 * **Generated files are not edited.** `content/maps/*.map` come from
-  `tools/content_gen/mapgen/layouts`; shader headers come from `shaders/*.glsl` during the build. Change the source.
+  `tools/content_gen/mapgen/layouts`; shader headers come from `shaders/*.glsl` and the built-in definitions from
+  `content/defs` during the build. Change the source.
 * **Goldens** change only with a reason a reviewer can check, never to make a test pass.
 * **The client's options, commands and cvars used by the render tests** keep their meaning
   ([list](docs/testing.md#screenshots)).

@@ -60,14 +60,10 @@ struct World : stest::Sim {
 
 }  // namespace
 
-TEST_CASE("archetypes: the file parses; the built-in table equals its playable part") {
+TEST_CASE("archetypes: the file parses without warnings; two are playable") {
     ArchetypeTable file;
     REQUIRE(file.load_gdf(grim_test::read_source_text("content/defs/archetypes.gdf"), "archetypes.gdf").ok());
     CHECK(file.warnings() == 0);
-    ArchetypeTable builtin;
-    builtin.load_builtin();
-    CHECK(builtin.warnings() == 0);
-    CHECK(file.sim_hash() == builtin.sim_hash());
     CHECK(file.count() == 6);
     CHECK(file.playable_count() == 2);
     CHECK(file.limit_per_team() == 2);

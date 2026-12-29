@@ -2,6 +2,7 @@
 // errors, through defc::run. The shipped FGD must be up to date with content/defs/entities.gdf.
 #include <doctest.h>
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -257,10 +258,13 @@ TEST_CASE("defc: the shipped FGD is generated from the shipped schema, and the s
     std::erase(fgd, '\r');
     CHECK_MESSAGE(defc::fgd_text(s, source) == fgd, "stale FGD: python3 tools/dev.py validate --fix");
 
-    std::vector<std::string> args = {"defs"};
-    for (const char* file : {"defschema", "items", "fx", "materials"}) {
-        args.push_back(grim_test::source_path("content/defs/") + file + ".gdf");
+    // Every definition file, so that a new one cannot be forgotten.
+    std::vector<std::string> args = {"defs", grim_test::source_path("content/defs/defschema.gdf")};
+    for (const auto& e : std::filesystem::directory_iterator(grim_test::source_path("content/defs"))) {
+        const std::string name = e.path().filename().string();
+        if (name != "defschema.gdf" && name != "entities.gdf") args.push_back(e.path().generic_string());
     }
+    CHECK(args.size() >= 14);
     args.insert(args.end(), {"--werror", "--content", grim_test::source_path("content")});
     const auto defs = run(args);
     CHECK_MESSAGE(defs.code == defc::kExitOk, defs.err);

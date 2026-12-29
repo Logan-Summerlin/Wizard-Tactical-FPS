@@ -136,9 +136,9 @@ presentation, and `role spawn_point` / `role nav_blocker` for the tools. From it
 2. run `python3 tools/dev.py validate --fix` (regenerates the FGD, checks all maps);
 3. run the tests: `unit_game` compares the class list and the defaults of schema and spawner.
 
-`content/defs/defschema.gdf` types the other definition files (`items.gdf`, `fx.gdf`, `materials.gdf` and more) and
-names the assets they refer to; `defc defs` reports unknown keys, wrong types and missing models, sounds, effects or
-textures.
+`content/defs/defschema.gdf` types every other definition file
+([content.md](content.md#2-definition-files-contentdefsgdf)) and names the assets they refer to; `defc defs` reports
+unknown keys, wrong types and missing models, sounds, effects or textures.
 
 ## 8. Files at run time
 

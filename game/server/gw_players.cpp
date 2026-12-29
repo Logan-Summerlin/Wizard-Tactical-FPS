@@ -10,9 +10,6 @@ namespace game {
 
 namespace {
 
-constexpr f32 kNoclipSpeed = 640.0f;
-constexpr f32 kNoclipWalkSpeed = 200.0f;
-constexpr f32 kItemDeploySeconds = 0.5f;
 constexpr f32 kDummyStrafeDistance = 64.0f;  // units each side
 constexpr f32 kDummyStrafePeriod = 4.0f;     // seconds per full left-right cycle
 constexpr u32 kDummyCrouchCycleTicks = 192;  // 3 s cycle ...
@@ -85,8 +82,9 @@ bool GameWorld::select_item(u32 slot, u8 item_select) {
     PlayerComponent* p = player(slot);
     if (!p || !p->alive || p->inventory_count == 0 || item_select == 0) return false;
     const u32 count = p->inventory_count;
-    const u32 index =
-        inventory_select_index(*items_, p->inventory, count, p->held_index, p->last_held_index, item_select);
+    ItemSlot slots[kMaxInventory] = {};
+    for (u32 i = 0; i < count; ++i) slots[i] = items_->at(p->inventory[i]).slot;
+    const u32 index = inventory_select_index(slots, count, p->held_index, p->last_held_index, item_select);
     if (index >= count || index == p->held_index) return false;
     const u16 old_item = p->held_index < count ? static_cast<u16>(p->inventory[p->held_index] + 1) : 0;
     p->last_held_index = p->held_index;
@@ -346,7 +344,7 @@ void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
     if (cmd.item_select) select_item(slot, cmd.item_select);
 
     if (p->cheats & kEntNoclip) {
-        noclip_move(*p, cmd);
+        pmove_noclip(p->pm, cmd);
     } else {
         PmoveBox boxes[kMaxCharacters + kMaxBarriers];
         u32 owners[kMaxCharacters + kMaxBarriers];
@@ -412,31 +410,6 @@ void GameWorld::sync_player_core(u32 slot) {
     if (p->cheats & kEntGod) bits |= kEfGod;
     if (p->cheats & kEntNoclip) bits |= kEfNoclip;
     e.effect_bits = bits;
-}
-
-void GameWorld::noclip_move(PlayerComponent& p, const UserCmd& cmd) {
-    Vec3 fwd, right;
-    grim::angle_vectors(usercmd_angles(cmd), &fwd, &right, nullptr);
-    const f32 fm = static_cast<f32>(cmd.forward) / 127.0f;
-    const f32 sm = static_cast<f32>(cmd.side) / 127.0f;
-    f32 um = static_cast<f32>(cmd.up) / 127.0f;
-    if (cmd.buttons & kButtonJump) um = 1.0f;
-    if (cmd.buttons & kButtonDuck) um = -1.0f;
-    Vec3 wish = fwd * fm + right * sm + Vec3(0.0f, 0.0f, um);
-    const f32 len = grim::length(wish);
-    if (len > 1.0f) wish = wish / len;
-    const f32 speed = (cmd.buttons & kButtonWalk) ? kNoclipWalkSpeed : kNoclipSpeed;
-    p.pm.velocity = wish * speed;
-    Vec3 o = p.pm.origin + p.pm.velocity * grim::kTickSecondsF;
-    o.x = grim::clamp(o.x, -65536.0f, 65536.0f);
-    o.y = grim::clamp(o.y, -65536.0f, 65536.0f);
-    o.z = grim::clamp(o.z, -65536.0f, 65536.0f);
-    p.pm.origin = o;
-    p.pm.flags &= ~static_cast<u32>(kPmOnGround | kPmOnLadder | kPmWaterJump | kPmStuck);
-    p.pm.ground_model = -1;
-    p.pm.ground_brush = -1;
-    p.pm.air_ticks = 0;
-    p.pm.fall_speed = 0.0f;
 }
 
 u32 GameWorld::build_character_boxes(EntityHandle skip, PmoveBox* boxes, u32* owners, u32 capacity) const {

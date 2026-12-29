@@ -40,7 +40,12 @@ PROJECTS = (
     ("sandbox", "examples/sandbox/content", "examples/sandbox/editor/sandbox.fgd",
      ("examples/sandbox/content/maps/*.map",)),
 )
-DEFINITIONS = [f"content/defs/{name}.gdf" for name in ("items", "fx", "materials", "held", "voices", "maps")]
+DEFSCHEMA = "content/defs/defschema.gdf"  # types every other definition file, except the entity schema
+
+
+def definitions() -> list[str]:
+    files = sorted(f.relative_to(ROOT).as_posix() for f in (ROOT / "content" / "defs").glob("*.gdf"))
+    return [f for f in files if f not in (DEFSCHEMA, "content/defs/entities.gdf")]
 
 
 def step(*command: Any, env: dict[str, str] | None = None, ok: tuple[int, ...] = (0,)) -> None:
@@ -135,7 +140,7 @@ class Tasks:
             step(bins / "defc", "fgd", schema, "-o", fgd, *([] if self.a.fix else ["--check"]))
             files = sorted(m.relative_to(ROOT) for pattern in maps for m in ROOT.glob(pattern))
             step(bins / "grimc", "entities", "--schema", schema, *files, "--werror")
-        step(bins / "defc", "defs", "content/defs/defschema.gdf", *DEFINITIONS, "--werror", "--content", "content")
+        step(bins / "defc", "defs", DEFSCHEMA, *definitions(), "--werror", "--content", "content")
         base = self.dir(self.a.preset) / "base"
         if (base / "maps").is_dir():
             step(bins / "grim_tests_bots", "-tc=map rules*", "--no-intro",

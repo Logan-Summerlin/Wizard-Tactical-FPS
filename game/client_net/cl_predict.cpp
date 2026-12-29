@@ -7,6 +7,7 @@
 
 #include "engine/core/math.h"
 #include "game/shared/entity.h"
+#include "game/shared/items.h"
 #include "game/shared/mover_push.h"
 #include "game/shared/status.h"
 
@@ -14,10 +15,7 @@ namespace game {
 
 namespace {
 
-constexpr f32 kNoclipSpeed = 640.0f;  // GameWorld noclip_move
-constexpr f32 kNoclipWalkSpeed = 200.0f;
-constexpr f32 kItemDeploySeconds = 0.5f;  // GameWorld::select_item
-constexpr f32 kCharacterMargin = 24.0f;   // proximity margin around other hulls
+constexpr f32 kCharacterMargin = 24.0f;  // proximity margin around other hulls
 constexpr f32 kMoverMargin = 4.0f;
 
 bool overlap(const grim::Bounds& a, const grim::Bounds& b) {
@@ -41,14 +39,12 @@ bool predict_select_item(PlayerState& ps, u8 item_select, u32 tick, const Predic
     if (!ps.alive || ps.inventory_count == 0 || item_select == 0) return false;
     const u32 count = ps.inventory_count > kMaxInventory ? kMaxInventory : ps.inventory_count;
     const u32 held = ps.held_index < count ? ps.held_index : 0;
-    u32 index = 0xFFu;
-    if (item_select == 0xFF) {
-        index = (held + 1) % count;
-    } else if (item_select == 0xFE) {
-        index = (held + count - 1) % count;
-    } else if (item_select >= 1 && item_select <= kMaxInventory) {
-        index = item_select - 1u;
+    ItemSlot slots[kMaxInventory] = {};
+    for (u32 i = 0; i < count; ++i) {
+        const u32 id = ps.inventory[i] - 1u;  // 0 (empty) wraps above every id
+        if (id < params.item_count && params.item_slots) slots[i] = params.item_slots[id];
     }
+    const u32 index = inventory_select_index(slots, count, held, count, item_select);
     if (index >= count || index == ps.held_index) return false;
     ps.held_index = static_cast<u8>(index);
     ps.item_switch_tick = tick + seconds_to_ticks(kItemDeploySeconds);
@@ -236,31 +232,6 @@ u8 PredictionWorld::proximity_flags(const PmoveState& from, const PmoveState& to
 
 // ---- Player simulation ----
 
-void predict_noclip_move(PmoveState& pm, const UserCmd& cmd) {
-    Vec3 fwd, right;
-    grim::angle_vectors(usercmd_angles(cmd), &fwd, &right, nullptr);
-    const f32 fm = static_cast<f32>(cmd.forward) / 127.0f;
-    const f32 sm = static_cast<f32>(cmd.side) / 127.0f;
-    f32 um = static_cast<f32>(cmd.up) / 127.0f;
-    if (cmd.buttons & kButtonJump) um = 1.0f;
-    if (cmd.buttons & kButtonDuck) um = -1.0f;
-    Vec3 wish = fwd * fm + right * sm + Vec3(0.0f, 0.0f, um);
-    const f32 len = grim::length(wish);
-    if (len > 1.0f) wish = wish / len;
-    const f32 speed = (cmd.buttons & kButtonWalk) ? kNoclipWalkSpeed : kNoclipSpeed;
-    pm.velocity = wish * speed;
-    Vec3 o = pm.origin + pm.velocity * grim::kTickSecondsF;
-    o.x = grim::clamp(o.x, -65536.0f, 65536.0f);
-    o.y = grim::clamp(o.y, -65536.0f, 65536.0f);
-    o.z = grim::clamp(o.z, -65536.0f, 65536.0f);
-    pm.origin = o;
-    pm.flags &= ~static_cast<u32>(kPmOnGround | kPmOnLadder | kPmWaterJump | kPmStuck);
-    pm.ground_model = -1;
-    pm.ground_brush = -1;
-    pm.air_ticks = 0;
-    pm.fall_speed = 0.0f;
-}
-
 u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd_in, u32 exec_tick, PredictionWorld& world,
                       const PredictParams& params, PmoveEvents* events) {
     if (events) events->clear();
@@ -284,7 +255,7 @@ u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd_in, u32 exec_tick, Pre
         predict_select_item(ps, cmd.item_select, exec_tick, params);
     }
     if (noclip) {
-        predict_noclip_move(ps.pm, cmd);
+        pmove_noclip(ps.pm, cmd);
     } else if (world.collision()) {
         world.fit_boxes(ps.pm);
         CollisionPmoveWorld pw(world.collision());

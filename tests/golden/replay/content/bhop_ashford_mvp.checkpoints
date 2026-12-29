@@ -7,7 +7,7 @@ ticks 1024
 interval 256
 final_hash 0x2da64c1675cd07e9
 recorded_by gcc 13.3.0
-spells_hash 0x369ebfa0615fc478
+spells_hash 0x98ff0b9125639088
 map_sim_hash 0x3ae31acb92f68ea6
 reason the character clips were redrawn: the hit boxes follow the new stance and run (limbs up to 13 u, head and torso under 3 u), so damage from hits on limbs and splash distances differ slightly; the maps were repainted and compiled again
 statedump 1
@@ -16,7 +16,7 @@ world map=ashford_mvp map_sim=0x3ae31acb92f68ea6 seed=0x5350454c4c534545 sim=1 l
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0x4f72bc775feb6238 serial=154
-spells defs_hash=0x369ebfa0615fc478 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+spells defs_hash=0x98ff0b9125639088 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0123 origin=300,-360,36.03125 velocity=0,0,0 angles=0,90,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=239,0
 player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,90,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,90,0 forced_seq=1
@@ -272,7 +272,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0x369ebfa0615fc478 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x98ff0b9125639088 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0103 origin=732.543,169.77324,36.03125 velocity=249.85216,-8.611127,0 angles=0,357.9071,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=239,0
 player 0 slot=0 name=runner team=0 bot=1 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,357.9071,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,90,0 forced_seq=1

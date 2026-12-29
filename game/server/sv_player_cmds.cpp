@@ -227,9 +227,10 @@ grim::ConCommand g_archetype("archetype", cmd_player,
 grim::ConCommand g_setpos("setpos", cmd_pose, "Moves a player (cheat): setpos <x> <y> <z> [player]", grim::CMD_CHEAT);
 grim::ConCommand g_setang("setang", cmd_pose, "Turns a player's view (cheat): setang <pitch> <yaw> <roll> [player]",
                           grim::CMD_CHEAT);
-grim::ConCommand g_reload_defs("reload_defs", cmd_reload_defs,
-                               "Reloads defs/items.gdf into the running game (same items, new numbers)",
-                               grim::CMD_CHEAT);
+grim::ConCommand g_reload_defs(
+    "reload_defs", cmd_reload_defs,
+    "Reloads items, archetypes, bots, modes and economy into the running game (same names, new numbers)",
+    grim::CMD_CHEAT);
 
 }  // namespace
 

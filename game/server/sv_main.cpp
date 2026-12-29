@@ -40,6 +40,7 @@ struct ServerState {
     BotSlot bots[kMaxPlayers];
     BotDirector* director = nullptr;  // the Sunder bots (bot_director.h)
     BotDefs bot_defs;                 // defs/bots.gdf
+    u32 definitions_version = 0;      // counts the loads of the definitions
     DemoRecorder* recorder = nullptr;
     ServerNetHook* hook = nullptr;
     ServerTiming timing;
@@ -157,17 +158,49 @@ void configure_bot(u32 slot, std::string_view behavior, BotDifficulty difficulty
 
 namespace {
 
-// defs/bots.gdf through the VFS, else the built-in values.
-void load_bot_defs() {
-    ServerState& s = state();
+grim::Result<grim::Blob> read_defs(const char* path) { return grim::fs_read_text(path, grim::MemTag::Temp); }
+
+// defs/items.gdf over the items in use. A missing or broken file leaves those, or the built-in items at the start.
+void load_items(ServerState& s) {
+    const grim::Result<grim::Blob> text = read_defs("defs/items.gdf");
+    grim::Status st = text ? grim::Status() : grim::Status(text.error());
+    if (text) {
+        // Tried in a table of its own: a failed load empties the table.
+        ItemTable* fresh = grim::mem_new<ItemTable>(grim::MemTag::Game);
+        st = fresh->load_gdf(text->text(), "defs/items.gdf");
+        const bool usable = st.ok() && fresh->count() > 0;
+        grim::mem_delete(fresh);
+        if (usable && s.items.load_gdf(text->text(), "defs/items.gdf").ok()) return;
+    }
+    if (!st) grim::log_error("server: %s", st.error().message);
+    const bool keep = s.items.count() > 0;
+    grim::log_warn("server: using the %s items", keep ? "previous" : "built-in");
+    if (!keep) s.items.load_builtin();
+}
+
+// defs/bots.gdf, else the built-in values.
+void load_bot_defs(ServerState& s) {
     s.bot_defs.load_builtin(s.items);
     if (!grim::fs_exists("defs/bots.gdf")) return;
-    grim::Result<grim::Blob> text = grim::fs_read_text("defs/bots.gdf", grim::MemTag::Temp);
+    const grim::Result<grim::Blob> text = read_defs("defs/bots.gdf");
     if (!text) return;
     if (grim::Status st = s.bot_defs.load(text->text(), "defs/bots.gdf", s.items); !st) {
         grim::log_warn("server: %s; built-in bot definitions", st.error().message);
-        s.bot_defs.load_builtin(s.items);
     }
+}
+
+// Reads the definitions of the next world: items and minions, modes and economy, archetypes, bots (the spell system
+// reads the casts itself when the map loads). No world may be running on them. Surfaces and materials are read once,
+// by sv_init: compiled maps refer to them by number.
+void load_definitions(ServerState& s) {
+    load_items(s);
+    if (grim::Status st = sv_mode_load_definitions(); !st) {
+        grim::log_warn("server: %s; keeping the previous game rules", st.error().message);
+    }
+    sv_archetypes_load_definitions();
+    sv_minions_load_definitions();
+    load_bot_defs(s);
+    ++s.definitions_version;
 }
 
 BotDifficulty difficulty_of(i32 level) {
@@ -183,7 +216,6 @@ bool sv_init(const ServerConfig& config) {
     ServerState& s = state();
     sv_commands_link();
     sv_player_commands_link();
-    sv_mode_load_definitions();
     sv_spells_init();      // the "spells" GameSystem (game/server/sv_spell.h)
     sv_sunder_init();      // MVP M3: the "sunder" GameSystem (game/server/sv_sunder.h)
     sv_archetypes_init();  // MVP M8: the "archetypes" GameSystem (game/server/sv_archetypes.h)
@@ -191,19 +223,7 @@ bool sv_init(const ServerConfig& config) {
     s.config = config;
     s.initialized = true;
     if (!s.director) s.director = grim::mem_new<BotDirector>(grim::MemTag::Game);
-    if (grim::fs_exists("defs/items.gdf")) {
-        grim::Result<grim::Blob> text = grim::fs_read_text("defs/items.gdf", grim::MemTag::Temp);
-        if (text) {
-            if (grim::Status st = s.items.load_gdf(text->text(), "defs/items.gdf"); !st) {
-                grim::log_error("server: %s; using built-in items", st.error().message);
-                s.items.load_builtin();
-            }
-        }
-    } else {
-        grim::log_warn("server: defs/items.gdf not found; using built-in items");
-        s.items.load_builtin();
-    }
-    if (s.items.count() == 0) s.items.load_builtin();
+    load_definitions(s);
     bool surfaces_ok = false;
     if (grim::fs_exists("defs/surfaces.gdf")) {
         grim::Result<grim::Blob> text = grim::fs_read_text("defs/surfaces.gdf", grim::MemTag::Temp);
@@ -272,32 +292,81 @@ GameWorldConfig sv_world_config() {
 
 const ItemTable& sv_items() { return state().items; }
 
+u32 sv_definitions_version() { return state().definitions_version; }
+
+namespace {
+
+// Whether two tables have the same names in the same order: a running world refers to their entries by number.
+template <typename Table>
+bool same_names(const Table& a, const Table& b) {
+    if (a.count() != b.count()) return false;
+    for (u32 i = 0; i < a.count(); ++i) {
+        if (a.at(i).name.view() != b.at(i).name.view()) return false;
+    }
+    return true;
+}
+
+grim::Status changed_list(const char* what) {
+    return grim::make_error(grim::ErrorCode::InvalidArgument,
+                            "%s were added, removed, renamed or reordered; start the map again (`map` or "
+                            "`map_restart`) to load them",
+                            what);
+}
+
+// The files of one reload, all read and tried before anything of the running world changes.
+struct ReloadedDefinitions {
+    grim::Blob items_text;
+    ItemTable items;
+    MinionTable minions;
+    ArchetypeTable archetypes;
+    BotDefs bots;
+
+    grim::Status read(const ServerState& s) {
+        grim::Result<grim::Blob> text = read_defs("defs/items.gdf");
+        if (!text) return text.error();
+        items_text = std::move(*text);
+        GRIM_TRY(items.load_gdf(items_text.text(), "defs/items.gdf"));
+        if (!same_names(items, s.items)) return changed_list("items");
+        GRIM_TRY(minions.load(items_text.text(), "defs/items.gdf"));
+        if (!same_names(minions, sv_minion_defs())) return changed_list("minions");
+        if (grim::fs_exists("defs/archetypes.gdf")) {
+            text = read_defs("defs/archetypes.gdf");
+            if (!text) return text.error();
+            GRIM_TRY(archetypes.load_gdf(text->text(), "defs/archetypes.gdf"));
+            if (!same_names(archetypes, sv_archetypes())) return changed_list("archetypes");
+        }
+        if (grim::fs_exists("defs/bots.gdf")) {
+            text = read_defs("defs/bots.gdf");
+            if (!text) return text.error();
+            GRIM_TRY(bots.load(text->text(), "defs/bots.gdf", items));
+        }
+        return {};
+    }
+};
+
+}  // namespace
+
 grim::Status sv_reload_definitions() {
     ServerState& s = state();
     if (!s.world || !s.world->loaded()) return grim::make_error(grim::ErrorCode::InvalidArgument, "no map running");
     if (sv_recording()) {
         return grim::make_error(grim::ErrorCode::InvalidArgument, "not while recording a demo (stop first)");
     }
-    grim::Result<grim::Blob> text = grim::fs_read_text("defs/items.gdf", grim::MemTag::Temp);
-    if (!text) return text.error();
-    // The item list must stay the same: ids are inventory contents and config strings.
-    ItemTable* fresh = grim::mem_new<ItemTable>(grim::MemTag::Game);
-    grim::Status st = fresh->load_gdf(text->text(), "defs/items.gdf");
-    bool same = st.ok() && fresh->count() == s.items.count();
-    for (u32 i = 0; same && i < fresh->count(); ++i) same = fresh->at(i).name.view() == s.items.at(i).name.view();
+    ReloadedDefinitions* fresh = grim::mem_new<ReloadedDefinitions>(grim::MemTag::Game);
+    grim::Status st = fresh->read(s);
+    if (st) st = sv_mode_load_definitions();  // the last that can fail; it changes nothing when it does
+    if (st) {
+        load_definitions(s);
+        if (!sv_spells_reload(*s.world, fresh->items_text.text(), "defs/items.gdf")) {
+            st = grim::make_error(grim::ErrorCode::Corrupt, "spell definitions: see the log");
+        }
+    }
     grim::mem_delete(fresh);
     if (!st) return st;
-    if (!same) {
-        return grim::make_error(grim::ErrorCode::InvalidArgument,
-                                "items were added, removed or reordered; reload the map (`map`) instead");
-    }
-    GRIM_TRY(s.items.load_gdf(text->text(), "defs/items.gdf"));
-    if (!sv_spells_reload(*s.world, text->text(), "defs/items.gdf")) {
-        return grim::make_error(grim::ErrorCode::Corrupt, "spell definitions: see the log");
-    }
-    load_bot_defs();
-    grim::log_info("reload_defs: %u items and defs/bots.gdf reloaded (item hash %016llx)", s.items.count(),
-                   static_cast<unsigned long long>(s.items.sim_hash()));
+    s.world->set_rules(sv_rules_from_cvars());
+    s.world->write_buy_menu();
+    grim::log_info("reload_defs: %u items, minions, archetypes, bots, game rules and economy (item hash %016llx)",
+                   s.items.count(), static_cast<unsigned long long>(s.items.sim_hash()));
     return {};
 }
 
@@ -326,12 +395,13 @@ grim::Status sv_map(std::string_view name) {
     if (!s.world) s.world = grim::mem_new<GameWorld>(grim::MemTag::Game);
     for (BotSlot& b : s.bots) b.active = false;
     const f64 t0 = grim::time_seconds();
+    s.world->unload();
+    load_definitions(s);
     if (grim::Status st = s.world->load_map(name, sv_world_config()); !st) {
         grim::log_error("map: %s", st.error().message);
         return st;
     }
     load_routes(name);
-    load_bot_defs();
     s.director->on_map_loaded(*s.world, s.bot_defs);
     s.movevars_modified = sv_movevars_modified_count();
     s.rules_modified = rules_modified_count();
@@ -352,6 +422,7 @@ grim::Status sv_restart() {
     PlayerRecord players[kMaxPlayers];
     const u32 n = collect_players(players);
     if (s.hook) s.hook->on_map_unloading(*s.world);
+    load_definitions(s);
     GRIM_TRY(s.world->restart(sv_world_config()));
     s.director->on_map_loaded(*s.world, s.bot_defs);
     s.movevars_modified = sv_movevars_modified_count();

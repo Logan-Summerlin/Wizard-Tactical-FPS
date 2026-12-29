@@ -48,9 +48,10 @@ five wrong passwords block an address for a minute.
 
 ## 3. Client side
 
-* **Prediction** (`predict_player_cmd`) mirrors `GameWorld::run_player_cmd` and must be kept in step with it. On each
-  snapshot the client restores the server's state at the acknowledged command and replays the newer ones. Corrections
-  fade out over `cl_smooth_time` (0.1 s). Hits, kills, gold and health are never predicted.
+* **Prediction** (`predict_player_cmd`) mirrors `GameWorld::run_player_cmd` and must be kept in step with it. It
+  includes choosing an item, for which the gamestate carries the slot of every item. On each snapshot the client
+  restores the server's state at the acknowledged command and replays the newer ones. Corrections fade out over
+  `cl_smooth_time` (0.1 s). Hits, kills, gold and health are never predicted.
 * **Command clock.** Commands should arrive just before the tick that runs them. The client steers its lead by the
   buffer depth the server reports in every snapshot header.
 * **Interpolation.** Other entities are drawn two snapshots in the past (`cl_interp_ratio`), extrapolate for at most two
@@ -61,9 +62,9 @@ Errors of kind `character` are normal: they come from bodies touching, whose com
 `cl_showerror 1` logs each error with its kind, `net_graph 3` shows the counters, `net_clients` and `status` the
 server's view.
 
-Known limits: selecting an item by slot key is confirmed by the server a round trip later; triggers (push, teleport) are
-not predicted; standing on a wall that slides players off is predicted as standing; a listen server accepts no remote
-clients.
+Known limits: the quick switch to the last item is confirmed by the server a round trip later; triggers (push, teleport)
+are not predicted; standing on a wall that slides players off is predicted as standing; a listen server accepts no
+remote clients.
 
 ## 4. Load check: `spike_netsim`
 

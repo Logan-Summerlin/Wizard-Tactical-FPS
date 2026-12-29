@@ -331,7 +331,7 @@ def check_references(r: Report):
     defs = C.CONTENT_DIR / "defs"
     sounds = {s.path for s in SND.SOUNDS} | {""}
     for b in gdf.parse((defs / "surfaces.gdf").read_text(encoding="utf-8")):
-        refs = list(b.get("footsteps", [])) + [b.get(k, [""])[0] for k in ("land_sound", "impact_sound")]
+        refs = [*b.get("footsteps", []), b.get("land_sound", [""])[0]]
         r.check(set(refs) <= sounds, f"surfaces.gdf {b.name}: unknown sounds {sorted(set(refs) - sounds)}")
     items = [b for b in gdf.parse((defs / "items.gdf").read_text(encoding="utf-8")) if b.type == "item"]
     used = {b.name: b.get("viewmodel", [""])[0] for b in items}

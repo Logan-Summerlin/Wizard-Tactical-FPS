@@ -13,6 +13,8 @@ void sv_minions_shutdown();
 
 // The minion definitions (the `minion` blocks of defs/items.gdf, else built in).
 const MinionTable& sv_minion_defs();
+// Reads them again. The names must be the same while a world runs: minions refer to their kind by number.
+void sv_minions_load_definitions();
 
 // Raises the minions of `summon` for `owner` at `at`, to advance along `dir` (horizontal, unit).
 // `item` is the summoning item (ItemTable id + 1). Returns how many rose.

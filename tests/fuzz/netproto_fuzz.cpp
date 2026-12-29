@@ -117,7 +117,9 @@ bool read_gamestate(const u8* data, u32 size, Gamestate* m) {
     check(g.client_slot == 0xFF || g.client_slot < kMaxPlayers);
     check(grim::project_is_map_name(g.map_name.view(), 63));
     check(g.item_count <= kCsMaxItems);
-    for (u32 i = 0; i < g.item_count; ++i) check(std::isfinite(g.item_speed[i]) && g.item_speed[i] >= 0.0f);
+    for (u32 i = 0; i < g.item_count; ++i) {
+        check(std::isfinite(g.item_speed[i]) && g.item_speed[i] >= 0.0f && g.item_slot[i] < ItemSlot::Count);
+    }
     check(move_vars_sane(g.move_vars) && rules_sane(g.rules));
     for (u32 i = 0; i < kCsCount; ++i) check(printable(m->cs.get(i)));
     for (u32 n = 0; n < kMaxEntities; ++n) {
@@ -213,7 +215,10 @@ u32 gen_gamestate(Reader& in) {
     edit_move_vars(in, g.move_vars);
     edit_rules(in, g.rules);
     g.item_count = in.u8() % (kCsMaxItems + 8);  // the writer sends at most kCsMaxItems
-    for (u32 i = 0; i < g.item_count && i < kCsMaxItems; ++i) g.item_speed[i] = in.f32();
+    for (u32 i = 0; i < g.item_count && i < kCsMaxItems; ++i) {
+        g.item_speed[i] = in.f32();
+        g.item_slot[i] = static_cast<ItemSlot>(i % static_cast<u32>(ItemSlot::Count));
+    }
     read_config_strings(in, 24, kCsCount, &g_sent.cs);
     NetBaselines& b = g_sent.baselines;
     b.clear();
@@ -244,7 +249,7 @@ u32 gen_gamestate(Reader& in) {
     check(move_vars_equal(g.move_vars, d.move_vars) && rules_bits_equal(g.rules, d.rules));
     for (u32 i = 0; i < d.item_count; ++i) {
         const f32 s = g.item_speed[i];
-        check(d.item_speed[i] == (std::isfinite(s) && s >= 0.0f ? s : 250.0f));
+        check(d.item_speed[i] == (std::isfinite(s) && s >= 0.0f ? s : 250.0f) && d.item_slot[i] == g.item_slot[i]);
     }
     for (u32 i = 0; i < kCsCount; ++i) check(got.cs.get(i) == net_text(g_sent.cs.get(i)));
     for (u32 i = 0; i < kMaxEntities; ++i) {

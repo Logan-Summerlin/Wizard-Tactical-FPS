@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "engine/core/array.h"
+#include "engine/core/log.h"
 #include "engine/core/string_util.h"
 
 namespace grim {
@@ -300,6 +301,11 @@ private:
 Status gdf_parse(std::string_view text, const char* source_name, GdfDocument& out) {
     GdfParser parser(text, source_name, out);
     return parser.parse();
+}
+
+void gdf_warn_unknown_key(const char* source_name, const GdfNode& node, const char* where) {
+    log_warn("%s:%u: %s: unknown key '%.*s'", source_name, node.line, where, static_cast<int>(node.key.size()),
+             node.key.data());
 }
 
 }  // namespace grim

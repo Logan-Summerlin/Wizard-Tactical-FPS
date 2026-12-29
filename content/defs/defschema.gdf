@@ -1,4 +1,4 @@
-// defschema.gdf -- typed schema of the definition files items.gdf, fx.gdf and materials.gdf.
+// defschema.gdf -- typed schema of every definition file but entities.gdf (which is a schema itself).
 //
 // The entity-schema format (engine/core/entity_schema.h), read by
 // `defc defs <this file> <definition files>` (`python3 tools/dev.py validate`):
@@ -43,6 +43,14 @@ asset sprite {
 asset effect {
     help    "An effect of defs/fx.gdf"
     defined_in "defs/fx.gdf" effect
+}
+asset item {
+    help    "An item of defs/items.gdf"
+    defined_in "defs/items.gdf" item
+}
+asset signature {
+    help    "A signature spell of defs/archetypes.gdf"
+    defined_in "defs/archetypes.gdf" signature
 }
 asset drift {
     help    "A drift pattern of defs/items.gdf"
@@ -707,11 +715,6 @@ base Cast__splash {
         label   "Falloff"
         choice  linear "Linear"
         choice  none "None"
-    }
-    field ward_pen float {
-        label   "Fraction through a ward"
-        min     0
-        max     1
     }
     field self_damage_scale float {
         label   "Self damage scale"
@@ -1643,6 +1646,828 @@ class map point {
     field sky string {
         refers  skybox
         label   "Sky box"
+        required true
+    }
+}
+
+section "modes.gdf: game modes"
+
+class mode point {
+    help "A game mode. The game reads `mode sunder`: the keys with limits up to overtime_max_rounds are rows of GAME_SUNDER_RULES (game/shared/game_rules.h), with the same limits; the keys after them belong to modes without code."
+    field freeze_time float {
+        label   "Freeze and buy time at round start (s)"
+        min     0
+        max     600
+    }
+    field buy_time float {
+        label   "Buying after the freeze time (s)"
+        min     0
+        max     600
+    }
+    field round_time float {
+        label   "Round time (s)"
+        min     5
+        max     3600
+    }
+    field round_end_delay float {
+        label   "Pause after a round (s)"
+        min     0
+        max     120
+    }
+    field plant_time float {
+        label   "Plant channel (s)"
+        min     0.1
+        max     60
+    }
+    field rift_timer float {
+        label   "From the plant to the eruption (s)"
+        min     1
+        max     600
+    }
+    field seal_time float {
+        label   "Seal channel (s)"
+        min     0.1
+        max     120
+    }
+    field seal_time_sigil float {
+        label   "Seal channel with a Sealing Sigil (s)"
+        min     0.1
+        max     120
+    }
+    field seal_progress_kept float {
+        label   "Seal progress kept after an interruption (fraction)"
+        min     0
+        max     1
+    }
+    field max_rounds integer {
+        label   "Rounds of regulation"
+        min     2
+        max     98
+    }
+    field overtime_max_rounds integer {
+        label   "Rounds of one overtime"
+        min     2
+        max     30
+    }
+    field display_name string {
+        label   "Display name"
+    }
+    field based_on string {
+        label   "The mode it changes"
+    }
+    field economy string {
+        label   "Economy of economy.gdf, or none"
+    }
+    field teams choices {
+        label   "Teams"
+        choice  covenant "Covenant"
+        choice  wardens "Wardens"
+        choice  none "None"
+    }
+    field attackers choices {
+        label   "The attacking team"
+        choice  covenant "Covenant"
+        choice  wardens "Wardens"
+    }
+    field team_size integer {
+        label   "Players of a team"
+        min     1
+        max     16
+    }
+    field team_sizes integer {
+        label   "Players of each team"
+        min     1
+        max     16
+    }
+    field alt_team_sizes integer {
+        label   "Players of each team, the larger variant"
+        min     1
+        max     16
+    }
+    field min_players integer {
+        label   "Fewest players"
+        min     1
+        max     32
+    }
+    field max_players integer {
+        label   "Most players"
+        min     1
+        max     32
+    }
+    field respawn choices {
+        label   "Players come back during a round"
+        choice  true "True"
+        choice  false "False"
+    }
+    field respawn_delay float {
+        label   "Seconds until they do"
+        min     0
+        max     60
+    }
+    field spawn_protection float {
+        label   "Seconds without damage after a spawn"
+        min     0
+        max     30
+    }
+    field time_limit float {
+        label   "Length of a match (s)"
+        min     0
+        max     7200
+    }
+    field score_limit integer {
+        label   "Team score that wins"
+        min     0
+        max     1000
+    }
+    field frag_limit integer {
+        label   "Kills that win"
+        min     0
+        max     1000
+    }
+    field free_spell_selection choices {
+        label   "Any item at any time"
+        choice  true "True"
+        choice  false "False"
+    }
+    field spellbooks integer {
+        label   "Saved Spellbooks of a player"
+        min     1
+        max     20
+    }
+    field page_budget integer {
+        label   "Pages of a Spellbook"
+        min     1
+        max     100
+    }
+    field side_swap string {
+        refers  item
+        label   "Pairs of side-exclusive items"
+    }
+    field pickups string {
+        label   "Pickups on the map"
+    }
+    field bhop_cap float {
+        label   "Bunny hop speed cap (0 = none)"
+        min     0
+        max     10
+    }
+    field start_planted choices {
+        label   "Rounds start with a planted Rift"
+        choice  true "True"
+        choice  false "False"
+    }
+    field random_site choices {
+        label   "... at a random Nexus"
+        choice  true "True"
+        choice  false "False"
+    }
+    field bots choices {
+        label   "With bots"
+        choice  true "True"
+        choice  false "False"
+    }
+    field trajectory_preview choices {
+        label   "Shows where a throw goes"
+        choice  true "True"
+        choice  false "False"
+    }
+}
+
+class mode__friendly_fire point {
+    help "Damage to teammates, as a share."
+    field direct float {
+        label   "Direct hits"
+        min     0
+        max     1
+    }
+    field area float {
+        label   "Area damage"
+        min     0
+        max     1
+    }
+}
+
+class mode__buy_menu point {
+    help "The categories in key order, each with its items in menu order."
+    field primary string {
+        refers  item
+        label   "Foci"
+    }
+    field secondary string {
+        refers  item
+        label   "Wands"
+    }
+    field utility string {
+        refers  item
+        label   "Utilities"
+    }
+    field equipment string {
+        refers  item
+        label   "Equipment"
+    }
+}
+
+class spellbook_default point {
+    help "A Spellbook new players start with."
+    field display_name string {
+        label   "Display name"
+        required true
+    }
+    field items string {
+        refers  item
+        label   "Items"
+    }
+}
+
+section "economy.gdf: money"
+
+class economy point {
+    help "The gold of a mode: rows of GAME_SUNDER_RULES (game/shared/game_rules.h), with the same limits."
+    field start_gold integer {
+        label   "At the start of each half"
+        min     0
+        max     65535
+    }
+    field max_gold integer {
+        label   "The most a player has"
+        min     0
+        max     65535
+    }
+    field overtime_start_gold integer {
+        label   "At the start of each overtime half"
+        min     0
+        max     65535
+    }
+    field win_elimination integer {
+        label   "Won by elimination"
+        min     0
+        max     65535
+    }
+    field win_time_expired integer {
+        label   "Won on time"
+        min     0
+        max     65535
+    }
+    field win_rift_eruption integer {
+        label   "Won by the eruption"
+        min     0
+        max     65535
+    }
+    field win_seal integer {
+        label   "Won by the Seal"
+        min     0
+        max     65535
+    }
+    field loss_bonus integer {
+        label   "For a lost round, by loss level"
+        min     0
+        max     65535
+    }
+    field covenant_lose_after_plant integer {
+        label   "Covenant that lost after planting"
+        min     0
+        max     65535
+    }
+    field plant_reward integer {
+        label   "For the plant"
+        min     0
+        max     65535
+    }
+    field seal_reward integer {
+        label   "For the Seal"
+        min     0
+        max     65535
+    }
+    field kill_reward_default integer {
+        label   "Kill with an item without a kill_reward"
+        min     0
+        max     65535
+    }
+    field teamkill_penalty integer {
+        label   "Taken for a team kill"
+        min     0
+        max     65535
+    }
+    field unlimited choices {
+        label   "Gold is not spent (Practice, no code)"
+        choice  true "True"
+        choice  false "False"
+    }
+}
+
+section "bots.gdf: skill levels, names and buy lists"
+
+class skill point {
+    help "A skill level of the bots (BotSkill in game/server/bot_defs.h)."
+    field reaction float {
+        label   "First sight to first cast (s)"
+        min     0
+        max     5
+    }
+    field aim_error float {
+        label   "Aim error at the first cast (degrees)"
+        min     0
+        max     45
+    }
+    field aim_floor float {
+        label   "Aim error that stays (degrees)"
+        min     0
+        max     20
+    }
+    field track_lag float {
+        label   "Lag behind a moving target (s)"
+        min     0
+        max     2
+    }
+    field turn_rate float {
+        label   "Turn rate (degrees/s)"
+        min     30
+        max     3600
+    }
+    field overshoot float {
+        label   "Share of a flick that overshoots"
+        min     0
+        max     1
+    }
+    field head_chance float {
+        label   "Share aimed at the head"
+        min     0
+        max     1
+    }
+    field stop_chance float {
+        label   "Share of casts standing still"
+        min     0
+        max     1
+    }
+    field tap_interval float {
+        label   "Between presses of the trigger (s)"
+        min     0
+        max     5
+    }
+    field utility string {
+        refers  item
+        label   "Utilities it throws"
+    }
+}
+
+class names point {
+    help "The names of bots that join without one."
+    field list string {
+        label   "Names"
+        required true
+    }
+}
+
+class buy point {
+    help "What the bots of a side buy, in order of preference."
+    field primary string {
+        refers  item
+        label   "A full buy"
+    }
+    field force string {
+        refers  item
+        label   "A forced buy"
+    }
+    field armour string {
+        refers  item
+        label   "Armour"
+    }
+    field utility string {
+        refers  item
+        label   "Utilities"
+    }
+    field sigil string {
+        refers  item
+        label   "With gold to spare"
+    }
+}
+
+section "archetypes.gdf: archetypes and signature spells"
+
+class archetype_rules point {
+    help "Rules of the choice."
+    field limit_per_team integer {
+        label   "Players of a team with the same one"
+        min     1
+        max     5
+    }
+}
+
+class archetype point {
+    help "An archetype; playable when its signature has code."
+    field display_name string {
+        label   "Display name"
+        required true
+    }
+    field school choices {
+        label   "School"
+        choice  none "None"
+        choice  fire "Fire"
+        choice  frost "Frost"
+        choice  storm "Storm"
+        choice  arcane "Arcane"
+        choice  death "Death"
+        choice  martial "Martial"
+        choice  wind "Wind"
+    }
+    field fantasy string {
+        label   "What it is (design notes)"
+    }
+    field melee string {
+        refers  item
+        label   "Melee weapon (no code)"
+    }
+    field signature string {
+        refers  signature
+        label   "Signature spell"
+        required true
+    }
+}
+
+class archetype__passive point {
+    help "What it is always better at. Only name, recharge_time_mult, heal_on_kill and heal_max_health have code."
+    field name string {
+        label   "Name"
+        required true
+    }
+    field recharge_time_mult float {
+        label   "Recharge time x"
+        min     0.1
+        max     4
+    }
+    field heal_on_kill float {
+        label   "Health per kill"
+        min     0
+        max     1000
+    }
+    field heal_max_health float {
+        label   "... up to"
+        min     1
+        max     1000
+    }
+    field utility_slots integer {
+        label   "Utilities carried"
+        min     1
+        max     8
+    }
+    field minion_lifetime_mult float {
+        label   "Lifetime of its minions x"
+        min     0.1
+        max     10
+    }
+    field grave_bell_cost integer {
+        label   "Price of a Grave Bell"
+        min     0
+        max     16000
+    }
+    field ward_cost_mult float {
+        label   "Price of a Ward x"
+        min     0
+        max     4
+    }
+    field ward_hood_cost_mult float {
+        label   "Price of Ward and Hood x"
+        min     0
+        max     4
+    }
+    field walk_scale float {
+        label   "Walking speed x"
+        min     0
+        max     1
+    }
+    field landing_volume_mult float {
+        label   "Loudness of landings x"
+        min     0
+        max     4
+    }
+    field bow_draw_time_mult float {
+        label   "Time to draw a bow x"
+        min     0.1
+        max     4
+    }
+}
+
+class signature point {
+    help "A signature spell. The keys after impact_fx belong to signatures without code."
+    field display_name string {
+        label   "Display name"
+        required true
+    }
+    field delivery choices {
+        label   "Delivery"
+        required true
+        choice  barrier "Barrier"
+        choice  projectile "Projectile"
+        choice  blink "Blink"
+        choice  summon "Summon"
+        choice  shield "Shield"
+        choice  familiar "Familiar"
+    }
+    field school choices {
+        label   "School"
+        choice  none "None"
+        choice  fire "Fire"
+        choice  frost "Frost"
+        choice  storm "Storm"
+        choice  arcane "Arcane"
+        choice  death "Death"
+        choice  martial "Martial"
+        choice  wind "Wind"
+    }
+    field charges integer {
+        label   "Charges a round"
+        min     0
+        max     9
+    }
+    field max_charges integer {
+        label   "Most charges"
+        min     1
+        max     9
+    }
+    field refund_on_kill choices {
+        label   "The charge returns when the marked target dies"
+        choice  true "True"
+        choice  false "False"
+    }
+    field kill_reward integer {
+        label   "Gold for a kill with it"
+        min     0
+        max     16000
+    }
+    field range float {
+        label   "Reach (u)"
+        min     64
+        max     8192
+    }
+    field size float {
+        label   "Width, height, thickness (u)"
+        min     1
+        max     2048
+    }
+    field rise_time float {
+        label   "Time to rise (s)"
+        min     0
+        max     10
+    }
+    field health float {
+        label   "Health"
+        min     1
+        max     100000
+    }
+    field duration float {
+        label   "Lasts (s)"
+        min     0.1
+        max     600
+    }
+    field dissolve_time float {
+        label   "Time to vanish (s)"
+        min     0
+        max     10
+    }
+    field speed float {
+        label   "Speed (u/s)"
+        min     1
+        max     100000
+    }
+    field radius float {
+        label   "Collision half size (u)"
+        min     0
+        max     64
+    }
+    field lifetime float {
+        label   "Flies for (s)"
+        min     0.05
+        max     30
+    }
+    field status choices {
+        label   "Status"
+        choice  burn "Burn"
+        choice  chill "Chill"
+        choice  shock "Shock"
+        choice  marked "Marked"
+        choice  blind "Blind"
+        choice  rime "Rime"
+        choice  revealed "Revealed"
+        choice  grounded "Grounded"
+    }
+    field status_duration float {
+        label   "... for (s)"
+        min     0
+        max     60
+    }
+    field damage_taken_mult float {
+        label   "Damage the marked take x"
+        min     1
+        max     4
+    }
+    field cast_sound string {
+        refers  sound
+        label   "Cast sound"
+    }
+    field end_sound string {
+        refers  sound
+        label   "End sound"
+    }
+    field model string {
+        label   "Model"
+    }
+    field flight_fx string {
+        refers  effect
+        label   "Flight effect"
+    }
+    field impact_fx string {
+        refers  effect
+        label   "Impact effect"
+    }
+    field blocks choices {
+        label   "What it blocks"
+        choice  movement "Movement"
+        choice  spells "Spells"
+        choice  vision "Vision"
+    }
+    field gravity float {
+        label   "Gravity x"
+        min     0
+        max     10
+    }
+    field visible_through_walls choices {
+        label   "The marked are seen through walls"
+        choice  true "True"
+        choice  false "False"
+    }
+    field distance float {
+        label   "Distance (u)"
+        min     0
+        max     4096
+    }
+    field travel_time float {
+        label   "Time for it (s)"
+        min     0
+        max     10
+    }
+    field keep_horizontal_speed float {
+        label   "Share of the speed kept"
+        min     0
+        max     1
+    }
+    field audible float {
+        label   "Heard within (u)"
+        min     0
+        max     65536
+    }
+    field flash choices {
+        label   "Shows a flash"
+        choice  true "True"
+        choice  false "False"
+    }
+    field corpse_range float {
+        label   "Reach to a corpse (u)"
+        min     0
+        max     4096
+    }
+    field line_of_sight choices {
+        label   "Needs a clear line"
+        choice  true "True"
+        choice  false "False"
+    }
+    field minion string {
+        label   "Minion"
+    }
+    field fallback_minion string {
+        refers  minion
+        label   "Minion without a corpse"
+    }
+    field fallback_count integer {
+        label   "How many"
+        min     1
+        max     8
+    }
+    field max_active_time float {
+        label   "Held for at most (s)"
+        min     0
+        max     60
+    }
+    field block_projectiles float {
+        label   "Share of projectile damage blocked"
+        min     0
+        max     1
+    }
+    field block_melee float {
+        label   "Share of melee damage blocked"
+        min     0
+        max     1
+    }
+    field block_hitscan float {
+        label   "Share of hitscan damage blocked"
+        min     0
+        max     1
+    }
+    field move_speed float {
+        label   "Move speed meanwhile (u/s)"
+        min     0
+        max     400
+    }
+    field allow_casting choices {
+        label   "Casting meanwhile"
+        choice  true "True"
+        choice  false "False"
+    }
+    field spot_on_radar choices {
+        label   "Shows enemies on the radar"
+        choice  true "True"
+        choice  false "False"
+    }
+}
+
+class signature__bash point {
+    help "The blow of a shield (no code)."
+    field damage float {
+        label   "Damage"
+        min     0
+        max     1000
+    }
+    field knockback float {
+        label   "Knockback (u/s)"
+        min     0
+        max     10000
+    }
+    field range float {
+        label   "Reach (u)"
+        min     0
+        max     4096
+    }
+    field interval float {
+        label   "Between blows (s)"
+        min     0
+        max     60
+    }
+}
+
+class signature__dive point {
+    help "The dive of a familiar (no code)."
+    field status choices {
+        label   "Status"
+        choice  revealed "Revealed"
+    }
+    field duration float {
+        label   "... for (s)"
+        min     0
+        max     60
+    }
+    field targets integer {
+        label   "Targets"
+        min     1
+        max     10
+    }
+}
+
+section "surfaces.gdf: surface types"
+
+class surface point {
+    help "A surface type of materials.gdf."
+    field footsteps string {
+        refers  sound
+        label   "Footstep sounds"
+    }
+    field footstep_pitch float {
+        label   "Footstep pitch x"
+        min     0.25
+        max     4
+    }
+    field footstep_volume float {
+        label   "Footstep volume x"
+        min     0
+        max     4
+    }
+    field land_sound string {
+        refers  sound
+        label   "Landing sound"
+    }
+    field penetration float {
+        label   "Resistance to bolts per 8 units"
+        min     0.01
+        max     1000
+    }
+}
+
+section "lightstyles.gdf: animated lights"
+
+class lightstyle_settings point {
+    help "For all light styles."
+    field rate_hz float {
+        label   "Letters played a second"
+        min     0.1
+        max     1000
+    }
+}
+
+class lightstyle point {
+    help "`lightstyle <index>`: a brightness pattern."
+    field name string {
+        label   "What it looks like"
+    }
+    field pattern string {
+        label   "Letters a (dark) to z (double)"
         required true
     }
 }

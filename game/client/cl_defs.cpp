@@ -5,6 +5,7 @@
 #include "engine/core/memory.h"
 #include "engine/fs/fs.h"
 #include "game/client/cl_local.h"
+#include "game/server/sv_main.h"
 
 namespace game {
 
@@ -14,7 +15,7 @@ struct DefsState {
     ArchetypeTable* archetypes = nullptr;
     SpellTable* spells = nullptr;
     const ItemTable* items = nullptr;  // the table `spells` was loaded for
-    u32 item_count = 0;
+    u32 version = 0;                   // sv_definitions_version() they were loaded at
 };
 
 DefsState& ds() {
@@ -26,7 +27,6 @@ void load_spells(DefsState& s, const ItemTable& items) {
     if (s.spells) grim::mem_delete(s.spells);
     s.spells = grim::mem_new<SpellTable>(grim::MemTag::Game);
     s.items = &items;
-    s.item_count = items.count();
     if (grim::fs_initialized() && grim::fs_exists("defs/items.gdf")) {
         grim::Result<grim::Blob> text = grim::fs_read_text("defs/items.gdf", grim::MemTag::Temp);
         if (text && s.spells->load_gdf(text->text(), "defs/items.gdf", items).ok()) return;
@@ -35,16 +35,26 @@ void load_spells(DefsState& s, const ItemTable& items) {
     s.spells->load_builtin(items);
 }
 
+// Drops the tables when the server's definitions, the items they go with, were read again (`reload_defs`, a new map).
+DefsState& current() {
+    DefsState& s = ds();
+    if (s.version != sv_definitions_version()) {
+        cl_defs_shutdown();
+        s.version = sv_definitions_version();
+    }
+    return s;
+}
+
 }  // namespace
 
 const SpellTable& cl_spells(const ItemTable& items) {
-    DefsState& s = ds();
-    if (!s.spells || s.items != &items || s.item_count != items.count()) load_spells(s, items);
+    DefsState& s = current();
+    if (!s.spells || s.items != &items) load_spells(s, items);
     return *s.spells;
 }
 
 const ArchetypeTable& cl_archetypes() {
-    DefsState& s = ds();
+    DefsState& s = current();
     if (s.archetypes) return *s.archetypes;
     s.archetypes = grim::mem_new<ArchetypeTable>(grim::MemTag::Game);
     if (grim::fs_initialized() && grim::fs_exists("defs/archetypes.gdf")) {
