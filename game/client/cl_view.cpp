@@ -7,6 +7,7 @@
 #include "engine/audio/audio.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
@@ -17,6 +18,7 @@
 #include "engine/render/scene.h"
 #include "engine/render/view.h"
 #include "engine/render/world.h"
+#include "game/client/cl_ambient.h"
 #include "game/client/cl_character.h"
 #include "game/client/cl_footsteps.h"
 #include "game/client/cl_freecam.h"
@@ -29,6 +31,8 @@
 #include "game/client/cl_viewmodel_anim.h"
 #include "game/client/cl_viewmodel_motion.h"
 #include "game/client/cl_voice.h"
+#include "game/server/minion_defs.h"
+#include "game/server/sv_minions.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_cast.h"
 
@@ -50,7 +54,8 @@ grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other ch
 
 constexpr const char* kFallbackViewmodel = "viewmodels/v_hex_wand";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
-constexpr u32 kNamedModels = 6;     // models the server names: the barriers (Arcane, Ice Wall, Bulwark), the minions
+constexpr u32 kMaxSummonedModels = 16;
+constexpr u32 kNamedModels = 6;  // models the server names: the barriers (Arcane, Ice Wall, Bulwark), the minions
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
 // Units ahead of the focus at which the own first-person beam starts, and the scale of its width and jitter: seen along
@@ -69,7 +74,7 @@ constexpr u32 kWallFxPoints = 4;
 // What a running channel draws and plays: its effect along the view and its loop.
 struct ChannelPresentation {
     grim::FxHandle fx;
-    grim::VoiceHandle loop;
+    LoopVoice loop;
     u16 item = 0;  // the item (id + 1) whose channel it shows
 };
 
@@ -83,8 +88,8 @@ struct EntityPresentation {
     grim::FxHandle mode_fx;
     u8 mode_fx_kind = 0;
     u32 next_pulse_tick = 0;
-    // Ambient loop sounds.
-    grim::VoiceHandle loop;
+    // The loop the server says it sounds with.
+    LoopVoice loop;
     u16 loop_sound = 0;
     // Characters: a running channel.
     ChannelPresentation channel;
@@ -118,6 +123,8 @@ struct ViewState {
     // Models by config string model id (barriers, minions), looked up once.
     grim::ModelHandle named[kNamedModels];
     u16 named_id[kNamedModels] = {};
+    grim::ModelHandle summoned[kMaxSummonedModels];  // see load_summoned_models
+    u32 summoned_count = 0;
     grim::ModelHandle ghost;  // the Wizard's Barrier ghost (by its signature's model name)
     bool ghost_looked_up = false;
     ViewmodelCache viewmodels[kMaxViewmodels];
@@ -135,6 +142,8 @@ struct ViewState {
     ViewmodelMotion vm_motion;
     u32 projectile_fx_pending[kMaxEntities / 32] = {};  // projectile entities whose flight fx came from an event
     grim::FxId projectile_fx_id[kMaxEntities] = {};
+    f32 frame_seconds = 0.0f;
+    grim::AudioListener listener;     // of the frame drawn last
     f32 fog_cover = 0.0f;             // 0..1: how deep the camera is inside an unparted fog field this frame
     ChannelPresentation own_channel;  // the viewed player's channel (drawn from the viewmodel's focus)
     Vec3 vm_focus;                    // the viewmodel's focus_tip in the main view (vm_focus_valid)
@@ -155,7 +164,6 @@ void load_characters() {
     ViewState& s = vw();
     s.characters_loaded = true;
     s.plain_model = grim::model_get(kPlainCharacterModel);
-    s.dummy_model = grim::model_get(kDummyModel);
     for (u32 t = 0; t < kTeamCount; ++t) {
         if (t == kTeamNone) continue;
         for (u32 i = 0; i < kRosterPerTeam; ++i) {
@@ -174,17 +182,50 @@ grim::ModelHandle load_model_file(std::string_view name) {
 }
 
 // A model the server names by its config string id: loaded the first time it is drawn.
-grim::ModelHandle named_model(const ClientFrame& f, u16 model_id) {
+grim::ModelHandle named_model(const ConfigStrings* strings, u16 model_id) {
     ViewState& s = vw();
-    if (!model_id || !f.cs) return {};
+    if (!model_id || !strings) return {};
     for (u32 i = 0; i < kNamedModels; ++i) {
         if (s.named_id[i] == model_id) return s.named[i];
         if (s.named_id[i] != 0) continue;
         s.named_id[i] = model_id;
-        s.named[i] = load_model_file(f.cs->model_name(model_id));
+        s.named[i] = load_model_file(strings->model_name(model_id));
         return s.named[i];
     }
     return {};
+}
+
+// The models a spell can put into the world. The server names one when it first appears; held here, it is in memory then.
+void load_summoned_models(const ItemTable& items) {
+    ViewState& s = vw();
+    const auto keep = [&s](std::string_view name) {
+        if (s.summoned_count == kMaxSummonedModels) return;
+        const grim::ModelHandle h = load_model_file(name);
+        if (h.valid()) s.summoned[s.summoned_count++] = h;
+    };
+    for (u32 i = 0; i < items.count(); ++i) {
+        const ItemSpellDef* def = cl_spells(items).item(i);
+        if (!def) continue;
+        for (const CastDef& cast : def->cast) keep(cast.barrier.model.view());
+    }
+    const MinionTable& minions = sv_minion_defs();
+    for (u32 i = 0; i < minions.count(); ++i) keep(minions.at(i).model.view());
+}
+
+// The model of the Barrier's ghost: only the Wizard has one.
+grim::ModelHandle ghost_model(const SignatureDef& sig) {
+    ViewState& s = vw();
+    if (!s.ghost_looked_up) {
+        s.ghost_looked_up = true;
+        s.ghost = load_model_file(sig.model.view());
+    }
+    return s.ghost;
+}
+
+grim::ModelHandle dummy_model() {
+    ViewState& s = vw();
+    if (!s.dummy_model.valid()) s.dummy_model = grim::model_get(kDummyModel);
+    return s.dummy_model;
 }
 
 // The model of a player (one of the team's characters, by the slot), a dummy or a minion. All share the blockout's
@@ -194,9 +235,9 @@ grim::ModelHandle character_model(const ClientFrame& f, const EntityState& es) {
     if (!s.characters_loaded) load_characters();
     grim::ModelHandle own;
     if (es.type == static_cast<u8>(EntityType::Minion)) {
-        own = named_model(f, es.model_id);
+        own = named_model(f.cs, es.model_id);
     } else if (es.type == static_cast<u8>(EntityType::Dummy)) {
-        own = s.dummy_model;
+        own = dummy_model();
     } else if (es.team < kTeamCount && es.number > 0) {
         const RosterPick pick = roster_pick(es.team, es.number - 1u);
         own = s.roster[pick.team][pick.index];
@@ -566,7 +607,7 @@ void barrier_phase_fx(EntityPresentation& p, const ClientFrame& f, const EntityS
 // when it goes down), fullbright; a hit flashes it, a dissolving one fades.
 void draw_barrier(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
     if (es.held_item) barrier_phase_fx(p, f, es);
-    const grim::ModelHandle model = named_model(f, static_cast<u16>(es.model_id));
+    const grim::ModelHandle model = named_model(f.cs, static_cast<u16>(es.model_id));
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
@@ -590,12 +631,7 @@ void draw_barrier_ghost(const ClientFrame& f, const grim::RenderView& view) {
     if (!sig || sig->delivery != SignatureDelivery::Barrier) return;
     BarrierPlacement place;
     if (!barrier_placement(*f.collision, *sig, 0.7f, view.origin, grim::angles_forward(view.angles), &place)) return;
-    ViewState& s = vw();
-    if (!s.ghost_looked_up) {
-        s.ghost_looked_up = true;
-        s.ghost = load_model_file(sig->model.view());
-    }
-    const grim::ModelHandle model = s.ghost;
+    const grim::ModelHandle model = ghost_model(*sig);
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
@@ -691,25 +727,16 @@ void update_field(EntityPresentation& p, const ClientFrame& f, const EntityState
     p.fx = grim::fx_spawn(name, fp);
 }
 
-void update_loop_sound(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+void update_loop_sound(EntityPresentation& p, const ClientFrame& f, const EntityState& es, Vec3 listener, f32 dt) {
     const u16 want = (es.effect_bits & kEfStartOff) ? static_cast<u16>(0) : es.loop_sound;
-    if (want != p.loop_sound) {
-        if (p.loop.valid()) grim::sound_stop(p.loop);
-        p.loop = {};
-        p.loop_sound = want;
-        if (want && f.cs && grim::audio_initialized()) {
-            const grim::SoundDefId def = grim::sound_def_find(f.cs->sound_name(want));
-            if (def.valid()) {
-                grim::PlayParams pp = grim::PlayParams::at(es.origin);
-                pp.loop = true;
-                p.loop = grim::sound_play(def, pp);
-            }
-        }
-    } else if (p.loop.valid()) {
-        grim::sound_set_position(p.loop, es.origin);
-    }
+    if (want != p.loop_sound) p.loop.stop();
+    p.loop_sound = want;
+    if (!want || !f.cs) return;
+    // An ambient_sound sounds as the mapper set it, another entity as its sound is defined.
+    const AmbientLoop* ambient = es.type == static_cast<u8>(EntityType::Sound) ? ambient_at(es.origin) : nullptr;
+    p.loop.update(grim::sound_def_find(f.cs->sound_name(want)),
+                  ambient ? ambient_params(*ambient) : grim::PlayParams::at(es.origin), listener, dt);
 }
-
 // One looping effect per entity for the Sunder visuals (kind 0 = none).
 enum ModeFxKind : u8 { kModeFxNone = 0, kModeFxSeed, kModeFxRift, kModeFxGlint };
 
@@ -768,7 +795,7 @@ void draw_rift(EntityPresentation& p, const ClientFrame& f, const EntityState& e
 
 void stop_channel(ChannelPresentation& c) {
     if (c.fx.valid()) grim::fx_stop(c.fx, false);
-    if (c.loop.valid()) grim::sound_stop(c.loop);
+    c.loop.stop();
     c = ChannelPresentation{};
 }
 
@@ -807,17 +834,10 @@ void update_channel(ChannelPresentation& c, const ClientFrame& f, const CastDef*
         grim::fx_set_motion(c.fx, from, dir, Vec3());
         grim::fx_set_endpoints(c.fx, from, end);
     }
-    if (c.loop.valid()) {
-        grim::sound_set_position(c.loop, from);
-    } else if (!cd->loop_sound.name.empty() && grim::audio_initialized()) {
-        const grim::SoundDefId def = grim::sound_def_find(cd->loop_sound.name.view());
-        if (def.valid()) {
-            grim::PlayParams pp = grim::PlayParams::at(from);
-            pp.loop = true;
-            pp.entity = owner;
-            c.loop = grim::sound_play(def, pp);
-        }
-    }
+    if (cd->loop_sound.name.empty()) return;
+    grim::PlayParams pp = grim::PlayParams::at(from);
+    pp.entity = owner;
+    c.loop.update(grim::sound_def_find(cd->loop_sound.name.view()), pp, vw().listener.position, vw().frame_seconds);
 }
 
 // Another character's channel (kEfSpellChanneling): drawn from a point in front of its eye.
@@ -848,7 +868,7 @@ void drop_presentation(EntityPresentation& p) {
     stop_channel(p.channel);
     if (p.mode_fx.valid()) grim::fx_stop(p.mode_fx, false);
     if (p.fx.valid()) grim::fx_stop(p.fx, false);
-    if (p.loop.valid()) grim::sound_stop(p.loop);
+    p.loop.stop();
     p = EntityPresentation{};
 }
 
@@ -998,25 +1018,46 @@ void view_shutdown() {
     s.characters_loaded = false;
     character_shutdown();
     voice_shutdown();
-    for (u32 i = 0; i < kNamedModels; ++i) {
-        release(s.named[i]);
-        s.named_id[i] = 0;
-    }
+    for (u32 i = 0; i < s.summoned_count; ++i) release(s.summoned[i]);
+    s.summoned_count = 0;
     release(s.ghost);
     s.ghost_looked_up = false;
     s.vm_model = {};
     s.initialized = false;
 }
 
+void view_preload(const ItemTable& items, std::string_view map_entities) {
+    ViewState& s = vw();
+    if (!s.characters_loaded) load_characters();
+    if (map_entities.find("\"info_target_dummy\"") != std::string_view::npos) dummy_model();
+    character_preload(items);
+    viewmodel_for({});
+    for (u32 i = 0; i < items.count(); ++i) viewmodel_for(items.at(i).viewmodel.view());
+    const ArchetypeTable& t = cl_archetypes();
+    for (u32 i = 0; i < t.count(); ++i) {
+        const SignatureDef* sig = t.signature_of(static_cast<i32>(i));
+        if (sig && sig->delivery == SignatureDelivery::Barrier) ghost_model(*sig);
+    }
+    if (s.summoned_count == 0) load_summoned_models(items);
+    grim::log_debug("client: models of the map are loaded");
+}
+
 void view_reset() {
     ViewState& s = vw();
     for (EntityPresentation& p : s.ents) {
-        if (p.fx.valid() || p.loop.valid() || p.mode_fx.valid() || p.channel.item) drop_presentation(p);
+        if (p.fx.valid() || p.loop_sound || p.mode_fx.valid() || p.channel.item) drop_presentation(p);
         p = EntityPresentation{};
     }
     stop_channel(s.own_channel);
     for (u32& w : s.projectile_fx_pending) w = 0;
     for (u64& w : s.brush_hidden) w = 0;  // a newly bound map shows every brush model
+    // Their ids belong to the config strings of the world before.
+    for (u32 i = 0; i < kNamedModels; ++i) {
+        if (s.named[i].valid()) grim::model_release(s.named[i]);
+        s.named[i] = {};
+        s.named_id[i] = 0;
+    }
+    s.listener = grim::AudioListener();
     character_reset();
     footsteps_reset();
     voice_reset();
@@ -1058,6 +1099,7 @@ grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 wi
 }
 
 f32 view_fog_cover() { return vw().fog_cover; }
+grim::AudioListener view_listener() { return vw().listener; }
 
 void view_play_events(const ClientFrame& frame, const grim::RenderView& view) {
     GRIM_UNUSED(view);
@@ -1065,8 +1107,11 @@ void view_play_events(const ClientFrame& frame, const grim::RenderView& view) {
 }
 
 void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt) {
+    GRIM_PROFILE_SCOPE("draw scene");
     ViewState& s = vw();
     ++s.frame;
+    s.frame_seconds = dt;
+    s.listener = grim::audio_listener_from_angles(view.origin, view.angles);
     s.fog_cover = 0.0f;
     for (const EntityState& es : frame.entities) {
         if (es.number >= kMaxEntities) continue;
@@ -1109,7 +1154,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
             case EntityType::Brush: update_brush(p, es); break;
             default: break;
         }
-        if (es.loop_sound || p.loop.valid()) update_loop_sound(p, frame, es);
+        if (es.loop_sound || p.loop_sound) update_loop_sound(p, frame, es, view.origin, dt);
     }
     // The own player is not in the entity list when it comes from a NetClient: in the free camera
     // (spectating yourself) draw it from the player state.
@@ -1136,7 +1181,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
     // Entities that left the frame.
     for (EntityPresentation& p : s.ents) {
         if (p.seen_frame != s.frame &&
-            (p.handle != 0 || p.fx.valid() || p.loop.valid() || p.mode_fx.valid() || p.channel.item)) {
+            (p.handle != 0 || p.fx.valid() || p.loop_sound || p.mode_fx.valid() || p.channel.item)) {
             drop_presentation(p);
         }
     }
@@ -1148,7 +1193,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
     freecam_add_lights();
     map_fx_draw(dt);
     grim::fx_update(dt, view);
-    if (grim::audio_initialized()) grim::audio_update(grim::audio_listener_from_angles(view.origin, view.angles));
+    ambient_update(view.origin, dt);
 }
 
 }  // namespace game

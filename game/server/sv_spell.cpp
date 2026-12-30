@@ -104,6 +104,7 @@ void build_state(SpellWorld& sw, GameWorld& w) {
     sw.hitboxes = &r.hitboxes;
     sw.trace.bind(&w, sw.hitboxes);
     sw.history.clear();
+    sw.shots.clear();
     sw.lagcomp.restore();
     for (BurnState& b : sw.burns) b = BurnState{};
     sw.stats = CombatStats{};
@@ -306,6 +307,21 @@ void hook_entity_free(GameWorld& w, EntityHandle h, void*) {
     }
 }
 
+// Burns and the fields on the ground (the rest follows from the world).
+void hook_state_hash(const GameWorld& w, grim::Hasher64& hash, void*) {
+    const SpellWorld* sw = sv_spell_world(w);
+    if (!sw) return;
+    const auto add = [&hash](const auto&... v) { (hash.update(&v, sizeof(v)), ...); };
+    for (const BurnState& b : sw->burns) {
+        if (b.end_tick) add(b.end_tick, b.next_tick, b.attacker.value, b.item, b.ward_pen);
+    }
+    for (const FieldState& f : sw->fields) {
+        if (!f.entity.valid()) continue;
+        add(f.entity.value, f.owner.value, f.center.x, f.center.y, f.center.z, f.radius, f.dps, f.end_tick,
+            f.parted_until, f.next_damage_tick, f.item, f.healed);
+    }
+}
+
 // ---- Commands ----
 
 void print_cast(const char* label, const CastDef& c, const SpellTable& t) {
@@ -391,6 +407,11 @@ bool sv_vision_blocked(const GameWorld& world, Vec3 from, Vec3 to) {
     return sw && combat_vision_blocked(*sw, from, to);
 }
 
+bool sv_sees(const GameWorld& world, Vec3 from, Vec3 to) {
+    return !world.collision().trace(from, to, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit() &&
+           !sv_vision_blocked(world, from, to);
+}
+
 const CharacterHitboxModel& sv_hitbox_model() {
     load_hitbox_model();
     return registry().hitboxes;
@@ -416,6 +437,7 @@ void sv_spells_init() {
     GameSystem s;
     s.name = "spells";
     s.order = 100;
+    s.on_state_hash = hook_state_hash;
     s.on_map_load = hook_map_load;
     s.on_map_unload = hook_map_unload;
     s.on_tick_begin = hook_tick_begin;

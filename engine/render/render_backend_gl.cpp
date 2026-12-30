@@ -43,6 +43,10 @@ using PfnDebugMessageControl = void(GRIM_GLAPI*)(GLenum source, GLenum type, GLe
                                                  const GLuint* ids, GLboolean enabled);
 using PfnPushDebugGroup = void(GRIM_GLAPI*)(GLenum source, GLuint id, GLsizei length, const GLchar* message);
 using PfnPopDebugGroup = void(GRIM_GLAPI*)();
+using PfnGenQueries = void(GRIM_GLAPI*)(GLsizei n, GLuint* ids);
+using PfnQueryCounter = void(GRIM_GLAPI*)(GLuint id, GLenum target);
+using PfnGetQueryObjectiv = void(GRIM_GLAPI*)(GLuint id, GLenum pname, GLint* params);
+using PfnGetQueryObjectui64v = void(GRIM_GLAPI*)(GLuint id, GLenum pname, u64* params);
 
 constexpr GLenum kGlVendor = 0x1F00;
 constexpr GLenum kGlRenderer = 0x1F01;
@@ -61,6 +65,9 @@ constexpr GLenum kGlNumExtensions = 0x821D;
 constexpr GLenum kGlContextFlags = 0x821E;
 constexpr GLint kGlContextFlagDebugBit = 0x0002;
 constexpr GLenum kGlDebugOutput = 0x92E0;
+constexpr GLenum kGlTimestamp = 0x8E28;
+constexpr GLenum kGlQueryResult = 0x8866;
+constexpr GLenum kGlQueryResultAvailable = 0x8867;
 constexpr GLenum kGlDebugOutputSynchronous = 0x8242;
 constexpr GLenum kGlDontCare = 0x1100;
 constexpr GLenum kGlDebugSourceApplication = 0x824A;
@@ -88,11 +95,22 @@ struct GlFunctions {
     PfnDebugMessageControl DebugMessageControl = nullptr;
     PfnPushDebugGroup PushDebugGroup = nullptr;
     PfnPopDebugGroup PopDebugGroup = nullptr;
+    PfnGenQueries GenQueries = nullptr;
+    PfnQueryCounter QueryCounter = nullptr;
+    PfnGetQueryObjectiv GetQueryObjectiv = nullptr;
+    PfnGetQueryObjectui64v GetQueryObjectui64v = nullptr;
 };
 // NOLINTEND(readability-identifier-naming)
 
 GlFunctions g_gl;
 i32 g_samples = 1;
+
+struct GpuClock {
+    GLuint queries[kGpuFrames][kMaxGpuMarks] = {};
+    u32 used[kGpuFrames] = {};
+    u32 ring = 0;
+};
+GpuClock g_clock;
 
 enum class GlValidation : u8 {
     Off,          // -nogfxdebug
@@ -244,6 +262,11 @@ bool backend_init(const RenderConfig& config, sg_environment* env, BackendInfo* 
     load(&g_gl.GetIntegerv, "glGetIntegerv");
     load(&g_gl.GetStringi, "glGetStringi");
     load(&g_gl.Enable, "glEnable");
+    // OpenGL 3.3 and later
+    load(&g_gl.GenQueries, "glGenQueries");
+    load(&g_gl.QueryCounter, "glQueryCounter");
+    load(&g_gl.GetQueryObjectiv, "glGetQueryObjectiv");
+    load(&g_gl.GetQueryObjectui64v, "glGetQueryObjectui64v");
     if (!g_gl.GetString) {
         log_error("render: no current GL context (glGetString unavailable)");
         return false;
@@ -271,6 +294,7 @@ void backend_shutdown() {
     g_validation = GlValidation::Off;
     g_debug_groups = false;
     g_gl = GlFunctions{};
+    g_clock = GpuClock{};  // the queries go with the context
 }
 
 void backend_resize(i32 width, i32 height) {
@@ -291,10 +315,34 @@ bool backend_swapchain(i32 width, i32 height, sg_swapchain* out) {
     return true;
 }
 
-void backend_present(bool vsync) {
+bool backend_present(bool vsync) {
     GRIM_UNUSED(vsync);  // the swap interval is set through window_set_vsync
     gl_swap_window();
+    return true;
 }
+
+u32 backend_gpu_begin(u32 ring, u64 (&ns)[kMaxGpuMarks]) {
+    GpuClock& c = g_clock;
+    c.ring = ring;
+    if (!g_gl.GenQueries || !g_gl.QueryCounter || !g_gl.GetQueryObjectiv || !g_gl.GetQueryObjectui64v) return 0;
+    if (c.queries[ring][0] == 0) g_gl.GenQueries(static_cast<GLsizei>(kMaxGpuMarks), c.queries[ring]);
+    const u32 count = c.used[ring];
+    c.used[ring] = 0;
+    if (count == 0) return 0;
+    GLint ready = 0;
+    g_gl.GetQueryObjectiv(c.queries[ring][count - 1], kGlQueryResultAvailable, &ready);
+    if (!ready) return 0;
+    for (u32 i = 0; i < count; ++i) g_gl.GetQueryObjectui64v(c.queries[ring][i], kGlQueryResult, &ns[i]);
+    return count;
+}
+
+void backend_gpu_mark() {
+    GpuClock& c = g_clock;
+    if (c.queries[c.ring][0] == 0 || c.used[c.ring] == kMaxGpuMarks) return;
+    g_gl.QueryCounter(c.queries[c.ring][c.used[c.ring]++], kGlTimestamp);
+}
+
+void backend_gpu_end() {}
 
 void backend_set_vsync(bool vsync) { window_set_vsync(vsync); }
 

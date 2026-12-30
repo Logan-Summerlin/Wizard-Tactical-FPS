@@ -83,6 +83,7 @@ constexpr u32 kRetakeMemoryTicks = 64 * 5;   // ... when seen or heard this rece
 constexpr f32 kWatchRange = 3000.0f;         // the sealer watches the last enemy known this close ...
 constexpr u32 kWatchMemoryTicks = 64 * 20;   // ... within this long
 constexpr f32 kSneakRange = 800.0f;          // retaking Wardens walk silently this close to a known enemy
+constexpr f32 kSealReach = 56.0f;            // it presses use this close to the Rift
 constexpr f32 kSealMargin = 3.0f;            // seconds of slack before a Seal must start, whatever the site holds
 // Cover: a Warden holding ground that sees two or more enemies at once while under fire falls back out of their sight
 // and holds the corner they come round, instead of trading one against several.
@@ -156,15 +157,6 @@ const CastDef* primary_cast(const BotContext& ctx, const PlayerComponent& p) {
     if (!ctx.spells || p.held_index >= p.inventory_count) return nullptr;
     const ItemSpellDef* def = ctx.spells->item(p.inventory[p.held_index]);
     return def && def->cast[0].defined ? &def->cast[0] : nullptr;
-}
-
-// The slot of the alive player carrying the seed, -1 when nobody does.
-i32 seed_carrier(const GameWorld& w) {
-    for (u32 s = 0; s < kMaxPlayers; ++s) {
-        const PlayerComponent* p = w.player(s);
-        if (p && p->alive && inventory_with(w, *p, ItemSlot::Objective) >= 0) return static_cast<i32>(s);
-    }
-    return -1;
 }
 
 // The dropped seed or the planted Rift, if any.
@@ -316,10 +308,7 @@ EntityHandle visible_enemy_minion(const GameWorld& w, const PlayerComponent& p, 
         const Vec3 to = head - eye;
         const f32 d = grim::length(to);
         if (d >= best || d < 1.0f || grim::dot(view, to * (1.0f / d)) < 0.5f) continue;  // 120 degree view
-        if (w.collision().trace(eye, head, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit() ||
-            sv_vision_blocked(w, eye, head)) {
-            continue;
-        }
+        if (!sv_sees(w, eye, head)) continue;
         best = d;
         found = w.entities().handle_of(i);
     }
@@ -331,6 +320,21 @@ const MinionComponent* live_enemy_minion(const GameWorld& w, EntityHandle h, u8 
     const EntityCore* e = w.entity(h);
     const MinionComponent* m = e ? w.minions().get(h.index()) : nullptr;
     return m && !m->dead && e->team != team ? m : nullptr;
+}
+
+// Seconds until Warden `slot` could have Sealed the Rift at `rift`: its way there and what is left of the Seal at its
+// rate (a Sealing Sigil is faster, a cancelled Seal may have kept its first half).
+f32 seconds_to_seal(const GameWorld& w, u32 slot, Vec3 rift) {
+    const SunderState& s = w.sunder();
+    const SunderRules& rules = w.rules().sunder;
+    const PlayerComponent& p = *w.player(slot);
+    const u32 rate = sunder_seal_rate(rules, (p.mode_flags & kModeHasSigil) != 0);
+    const u32 total = sunder_seal_total(rules);
+    const f32 seal = static_cast<f32>(total - grim::min(s.seal_progress, total)) / static_cast<f32>(rate) * kTick;
+    if (s.sealer == slot + 1) return seal;
+    const f32 straight = grim::length(rift - bot_feet(p));
+    const f32 way = w.nav().path_length(bot_feet(p), rift);
+    return seal + grim::max(grim::max(way, straight) - kSealReach, 0.0f) / kRunSpeed;
 }
 
 }  // namespace
@@ -571,22 +575,11 @@ void SunderBot::decide_covenant(const BotContext& ctx, const PlayerComponent& p,
         watch_ = site.warden_entry;
         return;
     }
-    // A dropped seed: the closest Covenant bot fetches it.
     const EntityCore* seed = seed_entity(w);
-    if (seed && seed_carrier(w) < 0 && seed->type != EntityType::RiftSeed) {
-        bool closest = true;
-        const f32 mine = grim::length(seed->origin - p.pm.origin);
-        for (u32 o = 0; o < kMaxPlayers && closest; ++o) {
-            const PlayerComponent* q = w.player(o);
-            if (!q || o == slot || !q->alive || q->team != p.team || !q->bot) continue;
-            const f32 d = grim::length(seed->origin - q->pm.origin);
-            closest = !(d < mine || (d == mine && o < slot));
-        }
-        if (closest) {
-            on_route_ = false;
-            set_goal(BotGoal::Pickup, seed->origin);
-            return;
-        }
+    if (seed && ctx.plan.fetcher == static_cast<i8>(slot)) {
+        on_route_ = false;
+        set_goal(BotGoal::Pickup, seed->origin);
+        return;
     }
     if (!bot_carries_seed(w, p) && decide_hunt(ctx, p)) {
         on_route_ = false;
@@ -681,20 +674,20 @@ void SunderBot::decide_wardens(const BotContext& ctx, const PlayerComponent& p, 
 void SunderBot::decide_retake(const BotContext& ctx, const PlayerComponent& p, u32 slot) {
     const GameWorld& w = ctx.world;
     const SunderState& s = w.sunder();
-    const SunderRules& rules = w.rules().sunder;
     const EntityCore* rift = seed_entity(w);
     if (!rift) return;
-    // Too late to Seal: save (rift time left below the Seal time and the walk).
+    // Too late to Seal: save. Those who cover go by the one who Seals or will.
     const f32 left = static_cast<f32>(s.rift_end_tick - w.tick()) * kTick;
-    const f32 dist = grim::length(rift->origin - p.pm.origin);
-    const f32 need = rules.seal_time * 0.6f + dist / kRunSpeed;
-    if (s.rift_end_tick > w.tick() && left < need && s.sealer != slot + 1) {
+    u32 sealer = slot;
+    if (s.sealer != 0) sealer = s.sealer - 1u;
+    else if (ctx.plan.sealer >= 0) sealer = static_cast<u8>(ctx.plan.sealer);
+    const f32 need = seconds_to_seal(w, w.player(sealer) ? sealer : slot, rift->origin);
+    if (s.rift_end_tick > w.tick() && left < need) {
         set_goal(BotGoal::Save, ctx.ann.spawn_center(kTeamWardens));
         return;
     }
     const bool sealing = s.sealer == slot + 1;
-    const f32 seal_time = (p.mode_flags & kModeHasSigil) != 0 ? rules.seal_time_sigil : rules.seal_time;
-    seal_urgent_ = left < seal_time + dist / kRunSpeed + kSealMargin;
+    seal_urgent_ = left < need + kSealMargin;
     const BotSite& site = ctx.ann.nearest_site(rift->origin);
     // The site is held: gather at the retake point nearest to the bot (the mapper's retake hints,
     // else the Wardens' entry), then go in together when the director says so (TeamPlan::retake_go).
@@ -1619,7 +1612,7 @@ void SunderBot::aim(const BotContext& ctx, f32 dt, f32 sway) {
 
 // Whether the trigger may be pressed this tick.
 bool SunderBot::trigger_ready(const BotSkill& skill, const CastDef& def, const PlayerComponent& p, u32 tick) {
-    if (tick < next_press_tick_ || p.spell.next_cast_tick >= (tick + 1) * kSubTicks) return false;
+    if (tick < next_press_tick_ || p.spell.next_cast() >= sub_ticks(tick + 1)) return false;
     grim::Rng rng = grim::rng_stream(seed_, tick, 19);
     const f32 tap = skill.tap_interval * rng.range_f32(0.85f, 1.3f);
     const f32 refire = def.interval + skill.tap_interval * rng.range_f32(0.0f, 0.5f);
@@ -1658,9 +1651,9 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, Vec3 at, b
     if (def->channel) {
         // A channel starts only on a new press. A trigger that was already down when the bot drew the item, or was
         // pressed before the item could cast, runs no channel however long it is held: it is let go and pressed again.
-        const u32 now = w.tick() * kSubTicks;
+        const u64 now = sub_ticks(w.tick());
         const bool ready =
-            attack_held_ ? sd && spell_channel_cast(*sd, p.spell, now) >= 0 : p.spell.next_cast_tick < now + kSubTicks;
+            attack_held_ ? sd && spell_channel_cast(*sd, p.spell, now) >= 0 : p.spell.next_cast() < now + kSubTicks;
         if (!ready || (def->range > 0.0f && dist > def->range)) {
             attack_held_ = false;
             return;
@@ -1756,7 +1749,7 @@ void SunderBot::channel(const BotContext& ctx, const PlayerComponent& p, BotOutp
     }
     const EntityCore* rift = seed_entity(w);
     // At the Rift, on its floor (not on the gallery above it: a sealer stood there for 10 s).
-    if (!rift || grim::length2d(rift->origin - p.pm.origin) > 56.0f) return;
+    if (!rift || grim::length2d(rift->origin - p.pm.origin) > kSealReach) return;
     if (std::fabs(bot_feet(p).z - rift->origin.z) > kSealHeight) return;
     out->cmd.forward = 0;
     out->cmd.side = 0;

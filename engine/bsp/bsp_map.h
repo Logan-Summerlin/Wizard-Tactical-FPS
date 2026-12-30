@@ -57,6 +57,9 @@ public:
     std::string_view name() const { return std::string_view(name_); }
     // Entity text without the terminator (EntityList parses it).
     std::string_view entities_text() const { return entities_; }
+    // Hash of everything a simulation reads (entities, collision, materials, face bounds), taken when the map loads. Two
+    // builds of one map that differ in light or visibility have the same: the compilers of both are not deterministic.
+    u64 simulation_hash() const { return simulation_hash_; }
     // Size of the loaded copy of the file in bytes.
     usize file_size() const { return size_; }
     // Bytes held by the map (file copy + PVS matrix/cache).
@@ -173,6 +176,7 @@ private:
     usize size_ = 0;
     MemTag tag_ = MemTag::Map;
     gbsp::Header header_{};
+    u64 simulation_hash_ = 0;
     char name_[64] = {};
 
     std::string_view entities_;

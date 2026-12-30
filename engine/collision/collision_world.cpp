@@ -604,19 +604,21 @@ void CollisionWorld::update_model_transform(RtModel& m) {
 
 void CollisionWorld::set_model_origin(u32 model, Vec3 offset) {
     if (model >= models_.size() || !is_finite(offset)) return;
-    models_[model].offset = offset;
-    update_model_transform(models_[model]);
+    set_model_transform(model, offset, models_[model].yaw);
 }
 
 void CollisionWorld::set_model_transform(u32 model, Vec3 offset, f32 yaw_degrees) {
     if (model >= models_.size() || !is_finite(offset) || !is_finite(yaw_degrees)) return;
-    models_[model].offset = offset;
-    models_[model].yaw = yaw_degrees;
-    update_model_transform(models_[model]);
+    RtModel& m = models_[model];
+    if (m.offset != offset || m.yaw != yaw_degrees) ++change_serial_;
+    m.offset = offset;
+    m.yaw = yaw_degrees;
+    update_model_transform(m);
 }
 
 void CollisionWorld::set_model_solid(u32 model, bool solid) {
     if (model >= models_.size()) return;
+    if (models_[model].solid != solid) ++change_serial_;
     models_[model].solid = solid;
 }
 

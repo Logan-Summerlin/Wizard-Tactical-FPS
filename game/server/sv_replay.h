@@ -17,8 +17,6 @@ inline constexpr u32 kDefaultCheckpointInterval = 64;
 // Compiler and build of this binary ("gcc 13.3.0", "clang 18.1.3", "msvc 19.40.33811").
 const char* replay_build_compiler();
 
-// map_simulation_hash() (the identity of a map for replays) is in sv_state_dump.h.
-
 // ---- Checkpoint files ----
 struct CheckpointHeader {
     grim::FixedString<128> demo;  // file name of the demo
@@ -28,7 +26,6 @@ struct CheckpointHeader {
     u64 final_hash = 0;                  // world hash after the last tick, as recorded
     grim::FixedString<128> recorded_by;  // replay_build_compiler() of the recording build
     u64 spells_hash = 0;                 // SpellTable::sim_hash() at recording (0: no spell system)
-    u64 map_sim_hash = 0;                // map_simulation_hash() of the recording's map (0: unknown)
     grim::FixedString<256> reason;       // why the golden was (re)recorded
 };
 
@@ -59,9 +56,6 @@ struct ReplayOptions {
     u32 interval = kDefaultCheckpointInterval;  // dump every N ticks (and tick 0); 0 = no periodic dumps
     bool dump_final = true;                     // dump the last tick
     bool keep_hashes = true;                    // fill ReplayResult::hashes / recorded_hashes
-    // map_simulation_hash() the demo's map had when it was recorded (0 = unknown: the map must match the demo's
-    // checksum exactly). With it, a relit build of the same map (other checksum, same simulation data) plays.
-    u64 expected_map_sim_hash = 0;
 };
 
 struct ReplayResult {
@@ -76,9 +70,7 @@ struct ReplayResult {
     grim::Array<u64> recorded_hashes{grim::MemTag::Temp};  // TickEnd hashes in the demo
     grim::TextBuilder dumps{grim::MemTag::Temp};           // concatenated checkpoint dumps
     u32 dump_count = 0;
-    u64 spells_hash = 0;     // SpellTable::sim_hash() of the replaying world
-    u64 map_sim_hash = 0;    // map_simulation_hash() of the replaying world's map
-    bool map_relit = false;  // the map's checksum differs from the demo's, its simulation data does not
+    u64 spells_hash = 0;  // SpellTable::sim_hash() of the replaying world
 };
 
 // Re-simulates `demo` on `world` (DemoPlayback: the map must be loaded or loadable through the VFS) and fills `out`.

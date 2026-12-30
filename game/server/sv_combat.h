@@ -34,8 +34,9 @@ public:
     u32 character_entity(u32 i) const override;
 
     // Live hit boxes of one character (false when not a live character).
-    static bool live_boxes(const GameWorld& w, const CharacterHitboxModel& model, u32 entity, CharacterHitboxSet& out,
-                           LagCompRecord* record = nullptr);
+    static bool live_boxes(const GameWorld& w, const CharacterHitboxModel& model, u32 entity, CharacterHitboxSet& out);
+    // The pose of a character as the lag compensation keeps it; false for anything else.
+    static bool live_pose(const GameWorld& w, u32 entity, LagCompRecord& out);
 
 private:
     const GameWorld* world_ = nullptr;
@@ -73,7 +74,7 @@ struct BurnState {
     f32 ward_pen = 0.0f;
 };
 
-// ProjectileComponent::user[] words of a spell projectile: [0] the shot index, [1] the cast time, then the ricochets so
+// ProjectileComponent::user[] words of a spell projectile: [0] the shot index, then the ricochets so
 // far and the tick of the next aura pulse.
 inline constexpr u32 kProjectileBounces = 2;
 inline constexpr u32 kProjectileNextAura = 3;
@@ -110,6 +111,34 @@ struct FieldState {
     u32 healed = 0;        // player slots this field has healed (bit per slot: a Heal event on the first)
 };
 
+// What the last hitscan, melee and stream shots tested, for the debug views (game/client/cl_debug.h). Not simulation
+// state: nothing reads it back, and it is not hashed.
+struct ShotTrace {
+    Vec3 from, to;
+    f64 seen_time = 0.0;   // ticks: the moment the lag compensation showed the shooter
+    bool rewound = false;  // false: the shot saw the characters where they are
+    u32 caster = 0;
+    u32 tick = 0;
+};
+
+class ShotLog {
+public:
+    void clear() { count_ = 0; }
+    void add(const ShotTrace& shot) { shots_[count_++ % kCapacity] = shot; }
+    // Where the shot added last ended after all.
+    void ended_at(Vec3 to) { shots_[(count_ - 1) % kCapacity].to = to; }
+    const ShotTrace* newest() const { return count_ ? &shots_[(count_ - 1) % kCapacity] : nullptr; }
+    template <typename F>
+    void for_each(const F& f) const {
+        for (u32 i = 0; i < count_ && i < kCapacity; ++i) f(shots_[i]);
+    }
+
+private:
+    static constexpr u32 kCapacity = 64;
+    ShotTrace shots_[kCapacity];
+    u32 count_ = 0;
+};
+
 struct SpellWorld {
     GameWorld* world = nullptr;
     SpellTable spells;
@@ -117,6 +146,7 @@ struct SpellWorld {
     const CharacterHitboxModel* hitboxes = nullptr;  // process-wide (sv_spell)
     LagCompHistory history;
     LagCompensator lagcomp;
+    ShotLog shots;
     ServerSpellTraceWorld trace;
     bool live_dirty = true;  // the live character table must be rebuilt
     BurnState burns[kMaxEntities];

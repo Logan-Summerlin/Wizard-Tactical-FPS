@@ -76,8 +76,16 @@ TEST_CASE("numeric cvars clamp to their range") {
     CHECK(std::string(test_sensitivity.str()) == "100");
     test_sensitivity.set("-5");
     CHECK(test_sensitivity.f() == 0.01f);
-    test_sensitivity.set("abc");  // non-numeric text is stored as-is
-    CHECK(test_sensitivity.f() == 0.0f);
+    // Text is refused, a decimal comma too: as 0 it would lie below the range, and be saved.
+    test_sensitivity.set("3");
+    for (const char* text : {"abc", "2,5", ""}) {
+        const u32 before = test_sensitivity.modified_count();
+        test_sensitivity.set(text);
+        CHECK(test_sensitivity.f() == 3.0f);
+        CHECK(test_sensitivity.modified_count() == before);
+    }
+    test_sensitivity.set("on");
+    CHECK(test_sensitivity.f() == 1.0f);
     test_sensitivity.reset();
     CHECK(test_sensitivity.f() == 2.0f);
 }

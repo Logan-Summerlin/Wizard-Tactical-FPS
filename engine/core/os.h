@@ -15,6 +15,13 @@ namespace grim {
 // True when a debugger is attached (best effort; false if unknown).
 bool os_debugger_present();
 
+// std::fopen for a UTF-8 path. Windows reads the path of std::fopen in the code page of the user, so a name with an
+// umlaut would not be found.
+FILE* os_fopen(const char* path, const char* mode);
+
+// Renames `from` to `to`, atomically replacing `to` when it exists (UTF-8 paths).
+bool os_rename_replace(const char* from, const char* to);
+
 namespace detail {
 
 // True when `stream` is an interactive terminal.
@@ -27,6 +34,9 @@ bool os_enable_terminal_colors(FILE* stream);
 // Sends a line to the platform debugger output (OutputDebugString on
 // Windows; no-op elsewhere).
 void os_debug_output(const char* text);
+
+// Suspends the thread; it may wake a little late, or early after a signal.
+void os_sleep(f64 seconds);
 
 // Thread-safe local time (localtime_r / localtime_s; std::localtime returns a
 // shared static buffer). Returns false if the conversion fails.

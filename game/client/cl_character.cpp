@@ -337,22 +337,30 @@ void character_forget(u32 entity) {
     if (entity < kMaxEntities) cs_state().views[entity] = CharacterView{};
 }
 
+void character_preload(const ItemTable& items) {
+    if (!cs_state().items_loaded) load_item_models(items);
+}
+
 void character_reset() {
     for (CharacterView& v : cs_state().views) v = CharacterView{};
 }
 
-void character_shutdown() {
+void character_reload_items() {
     CharacterState& s = cs_state();
-    character_reset();
     for (grim::ModelHandle& h : s.items) {
         if (h.valid()) grim::model_release(h);
         h = {};
     }
-    s.items_loaded = false;
-    s.rig_count = 0;
+    s.items_loaded = false;  // the next character drawn loads them
     s.held.clear();
     s.held_loaded = false;
     for (grim::u64& w : s.held_reported) w = 0;
+}
+
+void character_shutdown() {
+    character_reset();
+    character_reload_items();
+    cs_state().rig_count = 0;
 }
 
 }  // namespace game

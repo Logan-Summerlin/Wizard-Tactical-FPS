@@ -12,6 +12,7 @@
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/render/lightmap_build.h"
+#include "engine/render/lightmap_queue.h"
 #include "engine/render/lights.h"
 #include "engine/render/render.h"
 #include "engine/render/render_internal.h"
@@ -28,48 +29,30 @@ Cvar r_lightstyle_budget("r_lightstyle_budget", "16384", CVAR_ARCHIVE,
 namespace {
 
 constexpr u32 kStyleCount = 64;
+constexpr u32 kNoItem = ~0u;
 
 struct DynamicPage {
     i32 page = -1;
     u32 width = 0;
     u32 height = 0;
     Array<u8> cpu{MemTag::RenderLightmaps};  // RGBA8 RGBM, width * height * 4
-    // Rows to upload: one flag per row, plus the range holding the flags.
-    Array<u8> dirty_rows{MemTag::RenderLightmaps};
-    u32 dirty_lo = 0;
-    u32 dirty_hi = 0;  // exclusive; dirty_lo == dirty_hi: nothing to upload
-
-    void mark_rows(u32 y0, u32 y1) {
-        if (y1 > height) y1 = height;
-        if (y0 >= y1) return;
-        std::memset(dirty_rows.data() + y0, 1, y1 - y0);
-        if (dirty_lo == dirty_hi) {
-            dirty_lo = y0;
-            dirty_hi = y1;
-        } else {
-            dirty_lo = y0 < dirty_lo ? y0 : dirty_lo;
-            dirty_hi = y1 > dirty_hi ? y1 : dirty_hi;
-        }
-    }
 };
 
 struct DynamicFace {
     u32 face = 0;
     u32 dynamic_page = 0;
     u64 style_mask = 0;
-    bool pending = false;  // needs recompositing with the current style values
+    bool upload = false;  // the CPU copy is newer than the texture
 };
 
 struct PendingCopy {
     u32 dynamic_page = 0;
-    u32 y0 = 0, y1 = 0;  // full-width row range
+    LightmapRect rect;
     usize offset = 0;
 };
 
-constexpr u32 kMaxCopiesPerFrame = 16;
-// Dirty row runs separated by at most this many clean rows are uploaded as
-// one copy (fewer copy commands for a few extra bytes).
-constexpr u32 kRowMergeGap = 4;
+constexpr u32 kMaxCopiesPerFrame = 512;
+constexpr usize kMaxUploadBytes = 1024 * 1024;  // per frame; all faces ever in view at once take about half
 
 struct LightmapState {
     const BspMap* map = nullptr;
@@ -77,13 +60,15 @@ struct LightmapState {
     Array<i32> page_dynamic{MemTag::RenderLightmaps};  // index into `dynamic`, -1 for static pages
     Array<DynamicPage> dynamic{MemTag::RenderLightmaps};
     Array<DynamicFace> faces{MemTag::RenderLightmaps};
+    Array<u32> item_of_face{MemTag::RenderLightmaps};  // map face -> index into `faces`, kNoItem for static ones
+    LightmapQueue queue;                               // of `faces`
     f32 style_values[kStyleCount] = {};
     u64 last_style_frame = 0;
     bool force_pending = false;
-    u32 pending_count = 0;  // faces marked pending
-    u32 cursor = 0;         // next face to look at (round robin over frames)
     sg_buffer staging{};
     usize staging_size = 0;
+    Array<PendingCopy> copies{MemTag::RenderLightmaps};  // kMaxCopiesPerFrame
+    Array<u8> packed{MemTag::RenderLightmaps};           // the pixels of a frame's copies, one after the other
     LightmapStats stats;
 };
 
@@ -122,9 +107,7 @@ Status lightmaps_load(const BspMap& map) {
             dp.width = w;
             dp.height = h;
             dp.cpu.resize(bytes);
-            dp.dirty_rows.resize(h, 0);
             const u32 n = lightmap_build_page(map, p, s.style_values, dp.cpu.data());
-            dp.mark_rows(0, h);
             s.pages[p] = texture_create_dynamic(static_cast<i32>(w), static_cast<i32>(h), TexturePixelFormat::RGBA8,
                                                 "lightmap.dynamic", MemTag::RenderLightmaps);
             if (!s.pages[p].valid()) {
@@ -189,6 +172,9 @@ Status lightmaps_load(const BspMap& map) {
         if (fa.lm_x != fb.lm_x) return fa.lm_x < fb.lm_x;
         return a.face < b.face;
     });
+    s.item_of_face.resize(faces.size(), kNoItem);
+    for (u32 i = 0; i < s.faces.size(); ++i) s.item_of_face[s.faces[i].face] = i;
+    s.queue.reset(static_cast<u32>(s.faces.size()));
 
     if (staging_bytes > 0) {
         sg_buffer_desc bd{};
@@ -207,7 +193,9 @@ Status lightmaps_load(const BspMap& map) {
         }
         s.staging_size = staging_bytes;
         mem_track_external(MemTag::RenderBuffers, static_cast<i64>(staging_bytes));
-        s.stats.cpu_bytes += staging_bytes;
+        s.copies.resize(kMaxCopiesPerFrame);
+        s.packed.resize(min(staging_bytes, kMaxUploadBytes));
+        s.stats.cpu_bytes += staging_bytes + s.packed.size();
     }
     s.map = &map;
     s.last_style_frame = render_lightstyle_frame();
@@ -224,6 +212,10 @@ void lightmaps_unload() {
     s.page_dynamic.clear();
     s.dynamic.clear();
     s.faces.clear();
+    s.item_of_face.clear();
+    s.copies.clear();
+    s.packed.clear();
+    s.queue.reset(0);
     if (s.staging.id != SG_INVALID_ID) {
         sg_destroy_buffer(s.staging);
         mem_track_external(MemTag::RenderBuffers, -static_cast<i64>(s.staging_size));
@@ -232,8 +224,6 @@ void lightmaps_unload() {
     s.staging_size = 0;
     s.map = nullptr;
     s.force_pending = false;
-    s.pending_count = 0;
-    s.cursor = 0;
     s.stats = LightmapStats{};
 }
 
@@ -245,190 +235,188 @@ TextureHandle lightmap_page_texture(i32 page) {
 
 namespace {
 
-// Reads the current style values and marks the faces whose styles changed
-// value (every face when `full`) as pending.
-void mark_changed_faces(LightmapState& s, bool full) {
+// Reads the current style values and marks the faces whose styles changed value.
+void mark_changed_faces(LightmapState& s) {
     f32 values[kStyleCount];
     read_style_values(values);
-    u64 changed = full ? ~0ull : 0ull;
+    u64 changed = 0;
     for (u32 i = 0; i < kStyleCount; ++i) {
         if (values[i] != s.style_values[i]) changed |= 1ull << i;
     }
+    if (!changed) return;
     std::memcpy(s.style_values, values, sizeof(values));
-    if (changed) {
-        for (DynamicFace& df : s.faces) {
-            if ((df.style_mask & changed) && !df.pending) {
-                df.pending = true;
-                ++s.pending_count;
-            }
-        }
-        if (!full) ++s.stats.update_count;
+    for (u32 i = 0; i < s.faces.size(); ++i) {
+        if (s.faces[i].style_mask & changed) s.queue.mark(i);
     }
+    ++s.stats.update_count;
 }
 
-// Recomposites pending faces with the current style values, at most r_lightstyle_budget luxels per frame (0 =
-// unlimited; the initial build after a load is never limited).
-u32 recomposite_pending_faces(LightmapState& s, bool full, u32* luxels_done) {
-    const i32 budget_cvar = r_lightstyle_budget.i();
-    const u64 budget = (full || budget_cvar <= 0) ? ~static_cast<u64>(0) : static_cast<u64>(budget_cvar);
-    u32 faces_done = 0;
-    u32 luxels = 0;
-    const auto faces = s.map->faces();
+// Recomposites a face in the CPU copy of its page with the current style values. Returns its luxels.
+u32 recomposite_face(LightmapState& s, u32 item) {
+    const DynamicFace& df = s.faces[item];
+    const gbsp::Face& face = s.map->faces()[df.face];
     const auto data = s.map->lightmap_data();
-    const u32 n = static_cast<u32>(s.faces.size());
-    u32 i = s.cursor < n ? s.cursor : 0;
-    for (u32 visited = 0; visited < n && s.pending_count > 0 && luxels < budget; ++visited, i = (i + 1) % n) {
-        DynamicFace& df = s.faces[i];
-        if (!df.pending) continue;
-        df.pending = false;
-        --s.pending_count;
-        const gbsp::Face& face = faces[df.face];
-        DynamicPage& dp = s.dynamic[df.dynamic_page];
-        if (u32(face.lm_x) + face.lm_w > dp.width || u32(face.lm_y) + face.lm_h > dp.height) continue;
-        f32 scale[gbsp::kMaxLightStyles];
-        const u32 layers = lightmap_face_layer_scales(face, s.style_values, scale);
-        const usize bytes = static_cast<usize>(face.lm_w) * face.lm_h * 3u * layers;
-        if (layers > 0 && (face.lm_offset > data.size() || bytes > data.size() - face.lm_offset)) continue;
-        u8* dst = dp.cpu.data() + (static_cast<usize>(face.lm_y) * dp.width + face.lm_x) * 4u;
-        lightmap_composite_block(layers > 0 ? data.data() + face.lm_offset : nullptr, layers, scale, face.lm_w,
-                                 face.lm_h, dst, static_cast<usize>(dp.width) * 4u);
-        lightmap_fill_border(dp.cpu.data(), dp.width, dp.height, face.lm_x, face.lm_y, face.lm_w, face.lm_h);
-        const LightmapRect r = lightmap_face_rect(face, dp.width, dp.height);
-        dp.mark_rows(r.y0, r.y1);
-        ++faces_done;
-        luxels += static_cast<u32>(face.lm_w) * face.lm_h;
-    }
-    s.cursor = i;
-    *luxels_done = luxels;
-    return faces_done;
+    DynamicPage& dp = s.dynamic[df.dynamic_page];
+    if (u32(face.lm_x) + face.lm_w > dp.width || u32(face.lm_y) + face.lm_h > dp.height) return 0;
+    f32 scale[gbsp::kMaxLightStyles];
+    const u32 layers = lightmap_face_layer_scales(face, s.style_values, scale);
+    const usize bytes = static_cast<usize>(face.lm_w) * face.lm_h * 3u * layers;
+    if (layers > 0 && (face.lm_offset > data.size() || bytes > data.size() - face.lm_offset)) return 0;
+    u8* dst = dp.cpu.data() + (static_cast<usize>(face.lm_y) * dp.width + face.lm_x) * 4u;
+    lightmap_composite_block(layers > 0 ? data.data() + face.lm_offset : nullptr, layers, scale, face.lm_w, face.lm_h,
+                             dst, static_cast<usize>(dp.width) * 4u);
+    lightmap_fill_border(dp.cpu.data(), dp.width, dp.height, face.lm_x, face.lm_y, face.lm_w, face.lm_h);
+    s.faces[item].upload = true;
+    ++s.stats.frame_faces;
+    return static_cast<u32>(face.lm_w) * face.lm_h;
 }
 
-// Shrinks the page's dirty range to the rows still marked from row `y` on.
-void keep_dirty_rows_from(DynamicPage& dp, u32 y) {
-    u32 lo = y, hi = y;
-    for (u32 k = y; k < dp.dirty_hi; ++k) {
-        if (dp.dirty_rows[k]) {
-            if (lo == hi) lo = k;
-            hi = k + 1;
+// Copies pixels that lie in the staging buffer without gaps into their page's texture.
+void copy_rect(const LightmapState& s, const PendingCopy& copy) {
+    const u32 width = copy.rect.x1 - copy.rect.x0, height = copy.rect.y1 - copy.rect.y0;
+    sg_copy_buffer_to_image_desc cd{};
+    cd.src.buffer = s.staging;
+    cd.src.offset = copy.offset;
+    cd.src.bytes_per_row = static_cast<int>(width * 4u);
+    cd.src.bytes_per_slice = static_cast<int>(width * 4u * height);
+    cd.dst.image = texture_image(s.pages[static_cast<usize>(s.dynamic[copy.dynamic_page].page)]);
+    cd.dst.mip_level = 0;
+    cd.dst.x = static_cast<int>(copy.rect.x0);
+    cd.dst.y = static_cast<int>(copy.rect.y0);
+    cd.dst.slice = 0;
+    cd.size.width = static_cast<int>(width);
+    cd.size.height = static_cast<int>(height);
+    cd.size.num_slices = 1;
+    sg_copy_buffer_to_image(&cd);
+}
+
+// Whether one copy of both is better than two: when it carries few pixels that neither needs.
+bool worth_joining(const LightmapRect& a, const LightmapRect& b, LightmapRect* joined) {
+    const auto area = [](const LightmapRect& r) { return (r.x1 - r.x0) * (r.y1 - r.y0); };
+    constexpr u32 kSparePixels = 64;
+    *joined = {min(a.x0, b.x0), min(a.y0, b.y0), max(a.x1, b.x1), max(a.y1, b.y1)};
+    return area(*joined) <= area(a) + area(b) + kSparePixels;
+}
+
+// The rectangles of the pages that hold the recomposited faces. What does not fit waits for the next frame.
+u32 collect_copies(LightmapState& s) {
+    u32 count = 0;
+    usize bytes = 0;
+    for (DynamicFace& df : s.faces) {
+        if (!df.upload) continue;
+        const DynamicPage& dp = s.dynamic[df.dynamic_page];
+        const LightmapRect r = lightmap_face_rect(s.map->faces()[df.face], dp.width, dp.height);
+        if (r.empty()) {
+            df.upload = false;
+            continue;
         }
-    }
-    dp.dirty_lo = lo;
-    dp.dirty_hi = hi;
-}
-
-// Writes the dirty rows of the dynamic pages into the staging buffer as row runs, at most kMaxCopiesPerFrame of them,
-// and clears their dirty flags.
-u32 stage_dirty_rows(LightmapState& s, PendingCopy* copies, usize* staged_bytes) {
-    u32 copy_count = 0;
-    usize offset = 0;
-    for (u32 i = 0; i < s.dynamic.size(); ++i) {
-        DynamicPage& dp = s.dynamic[i];
-        if (dp.dirty_lo >= dp.dirty_hi) continue;
-        const usize row = static_cast<usize>(dp.width) * 4u;
-        u32 y = dp.dirty_lo;
-        while (y < dp.dirty_hi && copy_count < kMaxCopiesPerFrame) {
-            if (!dp.dirty_rows[y]) {
-                ++y;
+        const auto bytes_of = [](const LightmapRect& q) {
+            return static_cast<usize>(q.x1 - q.x0) * (q.y1 - q.y0) * 4u;
+        };
+        if (count > 0 && s.copies[count - 1].dynamic_page == df.dynamic_page) {
+            PendingCopy& last = s.copies[count - 1];
+            LightmapRect joined;
+            if (worth_joining(last.rect, r, &joined) && last.offset + bytes_of(joined) <= s.packed.size()) {
+                last.rect = joined;
+                bytes = last.offset + bytes_of(joined);
+                df.upload = false;
                 continue;
             }
-            // Run [y0, y1) of dirty rows, absorbing short clean gaps; the
-            // last available copy takes everything left on the page.
-            const u32 y0 = y;
-            u32 y1 = y0;
-            if (copy_count + 1 == kMaxCopiesPerFrame) {
-                y1 = dp.dirty_hi;
-            } else {
-                u32 clean = 0;
-                for (u32 k = y0; k < dp.dirty_hi; ++k) {
-                    if (dp.dirty_rows[k]) {
-                        y1 = k + 1;
-                        clean = 0;
-                    } else if (++clean > kRowMergeGap) {
-                        break;
-                    }
-                }
-            }
-            const usize bytes = row * (y1 - y0);
-            if (offset + bytes > s.staging_size) break;  // cannot happen (one page's worth per page)
-            sg_write_buffer_desc wd{};
-            wd.src.data = sg_range{dp.cpu.data() + static_cast<usize>(y0) * row, bytes};
-            wd.dst.buffer = s.staging;
-            wd.dst.offset = offset;
-            sg_write_buffer_transient(&wd);
-            copies[copy_count].dynamic_page = i;
-            copies[copy_count].y0 = y0;
-            copies[copy_count].y1 = y1;
-            copies[copy_count].offset = offset;
-            ++copy_count;
-            offset += bytes;
-            std::memset(dp.dirty_rows.data() + y0, 0, y1 - y0);
-            y = y1;
         }
-        // Rows not reached this frame (copy limit) stay marked for the next.
-        keep_dirty_rows_from(dp, y);
+        if (count == kMaxCopiesPerFrame || bytes + bytes_of(r) > s.packed.size()) break;
+        s.copies[count++] = {df.dynamic_page, r, bytes};
+        bytes += bytes_of(r);
+        df.upload = false;
     }
-    *staged_bytes = offset;
-    return copy_count;
+    return count;
 }
 
-// Copies the staged row runs from the staging buffer into the page textures.
-void copy_staged_rows(const LightmapState& s, const PendingCopy* copies, u32 copy_count) {
-    for (u32 c = 0; c < copy_count; ++c) {
-        const DynamicPage& dp = s.dynamic[copies[c].dynamic_page];
-        const u32 y0 = copies[c].y0, y1 = copies[c].y1;
-        sg_copy_buffer_to_image_desc cd{};
-        cd.src.buffer = s.staging;
-        cd.src.offset = copies[c].offset;
-        cd.src.bytes_per_row = static_cast<int>(dp.width * 4u);
-        cd.src.bytes_per_slice = static_cast<int>(dp.width * 4u * (y1 - y0));
-        cd.dst.image = texture_image(s.pages[static_cast<usize>(dp.page)]);
-        cd.dst.mip_level = 0;
-        cd.dst.x = 0;
-        cd.dst.y = static_cast<int>(y0);
-        cd.dst.slice = 0;
-        cd.size.width = static_cast<int>(dp.width);
-        cd.size.height = static_cast<int>(y1 - y0);
-        cd.size.num_slices = 1;
-        sg_copy_buffer_to_image(&cd);
+// Uploads the recomposited faces: their pixels go to the staging buffer in one write (sokol forbids writes after its
+// first use as a copy source in a frame), then into the page textures. Returns the bytes.
+usize upload_faces(LightmapState& s) {
+    const u32 count = collect_copies(s);
+    usize bytes = 0;
+    for (u32 c = 0; c < count; ++c) {
+        const PendingCopy& copy = s.copies[c];
+        const DynamicPage& dp = s.dynamic[copy.dynamic_page];
+        const usize row = static_cast<usize>(copy.rect.x1 - copy.rect.x0) * 4u;
+        for (u32 y = copy.rect.y0; y < copy.rect.y1; ++y) {
+            const u8* src = dp.cpu.data() + (static_cast<usize>(y) * dp.width + copy.rect.x0) * 4u;
+            std::memcpy(s.packed.data() + bytes, src, row);
+            bytes += row;
+        }
     }
+    if (bytes == 0) return 0;
+    sg_write_buffer_desc wd{};
+    wd.src.data = sg_range{s.packed.data(), bytes};
+    wd.dst.buffer = s.staging;
+    sg_write_buffer_transient(&wd);
+    for (u32 c = 0; c < count; ++c) copy_rect(s, s.copies[c]);
+    return bytes;
+}
+
+// Uploads every page as a whole.
+usize upload_pages(LightmapState& s) {
+    usize bytes = 0;
+    for (const DynamicPage& dp : s.dynamic) {
+        sg_write_buffer_desc wd{};
+        wd.src.data = sg_range{dp.cpu.data(), dp.cpu.size()};
+        wd.dst.buffer = s.staging;
+        wd.dst.offset = bytes;
+        sg_write_buffer_transient(&wd);
+        bytes += dp.cpu.size();
+    }
+    usize offset = 0;
+    for (u32 i = 0; i < s.dynamic.size(); ++i) {
+        const DynamicPage& dp = s.dynamic[i];
+        copy_rect(s, {i, LightmapRect{0, 0, dp.width, dp.height}, offset});
+        offset += dp.cpu.size();
+    }
+    for (DynamicFace& df : s.faces) df.upload = false;
+    return bytes;
 }
 
 }  // namespace
 
-void lightmaps_update(bool force) {
+void lightmaps_update(Span<const u32> world_faces, Span<const u32> model_faces) {
     LightmapState& s = lm();
     s.stats.frame_faces = 0;
     if (!s.map || s.dynamic.empty()) return;
     const u64 style_frame = render_lightstyle_frame();
-    const bool full = force || s.force_pending;
+    const bool full = s.force_pending;
     const u64 t0 = time_nanoseconds();
 
     // A new style step (or a pattern change) marks the faces whose styles changed value; they are recomposited below,
-    // possibly over several frames (r_lightstyle_budget).
+    // when they are in view, possibly over several frames (r_lightstyle_budget).
     if (full || (r_lightstyles.b() && style_frame != s.last_style_frame)) {
         s.last_style_frame = style_frame;
-        mark_changed_faces(s, full);
+        mark_changed_faces(s);
     }
-    if (s.pending_count == 0) return;
-
+    const auto recomposite = [&s](u32 item) { return recomposite_face(s, item); };
     u32 luxels = 0;
-    const u32 faces_done = recomposite_pending_faces(s, full, &luxels);
+    if (full) {
+        luxels = s.queue.run_all(recomposite);
+    } else {
+        s.queue.begin_frame();
+        for (const Span<const u32>& in_view : {world_faces, model_faces}) {
+            for (const u32 f : in_view) {
+                if (s.item_of_face[f] != kNoItem) luxels += s.queue.see(s.item_of_face[f], recomposite);
+            }
+        }
+        const i32 budget = r_lightstyle_budget.i();
+        const u64 left = budget <= 0 ? ~0ull : static_cast<u64>(budget) - min(static_cast<u64>(budget), u64(luxels));
+        luxels += s.queue.run_waiting(left, recomposite);
+    }
+    const u32 faces_done = s.stats.frame_faces;
     const u64 t1 = time_nanoseconds();
-
-    // Upload the dirty rows as full-width row runs (contiguous in the CPU copy, so they go to the staging buffer
-    // without repacking): every write into the staging buffer first (sokol forbids writes after its first use as a copy
-    // source in a frame), then the copies.
-    PendingCopy copies[kMaxCopiesPerFrame];
-    usize offset = 0;
-    const u32 copy_count = stage_dirty_rows(s, copies, &offset);
-    copy_staged_rows(s, copies, copy_count);
-    render_detail::stats_add_uploaded(offset);
+    const usize uploaded = full ? upload_pages(s) : upload_faces(s);
+    if (uploaded == 0) return;
+    render_detail::stats_add_uploaded(uploaded);
     s.force_pending = false;
 
     const f64 ms = static_cast<f64>(time_nanoseconds() - t0) * 1e-6;
-    s.stats.frame_faces = faces_done;
     s.stats.last_faces = faces_done;
-    s.stats.last_upload_bytes = offset;
+    s.stats.last_upload_bytes = uploaded;
     s.stats.last_update_ms = ms;
     s.stats.last_composite_ms = static_cast<f64>(t1 - t0) * 1e-6;
     s.stats.last_luxels = luxels;
@@ -437,7 +425,7 @@ void lightmaps_update(bool force) {
         s.stats.total_update_ms += ms;
         s.stats.total_composite_ms += s.stats.last_composite_ms;
         s.stats.total_luxels += luxels;
-        s.stats.total_upload_bytes += offset;
+        s.stats.total_upload_bytes += uploaded;
         if (ms > s.stats.max_update_ms) s.stats.max_update_ms = ms;
         if (luxels > s.stats.max_luxels) s.stats.max_luxels = luxels;
     }
@@ -472,27 +460,11 @@ void cmd_lightmap_profile(const CmdArgs& args) {
     u32 runs = 50;
     if (args.argc() >= 2) parse_u32(args.argv(1), &runs);
     if (runs == 0 || runs > 10000) runs = 50;
-    f32 values[kStyleCount];
-    read_style_values(values);
-    const auto faces = s.map->faces();
-    const auto data = s.map->lightmap_data();
     u64 luxels = 0;
     const u64 t0 = time_nanoseconds();
     for (u32 r = 0; r < runs; ++r) {
-        for (const DynamicFace& df : s.faces) {
-            const gbsp::Face& face = faces[df.face];
-            DynamicPage& dp = s.dynamic[df.dynamic_page];
-            if (u32(face.lm_x) + face.lm_w > dp.width || u32(face.lm_y) + face.lm_h > dp.height) continue;
-            f32 scale[gbsp::kMaxLightStyles];
-            const u32 layers = lightmap_face_layer_scales(face, values, scale);
-            const usize bytes = static_cast<usize>(face.lm_w) * face.lm_h * 3u * layers;
-            if (layers > 0 && (face.lm_offset > data.size() || bytes > data.size() - face.lm_offset)) continue;
-            u8* dst = dp.cpu.data() + (static_cast<usize>(face.lm_y) * dp.width + face.lm_x) * 4u;
-            lightmap_composite_block(layers > 0 ? data.data() + face.lm_offset : nullptr, layers, scale, face.lm_w,
-                                     face.lm_h, dst, static_cast<usize>(dp.width) * 4u);
-            lightmap_fill_border(dp.cpu.data(), dp.width, dp.height, face.lm_x, face.lm_y, face.lm_w, face.lm_h);
-            if (r == 0) luxels += static_cast<u64>(face.lm_w) * face.lm_h;
-        }
+        luxels = 0;
+        for (u32 i = 0; i < s.faces.size(); ++i) luxels += recomposite_face(s, i);
     }
     const f64 ms = static_cast<f64>(time_nanoseconds() - t0) * 1e-6 / runs;
     log_info(

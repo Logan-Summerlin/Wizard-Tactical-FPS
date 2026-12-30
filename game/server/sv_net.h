@@ -108,7 +108,8 @@ public:
 
     // Clients are numbered 0..max_clients-1 (stable while connected).
     u32 max_clients() const;
-    u32 active_count() const;  // clients receiving snapshots
+    u32 active_count() const;     // clients receiving snapshots
+    u32 connected_count() const;  // clients past the handshake, also while they load the map
     bool client_info(u32 index, NetServerClientInfo* out) const;
     // Disconnects a client with kNetDisconnectKicked.
     bool kick(u32 index, const char* reason);

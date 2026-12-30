@@ -20,30 +20,38 @@ inline constexpr u32 kCsMaxItems = 64;
 inline constexpr u32 kCsMaxBuyMenu = 6;
 
 enum ConfigStringIndex : u32 {
-    kCsVersion = 0,      // "spellstrike sim <kGameSimVersion>"
-    kCsMapName = 1,      // map name ("ashford_gb")
-    kCsMapChecksum = 2,  // .gbsp source checksum, 16 hex digits
-    kCsMode = 3,         // rules module ("sandbox")
-    kCsMapTitle = 4,     // worldspawn "message"
-    kCsSky = 5,          // info_map_params skyname
-    kCsFog = 6,          // "r g b start end" from info_map_params
-    kCsPalette = 7,      // info_map_params palette
-    kCsRoundTime = 8,    // info_map_params roundtime
-    kCsModeState = 9,    // game mode HUD state (Sunder: sunder_hud_encode)
-    kCsBuyMenu = 10,     // 10..15: the mode's buy menu, "<category> <item id + 1> ..." (buy_menu.h)
+    kCsVersion = 0,    // "spellstrike sim <kGameSimVersion>"
+    kCsMapName = 1,    // map name ("ashford_gb")
+    kCsMapHash = 2,    // BspMap::simulation_hash(), 16 hex digits
+    kCsMode = 3,       // rules module ("sandbox")
+    kCsMapTitle = 4,   // worldspawn "message"
+    kCsSky = 5,        // info_map_params skyname
+    kCsFog = 6,        // "r g b start end" from info_map_params
+    kCsPalette = 7,    // info_map_params palette
+    kCsRoundTime = 8,  // info_map_params roundtime
+    kCsModeState = 9,  // game mode HUD state (Sunder: sunder_hud_encode)
+    kCsBuyMenu = 10,   // 10..15: the mode's buy menu, "<category> <item id + 1> ..." (buy_menu.h)
     kCsModels = kCsBuyMenu + kCsMaxBuyMenu,
     kCsSounds = kCsModels + kCsMaxModels,
     kCsFx = kCsSounds + kCsMaxSounds,
     kCsLightStyles = kCsFx + kCsMaxFx,  // pattern per style 0..63 ("" = lightstyles.gdf default)
     // "name\team\bot" per player slot ("" = empty slot); Sunder appends the scoreboard:
-    // "\kills\deaths\assists\gold\mvps\alive".
+    // "\kills\deaths\assists\mvps\alive".
     kCsPlayers = kCsLightStyles + kCsMaxLightStyles,
     kCsItems = kCsPlayers + kMaxPlayers,  // item name per ItemTable id + 1
     // Archetypes (sv_archetypes.h; "" while they are off): two characters per player slot, the
     // archetype ('0' none, '1' + ArchetypeTable id) and the signature charges ('0'..'9').
     kCsArchetypes = kCsItems + kCsMaxItems,
-    kCsCount = kCsArchetypes + 1,
+    // One string per team, sent to that team only: what its players can spend (sunder_gold_encode).
+    kCsTeamGold = kCsArchetypes + 1,
+    kCsCount = kCsTeamGold + kTeamCount,
 };
+
+// The index of the gold string of `team`.
+inline u32 team_gold_string(u32 team) { return static_cast<u32>(kCsTeamGold) + team; }
+
+// Whether a client whose player is in `team` may read string `index`.
+inline bool config_string_visible(u32 index, u8 team) { return index < kCsTeamGold || index - kCsTeamGold == team; }
 
 class ConfigStrings {
 public:

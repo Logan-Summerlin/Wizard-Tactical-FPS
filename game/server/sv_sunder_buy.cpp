@@ -42,10 +42,32 @@ u32 utilities_of(const GameWorld& w, const PlayerComponent& p) {
     return n;
 }
 
-void remember(GameWorld& w, u32 slot, u16 item_plus_one, u32 cost) {
+void remember(GameWorld& w, u32 slot, const SunderPurchase& purchase) {
     SunderScratch& sc = sunder_scratch(w);
     if (sc.purchase_count[slot] >= kMaxPurchases) return;
-    sc.purchases[slot][sc.purchase_count[slot]++] = SunderPurchase{item_plus_one, cost};
+    sc.purchases[slot][sc.purchase_count[slot]++] = purchase;
+}
+
+bool is_ward(const ItemDef& def) { return def.slot == ItemSlot::Equipment && !(def.seal_time > 0.0f); }
+
+// Takes purchase `index` off the list of the round; returns its price.
+u32 forget(SunderScratch& sc, u32 slot, u32 index) {
+    const u32 cost = sc.purchases[slot][index].cost;
+    for (u32 i = index; i + 1 < sc.purchase_count[slot]; ++i) sc.purchases[slot][i] = sc.purchases[slot][i + 1];
+    --sc.purchase_count[slot];
+    return cost;
+}
+
+// Gives purchase `index`, a ward, back with every ward bought on top of it: the player wears what they wore before.
+// Returns the gold to refund.
+u32 undo_wards(const GameWorld& w, SunderScratch& sc, PlayerComponent& p, u32 slot, u32 index) {
+    p.ward = sc.purchases[slot][index].old_ward;
+    p.has_hood = sc.purchases[slot][index].old_hood;
+    u32 refund = 0;
+    for (u32 i = sc.purchase_count[slot]; i-- > index;) {
+        if (is_ward(w.items().at(sc.purchases[slot][i].item - 1u))) refund += forget(sc, slot, i);
+    }
+    return refund;
 }
 
 // The price of equipment for this player (0 with `why` set when it cannot be bought).
@@ -135,6 +157,7 @@ void sunder_buy(GameWorld& w, u32 slot, u16 item_plus_one) {
     }
     if (why != BuyRefusal::None) return refuse(w, slot, item_plus_one, why);
     if (p->gold < cost) return refuse(w, slot, item_plus_one, BuyRefusal::NoGold);
+    const SunderPurchase purchase{.item = item_plus_one, .cost = cost, .old_ward = p->ward, .old_hood = p->has_hood};
     if (def.slot == ItemSlot::Equipment) {
         apply_equipment(*p, def);
     } else {
@@ -148,7 +171,7 @@ void sunder_buy(GameWorld& w, u32 slot, u16 item_plus_one) {
         if (def.slot != ItemSlot::Utility) w.select_item(slot, static_cast<u8>(index + 1));
     }
     p->gold -= cost;
-    remember(w, slot, item_plus_one, cost);
+    remember(w, slot, purchase);
     if (GameEvent* ev = sunder_event(w, ModeEventKind::Bought, w.player_handle(slot))) {
         ev->id = item_plus_one;
         ev->iparam = static_cast<i32>(cost);
@@ -175,27 +198,21 @@ void sunder_sell(GameWorld& w, u32 slot, u16 item_plus_one) {
         if (index < 0 || !unused(w, *p, static_cast<u32>(index))) why = BuyRefusal::NotForSale;
     }
     if (why != BuyRefusal::None) return refuse(w, slot, item_plus_one, why);
-    const SunderPurchase bought = sc.purchases[slot][found];
-    if (def.slot == ItemSlot::Equipment) {
-        if (def.seal_time > 0.0f) {
-            p->mode_flags = static_cast<u16>(p->mode_flags & ~kModeHasSigil);
-        } else if (def.ward_hood && bought.cost == def.upgrade_cost && def.upgrade_cost) {
-            p->has_hood = false;  // only the upgrade is refunded
-        } else {
-            p->ward = 0.0f;
-            p->has_hood = false;
-        }
+    u32 refund = 0;
+    if (is_ward(def)) {
+        refund = undo_wards(w, sc, *p, slot, static_cast<u32>(found));
     } else {
-        w.remove_inventory_item(slot, static_cast<u32>(index));
+        if (def.slot == ItemSlot::Equipment) {
+            p->mode_flags = static_cast<u16>(p->mode_flags & ~kModeHasSigil);
+        } else {
+            w.remove_inventory_item(slot, static_cast<u32>(index));
+        }
+        refund = forget(sc, slot, static_cast<u32>(found));
     }
-    for (u32 i = static_cast<u32>(found); i + 1 < sc.purchase_count[slot]; ++i) {
-        sc.purchases[slot][i] = sc.purchases[slot][i + 1];
-    }
-    --sc.purchase_count[slot];
-    p->gold += bought.cost;
+    p->gold += refund;
     if (GameEvent* ev = sunder_event(w, ModeEventKind::Sold, w.player_handle(slot))) {
         ev->id = item_plus_one;
-        ev->iparam = static_cast<i32>(bought.cost);
+        ev->iparam = static_cast<i32>(refund);
     }
 }
 

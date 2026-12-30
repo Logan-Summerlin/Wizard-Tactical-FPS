@@ -32,7 +32,7 @@ constexpr grim::i32 kVoiceChannel = 7;
 // A team line of a team-mate the client does not see (out of the frame): heard as over a
 // distance, without a position.
 constexpr f32 kUnseenTeamVolume = 0.5f;
-constexpr u32 kPlayerFieldAlive = 8;  // cl_player_field: name\team\flags\kills\deaths\assists\gold\mvps\alive
+constexpr u32 kPlayerFieldAlive = 7;  // cl_player_field: name\team\flags\kills\deaths\assists\mvps\alive
 
 struct LineInfo {
     const char* name;
@@ -205,6 +205,7 @@ void kill_event(const ClientFrame& f, const GameEvent& e) {
         kills = static_cast<u8>(kills < 255 ? kills + 1 : kills);
         say(f, killer - 1u, kills > 1 ? VoiceLine::KillStreak : VoiceLine::Kill);
     }
+    if (e.position == Vec3()) return;  // out of sight and earshot: the server keeps the place to itself
     const grim::i32 near = nearest_teammate(f, victim_team, e.position, kVoiceAllyDownRange, victim - 1u);
     if (near >= 0) say(f, static_cast<u32>(near), VoiceLine::AllyDown);
 }

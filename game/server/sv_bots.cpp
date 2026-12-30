@@ -44,10 +44,18 @@ i32 last_bot_of(const GameWorld& w, u8 team) {
     return -1;
 }
 
-// Adds bots to `team` until it has `size` players. Returns the number added.
+// Adds bots to `team` until it has `size` players or the server is full. Returns the number added.
 u32 fill_team(GameWorld& w, u8 team, u32 size) {
+    static bool s_warned = false;  // the teams are filled every tick
     u32 added = 0;
     while (team_count(w, team, false) < size) {
+        if (w.player_count() >= static_cast<u32>(sv_maxplayers.i())) {
+            if (!s_warned) {
+                grim::log_warn("bots: sv_maxplayers %d leaves no room for two teams of %u", sv_maxplayers.i(), size);
+            }
+            s_warned = true;
+            break;
+        }
         if (sv_add_bot(sv_next_bot_name(), sv_default_bot_behavior(), team) < 0) break;
         ++added;
     }

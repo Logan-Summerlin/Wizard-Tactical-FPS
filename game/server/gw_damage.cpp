@@ -280,11 +280,7 @@ u32 GameWorld::apply_radius_damage(const RadiusDamage& rd) {
         if (!e) continue;
         const grim::Bounds b = e->abs_bounds();
         const Vec3 centre = b.center();
-        if (rd.require_line_of_sight) {
-            const grim::TraceResult tr = collision_.trace(rd.center, centre, Vec3(), Vec3(), grim::gbsp::kMaskShot);
-            const bool reached = !tr.hit() || (e->brush_model >= 0 && tr.model == e->brush_model);
-            if (!reached) continue;
-        }
+        if (rd.require_line_of_sight && !path_clear(rd.center, centre, h)) continue;
         const f32 f = radius_damage_falloff(distance_to_bounds(rd.center, b), rd.radius);
         Vec3 dir = centre - rd.center;
         if (length_sq(dir) < 1e-6f) dir = Vec3(0.0f, 0.0f, 1.0f);
@@ -373,6 +369,13 @@ f32 GameWorld::trace_barriers(Vec3 start, Vec3 end, f32 radius, EntityHandle* hi
         if (normal) *normal = tr.normal;
     }
     return best;
+}
+
+bool GameWorld::path_clear(Vec3 from, Vec3 to, EntityHandle target) const {
+    const grim::TraceResult tr = collision_.trace(from, to, Vec3(), Vec3(), grim::gbsp::kMaskShot);
+    if (tr.hit() && !(target && entity_for_model(tr.model) == target)) return false;
+    EntityHandle wall;
+    return trace_barriers(from, to, 0.0f, &wall, nullptr) >= 1.0f || (target && wall == target);
 }
 
 namespace {

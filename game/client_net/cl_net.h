@@ -4,7 +4,7 @@
 
 #include <string_view>
 
-#include "engine/bsp/bsp_map.h"
+#include "engine/bsp/shared_bsp_map.h"
 #include "engine/collision/collision.h"
 #include "engine/core/fixed_string.h"
 #include "engine/core/result.h"
@@ -44,13 +44,19 @@ public:
 class MapProvider {
 public:
     virtual ~MapProvider() = default;
-    virtual grim::Status load(std::string_view name, u64 checksum, grim::BspMap& map) = 0;
+    virtual grim::Result<grim::SharedBspMap> load(std::string_view name) = 0;
+    // The map in use by a server of this process, or none: the client then shares its copy.
+    virtual grim::SharedBspMap in_use(std::string_view name, u64 map_hash) {
+        GRIM_UNUSED(name);
+        GRIM_UNUSED(map_hash);
+        return {};
+    }
 };
 
 // Reads maps/<name>.gbsp through the VFS (engine/fs must be initialised).
-class VfsMapProvider final : public MapProvider {
+class VfsMapProvider : public MapProvider {
 public:
-    grim::Status load(std::string_view name, u64 checksum, grim::BspMap& map) override;
+    grim::Result<grim::SharedBspMap> load(std::string_view name) override;
 };
 
 struct NetClientConfig {
@@ -108,7 +114,7 @@ struct NetClientStats {
     u64 cmd_resnaps = 0;  // command clock re-synchronisations
     // Prediction.
     u64 pred_checked = 0;  // commands whose prediction was compared with the server
-    u64 pred_errors = 0;   // ... that differed by more than the threshold
+    u64 pred_errors = 0;   // times it differed by more than the threshold, from its beginning to its correction
     u64 pred_errors_kind[kPredErrKinds] = {};
     f64 pred_error_sum[kPredErrKinds] = {};
     f32 pred_error_max[kPredErrKinds] = {};
@@ -217,9 +223,11 @@ public:
     const MoveVars& move_vars() const { return move_vars_; }
     const GameRules& rules() const { return rules_; }
     // The loaded map (valid from Primed on).
-    const grim::BspMap& map() const { return map_; }
+    const grim::SharedBspMap& map() const { return map_; }
     const grim::CollisionWorld& collision() const { return collision_; }
-    bool map_loaded() const { return map_.loaded() && collision_.built(); }
+    // Lets go of the map before the server of this process loads another; the next gamestate brings that one.
+    void release_map();
+    bool map_loaded() const { return map_->loaded() && collision_.built(); }
 
     // ---- Local player ----
     const LocalView& local_view() const { return view_; }
@@ -268,10 +276,12 @@ private:
 
     void handle_message(const void* msg);
     void handle_gamestate(const u8* data, u32 size);
+    grim::Status load_gamestate_map();
     void handle_config_strings(const u8* data, u32 size);
     void handle_snapshot(const u8* data, u32 size, f64 now);
     void apply_config_string(u32 index, u32 serial, std::string_view text);
     void reconcile(const Frame& frame);
+    void note_prediction_error(u32 ack, u32 kind, f32 err);
     void generate_commands(f64 now, f64 dt, CmdSource* input);
     void send_cmd_packet();
     void interpolate(f64 now);
@@ -297,10 +307,8 @@ private:
     u32 cs_serials_[kCsCount] = {};
     MoveVars move_vars_ = move_vars_default();
     GameRules rules_;
-    grim::BspMap map_;
+    grim::SharedBspMap map_;
     grim::CollisionWorld collision_;
-    grim::FixedString<64> loaded_map_;
-    u64 loaded_checksum_ = 0;
 
     // Snapshots.
     u32 newest_tick_ = 0;
@@ -331,6 +339,11 @@ private:
     u32 prev_forced_seq_ = 0;
     u8 prev_alive_ = 0;
     u8 window_flags_ = 0;  // PredictFlags OR'ed over commands not yet compared
+    // The last counted prediction error: it covers the commands up to error_last_cmd_.
+    bool error_open_ = false;
+    u32 error_kind_ = 0;
+    u32 error_last_cmd_ = 0;
+    f32 error_size_ = 0.0f;
     bool window_server_input_ = false;
 
     // Command clock.

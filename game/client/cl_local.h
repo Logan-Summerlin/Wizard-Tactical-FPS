@@ -3,6 +3,7 @@
 // game/client and its tests.
 #pragma once
 
+#include "engine/audio/audio.h"
 #include "engine/bsp/bsp_map.h"
 #include "engine/core/containers.h"
 #include "engine/core/math.h"
@@ -67,8 +68,12 @@ void cl_defs_shutdown();
 
 void view_init();
 void view_shutdown();
-// Forgets every per-entity presentation state (map change, demo start/stop).
+// Forgets everything that belongs to the world shown: the state per entity and what was looked up by a config string id.
 void view_reset();
+// Loads every model a round can need, so that none is read from the disk while someone fights: the characters, the items
+// in their hands and in the player's, barriers, minions, and the straw dummies when
+// the map has any. A model that is new later loads when it is first drawn.
+void view_preload(const ItemTable& items, std::string_view map_entities);
 // Builds the RenderView for the frame (player eye or free camera).
 grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 width, i32 height);
 // Plays the frame's events (sounds, effects, lights, decals) and updates the
@@ -79,6 +84,8 @@ void view_play_events(const ClientFrame& frame, const grim::RenderView& view);
 void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt);
 // 0..1: how far the last drawn view is inside a fog cloud (the HUD covers the screen with fog).
 f32 view_fog_cover();
+// The ears of the last drawn view.
+grim::AudioListener view_listener();
 
 // ---- cl_music.cpp: music and the objective's map-wide sounds ----
 
@@ -134,7 +141,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
 
 // Player name of a slot from the config strings ("" when empty).
 std::string_view cl_player_name(const ConfigStrings& cs, u32 slot);
-// Field `index` of a player config string ("name\team\flags[\kills\deaths\assists\gold\mvps\alive]"):
+// Field `index` of a player config string ("name\team\flags[\kills\deaths\assists\mvps\alive]"):
 // 0 = name, 1 = team, ... ("" when missing).
 std::string_view cl_player_field(const ConfigStrings& cs, u32 slot, u32 index);
 u8 cl_player_team(const ConfigStrings& cs, u32 slot);
@@ -180,6 +187,7 @@ void hud_sunder_event(const ClientFrame& frame, const GameEvent& e);
 // spectating, the radar and the scoreboard (Tab). On the 640x360 canvas.
 void hud_sunder_draw(const ClientFrame& frame, const SunderHud& hud, f32 cw, f32 ch, f32 dt);
 void hud_sunder_reset();
+void hud_archetype_reset();
 // The scoreboard (Tab), also outside Sunder.
 void hud_scoreboard_draw(const ClientFrame& frame, const SunderHud* hud, f32 cw, f32 ch);
 
@@ -212,5 +220,9 @@ class GameWorld;
 // that world's map, they are unbound now (not at the next frame), so nothing reads the freed map and a new world at the
 // same address is bound afresh.
 void cl_demo_world_released(const GameWorld& world);
+// Forgets everything shown of the world: it jumped in time.
+void cl_forget_world();
+// Shows the map anew: its materials, glows and sounds are looked up again.
+void cl_rebind_map();
 
 }  // namespace game

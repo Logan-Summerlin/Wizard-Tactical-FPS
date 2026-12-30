@@ -21,6 +21,7 @@ import importlib.util
 import json
 import math
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -330,9 +331,10 @@ def overlay_textures(src: Source, a: Any, rep: MapReport) -> None:
     game = Builder(a.build / "bin", a.out / "game", a.threads)
     base = Builder(a.build / "bin", a.build / "base", a.threads)
     jobs = [j for j in base.texture_jobs() if j.output.stem in used and "models" not in j.output.parts]
-    game.run_jobs([j for j in jobs if base.stale(base.out / j.output, j.inputs)])
+    game.run_jobs("textures", [j for j in jobs if not base.fresh(j.output, base.key(j.inputs, j.command))])
     for name in ("materials.gdf", "surfaces.gdf"):
-        game.copy_file(CONTENT / "defs" / name, game.out / "defs" / name)
+        (game.out / "defs").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(CONTENT / "defs" / name, game.out / "defs" / name)
     for name in sorted(used - TOOL_TEXTURES - {j.output.stem for j in jobs}):
         rep.prefer(False, f"texture '{name}' has no source in content/textures")
 

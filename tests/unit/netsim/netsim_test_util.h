@@ -139,13 +139,44 @@ inline std::vector<u8> build_two_room_map() {
 
 struct MemoryMaps final : game::MapProvider {
     const std::vector<u8>* bytes = nullptr;
-    grim::Status load(std::string_view name, u64 checksum, grim::BspMap& map) override {
-        GRIM_UNUSED(checksum);
-        return map.load(grim::Span<const u8>(bytes->data(), bytes->size()), grim::MemTag::Map, name);
+    grim::SharedBspMap server_copy;  // what a server of the same process has in memory
+    grim::Result<grim::SharedBspMap> load(std::string_view name) override {
+        return grim::SharedBspMap::load(grim::Span<const u8>(bytes->data(), bytes->size()), name);
     }
+    grim::SharedBspMap in_use(std::string_view, u64) override { return server_copy; }
 };
 
+// A small room with an env_glow, an env_sprite and an env_fog_volume (the only brush model) next to the spawns.
+inline std::vector<u8> build_decorated_map() {
+    grim::CollisionBuilder col;
+    col.add_box(Vec3(-544, -544, -32), Vec3(544, 544, 0));
+    col.add_box(Vec3(-544, -544, 256), Vec3(544, 544, 288));
+    col.add_box(Vec3(-544, -544, 0), Vec3(-512, 544, 256));
+    col.add_box(Vec3(512, -544, 0), Vec3(544, 544, 256));
+    col.add_box(Vec3(-512, -544, 0), Vec3(512, -512, 256));
+    col.add_box(Vec3(-512, 512, 0), Vec3(512, 544, 256));
+    const u32 fog = col.begin_model(Vec3());
+    col.add_box(Vec3(100, 100, 0), Vec3(200, 200, 100));
+    col.end_model();
+    const std::string ents =
+        "{\n\"classname\" \"worldspawn\"\n}\n"
+        "{\n\"classname\" \"info_player_start\"\n\"origin\" \"0 0 40\"\n}\n"
+        "{\n\"classname\" \"env_glow\"\n\"origin\" \"64 0 64\"\n}\n"
+        "{\n\"classname\" \"env_sprite\"\n\"origin\" \"-64 0 64\"\n}\n"
+        "{\n\"classname\" \"env_fog_volume\"\n\"model\" \"*" +
+        std::to_string(fog) + "\"\n}\n";
+    grim::GbspWriter w;
+    w.set_source("netsim_room", 0x5EEDC0DE);
+    w.set_entities(ents);
+    w.set_planes(col.planes());
+    w.set_brushes(col.brushes());
+    w.set_brush_sides(col.sides());
+    w.set_models(col.models());
+    return write_map(w);
+}
+
 struct SimOptions {
+    const char* first_name = "bot0";  // of client 0; the others are bot1, bot2, ...
     const char* password = "";
     const char* build = GAME_BUILD_ID;
     u32 clients = 3;
@@ -158,7 +189,8 @@ struct SimOptions {
     u32 server_max_rate = 0;  // the server's cap of a client's rate (sv_maxrate); 0 = none
     game::HeadlessBehavior behavior = game::HeadlessBehavior::Random;
     std::vector<u8> (*build_map)() = build_room_map;
-    f32 respawn_time = 3.0f;  // GameRules::respawn_time
+    f32 respawn_time = 3.0f;                 // GameRules::respawn_time
+    const game::ItemTable* items = nullptr;  // the world's; nullptr: the few built-in ones
 };
 
 struct Sim {
@@ -195,6 +227,8 @@ struct Sim {
         world = std::make_unique<game::GameWorld>();
         game::GameWorldConfig wc;
         wc.rules.respawn_time = o.respawn_time;
+        wc.items = o.items;
+        wc.rules.cheats = o.items != nullptr;  // PlayerAction::Give
         REQUIRE(world->load_map_from_memory(grim::Span<const u8>(map_bytes.data(), map_bytes.size()), "netsim_room", wc)
                     .ok());
         game::NetServerConfig sc;
@@ -217,6 +251,7 @@ struct Sim {
             hc.net.password.assign(o.password);
             hc.net.build_id.assign(o.build);
             hc.net.name.format("bot%u", i);
+            if (i == 0) hc.net.name.assign(o.first_name);
             hc.net.clock = &clock;
             hc.net.maps = &maps;
             hc.net.use_cvars = false;

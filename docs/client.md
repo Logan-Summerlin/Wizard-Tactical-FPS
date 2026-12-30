@@ -45,7 +45,12 @@ connected, replicated cvars such as `sv_cheats` cannot be changed locally.
 `sounds.gdf` declares every sound (`file volume loop audible class priority`); `audible` is the radius in units and 0
 means 2D. All sounds are loaded at start-up (48 MB budget) and `sound_play` never loads a file. The mixer has 48 voices;
 when they run out it replaces the lowest class and priority first, then the quietest. Objective sounds are never
-replaced. Sounds behind walls are muffled (`snd_occlusion`). Without an audio device the game runs silent.
+replaced. Sounds behind walls are muffled (`snd_occlusion`), and the game is silent while its window is not in focus
+(`snd_mute_unfocused`). Without an audio device the game runs silent.
+
+**Ambient loops** (`ambient_generic`) come from the map's own text, not from the server (`cl_ambient.cpp`): the client
+plays those in reach, with the volume and radius the mapper set, and starts one again whose voice was taken. Only a loop
+that the map can switch is replicated.
 
 **Footsteps** come from the surface of the floor (`surfaces.gdf`); walking is silent. **Voice lines**: 16 per character,
 with captions, defined in `voices.gdf`; team lines are heard by the team only, and one speaker says one line at a time.
@@ -63,12 +68,23 @@ directory. A demo is replayed by simulating it again, never from stored states:
 | `demo_verify <name>` | simulate it and compare every tick |
 | `timedemo <name>` | one tick per frame as fast as possible; writes `benchmarks/timedemo_<name>.json` and quits when given on the command line |
 | `demo_bot <map> <route> <seconds> <name>` | record a route bot without a display |
+| `demo_jump <s>`, `demo_jump +<s>`, `demo_jump -<s>` | go to a time of the running demo, or that far on or back; back simulates again from the start, about 100 times faster than it plays |
+| `pause`, `step [ticks]`, `timescale <x>` | hold the world, run single ticks, slow it down; also in a local game with `sv_cheats 1` |
 
-A demo needs the same map data and definitions it was recorded with. Rebuilding a map changes its checksum even when
-nothing else changed, because the external light compiler is not deterministic; the `.checkpoints` file next to a demo
-carries a hash of what the simulation reads, which lets it play on a relit map.
+`sv_autorecord N` records every match by itself and keeps the last N as `demos/auto_<date>_<map>.gdem`; a recording is
+on the disk up to the last second, also after a crash. A `map_restart` starts a new one.
 
-## 5. Useful commands
+A demo needs the same map data and definitions it was recorded with. It names its map by a hash of what the simulation
+reads, so it also plays on a map that was compiled again with other light.
+
+## 5. Live reload
+
+With `-dev` the client watches the content it loaded and reloads what changes while the game runs: textures, sprites
+(`sprites.gdf`), effects (`fx.gdf`), materials (`materials.gdf`), held items (`held.gdf`), sounds (`sounds.gdf` and the
+sound files). Keep `python3 tools/build_content.py --bin ... --watch` running beside it, and a saved file shows up
+within seconds. Items and rules reload with `reload_defs`, a map with `map`. Models and shaders need a restart.
+
+## 6. Useful commands
 
 | Command | Use |
 |---|---|
@@ -76,8 +92,9 @@ carries a hash of what the simulation reads, which lets it play on a relit map.
 | `freecam 1`, `setviewpos x y z pitch yaw`, `getpos` | look around without a player |
 | `cl_showfps 1`, `cl_showspeed 1`, `r_speeds 1`, `net_graph 1..3`, `mem_report` | measure |
 | `benchmark_world`, `-benchmap <map> -benchseconds N` | fly the benchmark path and write a report |
+| `cl_debug "<views>"` | draw what the game thinks, in a local game or a demo (needs `sv_cheats 1`): `hitboxes`, `lagcomp` (the boxes a cast was judged by), `shots`, `triggers`, `navmesh`, `bots` (goal and path), `entity` (what is under the crosshair) |
 | `screenshot [name]`, `status`, `version`, `cvarlist <text>`, `cmdlist <text>` | |
 | `ent_list [text]`, `ent_fire <targetname>`, `map_rules`, `map_pace` | inspect a map |
 
-Launch options: `-basedir`, `-game`, `-userdir <dir>`, `-width N -height N -windowed`, `-nosound`,
+Launch options: `-dev`, `-basedir`, `-game`, `-userdir <dir>`, `-width N -height N -windowed`, `-nosound`,
 `-gfxdebug -gfxstrict` (graphics validation; exit code 3 when it found errors).

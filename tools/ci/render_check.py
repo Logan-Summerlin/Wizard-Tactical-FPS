@@ -158,6 +158,8 @@ class Checker:
             for i in range(1, self.a.repeat):
                 _, again, more = self.render(case, out / f"run{i + 1}")
                 problems += more or self.compare(case, again, image, {"max_abs": 0}, out / f"run{i + 1}.png")
+            if not re.search(case.get("log", ""), p.log):
+                problems.append(f"the log has no '{case['log']}'")
             problems += filter(None, (imgcmp.check_region(image, spec) for spec in case.get("regions", [])))
             if "same_as" in case:
                 problems += self.check_same(case, p, image, out)
@@ -178,12 +180,15 @@ class Checker:
         return self.compare(case, image, imgcmp.load_rgb(reference), tolerance, out / "diff.png")
 
     def check_same(self, case: dict[str, Any], p: Proc, image: Any, out: Path) -> list[str]:
-        """The case draws without the PVS: the same image as with it, which must have drawn fewer triangles."""
+        """The same image as another case has. With max_triangles this one draws without the PVS, and the other one must have
+        drawn fewer triangles."""
         if case["same_as"] not in self.runs:
             return [f"{case['same_as']} has no image to compare with"]
         with_pvs, other = self.runs[case["same_as"]]
-        ratio = triangles(with_pvs) / max(triangles(p), 1)
         problems = self.compare(case, image, other, {"max_abs": 0}, out / "diff.png")
+        if "max_triangles" not in case:
+            return problems
+        ratio = triangles(with_pvs) / max(triangles(p), 1)
         if not 0 < ratio <= case["max_triangles"]:
             problems.append(f"the PVS draws {ratio:.3f} of the triangles, expected at most {case['max_triangles']}")
         return problems

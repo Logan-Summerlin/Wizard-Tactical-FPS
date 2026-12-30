@@ -347,7 +347,7 @@ f32 draw_team_table(const ClientFrame& f, u8 team, f32 x, f32 y, f32 w, bool sho
     y += 12.0f;
     for (u32 i = 0; i < n; ++i) {
         const u32 slot = rows[i].slot;
-        const bool alive = !sunder || cl_player_field_u32(cs, slot, 8) != 0;
+        const bool alive = !sunder || cl_player_field_u32(cs, slot, 7) != 0;
         const bool me = f.has_player && f.player.slot == slot;
         const Rgba8 c = !alive ? rgba8(140, 140, 140) : (me ? rgba8(255, 240, 160) : rgba8(235, 235, 235));
         if (me) grim::draw2d_rect(x - 2.0f, y - 1.0f, w + 4.0f, 11.0f, rgba8(255, 255, 255, 30));
@@ -362,10 +362,11 @@ f32 draw_team_table(const ClientFrame& f, u8 team, f32 x, f32 y, f32 w, bool sho
                 hud_text_right(ui, x + w - 150.0f + 25.0f * static_cast<f32>(col), y, text, c);
             }
             if (show_gold) {
-                grim::str_format(text, sizeof(text), "%u", cl_player_field_u32(cs, slot, 6));
+                grim::str_format(text, sizeof(text), "%d",
+                                 grim::max(sunder_gold_of(cs.get(team_gold_string(team)), slot), 0));
                 hud_text_right(ui, x + w - 45.0f, y, text, rgba8(140, 230, 120));
             }
-            grim::str_format(text, sizeof(text), "%u", cl_player_field_u32(cs, slot, 7));
+            grim::str_format(text, sizeof(text), "%u", cl_player_field_u32(cs, slot, 6));
             hud_text_right(ui, x + w - 4.0f, y, text, c);
         }
         y += 11.0f;

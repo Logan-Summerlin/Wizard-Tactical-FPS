@@ -22,7 +22,7 @@ void rest_at(ThrownBody& body, Vec3 at, u32 tick) {
 
 }  // namespace
 
-ThrownBody thrown_launch(Vec3 origin, Vec3 dir, f32 speed, Vec3 carrier_velocity, f32 gravity, u32 time) {
+ThrownBody thrown_launch(Vec3 origin, Vec3 dir, f32 speed, Vec3 carrier_velocity, f32 gravity, u64 time) {
     const Vec3 v = dir * speed + carrier_velocity;
     const f32 len = grim::length(v);
     ThrownBody body;
@@ -46,7 +46,7 @@ ThrownEvent thrown_advance(const SpellTraceWorld& world, const ThrownDef& def, f
         body.origin = h.end;
         return ThrownEvent::Impact;
     }
-    if (def.stick) {
+    if (def.stick && !h.character) {
         rest_at(body, h.end, tick);
         return ThrownEvent::Rest;
     }
@@ -54,15 +54,20 @@ ThrownEvent thrown_advance(const SpellTraceWorld& world, const ThrownDef& def, f
     const Vec3 v = trajectory_velocity(body.traj, tick);
     const Vec3 n = h.normal;
     const Vec3 vn = n * grim::dot(v, n);
-    const Vec3 out = (v - vn) * kThrownFriction - vn * def.bounce;
-    const f32 speed = grim::length(out);
+    Vec3 out = (v - vn) * kThrownFriction - vn * def.bounce;
+    f32 speed = grim::length(out);
     ++body.bounces;
     if ((n.z >= kThrownFloorNormal && speed < kThrownRestSpeed) || body.bounces >= kThrownMaxBounces) {
-        rest_at(body, h.end, tick);
-        return ThrownEvent::Rest;
+        if (!h.character) {
+            rest_at(body, h.end, tick);
+            return ThrownEvent::Rest;
+        }
+        // Nothing rests on a body, which would leave it hanging in the air: it slides off and falls.
+        out = grim::normalize_or(Vec3(v.x, v.y, 0.0f), Vec3(1.0f, 0.0f, 0.0f)) * kThrownRestSpeed;
+        speed = kThrownRestSpeed;
     }
     const Vec3 from = h.end + n * kSurfaceStandoff;
-    body.traj = projectile_trajectory(from, out * (1.0f / speed), speed, gravity, (tick + 1) * kSubTicks);
+    body.traj = projectile_trajectory(from, out * (1.0f / speed), speed, gravity, sub_ticks(tick + 1));
     body.origin = from;
     return ThrownEvent::Bounce;
 }

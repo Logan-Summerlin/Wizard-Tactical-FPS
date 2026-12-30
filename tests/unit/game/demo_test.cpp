@@ -118,19 +118,26 @@ TEST_CASE("demo: a recorded session re-simulates bit-identically, on its own map
     CHECK(r.mismatches == 0);
     CHECK(r.final_hash == hash);
     CHECK(r.recorded_final_hash == hash);
+    // Started again half-way in the same world, as demo_jump does.
+    {
+        auto w = gtest::make_world(map, GameWorldConfig(), "demo_map");
+        DemoPlayback again;
+        for (const u32 ticks : {250u, 400u}) {
+            REQUIRE(again.begin(*w, as_span(demo), GameWorldConfig()).ok());
+            for (u32 t = 0; t < ticks; ++t) REQUIRE(again.step() == DemoPlayback::Step::Tick);
+            CHECK(again.report().mismatches == 0);
+        }
+        CHECK(w->state_hash() == hash);
+        again.end();
+    }
     // Without its trailer the demo is incomplete but plays.
     r = play(map, std::vector<u8>(demo.begin(), demo.end() - 25));
     CHECK_FALSE(r.complete);
     CHECK(r.ticks == 400);
 
-    // A changed map is refused, unless its checksum was accepted: for that one playback.
+    // A changed map is refused.
     auto w = gtest::make_world(demo_map(true), GameWorldConfig(), "demo_map");
     DemoPlayback p;
-    CHECK(p.begin(*w, as_span(demo), GameWorldConfig()).code() == grim::ErrorCode::Unsupported);
-    p.accept_map_checksum(w->map_checksum());
-    REQUIRE(p.begin(*w, as_span(demo), GameWorldConfig()).ok());
-    CHECK_FALSE(p.report().hashes_comparable);
-    p.end();
     CHECK(p.begin(*w, as_span(demo), GameWorldConfig()).code() == grim::ErrorCode::Unsupported);
 
     // Another format version, a corrupt byte, nothing.

@@ -86,10 +86,8 @@ bool parses(std::string_view checkpoints) {
     return game::checkpoints_parse(checkpoints, &f).ok();
 }
 
-grim::Status play(game::GameWorld& w, const std::string& demo, u64 expected_map_sim_hash, game::ReplayResult* r) {
-    game::ReplayOptions opt;
-    opt.expected_map_sim_hash = expected_map_sim_hash;
-    return game::replay_demo(w, as_span(demo), game::GameWorldConfig(), opt, r);
+grim::Status play(game::GameWorld& w, const std::string& demo, game::ReplayResult* r) {
+    return game::replay_demo(w, as_span(demo), game::GameWorldConfig(), game::ReplayOptions(), r);
 }
 
 }  // namespace
@@ -107,8 +105,14 @@ TEST_CASE("state dump: every record follows the schema, for every record kind; e
     };
     run_scenario("spells", 960, check);
     run_scenario("movers_triggers", 160, check);
-    for (const char* kind : {"world", "movevars", "rules", "cs", "lightstyle", "spells", "ent", "player", "pmove",
-                             "spell", "mover", "trigger", "dummy", "light", "projectile", "burn"}) {
+    run_scenario("minions", 160, check);
+    run_scenario("signatures", 160, check);
+    run_scenario("utility_throws", 160, check);
+    run_scenario("sunder_drop_pickup", 160, check);
+    for (const char* kind :
+         {"world", "movevars", "rules",   "cs",      "lightstyle", "spells",    "ent",    "player",
+          "pmove", "spell",    "mover",   "trigger", "dummy",      "breakable", "light",  "projectile",
+          "burn",  "minion",   "barrier", "field",   "archetype",  "dropped",   "sunder", "economy"}) {
         CHECK_MESSAGE(kinds.count(kind) == 1, "no '" << std::string(kind) << "' record");
     }
     const std::vector<std::string> a = four_dumps(), b = four_dumps();
@@ -134,7 +138,7 @@ TEST_CASE("state dump: values may differ up to the tolerance of their class") {
                            Row{"pmove 0", "velocity", DumpClass::Velocity, 0.06, 0.07},  // 1/16
                            Row{"ent 1", "angles", DumpClass::Angle, 0.0039, 0.004},      // 1/256
                            Row{"player 0", "health", DumpClass::Amount, 0.015, 0.02},
-                           Row{"player 0", "speed_scale", DumpClass::Fraction, 0.0009, 0.0011},
+                           Row{"pmove 0", "duck", DumpClass::Fraction, 0.0009, 0.0011},
                            Row{"pmove 0", "tag", DumpClass::Time, 0.0009, 0.0011}}) {
         CAPTURE(std::string(row.field));
         const std::string value = get(base, row.key, row.field);
@@ -195,13 +199,13 @@ TEST_CASE("state dump: missing and extra records, changed layouts") {
 TEST_CASE("state dump: the parser reports malformed lines; names are escaped") {
     game::StateDump d;
     for (const char* bad :
-         {"", "statedump 2\ntick 0\nend\n", "statedump 1\nend\n", "statedump 1\ntick 5\nworld map=x\n" /* no end */}) {
+         {"", "statedump 3\ntick 0\nend\n", "statedump 2\nend\n", "statedump 2\ntick 5\nworld map=x\n" /* no end */}) {
         CHECK_FALSE(d.parse(bad).ok());
     }
-    const grim::Status bad = d.parse("statedump 1\ntick 5\nworld map=x stray\nend\n");
+    const grim::Status bad = d.parse("statedump 2\ntick 5\nworld map=x stray\nend\n");
     REQUIRE_FALSE(bad.ok());
     CHECK(std::string(bad.error().message).find("line 3") != std::string::npos);
-    REQUIRE(d.parse("# comment\nstatedump 1\ntick 7\n\nent 3 cls=a\\x20b tn=\nend\ntrailing garbage").ok());
+    REQUIRE(d.parse("# comment\nstatedump 2\ntick 7\n\nent 3 cls=a\\x20b tn=\nend\ntrailing garbage").ok());
     CHECK(d.tick() == 7);
     REQUIRE(d.record_count() == 1);
     CHECK(d.find("ent", "3") == &d.record(0));
@@ -275,7 +279,7 @@ TEST_CASE("checkpoints: compact files carry unchanged records and expand to the 
     CHECK_FALSE(parses(""));
     CHECK_FALSE(parses("replay-checkpoints 9\n"));
     CHECK_FALSE(parses("replay-checkpoints 1\nticks x\n"));
-    CHECK_FALSE(parses("replay-checkpoints 1\nstatedump 1\ntick 3\n"));
+    CHECK_FALSE(parses("replay-checkpoints 1\nstatedump 2\ntick 3\n"));
     CHECK_FALSE(parses(whole + dumps[0]));  // tick 0 twice
     // A carried record needs a previous checkpoint that has it.
     CHECK_FALSE(parses(header + replaced(dumps[0], record(dumps[0], "rules"), "rules =\n")));
@@ -301,73 +305,28 @@ TEST_CASE("replay: settings drift names the changed default") {
 TEST_CASE("replay: a relit build of the recorded map plays; a changed map is refused") {
     const ReplayEnvironment env;
     const Scenario& s = find_scenario("player_collisions");
-    const std::string demo = read_golden(s.name, ".gdem"), golden = read_golden(s.name, ".checkpoints");
-    game::CheckpointFile expected;
-    REQUIRE(game::checkpoints_parse(golden, &expected).ok());
-    const u64 sim_hash = expected.header.map_sim_hash;
+    const std::string demo = read_golden(s.name, ".gdem");
     std::vector<u8> map = s.build_map();
     game::ReplayResult reference, r;
-    REQUIRE(play(*make_world(map, {}, s.map_name), demo, 0, &reference).ok());
-    CHECK_FALSE(reference.map_relit);
+    REQUIRE(play(*make_world(map, {}, s.map_name), demo, &reference).ok());
 
     // The same lumps with another source checksum, as after a new light run.
     constexpr size_t kChecksumOffset = 16 + 8 * grim::gbsp::kLumpCount;  // gbsp::Header::source_checksum
     map[kChecksumOffset] ^= 0x5A;
-    const auto relit = make_world(map, {}, s.map_name);
-    CHECK(game::map_simulation_hash(relit->bsp()) == sim_hash);
-    const grim::Status unknown = play(*relit, demo, 0, &r);
-    REQUIRE_FALSE(unknown.ok());
-    CHECK(std::string(unknown.error().message).find("differs from the recording") != std::string::npos);
-    CHECK(r.ticks == 0);
-    REQUIRE(play(*relit, demo, sim_hash, &r).ok());
-    CHECK(r.map_relit);
+    REQUIRE(play(*make_world(map, {}, s.map_name), demo, &r).ok());
     CHECK(r.complete);
-    CHECK(r.hash_mismatches == r.ticks);  // the world hash covers the checksum; the dumps do not
+    CHECK(r.hash_mismatches == 0);
     CHECK(r.dumps.view() == reference.dumps.view());
 
-    // One spawn point moved by 1 u: refused even with the expected simulation hash.
+    // One spawn point moved by 1 u.
     MapBuilder b("replay: player collisions");
     b.room(Vec3(-600, -600, 0), Vec3(600, 600, 320));
     b.spawn(Vec3(-250, 0, 40), 0.0f);
     b.spawn(Vec3(250, 0, 40), 180.0f);
     b.spawn(Vec3(0, -250, 40), 90.0f);
     b.spawn(Vec3(0, 261, 40), 270.0f);
-    const grim::Status moved = play(*make_world(b.build(s.map_name), {}, s.map_name), demo, sim_hash, &r);
+    const grim::Status moved = play(*make_world(b.build(s.map_name), {}, s.map_name), demo, &r);
     REQUIRE_FALSE(moved.ok());
     CHECK(std::string(moved.error().message).find("geometry or entities changed") != std::string::npos);
-}
-
-TEST_CASE("map_simulation_hash ignores render and network data, not simulation data") {
-    using Data = bsp_test::TestMapData;
-    const auto hash_with = [](void (*edit)(Data&)) {
-        Data d = bsp_test::make_test_map_data();
-        edit(d);
-        grim::Array<u8> bytes(grim::MemTag::Temp);
-        bsp_test::write_test_map(d, bytes);
-        grim::BspMap map;
-        REQUIRE(map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Temp, "t").ok());
-        return game::map_simulation_hash(map);
-    };
-    const u64 base = hash_with([](Data&) {});
-    // Two compiles of one map can differ in the PVS (the vis tool is not deterministic) and in the light.
-    CHECK(hash_with([](Data& d) { d.pvs_rows[2] ^= 0x01; }) == base);
-    CHECK(hash_with([](Data& d) {
-              for (grim::gbsp::Vertex& v : d.vertices) {
-                  v.lm_uv[0] = 1.0f - v.lm_uv[0];
-                  v.uv[1] += 0.25f;
-              }
-              for (grim::gbsp::Face& f : d.faces) {
-                  f.lm_vecs[0][3] += 0.5f;
-                  f.tex_vecs[1][3] += 0.5f;
-              }
-              for (u8& b : d.lightmaps) b = static_cast<u8>(b ^ 0x10);
-          }) == base);
-    CHECK(hash_with([](Data& d) { d.faces[0].maxs[2] += 1.0f; }) != base);
-    CHECK(hash_with([](Data& d) {
-              d.materials.push_back(d.materials[0]);
-              std::snprintf(d.materials.back().name, sizeof(d.materials.back().name), "other");
-              d.faces[0].material = static_cast<u32>(d.materials.size() - 1);
-          }) != base);
-    CHECK(hash_with([](Data& d) { d.brush_sides[0].flags ^= 1u; }) != base);
-    CHECK(hash_with([](Data& d) { d.entities += "{\n\"classname\" \"info_null\"\n}\n"; }) != base);
+    CHECK(r.ticks == 0);
 }

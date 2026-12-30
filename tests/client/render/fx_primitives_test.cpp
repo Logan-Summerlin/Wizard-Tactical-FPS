@@ -229,4 +229,15 @@ TEST_CASE("shadows: blob fade and planar direction") {
     CHECK(near(shadow_planar_direction(Vec3(1.0f, 0.0f, -1.0f), kUp), raised));
     CHECK(near(shadow_planar_direction(kUp, kUp), kUp));
     CHECK(near(shadow_planar_direction(Vec3(), kUp), kUp));  // degenerate: the normal
+
+    // A 72 u body under a 45 degree light throws 72 u far; shortened, its top lands exactly at the wall.
+    const Vec3 l = normalize(Vec3(1.0f, 0.0f, 1.0f));
+    CHECK(near(shadow_shorten(l, kUp, 72.0f, 72.5f), l));
+    for (const f32 reach : {36.0f, 10.0f, 0.0f}) {
+        CAPTURE(reach);
+        const Vec3 s = shadow_shorten(l, kUp, 72.0f, reach);
+        CHECK(length(s) == Approx(1.0f));
+        CHECK(72.0f * s.x / s.z == Approx(reach));
+        CHECK(s.y == 0.0f);
+    }
 }

@@ -16,8 +16,6 @@
 #include "game/client/cl_local.h"
 #include "game/client/cl_sysmem.h"
 #include "game/server/sv_main.h"
-#include "game/server/sv_replay.h"
-#include "game/server/sv_state_dump.h"
 
 namespace game {
 namespace {
@@ -50,6 +48,7 @@ struct DemoState {
     u32 event_count = 0;
     // Pacing.
     f64 accumulator = 0.0;
+    u32 seek_tick = 0;  // demo_jump is on its way to this tick (0: no jump)
     f32 alpha = 0.0f;
     // timedemo statistics.
     f64* frame_ms = nullptr;
@@ -110,30 +109,6 @@ void capture(DemoState& s) {
     }
 }
 
-// Accepts a relit build of the demo's map when the demo ships its checkpoints
-// (map_sim_hash); see the top of the file.
-grim::Status prepare_relit_map(DemoState& s, const DemoHeader& header) {
-    s.play.accept_map_checksum(0);  // never inherit another demo's acceptance
-    const GameWorldConfig cfg = sv_world_config();
-    if (!s.world->loaded() || s.world->map_name() != header.map_name.view()) {
-        GRIM_TRY(s.world->load_map(header.map_name.view(), cfg));
-    }
-    if (s.world->map_checksum() == header.map_checksum) return {};
-    char rel[160];
-    grim::str_format(rel, sizeof(rel), "demos/%s.checkpoints", s.name.c_str());
-    if (!grim::fs_exists(rel)) return {};  // DemoPlayback reports the mismatch
-    grim::Result<grim::Blob> text = grim::fs_read_text(rel, grim::MemTag::Temp);
-    if (!text) return {};
-    CheckpointFile file;
-    if (!checkpoints_parse(text->text(), &file)) return {};
-    if (file.header.map_sim_hash != 0 && file.header.map_sim_hash == map_simulation_hash(s.world->bsp())) {
-        s.play.accept_map_checksum(s.world->map_checksum());
-        grim::log_info("demo %s: map %s was relit since the recording (same simulation data): playing", s.name.c_str(),
-                       header.map_name.c_str());
-    }
-    return {};
-}
-
 void write_report(DemoState& s) {
     const u32 n = s.frames;
     if (n == 0 || !s.frame_ms) return;
@@ -170,12 +145,8 @@ void write_report(DemoState& s) {
     j.appendf("  \"p1_low_fps\": %.1f,\n", low1);
     j.appendf("  \"sim_ms_per_tick\": %.4f,\n", r.ticks ? r.seconds * 1000.0 / static_cast<f64>(r.ticks) : 0.0);
     j.appendf("  \"hash_mismatches\": %u,\n", r.mismatches);
-    // A relit map cannot reproduce the recorded hashes (they cover the map checksum): null.
     j.appendf("  \"deterministic\": %s,\n",
-              !r.hashes_comparable
-                  ? "null"
-                  : (r.complete && r.mismatches == 0 && r.final_hash == r.recorded_final_hash ? "true" : "false"));
-    j.appendf("  \"relit_map\": %s,\n", r.hashes_comparable ? "false" : "true");
+              r.complete && r.mismatches == 0 && r.final_hash == r.recorded_final_hash ? "true" : "false");
     j.appendf("  \"world_tris_avg\": %.0f,\n", s.tris * inv);
     j.appendf("  \"draw_calls_avg\": %.1f,\n", s.draws * inv);
     j.appendf("  \"mem_tracked_peak_mb\": %.2f,\n", static_cast<f64>(s.mem_peak) / (1024.0 * 1024.0));
@@ -192,18 +163,26 @@ void write_report(DemoState& s) {
         "timedemo %s: %u frames %.2f s %.1f fps (median %.3f ms, p99 %.3f ms, 1%% low %.1f fps), %u ticks, "
         "peak RSS %.1f MB, %s",
         s.name.c_str(), n, seconds, fps, pct(0.5), pct(0.99), low1, r.ticks, rss_mb,
-        !r.hashes_comparable ? "relit map: hashes not compared"
-                             : (r.mismatches == 0 ? "deterministic" : "HASH MISMATCH"));
+        r.mismatches == 0 ? "deterministic" : "HASH MISMATCH");
+}
+
+// Simulates the next recorded tick. False at the end of the demo and after an error.
+bool advance_tick(DemoState& s) {
+    const DemoPlayback::Step step = s.play.step();
+    if (step == DemoPlayback::Step::Tick) return true;
+    if (step == DemoPlayback::Step::Error) {
+        grim::log_error("demo %s: %s", s.name.c_str(), s.play.error().error().message);
+    }
+    return false;
 }
 
 void finish(DemoState& s) {
     if (s.finished) return;
     s.finished = true;
     const DemoPlaybackReport& r = s.play.report();
-    grim::log_info("demo %s: end after %u ticks (%s)", s.name.c_str(), r.ticks,
-                   !r.hashes_comparable ? "relit map: world hashes not compared"
-                                        : (r.mismatches == 0 ? "re-simulation matches the recording"
-                                                             : "re-simulation differs from the recording"));
+    grim::log_info(
+        "demo %s: end after %u ticks (%s)", s.name.c_str(), r.ticks,
+        r.mismatches == 0 ? "re-simulation matches the recording" : "re-simulation differs from the recording");
     if (r.mismatches) {
         grim::log_warn("demo %s: %u tick(s) differ from the recording, first at tick %u", s.name.c_str(), r.mismatches,
                        r.first_mismatch_tick);
@@ -229,6 +208,58 @@ void cmd_timedemo(const grim::CmdArgs& args) {
     }
 }
 
+// Starts the demo again from its first tick: a tick can only be simulated after all before it.
+bool rewind(DemoState& s) {
+    if (grim::Status st = s.play.begin(*s.world, s.bytes.span(), sv_world_config()); !st) {
+        grim::log_error("demo %s: %s", s.name.c_str(), st.error().message);
+        return false;
+    }
+    s.finished = false;
+    return true;
+}
+
+// Goes on toward the tick demo_jump asked for: a slice of the work per frame, so the window stays alive.
+void seek(DemoState& s) {
+    constexpr f64 kSliceSeconds = 0.05;
+    const f64 end = grim::time_seconds() + kSliceSeconds;
+    while (s.world->tick() < s.seek_tick) {
+        if (!advance_tick(s)) {
+            s.seek_tick = 0;
+            finish(s);
+            break;
+        }
+        if (grim::time_seconds() > end) break;
+    }
+    if (s.world->tick() < s.seek_tick) return;
+    s.seek_tick = 0;
+    // What is shown belongs to the moment left behind: no interpolation from there, none of its events.
+    capture(s);
+    capture(s);
+    s.event_count = 0;
+    s.accumulator = 0.0;
+    cl_forget_world();
+}
+
+void cmd_demo_jump(const grim::CmdArgs& args) {
+    DemoState& s = ds();
+    if (!s.active || s.timedemo) {
+        grim::log_info("demo_jump: no demo is playing");
+        return;
+    }
+    const std::string_view text = args.argc() > 1 ? args.argv(1) : "";
+    const u32 now = s.seek_tick ? s.seek_tick : s.world->tick();
+    u32 target = 0;
+    if (!demo_jump_target(text, now, &target)) {
+        grim::log_info("usage: demo_jump <seconds | +seconds | -seconds>");
+        return;
+    }
+    if (target < s.world->tick() && !rewind(s)) {
+        demo_stop();
+        return;
+    }
+    s.seek_tick = target;
+}
+
 void cmd_stopdemo(const grim::CmdArgs&) {
     if (!demo_active()) {
         grim::log_info("stopdemo: no demo is playing");
@@ -247,6 +278,8 @@ void demo_init() {
     static grim::ConCommand timedemo_cmd(
         "timedemo", cmd_timedemo, "Plays a demo as fast as possible and reports the frame rate: timedemo <name>");
     static grim::ConCommand stopdemo_cmd("stopdemo", cmd_stopdemo, "Stops demo playback");
+    static grim::ConCommand jump_cmd(
+        "demo_jump", cmd_demo_jump, "Goes to a time of the demo: demo_jump 90, demo_jump +30, demo_jump -10 (seconds)");
     sv_set_demo_viewer(&demo_viewer);
 }
 
@@ -278,11 +311,6 @@ bool demo_start(std::string_view name, bool timedemo, bool quit_when_done) {
         return false;
     }
     s.world = grim::mem_new<GameWorld>(grim::MemTag::Game);
-    if (grim::Status st = prepare_relit_map(s, probe.header()); !st) {
-        grim::log_error("demo %s: %s", rel, st.error().message);
-        demo_stop();
-        return false;
-    }
     if (grim::Status st = s.play.begin(*s.world, s.bytes.span(), sv_world_config()); !st) {
         grim::log_error("demo %s: %s", rel, st.error().message);
         demo_stop();
@@ -310,6 +338,7 @@ bool demo_start(std::string_view name, bool timedemo, bool quit_when_done) {
     s.timedemo = timedemo;
     s.quit_when_done = quit_when_done;
     s.accumulator = 0.0;
+    s.seek_tick = 0;
     s.alpha = 1.0f;
     s.frames = 0;
     s.tris = s.draws = 0.0;
@@ -352,6 +381,18 @@ void demo_stop() {
     s.has_player = false;
 }
 
+bool demo_jump_target(std::string_view text, u32 now, u32* out) {
+    const bool relative = !text.empty() && (text[0] == '+' || text[0] == '-');
+    const f64 sign = relative && text[0] == '-' ? -1.0 : 1.0;
+    if (relative) text.remove_prefix(1);
+    f32 seconds = 0.0f;
+    constexpr f32 kLongest = 24.0f * 3600.0f;
+    if (!grim::parse_f32(text, &seconds) || !(seconds >= 0.0f) || seconds > kLongest) return false;
+    const f64 ticks = (relative ? static_cast<f64>(now) : 0.0) + sign * static_cast<f64>(seconds) * grim::kTickRate;
+    *out = ticks < 1.0 ? 1u : static_cast<u32>(ticks);
+    return true;
+}
+
 bool demo_active() { return ds().active; }
 bool demo_quit_requested() { return ds().quit; }
 
@@ -362,6 +403,10 @@ const GameWorld* demo_world() { return ds().active ? ds().world : nullptr; }
 void demo_update(f64 dt, bool paused) {
     DemoState& s = ds();
     s.event_count = 0;
+    if (s.active && s.seek_tick) {
+        seek(s);
+        return;
+    }
     if (!s.active || s.finished) return;
     u32 ticks = 0;
     if (s.timedemo) {
@@ -374,15 +419,11 @@ void demo_update(f64 dt, bool paused) {
         }
     }
     for (u32 i = 0; i < ticks; ++i) {
-        const DemoPlayback::Step step = s.play.step();
-        if (step == DemoPlayback::Step::Tick) {
-            capture(s);
-            continue;
+        if (!advance_tick(s)) {
+            finish(s);
+            break;
         }
-        if (step == DemoPlayback::Step::Error)
-            grim::log_error("demo %s: %s", s.name.c_str(), s.play.error().error().message);
-        finish(s);
-        break;
+        capture(s);
     }
     s.alpha = s.timedemo || s.finished ? 1.0f : static_cast<f32>(s.accumulator / grim::kTickSeconds);
 }
@@ -443,8 +484,13 @@ std::string_view demo_status() {
     DemoState& s = ds();
     if (!s.active) return {};
     static grim::FixedString<128> line;
-    line.format("^3%s^7 %s  tick %u%s", s.timedemo ? "timedemo" : "demo", s.name.c_str(), s.world ? s.world->tick() : 0,
-                s.finished ? "  (end: stopdemo)" : "");
+    const u32 tick = s.world ? s.world->tick() : 0;
+    const u32 seconds = tick / grim::kTickRate;
+    line.format("^3%s^7 %s  %u:%02u  tick %u%s", s.timedemo ? "timedemo" : "demo", s.name.c_str(), seconds / 60,
+                seconds % 60, tick,
+                s.seek_tick  ? "  jumping"
+                : s.finished ? "  (end: stopdemo, demo_jump)"
+                             : "");
     return line.view();
 }
 

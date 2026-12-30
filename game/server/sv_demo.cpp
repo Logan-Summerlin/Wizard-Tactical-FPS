@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "engine/core/log.h"
+#include "engine/core/os.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 
@@ -15,7 +16,7 @@ DemoHeader demo_header_for_world(const GameWorld& world) {
     h.tick_rate = static_cast<u32>(grim::kTickRate);
     h.start_tick = world.tick();
     h.rng_seed = world.rng_seed();
-    h.map_checksum = world.map_checksum();
+    h.map_hash = world.map_hash();
     h.move_vars = world.move_vars();
     h.move_vars_hash = move_vars_hash(world.move_vars());
     h.items_hash = world.items().sim_hash();
@@ -56,12 +57,11 @@ grim::Status DemoRecorder::open_file(const char* real_path, const DemoHeader& he
     abort();
     if (!real_path || !real_path[0]) return grim::make_error(grim::ErrorCode::InvalidArgument, "demo: empty path");
     grim::str_copy(path_, sizeof(path_), real_path);
-    grim::str_format(tmp_path_, sizeof(tmp_path_), "%s.tmp", real_path);
-    file_ = std::fopen(tmp_path_, "wb");
-    if (!file_) return grim::make_error(grim::ErrorCode::Io, "demo: cannot create '%s'", tmp_path_);
+    file_ = grim::os_fopen(path_, "wb");
+    if (!file_) return grim::make_error(grim::ErrorCode::Io, "demo: cannot create '%s'", path_);
     if (!writer_.begin(header, file_sink, this)) {
         abort();
-        return grim::make_error(grim::ErrorCode::Io, "demo: cannot write '%s'", tmp_path_);
+        return grim::make_error(grim::ErrorCode::Io, "demo: cannot write '%s'", path_);
     }
     return {};
 }
@@ -84,13 +84,6 @@ bool DemoRecorder::finish(u64 final_hash) {
         ok = std::fflush(file_) == 0 && ok;
         ok = std::fclose(file_) == 0 && ok;
         file_ = nullptr;
-        if (ok) {
-            std::remove(path_);  // Windows rename does not replace
-            if (std::rename(tmp_path_, path_) != 0) {
-                grim::log_error("demo: cannot rename '%s' to '%s'", tmp_path_, path_);
-                ok = false;
-            }
-        }
     }
     memory_ = nullptr;
     return ok;
@@ -100,16 +93,21 @@ void DemoRecorder::abort() {
     if (file_) {
         std::fclose(file_);
         file_ = nullptr;
-        std::remove(tmp_path_);
     }
     memory_ = nullptr;
     writer_.reset();
 }
 
+void DemoRecorder::on_tick_end(u32 tick, u64 state_hash) {
+    writer_.tick_end(state_hash);
+    if (!file_ || tick % static_cast<u32>(grim::kTickRate) != 0) return;
+    writer_.flush();
+    std::fflush(file_);  // a write error shows in failed() with the next bytes
+}
+
 // ---- Playback ----
 
 grim::Status DemoPlayback::begin(GameWorld& world, grim::Span<const u8> bytes, const GameWorldConfig& config) {
-    const u64 accept = accept_checksum_;  // one-shot: consumed by this begin()
     end();
     report_ = DemoPlaybackReport{};
     error_ = grim::Status();
@@ -131,13 +129,17 @@ grim::Status DemoPlayback::begin(GameWorld& world, grim::Span<const u8> bytes, c
     if (!world.loaded() || world.map_name() != h.map_name.view()) {
         GRIM_TRY(world.load_map(h.map_name.view(), cfg));
     }
-    if (world.map_checksum() != h.map_checksum && (accept == 0 || world.map_checksum() != accept)) {
+    if (world.map_hash() != h.map_hash) {
         return grim::make_error(grim::ErrorCode::Unsupported,
-                                "demo: map '%s' differs from the recording (checksum %016llx, demo %016llx)",
-                                h.map_name.c_str(), static_cast<unsigned long long>(world.map_checksum()),
-                                static_cast<unsigned long long>(h.map_checksum));
+                                "demo: map '%s' differs from the recording: geometry or entities changed (hash "
+                                "%016llx, demo %016llx)",
+                                h.map_name.c_str(), static_cast<unsigned long long>(world.map_hash()),
+                                static_cast<unsigned long long>(h.map_hash));
     }
-    const bool relit = world.map_checksum() != h.map_checksum;
+    // The demo adds its players itself; those of an earlier playback in this world go.
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        if (world.player(slot)) world.remove_player(slot);
+    }
     GRIM_TRY(world.restart(cfg));
     if (world.items().sim_hash() != h.items_hash) {
         return grim::make_error(grim::ErrorCode::Unsupported,
@@ -155,7 +157,6 @@ grim::Status DemoPlayback::begin(GameWorld& world, grim::Span<const u8> bytes, c
             return grim::make_error(grim::ErrorCode::Corrupt, "demo: cannot add player %u (slot %u)", i, pl.slot);
         }
     }
-    report_.hashes_comparable = !relit;
     world_ = &world;
     return {};
 }
@@ -206,7 +207,7 @@ DemoPlayback::Step DemoPlayback::step() {
             case DemoOpType::TickEnd: {
                 w.run_tick();
                 const u64 hash = w.state_hash();
-                if (report_.hashes_comparable && hash != op.hash) {
+                if (hash != op.hash) {
                     if (report_.mismatches == 0) {
                         report_.first_mismatch_tick = w.tick() - 1;
                         grim::log_warn("demo: world state differs from the recording at tick %u", w.tick() - 1);
@@ -237,7 +238,6 @@ DemoPlayback::Step DemoPlayback::step() {
 void DemoPlayback::end() {
     if (world_) world_->set_playback(false);
     world_ = nullptr;
-    accept_checksum_ = 0;  // an acceptance covers one begin() (the client reuses this object)
 }
 
 }  // namespace game

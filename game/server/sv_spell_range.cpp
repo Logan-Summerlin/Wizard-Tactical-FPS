@@ -240,7 +240,7 @@ public:
         const EntityHandle target = w_.entities().handle_of(dummy);
         const CastDef& c = d->cast[0];
         const u32 iv = spell_seconds_to_subticks(c.interval);
-        u32 first_cast_time = 0, kill_cast_time = 0;
+        u64 first_cast_time = 0, kill_cast_time = 0;
         bool first = true;
         for (u32 t = 0; t < 64 * 6; ++t) {
             Vec3 point;
@@ -252,14 +252,14 @@ public:
             view.yaw += s.drift_yaw;
             const u32 seq = s.cast_seq;
             // A fresh press in the tick the refire time falls in; released on every other tick.
-            const bool press = s.next_cast_tick < (w_.tick() + 1) * kSubTicks;
+            const bool press = s.next_cast() < sub_ticks(w_.tick() + 1);
             Hit hit;
             Vec3 impact = point;
             step(make(view, press ? kButtonCast : 0), target, &hit, &impact);
             const PlayerSpellState& after = me().spell;
             if (after.cast_seq != seq) {
                 ++row->casts;
-                const u32 cast_time = after.next_cast_tick > iv ? after.next_cast_tick - iv : 0;
+                const u64 cast_time = after.next_cast() > iv ? after.next_cast() - iv : 0;
                 if (hit.health > 0.0f || hit.killed) {
                     if (first) {
                         first = false;

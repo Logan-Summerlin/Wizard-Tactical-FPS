@@ -16,7 +16,7 @@ from common import arguments, binary, main_status, map_list, need_display, parse
 RSS_MB, TRACKED_MB, BOTS = 640, 480, 9
 BUDGETS_MB: dict[str, tuple[int, tuple[str, ...]]] = {
     "engine core": (32, ("core", "console")),
-    "map data": (64, ("map",)),  # a listen server holds the map twice
+    "map data": (64, ("map",)),
     "world textures": (64, ("render.textures",)),
     "lightmaps": (32, ("render.lightmaps",)),
     "models": (96, ("models",)),

@@ -174,11 +174,15 @@ bool goto_target(const GameWorld& w, const grim::CmdArgs& args, Vec3* out) {
 void cmd_bot_goto(const grim::CmdArgs& args) {
     GameWorld* w = sv_world();
     if (!w || (args.argc() != 3 && args.argc() != 5)) {
-        grim::log_info("usage: bot_goto <bot> <site letter|rift|x y z>   (runs straight there; no path finding)");
+        grim::log_info("usage: bot_goto <bot> <site letter|rift|x y z|stop>   (runs straight there; stop: plays on)");
         return;
     }
     const i32 slot = resolve_bot("bot_goto", args.argv(1));
     if (slot < 0) return;
+    if (grim::str_iequal(args.argv(2), "stop")) {
+        sv_release_bot(static_cast<u32>(slot));
+        return;
+    }
     Vec3 target;
     if (!goto_target(*w, args, &target)) {
         grim::log_warn("bot_goto: no site '%s' on this map (a Nexus letter, rift once planted, or x y z)",
@@ -187,7 +191,7 @@ void cmd_bot_goto(const grim::CmdArgs& args) {
     }
     char name[32];
     grim::str_format(name, sizeof(name), "goto %s", args.argc() == 3 ? args.argv(2) : "point");
-    sv_bot(static_cast<u32>(slot))->set_goto(target, name);
+    sv_order_bot(static_cast<u32>(slot))->set_goto(target, name);
     grim::log_info("bot_goto: %s -> %.0f %.0f %.0f", w->player(static_cast<u32>(slot))->name.c_str(),
                    static_cast<double>(target.x), static_cast<double>(target.y), static_cast<double>(target.z));
 }
@@ -205,6 +209,7 @@ void cmd_bot_use(const grim::CmdArgs& args) {
         grim::log_info("bot_use: '%s' is not 1 or 0", args.argv(2));
         return;
     }
+    if (on) sv_order_bot(static_cast<u32>(slot));
     bot->set_use(on);
     grim::log_info("bot_use: %s %s use", sv_world()->player(static_cast<u32>(slot))->name.c_str(),
                    on ? "holds" : "releases");
@@ -371,7 +376,7 @@ grim::ConCommand g_bot_add(
 grim::ConCommand g_bot_kick("bot_kick", cmd_bot_kick, "Removes bots: bot_kick <name|slot|all>");
 grim::ConCommand g_bot_goto("bot_goto", cmd_bot_goto,
                             "Sends a bot straight to a Nexus, the planted Rift or a point (cheat): bot_goto <bot> "
-                            "<A|B|rift|x y z>",
+                            "<A|B|rift|x y z|stop>",
                             grim::CMD_CHEAT);
 grim::ConCommand g_bot_use("bot_use", cmd_bot_use,
                            "Makes a bot hold use, standing still: plant or Seal (cheat): bot_use <bot> [1|0]",

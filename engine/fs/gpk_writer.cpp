@@ -8,6 +8,7 @@
 #include <lz4hc.h>
 
 #include "engine/core/hash.h"
+#include "engine/core/os.h"
 #include "engine/core/string_util.h"
 #include "engine/formats/gpk.h"
 #include "engine/fs/fs_os.h"
@@ -245,7 +246,7 @@ Status GpkWriter::write(const char* out_path, GpkWriteStats* stats) const {
     Status status = emit(&sink_file, &file, stats);
     if (status && !fs_os::sync(file)) status = make_error(ErrorCode::Io, "gpk: cannot sync '%s'", temp);
     fs_os::close(&file);
-    if (status && !fs_os::rename_replace(temp, out_path)) {
+    if (status && !os_rename_replace(temp, out_path)) {
         status = make_error(ErrorCode::Io, "gpk: cannot rename '%s' to '%s'", temp, out_path);
     }
     if (!status) fs_os::remove_file(temp);

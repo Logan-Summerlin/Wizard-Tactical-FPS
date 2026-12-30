@@ -203,7 +203,8 @@ TEST_CASE("menu: Start runs a Sunder match with bots on the offline map") {
     OfflineOptions o;
     REQUIRE(offline_start_commands(o, "ashford_gb", text, sizeof(text)));
     CHECK(std::string(text) ==
-          "mp_mode sunder\nmp_maxrounds 24\nmp_humanteam auto\nbot_difficulty 1\nmp_archetypes 1\nmp_bots 1\n"
+          "mp_mode sunder\nmp_maxrounds 24\nmp_humanteam auto\nbot_difficulty 1\nmp_archetypes 1\nmp_bots "
+          "1\nsv_autorecord 3\n"
           "map ashford_gb\n");
     o.side = kTeamWardens;
     o.difficulty = 7;  // clamped to hard
@@ -211,7 +212,8 @@ TEST_CASE("menu: Start runs a Sunder match with bots on the offline map") {
     o.archetypes = false;
     REQUIRE(offline_start_commands(o, "ashford_keep", text, sizeof(text)));
     CHECK(std::string(text) ==
-          "mp_mode sunder\nmp_maxrounds 16\nmp_humanteam wardens\nbot_difficulty 2\nmp_archetypes 0\nmp_bots 1\n"
+          "mp_mode sunder\nmp_maxrounds 16\nmp_humanteam wardens\nbot_difficulty 2\nmp_archetypes 0\nmp_bots "
+          "1\nsv_autorecord 3\n"
           "map ashford_keep\n");
     CHECK_FALSE(offline_start_commands(o, "", text, sizeof(text)));
     CHECK_FALSE(offline_start_commands(o, "ashford_gb", text, 32));  // does not fit
@@ -298,10 +300,10 @@ TEST_CASE_FIXTURE(Menu, "menu: the controls help lists every action with its key
 
 TEST_CASE("menu: the match-end table orders the teams and reads the player strings") {
     ConfigStrings cs;
-    cs.set(kCsPlayers + 0, "player\\wardens\\0\\3\\1\\2\\800\\1\\1");
-    cs.set(kCsPlayers + 1, "Ash\\covenant\\1\\1\\4\\0\\0\\0\\0");
-    cs.set(kCsPlayers + 2, "Briar\\covenant\\1\\5\\2\\1\\0\\2\\1");
-    cs.set(kCsPlayers + 3, "Ember\\wardens\\1\\7\\0\\0\\0\\0\\1");
+    cs.set(kCsPlayers + 0, "player\\wardens\\0\\3\\1\\2\\1\\1");
+    cs.set(kCsPlayers + 1, "Ash\\covenant\\1\\1\\4\\0\\0\\0");
+    cs.set(kCsPlayers + 2, "Briar\\covenant\\1\\5\\2\\1\\2\\1");
+    cs.set(kCsPlayers + 3, "Ember\\wardens\\1\\7\\0\\0\\0\\1");
     SunderHud hud;
     hud.phase = MatchPhase::MatchEnd;
     hud.match_winner = kTeamWardens;
@@ -321,7 +323,7 @@ TEST_CASE("menu: the match-end table orders the teams and reads the player strin
 TEST_CASE_FIXTURE(Menu, "menu: the end of a Sunder match opens the match-end screen once") {
     ConfigStrings cs;
     cs.set(kCsMode, "sunder");
-    cs.set(kCsPlayers, "player\\covenant\\0\\2\\0\\0\\0\\1\\1");
+    cs.set(kCsPlayers, "player\\covenant\\0\\2\\0\\0\\1\\1");
     ClientFrame frame;
     frame.cs = &cs;
     const auto observe = [&](MatchPhase phase, u8 winner) {

@@ -11,7 +11,6 @@ using grim::usize;
 // Starts reading stdin without blocking the tick loop. Safe to call when
 // stdin is not a terminal (pipes, /dev/null).
 void console_init();
-void console_shutdown();
 // Copies the next complete input line (without the newline) into `line`.
 // Returns false when no complete line is available.
 bool console_read_line(char* line, usize cap);
@@ -23,5 +22,8 @@ bool user_dir(const char* name, char* out, usize cap);
 // Ctrl+C / SIGTERM / console close set a flag instead of killing the process.
 void install_quit_handler();
 bool quit_requested();
+// The last call of main: everything is saved. On Windows the handler of a closing console waits for it, because the
+// system ends the process as soon as the handler returns.
+void quit_complete();
 
 }  // namespace ds

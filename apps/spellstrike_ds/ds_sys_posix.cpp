@@ -21,14 +21,20 @@ volatile sig_atomic_t g_quit = 0;
 
 void on_signal(int) { g_quit = 1; }
 
+// Reading the terminal from a background job (`spellstrike_ds &`) would stop the whole process. -1: not a terminal, or
+// not the one that controls this process.
+bool may_read_stdin() {
+    const pid_t foreground = tcgetpgrp(STDIN_FILENO);
+    return foreground == -1 || foreground == getpgrp();
+}
+
 }  // namespace
 
 void console_init() { g_stdin_open = true; }
-void console_shutdown() {}
 
 bool console_read_line(char* line, usize cap) {
     // Pull whatever is available without blocking.
-    while (g_stdin_open && g_input_len < kInputBytes) {
+    while (g_stdin_open && g_input_len < kInputBytes && may_read_stdin()) {
         pollfd pfd;
         pfd.fd = STDIN_FILENO;
         pfd.events = POLLIN;
@@ -89,5 +95,7 @@ void install_quit_handler() {
 }
 
 bool quit_requested() { return g_quit != 0; }
+
+void quit_complete() {}
 
 }  // namespace ds

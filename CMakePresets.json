@@ -38,8 +38,11 @@
     },
     {
       "name": "linux-release", "inherits": "linux-gcc",
-      "description": "The Linux playtest package: Release with the C++ runtime linked in",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "GRIM_STATIC_RUNTIME": "ON" }
+      "description": "The Linux playtest package: Release with the C++ runtime linked in, and symbols that package.py splits off",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release", "GRIM_STATIC_RUNTIME": "ON",
+        "CMAKE_C_FLAGS_RELEASE": "-O3 -DNDEBUG -g", "CMAKE_CXX_FLAGS_RELEASE": "-O3 -DNDEBUG -g"
+      }
     },
     {
       "name": "linux-profile", "inherits": "linux-gcc",
@@ -75,8 +78,12 @@
     },
     {
       "name": "windows-release", "inherits": "windows-msvc",
-      "description": "The Windows playtest package: static runtime, GUI subsystem",
-      "cacheVariables": { "GRIM_STATIC_RUNTIME": "ON", "SPELLSTRIKE_GUI_SUBSYSTEM": "ON" }
+      "description": "The Windows playtest package: static runtime, GUI subsystem, and PDB files for package.py",
+      "cacheVariables": {
+        "GRIM_STATIC_RUNTIME": "ON", "SPELLSTRIKE_GUI_SUBSYSTEM": "ON",
+        "CMAKE_POLICY_DEFAULT_CMP0141": "NEW", "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "ProgramDatabase",
+        "CMAKE_EXE_LINKER_FLAGS_RELEASE": "/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF"
+      }
     }
   ],
   "buildPresets": [

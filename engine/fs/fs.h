@@ -119,6 +119,8 @@ usize fs_list(std::string_view dir, std::string_view ext, FsListFn fn, void* use
 // Writes `size` bytes to <user_dir>/<normalised rel_path>, creating parent directories. The data goes to a temporary
 // file in the same directory that is synced and then renamed over the target, so readers never see a partial file.
 Status fs_write_user(std::string_view rel_path, const void* data, usize size);
+// Deletes <user_dir>/<normalised rel_path>. False when it is not there or cannot be deleted.
+bool fs_remove_user(std::string_view rel_path);
 // Real path <user_dir>/<normalised rel_path> for code that writes with its own APIs (screenshots, demos, config.cfg).
 bool fs_user_path(std::string_view rel_path, char* out, usize cap, bool create_dirs = false);
 

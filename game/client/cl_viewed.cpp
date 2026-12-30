@@ -19,7 +19,7 @@ ViewedCharacter own_character(const ClientFrame& f) {
     if (ps.held_index >= ps.inventory_count || ps.held_index >= kMaxInventory) return v;
     v.item = ps.inventory[ps.held_index];
     const ItemSpellDef* def = spell_def_of(f, v.item);
-    const i32 cast = def ? spell_channel_cast(*def, ps.spell, f.server_tick * kSubTicks) : -1;
+    const i32 cast = def ? spell_channel_cast(*def, ps.spell, sub_ticks(f.server_tick)) : -1;
     if (cast >= 0) v.channel = &def->cast[cast];
     if (def && spell_item_has_channel(*def)) return v;  // fuel refills without a recharge
     if (ps.spell.recharge_end_tick > f.server_tick) {

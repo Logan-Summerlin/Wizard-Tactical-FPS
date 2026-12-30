@@ -41,7 +41,7 @@ project spellstrike {
 // (no more than max_dark_percent of the luxels darker than light_floor_percent of full brightness):
 // 22% for the shipped maps.
 budget min_spec_720p {
-    map_memory_mb       26      // a client with a listen server holds the map twice
+    map_memory_mb       45      // of the 64 MB for map data; the rest is the collision of the server and the client
     lightmap_pages      8
     entities            512
     max_dark_percent    1

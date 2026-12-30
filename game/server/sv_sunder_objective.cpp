@@ -1,6 +1,7 @@
 // Sunder objectives: the Rift Seed (carrier, drops, returns), the plant and Seal channels, the eruption and radar
 // spotting.
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "game/server/sv_spell.h"
 #include "game/server/sv_sunder_internal.h"
 
@@ -37,7 +38,7 @@ char nexus_at_feet(const GameWorld& w, const PlayerComponent& p) {
 }
 
 bool displaced(const SunderState& s, const PlayerComponent& p) {
-    return grim::length(p.pm.origin - s.channel_origin) > kChannelMaxDisplacement;
+    return grim::length(feet_of(p) - s.channel_origin) > kChannelMaxDisplacement;
 }
 
 const EntityCore* rift_entity(const GameWorld& w) {
@@ -45,16 +46,11 @@ const EntityCore* rift_entity(const GameWorld& w) {
     return e && e->type == EntityType::RiftSeed ? e : nullptr;
 }
 
-bool line_of_sight(const GameWorld& w, Vec3 from, Vec3 to) {
-    const grim::TraceResult tr = w.collision().trace(from, to, Vec3(), Vec3(), grim::gbsp::kMaskShot);
-    return !tr.hit();
-}
-
 bool can_seal_from(const GameWorld& w, const PlayerComponent& p) {
     const EntityCore* rift = rift_entity(w);
     if (!rift || !on_solid_ground(p)) return false;
     if (grim::length2d(p.pm.origin - rift->origin) > kSealRange) return false;
-    return line_of_sight(w, eye_of(p), rift->origin + Vec3(0.0f, 0.0f, 12.0f));
+    return w.path_clear(eye_of(p), rift->origin + Vec3(0.0f, 0.0f, 12.0f));
 }
 
 void set_channel_flags(GameWorld& w, u32 slot, u16 flags) {
@@ -70,7 +66,7 @@ void start_plant(GameWorld& w, u32 slot) {
     const PlayerComponent* p = w.player(slot);
     s.planter = static_cast<u8>(slot + 1);
     s.plant_start_tick = w.tick();
-    s.channel_origin = p->pm.origin;
+    s.channel_origin = feet_of(*p);
     set_channel_flags(w, slot, kModeRooted | kModePlanting);
     sunder_event(w, ModeEventKind::PlantStart, w.player_handle(slot));
 }
@@ -82,7 +78,7 @@ void start_seal(GameWorld& w, u32 slot) {
     s.seal_start_tick = w.tick();
     s.seal_progress_base = s.seal_progress;
     s.seal_rate = sunder_seal_rate(rules_of(w), (p->mode_flags & kModeHasSigil) != 0);
-    s.channel_origin = p->pm.origin;
+    s.channel_origin = feet_of(*p);
     set_channel_flags(w, slot, kModeRooted | kModeSealing);
     sunder_event(w, ModeEventKind::SealStart, w.player_handle(slot));
 }
@@ -373,6 +369,7 @@ void sunder_erupt(GameWorld& w) {
 // ---- Radar spotting ----
 
 void sunder_run_spotting(GameWorld& w) {
+    GRIM_PROFILE_SCOPE("spotting");
     SunderState& s = w.sunder();
     if (w.tick() < s.next_spot_tick) return;
     s.next_spot_tick = w.tick() + kSpotIntervalTicks;
@@ -384,28 +381,38 @@ void sunder_run_spotting(GameWorld& w) {
     }
     EntityCore* seed = w.entity(s.seed);
     if (seed && seed->type == EntityType::DroppedItem) seed->mode_bits = static_cast<u16>(seed->mode_bits & ~kSpotBits);
+    // Two points in clusters that never see each other need no trace: the PVS holds every pair a line could join.
+    const grim::BspMap& bsp = w.bsp();
+    i32 eye_cluster[kMaxPlayers] = {};
+    i32 body_cluster[kMaxPlayers] = {};
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* p = w.player(slot);
+        if (!p || !p->alive || p->team == kTeamNone) continue;
+        eye_cluster[slot] = bsp.cluster_for_point(eye_of(*p));
+        body_cluster[slot] = bsp.cluster_for_point(p->pm.origin);
+    }
     for (u32 v = 0; v < kMaxPlayers; ++v) {
         const PlayerComponent* viewer = w.player(v);
         if (!viewer || !viewer->alive || viewer->team == kTeamNone) continue;
         const Vec3 eye = eye_of(*viewer);
         const Vec3 fwd = grim::angles_forward(usercmd_angles(viewer->last_cmd));
         const u16 bit = mode_bit_spotted_by(viewer->team);
-        auto sees = [&](Vec3 target) {
+        auto sees = [&](Vec3 target, i32 cluster) {
+            if (!bsp.cluster_visible(eye_cluster[v], cluster)) return false;
             const Vec3 to = target - eye;
             const f32 len = grim::length(to);
             if (len < 1.0f) return true;
-            return grim::dot(fwd, to / len) >= kSpotFovCos && line_of_sight(w, eye, target) &&
-                   !sv_vision_blocked(w, eye, target);
+            return grim::dot(fwd, to / len) >= kSpotFovCos && sv_sees(w, eye, target);
         };
         for (u32 t = 0; t < kMaxPlayers; ++t) {
             const PlayerComponent* target = w.player(t);
             if (!target || !target->alive || target->team == viewer->team || target->team == kTeamNone) continue;
             EntityCore& te = w.entities().at(GameWorld::player_entity_index(t));
             if (te.mode_bits & bit) continue;
-            if (sees(eye_of(*target)) || sees(target->pm.origin)) te.mode_bits |= bit;
+            if (sees(eye_of(*target), eye_cluster[t]) || sees(target->pm.origin, body_cluster[t])) te.mode_bits |= bit;
         }
         if (seed && seed->type == EntityType::DroppedItem && viewer->team == kTeamWardens && !(seed->mode_bits & bit) &&
-            sees(seed->origin + Vec3(0.0f, 0.0f, 4.0f))) {
+            sees(seed->origin + Vec3(0.0f, 0.0f, 4.0f), bsp.cluster_for_point(seed->origin + Vec3(0.0f, 0.0f, 4.0f)))) {
             seed->mode_bits |= bit;
         }
     }

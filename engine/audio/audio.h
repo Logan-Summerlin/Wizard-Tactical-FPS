@@ -176,6 +176,8 @@ struct SoundDef {
 // Parses a definitions file (later definitions with the same name replace earlier ones, also across files). Fails only
 // when the file cannot be read or parsed.
 Status sound_defs_load(std::string_view path, bool precache = true);
+// Reads a loaded sound file again. What sounds now ends with the old data, which stays in memory: for development only.
+Status sound_reload(std::string_view path);
 // Loads the sounds of every definition that has none yet.
 void sound_defs_precache();
 // Case-insensitive lookup; invalid id when unknown.

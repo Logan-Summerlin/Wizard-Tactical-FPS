@@ -102,6 +102,19 @@ TEST_CASE("stream: switching tracks and stopping are click-free") {
     music_stop(0.0f);  // still ramps within a block
     CHECK(max_abs(fx.mix(1024), 128) == 0.0);
 
+    // A fade longer than what the ring holds (0.34 s) is heard to its end.
+    REQUIRE(music_play("music/stereo.wav", true).ok());
+    fx.mix(4800);
+    fx.update();
+    music_stop(1.0f);
+    for (int tenth = 0; tenth < 10; ++tenth) {
+        CAPTURE(tenth);
+        const f64 level = sine_rms(0.5) * (0.95 - 0.1 * tenth);
+        CHECK(rms(fx.mix(4800), 0) == Approx(level).epsilon(0.15));
+        fx.update();
+    }
+    CHECK(max_abs(fx.mix(4800), 64) == 0.0);
+
     // Missing or undecodable files leave the current stream alone.
     REQUIRE(music_play("music/stereo.wav", true).ok());
     CHECK_FALSE(music_play("music/missing.ogg").ok());

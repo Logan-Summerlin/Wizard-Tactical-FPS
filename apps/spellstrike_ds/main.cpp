@@ -4,6 +4,7 @@
 #include "apps/spellstrike_ds/ds_sys.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
+#include "engine/core/crash.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/core/project.h"
@@ -15,6 +16,7 @@
 #include "engine/net/enet_transport.h"
 #include "engine/net/fake_net.h"
 #include "engine/net/gns_transport.h"
+#include "game/server/sv_lifetime.h"
 #include "game/server/sv_main.h"
 #include "game/server/sv_net.h"
 
@@ -251,7 +253,7 @@ void wait_for_next_tick(grim::TickPacer* pacer, grim::u64* behind_warnings) {
     const grim::u64 skips_before = pacer->skips;
     const grim::f64 wait = pacer->after_tick(grim::time_seconds());
     if (wait > 0.0) {
-        grim::sleep_precise(wait);
+        grim::sleep_precise(wait, 0.0);
     } else if (pacer->skips != skips_before && (*behind_warnings)++ < 5) {
         grim::log_warn("ds: running %.0f ms behind, skipping ahead",
                        (pacer->skipped_seconds - skipped_before) * 1000.0);
@@ -281,6 +283,7 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
     grim::u64 behind_warnings = 0;
     const grim::i32 match_limit = grim::cmdline_int("-matches", 0);
     grim::i32 matches_ended = 0;
+    game::ServerSleep sleep;
     bool in_match_end = false;
     while (!g_quit && !ds::quit_requested()) {
         const bool was_running = game::sv_running();
@@ -289,11 +292,14 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
         grim::cbuf_execute();
         if (g_quit) break;
         grim::mem_begin_frame();  // counts the tick's own heap allocations (commands may allocate)
-        if (game::sv_running()) {
+        const bool asleep =
+            network.net_server && sleep.asleep(network.net_server->connected_count(), grim::time_seconds());
+        if (game::sv_running() && !asleep) {
             run_server_tick(ticks, &stats);
         } else if (network.net_server) {
-            network.net_server->poll_idle();  // clients wait for a map (gamestate)
+            network.net_server->poll_idle();  // without a map, clients wait for the gamestate
         }
+        grim::log_flush();
         // A map loaded by this iteration's commands (the tick count started again): the time the load
         // took is not lag to skip over.
         const bool map_loaded = game::sv_running() && (!was_running || game::sv_timing().ticks <= ticks_before);
@@ -358,9 +364,17 @@ void free_network(Network* n) {
     if (n->udp) grim::mem_delete(n->udp);
 }
 
+// The command line asks for a map, or for a run without pauses, and none is running: a script would wait for ever.
+// Commands behind a `wait` have not run yet.
+bool started_without_map(std::string_view commands, bool fast) {
+    if (g_quit || game::sv_running() || !grim::cbuf_empty()) return false;
+    return fast || commands.starts_with("map ") || commands.find("\nmap ") != std::string_view::npos;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    grim::crash_handler_install();
     grim::cmdline_init(argc, argv);
     if (grim::cmdline_has("-h") || grim::cmdline_has("-help") || grim::cmdline_has("--help")) {
         print_usage();
@@ -383,6 +397,11 @@ int main(int argc, char** argv) {
     if (!plus.empty()) grim::cbuf_add_text(plus.view(), grim::CmdSource::CommandLine);
 
     grim::cbuf_execute();  // Read transport and access settings before opening the socket.
+    if (started_without_map(plus.view(), fast)) {
+        grim::log_error("ds: no map is running (see above)");
+        grim::log_flush();
+        return 1;
+    }
     Network network;
     if (!grim::cmdline_has("-nonet")) {
         if (!start_network(&network)) return 1;
@@ -393,10 +412,10 @@ int main(int argc, char** argv) {
 
     log_tick_summary(ticks);
     stop_network(&network);
-    ds::console_shutdown();
     game::sv_shutdown();
     free_network(&network);
     grim::fs_shutdown();
     grim::log_flush();
+    ds::quit_complete();
     return 0;
 }

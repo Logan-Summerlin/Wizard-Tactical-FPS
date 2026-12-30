@@ -8,8 +8,11 @@
 
 #include "engine/core/cvar.h"
 #include "engine/core/rng.h"
+#include "game/server/sv_spell.h"
 #include "game/shared/net_fields.h"
+#include "game/shared/status.h"
 #include "netsim_test_util.h"
+#include "test_support.h"
 
 using namespace game;
 using namespace netsim_test;
@@ -35,6 +38,7 @@ struct ServerFrame {
 bool replicated(const EntityState& s) {
     const EntityType type = static_cast<EntityType>(s.type);
     const bool point = type == EntityType::Info || type == EntityType::Trigger || type == EntityType::Light;
+    if (type == EntityType::Effect) return s.brush_model >= 0;
     return !point || s.model_id != 0;
 }
 
@@ -162,7 +166,7 @@ TEST_CASE("netsim: a map restart sends a new gamestate and the clients continue;
     Sim sim(SimOptions{});
     sim.run(2.0);
     const u16 id0 = sim.server->gamestate_id();
-    // What sv_restart does around GameWorld::restart.
+    // What sv_restart does around GameWorld::restart when nobody is put back.
     sim.server->on_map_unloading(*sim.world);
     REQUIRE(sim.world->restart(GameWorldConfig()).ok());
     sim.server->on_map_loaded(*sim.world);
@@ -475,6 +479,45 @@ TEST_CASE("netsim: a full server, a wrong password and another build are refused
     CHECK(sim.bots[0]->client().disconnect_reason() == kNetGameDisconnectVersion);
 }
 
+TEST_CASE("netsim: a client whose map was edited is refused, one with another light run is not") {
+    using grim::gbsp::Header;
+    const auto refused_with = [](void (*edit)(std::vector<u8>&, const Header&)) {
+        Sim sim(perfect_network(1));
+        std::vector<u8> bytes = sim.map_bytes;
+        Header h;
+        std::memcpy(&h, bytes.data(), sizeof(h));
+        edit(bytes, h);
+        sim.maps.bytes = &bytes;
+        sim.run(1);
+        const NetClient& c = sim.bots[0]->client();
+        return c.active() ? 0u : c.disconnect_reason();
+    };
+    CHECK(refused_with([](std::vector<u8>& b, const Header&) { b[offsetof(Header, source_checksum)] ^= 0x5A; }) == 0);
+    CHECK(refused_with([](std::vector<u8>& b, const Header& h) {
+              const u32 none = 0;  // the first brush is not solid any more
+              std::memcpy(b.data() + h.lumps[grim::gbsp::kLumpBrushes].offset + offsetof(grim::gbsp::Brush, contents),
+                          &none, sizeof(none));
+          }) == kNetGameDisconnectMapLoad);
+}
+
+TEST_CASE("netsim: a client in the server's process uses the server's copy of the map, also after another load of it") {
+    Sim sim(perfect_network(1));
+    sim.maps.server_copy = sim.world->shared_bsp();
+    sim.run(1);
+    const NetClient& c = sim.bots[0]->client();
+    REQUIRE(c.active());
+    CHECK(&*c.map() == &sim.world->bsp());
+    sim.server->on_map_unloading(*sim.world);
+    const grim::Span<const u8> bytes(sim.map_bytes.data(), sim.map_bytes.size());
+    REQUIRE(sim.world->load_map_from_memory(bytes, "netsim_room", GameWorldConfig()).ok());
+    sim.maps.server_copy = sim.world->shared_bsp();
+    sim.server->on_map_loaded(*sim.world);
+    sim.run(1);
+    REQUIRE(c.active());
+    CHECK(&*c.map() == &sim.world->bsp());
+    CHECK(c.stats().map_loads == 2);
+}
+
 TEST_CASE("netsim: a fifth password failure locks the address for sixty seconds") {
     Sim sim(perfect_network(0));
     const CvarScope password("sv_password", "friend");
@@ -585,4 +628,343 @@ TEST_CASE("netsim: a dead player receives what a living teammate can see") {
     w.kill(w.player_handle(mate), DamageInfo{});  // nobody left to spectate: only what the corpse's place shows
     sim.run(1.0);
     CHECK_FALSE(sees(enemy));
+}
+
+TEST_CASE("netsim: glows and sprites stay on the server, a fog volume is sent") {
+    SimOptions o = perfect_network(1);
+    o.build_map = build_decorated_map;
+    Sim sim(o);
+    sim.run(1.0);
+    u32 on_server = 0, on_client = 0;
+    for (u32 i = 1; i < sim.world->entities().high_water(); ++i) {
+        on_server += sim.world->entities().at(i).type == EntityType::Effect ? 1u : 0u;
+    }
+    const NetClient& c = sim.bots[0]->client();
+    for (u32 i = 0; i < c.entity_count(); ++i) {
+        if (static_cast<EntityType>(c.entity(i).type) != EntityType::Effect) continue;
+        ++on_client;
+        CHECK(c.entity(i).brush_model >= 1);
+    }
+    CHECK(on_server == 3);
+    CHECK(on_client == 1);
+}
+
+TEST_CASE("netsim: a kill in a tick with more events than fit arrives at once, and the next ticks are not held back") {
+    Sim sim(perfect_network(1));
+    sim.run(2.0);
+    const EntityHandle victim = sim.world->player_handle(0);
+    for (u32 i = 0; i < 100; ++i) {
+        GameEvent* ev = sim.world->push_event(GameEventType::Sound, victim);
+        if (!ev) break;
+        ev->id = i + 1;
+        ev->position = Vec3(static_cast<f32>(i), 1.5f, 2.5f);
+    }
+    GameEvent* kill = sim.world->push_event(GameEventType::Kill, victim);
+    REQUIRE(kill);
+    kill->iparam = 4242;
+    u32 kills = 0, sounds = 0, last_sound = 0, later = 0;
+    const auto count = [&] {
+        for (const GameEvent& e : sim.bots[0]->client().events()) {
+            kills += e.type == GameEventType::Kill && e.iparam == 4242 ? 1u : 0u;
+            later += e.type == GameEventType::Mode && e.iparam == 77 ? 1u : 0u;
+            if (e.type != GameEventType::Sound) continue;
+            ++sounds;
+            CHECK(e.id > last_sound);  // in their order
+            last_sound = e.id;
+        }
+    };
+    sim.server->after_tick(*sim.world);
+    sim.run(3.0 / 64.0, count);
+    GameEvent* next = sim.world->push_event(GameEventType::Mode, kNullEntity);
+    REQUIRE(next);
+    next->iparam = 77;
+    sim.server->after_tick(*sim.world);
+    sim.run(8.0 / 64.0, count);
+    CHECK(kills == 1);
+    CHECK(sounds > 5);
+    CHECK(sounds < 100);
+    CHECK(later == 1);
+}
+
+TEST_CASE("netsim: what a client cannot see or hear is not told: silent steps, the place of a kill") {
+    SimOptions o = perfect_network(2);
+    o.behavior = HeadlessBehavior::Idle;
+    o.build_map = build_two_room_map;
+    Sim sim(o);
+    sim.run(1.0);
+    GameWorld& w = *sim.world;
+    const u32 west = w.player(0)->pm.origin.x < 0.0f ? 0u : 1u, east = 1 - west;
+    const NetClient* clients[2] = {};
+    for (const auto& b : sim.bots)
+        clients[b->client().own_entity() == GameWorld::player_entity_index(west) ? 0 : 1] = &b->client();
+    struct Heard {
+        u32 silent = 0, loud = 0;
+        Vec3 near_kill, far_kill;
+    } heard[2];
+    const Vec3 here = w.player(east)->pm.origin;
+    const Vec3 far_away(9000.0f, 0.0f, 40.0f);  // east of the wall and out of earshot
+    const EntityHandle walker = w.player_handle(east);
+    const auto step = [&](i32 audible) {
+        GameEvent* ev = w.push_event(GameEventType::Footstep, walker);
+        REQUIRE(ev);
+        ev->position = here;
+        ev->iparam = audible;
+    };
+    step(0);
+    step(1);
+    for (const Vec3 at : {here, far_away}) {
+        GameEvent* ev = w.push_event(GameEventType::Kill, walker);
+        REQUIRE(ev);
+        ev->position = at;
+        ev->iparam = at.x > 1000.0f ? 2 : 1;
+    }
+    sim.server->after_tick(w);
+    sim.run(0.5, [&] {
+        for (u32 i = 0; i < 2; ++i) {
+            for (const GameEvent& e : clients[i]->events()) {
+                if (e.type == GameEventType::Footstep && e.entity == walker)
+                    ++(e.iparam ? heard[i].loud : heard[i].silent);
+                if (e.type == GameEventType::Kill)
+                    (e.iparam == 2 ? heard[i].far_kill : heard[i].near_kill) = e.position;
+            }
+        }
+    });
+    CHECK(heard[0].silent == 0);
+    CHECK(heard[0].loud == 1);
+    CHECK(length(heard[0].near_kill - here) < 1.0f);  // within earshot
+    CHECK(heard[0].far_kill == Vec3());
+    CHECK(heard[1].silent == 1);  // the walker itself
+    CHECK(length(heard[1].far_kill - far_away) < 1.0f);
+}
+
+TEST_CASE("netsim: a player whose name the world cleaned keeps one body over restarts") {
+    SimOptions o = perfect_network(1);
+    o.first_name = "Zo\xC3\xAB;x";
+    Sim sim(o);
+    sim.run(1.0);
+    REQUIRE(sim.world->player_count() == 1);
+    for (int restart = 0; restart < 3; ++restart) {
+        // As sv_restart: the same players in the same slots.
+        const std::string name(sim.world->player(0)->name.view());
+        sim.server->on_map_unloading(*sim.world);
+        REQUIRE(sim.world->restart(GameWorldConfig()).ok());
+        REQUIRE(sim.world->add_player(name, kTeamNone, false, 0) == 0);
+        sim.server->on_map_loaded(*sim.world);
+        sim.run(1.0);
+        CHECK(sim.world->player_count() == 1);
+        CHECK(sim.server->active_count() == 1);
+    }
+}
+
+TEST_CASE("netsim: the player of a client that sends nothing stops") {
+    SimOptions o = perfect_network(1);
+    o.behavior = HeadlessBehavior::Scripted;
+    Sim sim(o);
+    ScriptStep run;
+    run.ticks = 100000;
+    run.forward = 127;
+    sim.bots[0]->script().add(run);
+    sim.run(1.0);
+    const auto server_only = [&](u32 ticks) {
+        for (u32 i = 0; i < ticks; ++i) {
+            sim.clock.advance(1.0 / 64.0);
+            sim.server->before_tick(*sim.world);
+            sim.world->run_tick();
+            sim.server->after_tick(*sim.world);
+        }
+    };
+    REQUIRE(sim.world->player_count() == 1);
+    const Vec3 start = sim.world->player(0)->pm.origin;
+    server_only(64);
+    const Vec3 stopped = sim.world->player(0)->pm.origin;
+    CHECK(length(stopped - start) > 10.0f);  // a short gap is bridged with the last input
+    CHECK(length(stopped - start) < 150.0f);
+    server_only(128);
+    CHECK(length(sim.world->player(0)->pm.origin - stopped) < 0.01f);
+}
+
+TEST_CASE("netsim: a fight with the game's items: every client hears of every death and of all its own damage once") {
+    ItemTable items;
+    REQUIRE(items.load_gdf(grim_test::read_source_text("content/defs/items.gdf"), "items.gdf").ok());
+    REQUIRE(items.count() > 20);
+    struct Spells {
+        Spells() { sv_spells_init(); }
+        ~Spells() { sv_spells_shutdown(); }
+        Spells(const Spells&) = delete;
+        Spells& operator=(const Spells&) = delete;
+    } const spells;
+    SimOptions o;
+    o.clients = 4;
+    o.loss_pct = 5.0f;
+    o.behavior = HeadlessBehavior::Scripted;
+    o.respawn_time = 1.0f;
+    o.items = &items;
+    Sim sim(o);
+    // Two against two, 300 units apart in the open part of the room.
+    const char* const weapons[] = {"frostshard_staff", "chain_lightning_tome", "stormcaller_staff", "hellfire_censer"};
+    for (u32 i = 0; i < 4; ++i) {
+        ScriptStep tap;  // taps for the bolts, holds for the streams
+        tap.ticks = 24;
+        tap.buttons = kButtonCast;
+        ScriptStep rest;
+        rest.ticks = 8;
+        for (u32 n = 0; n < 32; ++n) REQUIRE((sim.bots[i]->script().add(tap) && sim.bots[i]->script().add(rest)));
+        sim.bots[i]->script().set_start_yaw(i % 2 ? 180.0f : 0.0f);
+    }
+    sim.run(1.0);
+    struct Seen {
+        u32 deaths = 0, damage = 0;
+    };
+    Seen server[4], client[4];
+    u32 last_tick = 0;
+    bool fighting = true;
+    const auto watch = [&] {
+        GameWorld& w = *sim.world;
+        if (w.tick() != last_tick) {
+            last_tick = w.tick();
+            for (const GameEvent& e : w.events()) {
+                for (u32 i = 0; i < 4; ++i) {
+                    server[i].deaths += e.type == GameEventType::Kill ? 1u : 0u;
+                    server[i].damage +=
+                        e.type == GameEventType::DamageTaken && e.entity == w.player_handle(i) ? 1u : 0u;
+                }
+            }
+            for (u32 i = 0; i < 4; ++i) {
+                PlayerComponent* p = w.player(i);
+                const Vec3 post(i % 2 ? 150.0f : -150.0f, i < 2 ? 760.0f : 840.0f, 40.0f);
+                if (!fighting || !p->alive || grim::distance(p->pm.origin, post) < 64.0f) continue;
+                p->pm = pmove_spawn_state(post);  // back from the spawn point, armed
+                w.entity(w.player_handle(i))->origin = post;
+                const i32 item = items.find_id(weapons[i]);
+                REQUIRE(item >= 0);
+                w.player_action(i, PlayerAction::Give, static_cast<u16>(item + 1));
+            }
+        }
+        for (const auto& b : sim.bots) {
+            const u32 slot = b->client().own_entity() - GameWorld::player_entity_index(0);
+            if (slot >= 4) continue;
+            for (const GameEvent& e : b->client().events()) {
+                client[slot].deaths += e.type == GameEventType::Kill ? 1u : 0u;
+                client[slot].damage +=
+                    e.type == GameEventType::DamageTaken && e.entity == sim.world->player_handle(slot) ? 1u : 0u;
+            }
+        }
+    };
+    sim.run(20.0, watch);
+    fighting = false;
+    for (const auto& b : sim.bots) b->script().clear();  // nobody casts any more
+    sim.run(2.0, watch);                                 // the last events arrive
+    CHECK(server[0].deaths > 5);
+    for (u32 i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(server[i].damage > 5);
+        CHECK(client[i].deaths == server[i].deaths);
+        CHECK(client[i].damage == server[i].damage);
+    }
+    CHECK(sim.unexpected_disconnects() == 0);
+}
+
+TEST_CASE("netsim: a slow is predicted from its end tick, and an error counts once with its whole size") {
+    SimOptions o;
+    o.clients = 1;
+    o.loss_pct = 0.0f;
+    o.behavior = HeadlessBehavior::Scripted;
+    Sim sim(o);
+    ScriptStep run;
+    run.ticks = 100000;
+    run.forward = 127;
+    sim.bots[0]->script().add(run);
+    sim.bots[0]->script().set_start_yaw(0.0f);
+    sim.run(1.0);
+    PlayerComponent* p = sim.world->player(0);
+    REQUIRE(p);
+    p->pm = pmove_spawn_state(Vec3(-950.0f, 800.0f, 40.0f));
+    pmove_drop_to_floor(p->pm, sim.world->move_vars(), CollisionPmoveWorld(&sim.world->collision()));
+    sim.world->entity(sim.world->player_handle(0))->origin = p->pm.origin;
+    sim.run(1.0);
+    NetClient& c = sim.bots[0]->client();
+    c.reset_stats();
+    status_apply(p->status_end_tick, kStatusRime, sim.world->tick(), 1.0f);
+    sim.run(0.5);
+    // The client heard of the slow a round trip late: one error, as large as what it had run too far.
+    CHECK(c.stats().pred_errors == 1);
+    CHECK(c.stats().pred_errors_kind[kPredErrOther] == 1);
+    CHECK(c.stats().pred_error_max[kPredErrOther] > 2.0f);
+    c.reset_stats();
+    sim.run(1.5);  // it ends on time on both sides
+    CHECK(sim.world->tick() > p->status_end_tick[kStatusRime] + 32);
+    CHECK(c.stats().pred_checked > 80);
+    CHECK(c.stats().pred_errors == 0);
+}
+
+namespace {
+
+// Gives every connection of a transport the same address, as a flood from one machine has.
+class OneAddress final : public grim::Transport {
+public:
+    OneAddress(grim::Transport& inner, grim::NetAddress address) : inner_(inner), address_(address) {}
+    const char* name() const override { return "one address"; }
+    grim::Status listen(grim::u16 port, u32 max_peers) override { return inner_.listen(port, max_peers); }
+    grim::Status connect(const grim::NetAddress& a, grim::PeerId* p) override { return inner_.connect(a, p); }
+    bool send(grim::PeerId peer, grim::NetChannel channel, const void* data, u32 size) override {
+        return inner_.send(peer, channel, data, size);
+    }
+    void disconnect(grim::PeerId peer, u32 reason) override { inner_.disconnect(peer, reason); }
+    bool poll(grim::NetEvent* out) override {
+        if (!inner_.poll(out)) return false;
+        out->address = address_;
+        return true;
+    }
+    void flush() override { inner_.flush(); }
+    void shutdown() override { inner_.shutdown(); }
+    bool peer_stats(grim::PeerId peer, grim::NetPeerStats* out) const override { return inner_.peer_stats(peer, out); }
+    bool peer_address(grim::PeerId peer, grim::NetAddress* out) const override {
+        return inner_.peer_address(peer, out);
+    }
+    u32 peers(grim::PeerId* out, u32 capacity) const override { return inner_.peers(out, capacity); }
+    bool is_server() const override { return inner_.is_server(); }
+    bool is_active() const override { return inner_.is_active(); }
+    grim::NetAddress local_address() const override { return inner_.local_address(); }
+
+private:
+    grim::Transport& inner_;
+    grim::NetAddress address_;
+};
+
+}  // namespace
+
+TEST_CASE("netsim: silent connections of one address cannot hold a server full") {
+    grim::ManualNetClock clock{1.0};
+    grim::LoopbackHub hub;
+    grim::LoopbackTransport server_link(hub);
+    OneAddress flood(server_link, grim::NetAddress::from_ipv4(0x0A000001u, 1234));
+    REQUIRE(flood.listen(0, 32).ok());
+    NetServer server;
+    NetServerConfig config;
+    config.use_cvars = false;
+    config.clock = &clock;
+    config.max_clients = 8;
+    REQUIRE(server.start(flood, config).ok());
+    std::vector<std::unique_ptr<grim::LoopbackTransport>> silent;
+    for (int i = 0; i < 8; ++i) {
+        silent.push_back(std::make_unique<grim::LoopbackTransport>(hub));
+        REQUIRE(silent.back()->connect(grim::NetAddress::loopback()).ok());
+    }
+    const auto run = [&](f64 seconds) {
+        for (u32 t = 0; t < static_cast<u32>(seconds * 64.0); ++t) {
+            clock.advance(1.0 / 64.0);
+            server.poll_idle();
+        }
+    };
+    const auto waiting = [&] {
+        grim::PeerId peers[32];
+        return server_link.peers(peers, 32);
+    };
+    run(1.0);
+    CHECK(server.stats().rejects == 4);
+    CHECK(waiting() == 4);
+    run(2.5);  // the others have not said Hello in time
+    CHECK(waiting() == 0);
+    CHECK(server.stats().disconnects == 4);
+    server.stop("done");
 }

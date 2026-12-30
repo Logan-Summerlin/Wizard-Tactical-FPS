@@ -8,6 +8,7 @@
 
 #include "engine/bsp/bsp_map.h"
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "engine/formats/gbsp.h"
 
 namespace grim {
@@ -194,6 +195,7 @@ void WorldVis::alloc_frame_arrays(const BspMap& map, MemTag tag, u32 liquid_tota
     alloc_array(pvs_leafs_, tag, nl, 0u);
     alloc_array(leaf_light_stamp_, tag, nl, 0u);
     alloc_array(leaf_light_mask_, tag, nl, 0u);
+    reach_.init(nf, tag);
     liquids_ = Array<WorldLiquidDraw>(tag);
     liquids_.resize(liquid_total);
 }
@@ -273,6 +275,7 @@ void WorldVis::shutdown() {
     pvs_leafs_.reset();
     leaf_light_stamp_.reset();
     leaf_light_mask_.reset();
+    reach_.reset();
     visible_faces_.reset();
     batches_.reset();
     lit_faces_.reset();
@@ -368,6 +371,7 @@ void WorldVis::assign_lights(const WorldVisInput& in) {
     sight_lights_ = 0;
     if (!in.lights || in.max_lights_per_batch == 0) return;
     const u32 count = in.light_count < kMaxDynamicLights ? in.light_count : kMaxDynamicLights;
+    reach_.begin_frame(in.lights, count, in.reach_serial);
     const auto leafs = map_->leafs();
     for (u32 i = 0; i < count; ++i) {
         const DynamicLight& l = in.lights[i];
@@ -478,7 +482,10 @@ void WorldVis::test_face_lights(u32 face, u32 candidates, const WorldVisInput& i
         if (std::fabs(pd) >= l.radius) continue;
         const f32 s = light_strength(l, fb);
         if (s <= 0.0f) continue;
-        if ((sight_lights_ & (1u << i)) && !light_reaches_face(in, l, fb, n, p.dist)) continue;
+        if ((sight_lights_ & (1u << i)) &&
+            !reach_.reaches(i, face, [&] { return light_reaches_face(in, l, fb, n, p.dist); })) {
+            continue;
+        }
         face_lights_[face] |= 1u << i;
         if (slot == kWorldNoSlot) continue;
         f32& dst = slot_light_strength_[static_cast<usize>(slot) * kMaxDynamicLights + i];
@@ -811,6 +818,7 @@ void WorldVis::emit_model_batches(u32* indices, u32 capacity, u32* cursor) {
 }
 
 u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
+    GRIM_PROFILE_SCOPE("world visibility");
     stats_ = WorldVisStats{};
     opaque_count_ = alpha_count_ = 0;
     sky_first_ = sky_count_ = 0;

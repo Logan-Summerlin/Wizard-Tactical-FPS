@@ -12,7 +12,7 @@ design depends on. How to write the code itself is in the [coding guide](coding-
 | `engine/formats` | on-disk structs shared by tools and runtime: `gbsp.h` maps, `gtex.h` textures, `gmdl.h` models, `gpk.h` packs (headers only) | nothing |
 | `engine/core` | memory, containers, math, log, cvars, commands, console model, GDF parser, bitstreams, RNG, time, project manifest, entity schema | – |
 | `engine/fs` | virtual file system, packs, user directory | – |
-| `engine/bsp` | `.gbsp` loading and validation, leaf and PVS queries, entity text, light grid | (`fs` allowed, unused) |
+| `engine/bsp` | `.gbsp` loading and validation, leaf and PVS queries, entity text, light grid; a map shared by server and client (`SharedBspMap`) | (`fs` allowed, unused) |
 | `engine/collision` | box and ray traces against brushes, contents, movers, hit boxes | (`bsp` allowed, unused: the game hands it the map's lumps) |
 | `engine/anim` | `.gmdl` skeletons: sampling, blending, attachments | `fs` |
 | `engine/nav` | navmesh loading and path queries (Detour inside) | – |
@@ -63,6 +63,7 @@ platform, `_gl` / `_d3d11` by graphics backend; use them for nothing else. A too
 ```text
 sv_frame()                                        game/server/sv_main.cpp
   net hook before_tick   receive, queue client commands
+  nobody connected for sv_hibernate seconds: stop here (the world stands still)
   bots think             queue UserCmds exactly as clients do
   cvars -> MoveVars / GameRules when changed      (recorded as inputs)
   GameWorld::run_tick()                           game/server/gw_world.cpp
@@ -78,11 +79,35 @@ sv_frame()                                        game/server/sv_main.cpp
 * **Entities** are referred to by `EntityHandle` (index + generation), never by pointer or raw index across ticks. Index
   0 is the world, 1..32 the player slots. Component pools are dense and lose index order on removal, so a system that
   needs a deterministic order iterates entity indices.
+* **Components.** `GAME_COMPONENTS` in `game_world.h` lists every component once; pools, clearing, the state hash and
+  the state dump follow from it, so a new component needs a row there and its `hash` and dump functions, or it does not
+  compile.
+* **Sight.** `GameWorld::path_clear` is the one answer to "is there anything solid between these points": world, movers,
+  breakables and conjured walls. Blasts, glyphs, chains and bots ask it.
 * **Damage** has one entry point, `GameWorld::apply_damage`; it applies hit group, friendly fire, ward, tagging,
   knockback and death in that order.
 * **Events** (`GameEvent`) live for one tick and drive sound, effects and HUD. **Config strings** hold what rarely
   changes (map name, model, sound and effect names, player info, HUD state); register names in `on_map_load`, because
   each later addition costs a reliable update per client.
+
+### What resets when
+
+A field lives exactly as long as its row says. Whoever adds state puts it into the struct of its row, or clears it in
+the function named there. A unit test plays the same match again after a `map_restart`, the same map and another map,
+and compares the worlds; the smoke test does it with a window.
+
+| Lifetime | State | Cleared by |
+|---|---|---|
+| a life | movement, health, ward, inventory (survivors of a round get theirs back), cooldowns, drift, statuses, channel | `GameWorld::spawn_player`, then every system's `on_player_spawn` |
+| a round | who hurt whom, round kills, purchases, signature charges, dropped items, projectiles, fields, minions, conjured walls, the seed and the Rift; broken map walls stand again, timed gates close | `start_round` in `sv_sunder.cpp` |
+| a half | gold, kits, loss levels | `reset_economy` |
+| a match | score, round number, kills, deaths, assists, MVPs | `start_match` |
+| a map or `map_restart` | the whole `GameWorld`, spell worlds, bot plans, lag-compensation history, the recording | `GameWorld::unload`, every system's `on_map_unload` |
+| a connection | command buffer, snapshots, relevancy | `NetServer`, one slot per client |
+| the process (server) | cvars, definitions until `map` or `reload_defs` reads them again, bans, password failures | – |
+| what a client knows of a world | animations, corpses, footsteps, announced scores, buy menu, chosen archetype, held buttons | `forget_world` in `cl_main.cpp`, also on `map_restart` and a jump in a demo |
+| a bound map (client) | world geometry, light styles, map effects, ambient loops, occlusion | `unbind_map` |
+| the process (client) | models, textures, sounds, effects, cvars, binds | – |
 
 ## 5. The client frame
 
@@ -115,10 +140,15 @@ decoder has a fuzz target. Inside, data is trusted.
 **Memory.** The client must run on a PC with 2 GB: 640 MB process ceiling, about 480 MB in a match. Every heap byte has
 a `MemTag` with a budget (`engine/core/memory.cpp`; `mem_report` prints them): map 64 MB, textures 64, lightmaps 32,
 buffers 32, models 96, effects 24, sounds 48, streams 16, UI 16, network and demo 4 each, game 16. GPU memory is tracked
-as an estimate. A client with a listen server holds the map twice, which is why one map may use at most 26 MB.
+as an estimate. A client with a listen server uses the server's copy of the map, and a map is released before the next
+one is loaded, so one map may use 45 of the 64 MB.
 
-**Threads** are created only by the audio device, the network library and the platform layer; the game runs on one. The audio callback never locks,
-logs or allocates: the main thread sends it commands through a lock-free queue.
+**Crashes** leave evidence (`engine/core/crash.h`): the log is written every frame and the last one kept as `.prev`, a
+crash appends its call stack (Windows: writes a minidump), and a demo is flushed every second, so it plays up to the
+end.
+
+**Threads** are created only by the audio device, the network library and the platform layer; the game runs on one. The
+audio callback never locks, logs or allocates: the main thread sends it commands through a lock-free queue.
 
 ## 7. Projects: manifest and entity schema
 

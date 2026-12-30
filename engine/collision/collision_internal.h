@@ -4,6 +4,9 @@
 #pragma once
 
 #include <cfloat>
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
 
 #include "engine/collision/collision.h"
 #include "engine/core/math.h"
@@ -52,7 +55,7 @@ inline void init_swept_box(SweptBox* s, Vec3 start, Vec3 end, Vec3 extents) {
 
 // Slab test of the segment against [lo, hi]. Returns false when the segment misses the box or only reaches it after
 // `limit`; otherwise writes the entry fraction clamped to >= 0.
-GRIM_FORCEINLINE bool segment_vs_bounds(const SweptBox& s, Vec3 lo, Vec3 hi, f32 limit, f32* t_enter) {
+GRIM_FORCEINLINE bool segment_vs_bounds_scalar(const SweptBox& s, Vec3 lo, Vec3 hi, f32 limit, f32* t_enter) {
     f32 t0 = (lo.x - s.start.x) * s.inv_delta.x;
     f32 t1 = (hi.x - s.start.x) * s.inv_delta.x;
     f32 tmin = t0 < t1 ? t0 : t1;
@@ -74,10 +77,43 @@ GRIM_FORCEINLINE bool segment_vs_bounds(const SweptBox& s, Vec3 lo, Vec3 hi, f32
     return true;
 }
 
+#if defined(__SSE2__) || defined(_M_X64)
+// NOLINTBEGIN(portability-simd-intrinsics): std::experimental::simd promises no operand order for min and max
+GRIM_FORCEINLINE __m128 load_vec3(const Vec3& v) {
+    const __m128 xy = _mm_loadl_pi(_mm_setzero_ps(), reinterpret_cast<const __m64*>(&v.x));
+    return _mm_movelh_ps(xy, _mm_load_ss(&v.z));
+}
+
+// The same test with the three axes at once. It is simulation code, so it must give the same bits: _mm_min_ps(a, b) is
+// a < b ? a : b and _mm_max_ps(a, b) is a > b ? a : b, also for zeros of either sign and NaN, and the operands below
+// stand in the order the scalar test compares them in (tests/unit/collision/box_test.cpp).
+GRIM_FORCEINLINE bool segment_vs_bounds(const SweptBox& s, __m128 lo, __m128 hi, f32 limit, f32* t_enter) {
+    const __m128 start = load_vec3(s.start), inv_delta = load_vec3(s.inv_delta);
+    const __m128 t0 = _mm_mul_ps(_mm_sub_ps(lo, start), inv_delta);
+    const __m128 t1 = _mm_mul_ps(_mm_sub_ps(hi, start), inv_delta);
+    const __m128 near3 = _mm_min_ps(t0, t1), far3 = _mm_max_ps(t1, t0);
+    const auto y = [](__m128 v) { return _mm_shuffle_ps(v, v, _MM_SHUFFLE(1, 1, 1, 1)); };
+    const auto z = [](__m128 v) { return _mm_movehl_ps(v, v); };
+    const f32 tmin = _mm_cvtss_f32(_mm_max_ss(z(near3), _mm_max_ss(y(near3), near3)));
+    const f32 tmax = _mm_cvtss_f32(_mm_min_ss(z(far3), _mm_min_ss(y(far3), far3)));
+    if (tmin > tmax || tmax < 0.0f || tmin > 1.0f || tmin > limit) return false;
+    *t_enter = tmin > 0.0f ? tmin : 0.0f;
+    return true;
+}
+// NOLINTEND(portability-simd-intrinsics)
+#endif
+
 // Swept-box test against brush/node bounds grown by the box extents and the
 // cull margin.
-GRIM_FORCEINLINE bool swept_box_vs_bounds(const SweptBox& s, Vec3 mins, Vec3 maxs, f32 limit, f32* t_enter) {
-    return segment_vs_bounds(s, mins - s.grow, maxs + s.grow, limit, t_enter);
+GRIM_FORCEINLINE bool swept_box_vs_bounds(const SweptBox& s, const Vec3& mins, const Vec3& maxs, f32 limit,
+                                          f32* t_enter) {
+#if defined(__SSE2__) || defined(_M_X64)
+    const __m128 grow = load_vec3(s.grow);
+    // NOLINTNEXTLINE(portability-simd-intrinsics): as above
+    return segment_vs_bounds(s, _mm_sub_ps(load_vec3(mins), grow), _mm_add_ps(load_vec3(maxs), grow), limit, t_enter);
+#else
+    return segment_vs_bounds_scalar(s, mins - s.grow, maxs + s.grow, limit, t_enter);
+#endif
 }
 
 enum class ClipResult : u8 {

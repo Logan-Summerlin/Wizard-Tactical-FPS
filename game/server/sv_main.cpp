@@ -4,12 +4,14 @@
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
 #include "game/server/bot_director.h"
 #include "game/server/sv_archetypes.h"
 #include "game/server/sv_cvars.h"
+#include "game/server/sv_lifetime.h"
 #include "game/server/sv_minions.h"
 #include "game/server/sv_movevars.h"
 #include "game/server/sv_spell.h"
@@ -21,7 +23,8 @@ namespace {
 
 struct BotSlot {
     bool active = false;
-    bool sunder = false;  // run by the BotDirector (behaviour "sunder"), not `brain`
+    bool sunder = false;   // run by the BotDirector (behaviour "sunder"), not `brain`
+    bool ordered = false;  // a Sunder bot under bot_goto or bot_use: `brain` runs it until sv_release_bot
     BotDifficulty difficulty = BotDifficulty::Normal;
     BotBrain brain;
     grim::FixedString<32> behavior;   // effective behavior on this map ("wander" when the route is missing)
@@ -42,6 +45,8 @@ struct ServerState {
     BotDefs bot_defs;                 // defs/bots.gdf
     u32 definitions_version = 0;      // counts the loads of the definitions
     DemoRecorder* recorder = nullptr;
+    bool auto_recording = false;  // the recording is one of sv_autorecord
+    MapRotation rotation;
     ServerNetHook* hook = nullptr;
     ServerTiming timing;
     u32 movevars_modified = 0xFFFFFFFFu;
@@ -115,6 +120,7 @@ void configure_bot(u32 slot, std::string_view behavior, BotDifficulty difficulty
     BotSlot& b = s.bots[slot];
     b.active = true;
     b.sunder = false;
+    b.ordered = false;
     b.difficulty = difficulty;
     b.brain = BotBrain();
     b.behavior.assign(behavior);
@@ -349,6 +355,7 @@ struct ReloadedDefinitions {
 grim::Status sv_reload_definitions() {
     ServerState& s = state();
     if (!s.world || !s.world->loaded()) return grim::make_error(grim::ErrorCode::InvalidArgument, "no map running");
+    if (s.auto_recording) sv_stop_record();
     if (sv_recording()) {
         return grim::make_error(grim::ErrorCode::InvalidArgument, "not while recording a demo (stop first)");
     }
@@ -370,6 +377,49 @@ grim::Status sv_reload_definitions() {
     return {};
 }
 
+// ---- Recording ----
+
+namespace {
+
+// Records the world from now on, which must be at tick 0, to demos/<name>.gdem.
+grim::Status start_recording(ServerState& s, std::string_view name) {
+    char rel[128];
+    grim::str_format(rel, sizeof(rel), "demos/%.*s.gdem", static_cast<int>(name.size()), name.data());
+    char path[1024];
+    if (!grim::fs_user_path(rel, path, sizeof(path), true)) {
+        return grim::make_error(grim::ErrorCode::NotFound, "record: no user directory to write '%s'", rel);
+    }
+    if (!s.recorder) s.recorder = grim::mem_new<DemoRecorder>(grim::MemTag::Demo);
+    GRIM_TRY(s.recorder->open_file(path, demo_header_for_world(*s.world)));
+    s.world->set_recorder(s.recorder);
+    grim::log_info("record: recording to %s", path);
+    return {};
+}
+
+// The automatic recording of a world that just started (sv_autorecord).
+void start_auto_recording(ServerState& s) {
+    if (sv_autorecord.i() <= 0) return;
+    sv_prune_auto_records(static_cast<u32>(sv_autorecord.i()));
+    if (grim::Status st = start_recording(s, sv_auto_record_name(s.world->map_name()).view()); !st) {
+        grim::log_warn("%s", st.error().message);
+        return;
+    }
+    s.auto_recording = true;
+}
+
+// After each tick: a failed or endless recording stops.
+void watch_recording(ServerState& s) {
+    if (!sv_recording()) return;
+    if (s.recorder->failed()) {
+        grim::log_error("record: write error, recording stopped");
+        sv_stop_record();
+    } else if (s.auto_recording && s.recorder->ticks() >= kAutoRecordTicks) {
+        sv_stop_record();
+    }
+}
+
+}  // namespace
+
 // ---- Map ----
 
 grim::Status sv_map(std::string_view name) {
@@ -378,6 +428,12 @@ grim::Status sv_map(std::string_view name) {
     if (!valid_file_name(name)) {
         return grim::make_error(grim::ErrorCode::InvalidArgument, "map: invalid name '%.*s'",
                                 static_cast<int>(name.size()), name.data());
+    }
+    char path[128];
+    grim::str_format(path, sizeof(path), "maps/%.*s.gbsp", static_cast<int>(name.size()), name.data());
+    if (!grim::fs_exists(path)) {  // before anything of the running match is touched
+        return grim::make_error(grim::ErrorCode::NotFound, "no map '%.*s' (%s)", static_cast<int>(name.size()),
+                                name.data(), path);
     }
     // Keep the bots across the map change.
     PlayerRecord players[kMaxPlayers];
@@ -396,9 +452,9 @@ grim::Status sv_map(std::string_view name) {
     for (BotSlot& b : s.bots) b.active = false;
     const f64 t0 = grim::time_seconds();
     s.world->unload();
+    if (s.hook) s.hook->on_map_released();
     load_definitions(s);
     if (grim::Status st = s.world->load_map(name, sv_world_config()); !st) {
-        grim::log_error("map: %s", st.error().message);
         return st;
     }
     load_routes(name);
@@ -409,6 +465,7 @@ grim::Status sv_map(std::string_view name) {
         if (!players[i].bot) continue;
         sv_add_bot(players[i].name.view(), behaviors[i].view(), players[i].team, static_cast<i32>(difficulties[i]));
     }
+    start_auto_recording(s);
     sv_reset_timing();
     grim::log_info("map: %.*s ready in %.1f ms", static_cast<int>(name.size()), name.data(),
                    (grim::time_seconds() - t0) * 1000.0);
@@ -416,9 +473,11 @@ grim::Status sv_map(std::string_view name) {
     return {};
 }
 
-grim::Status sv_restart() {
-    ServerState& s = state();
+namespace {
+
+grim::Status restart_world(ServerState& s) {
     if (!s.world || !s.world->loaded()) return grim::make_error(grim::ErrorCode::InvalidArgument, "no map loaded");
+    sv_stop_record();  // a demo has one tick 0
     PlayerRecord players[kMaxPlayers];
     const u32 n = collect_players(players);
     if (s.hook) s.hook->on_map_unloading(*s.world);
@@ -431,6 +490,7 @@ grim::Status sv_restart() {
         s.world->add_player(players[i].name.view(), players[i].team, players[i].bot, players[i].slot);
         BotSlot& b = s.bots[players[i].slot];
         if (!players[i].bot || !b.active) continue;
+        b.ordered = false;
         if (b.sunder) {
             const u64 seed = s.world->rng_seed() ^ (0x9E3779B97F4A7C15ull * (players[i].slot + 1u));
             s.director->add_bot(players[i].slot, b.difficulty, seed);
@@ -439,6 +499,15 @@ grim::Status sv_restart() {
         }
     }
     sv_reset_timing();
+    return {};
+}
+
+}  // namespace
+
+grim::Status sv_restart() {
+    ServerState& s = state();
+    GRIM_TRY(restart_world(s));
+    start_auto_recording(s);
     if (s.hook) s.hook->on_map_loaded(*s.world);
     return {};
 }
@@ -453,6 +522,7 @@ GameWorld* sv_world() { return sv_running() ? state().world : nullptr; }
 // ---- Tick ----
 
 void sv_frame() {
+    GRIM_PROFILE_SCOPE("server frame");
     ServerState& s = state();
     if (!sv_running()) return;
     GameWorld& w = *s.world;
@@ -469,7 +539,7 @@ void sv_frame() {
             s.director->remove_bot(slot);
             continue;
         }
-        if (!b.sunder) {
+        if (!b.sunder || b.ordered) {
             w.set_player_cmd(slot, b.brain.think(w, slot));
             continue;
         }
@@ -501,10 +571,8 @@ void sv_frame() {
         w.set_rules(sv_rules_from_cvars());
     }
     w.run_tick();
-    if (s.recorder && s.recorder->active() && s.recorder->failed()) {
-        grim::log_error("record: write error, recording stopped");
-        sv_stop_record();
-    }
+    watch_recording(s);
+    s.rotation.after_tick(w, s.auto_recording);
     if (s.hook) s.hook->after_tick(w);
     const f64 ms = (grim::time_seconds() - t0) * 1000.0;
     ServerTiming& t = s.timing;
@@ -586,12 +654,27 @@ BotBrain* sv_bot(u32 slot) {
     return slot < kMaxPlayers && s.bots[slot].active ? &s.bots[slot].brain : nullptr;
 }
 
+BotBrain* sv_order_bot(u32 slot) {
+    BotBrain* const brain = sv_bot(slot);
+    if (brain) state().bots[slot].ordered = true;
+    return brain;
+}
+
+void sv_release_bot(u32 slot) {
+    if (!sv_bot(slot)) return;
+    BotSlot& b = state().bots[slot];
+    b.ordered = false;
+    b.brain.set_use(false);
+}
+
 // ---- Demos ----
 
 bool sv_recording() {
     ServerState& s = state();
     return s.recorder && s.recorder->active();
 }
+
+bool sv_auto_recording() { return state().auto_recording; }
 
 grim::Status sv_record(std::string_view name) {
     ServerState& s = state();
@@ -600,25 +683,17 @@ grim::Status sv_record(std::string_view name) {
         return grim::make_error(grim::ErrorCode::InvalidArgument, "record: invalid demo name '%.*s'",
                                 static_cast<int>(name.size()), name.data());
     }
-    sv_stop_record();
-    char rel[128];
-    grim::str_format(rel, sizeof(rel), "demos/%.*s.gdem", static_cast<int>(name.size()), name.data());
-    char path[1024];
-    if (!grim::fs_user_path(rel, path, sizeof(path), true)) {
-        return grim::make_error(grim::ErrorCode::NotFound, "record: no user directory to write '%s'", rel);
-    }
     // A demo starts from a fresh map: restart at tick 0 with the same players.
-    GRIM_TRY(sv_restart());
-    if (!s.recorder) s.recorder = grim::mem_new<DemoRecorder>(grim::MemTag::Demo);
-    GRIM_TRY(s.recorder->open_file(path, demo_header_for_world(*s.world)));
-    s.world->set_recorder(s.recorder);
-    grim::log_info("record: recording to %s (map restarted)", path);
-    return {};
+    GRIM_TRY(restart_world(s));
+    const grim::Status st = start_recording(s, name);
+    if (s.hook) s.hook->on_map_loaded(*s.world);
+    return st;
 }
 
 bool sv_stop_record() {
     ServerState& s = state();
     if (!s.recorder || !s.recorder->active()) return false;
+    s.auto_recording = false;
     if (s.world) s.world->set_recorder(nullptr);
     const u64 hash = s.world && s.world->loaded() ? s.world->state_hash() : 0;
     const bool ok = s.recorder->finish(hash);

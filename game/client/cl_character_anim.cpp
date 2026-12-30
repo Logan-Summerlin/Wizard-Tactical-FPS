@@ -235,6 +235,7 @@ void advance_base(CharacterAnim& anim, const CharacterClips& clips, const Charac
     const f32 speed = grim::length2d(in.velocity);
     bool turning = false;
     if (anim.yaw_known && in.dt > 0.0f) turning = std::fabs(wrap_degrees(in.yaw - anim.last_yaw)) / in.dt > kTurnRate;
+    const bool first_frame = !anim.yaw_known;
     anim.last_yaw = in.yaw;
     anim.yaw_known = true;
     anim.leg_yaw_wanted = 0.0f;
@@ -245,6 +246,8 @@ void advance_base(CharacterAnim& anim, const CharacterClips& clips, const Charac
         anim.airborne = false;
         const bool death = !in.alive;
         track_play(anim.base, over, 1.0f, death ? kCharDeathFadeSeconds : kCharFadeSeconds);
+        // Dead when it comes into view: a corpse that lies there, not one that falls again.
+        if (death && first_frame) anim.base.time = clips.length(over);
         return;
     }
     const CharClip air = air_clip(anim, clips, in);

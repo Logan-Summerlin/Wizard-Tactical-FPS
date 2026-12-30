@@ -95,6 +95,7 @@ void BotBrain::restart() {
     last_progress_tick_ = 0;
     run_until_tick_ = 0;
     have_last_pos_ = false;
+    wander_next_tick_ = 0;
     stats_ = BotStats{};
     // Not 0: a route set in the middle of a match (bot_goto) would count the time since tick 0 as
     // "no progress" and skip its first waypoint at once.

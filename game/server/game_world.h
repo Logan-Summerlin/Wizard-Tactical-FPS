@@ -5,8 +5,8 @@
 
 #include <string_view>
 
-#include "engine/bsp/bsp_map.h"
 #include "engine/bsp/entity_list.h"
+#include "engine/bsp/shared_bsp_map.h"
 #include "engine/collision/collision.h"
 #include "engine/core/array.h"
 #include "engine/core/fixed_array.h"
@@ -72,7 +72,6 @@ struct PlayerComponent {
     u8 inventory_count = 0;
     u16 inventory[kMaxInventory] = {};  // ItemTable ids
     u32 item_switch_tick = 0;           // deploy finishes
-    f32 speed_scale = 1.0f;             // status effects (pmove reads it)
     u32 status_end_tick[kStatusCount] = {};
     u16 cheats = 0;  // kEntNoclip | kEntGod
     // Commands.
@@ -199,6 +198,7 @@ struct DummyComponent {
 
 struct BreakableComponent {
     f32 health = 100.0f;
+    f32 max_health = 100.0f;
     u8 material = 0;  // FGD material 0 wood, 1 glass, 2 stone, 3 metal, 4 plaster
     bool broken = false;
     u16 pad = 0;
@@ -253,7 +253,7 @@ struct BarrierComponent {
     u16 signature = 0;  // ArchetypeTable signature index + 1
     bool broken = false;
     u8 pad = 0;
-    // Arsenal v2 (hashed only when `item` is set, so the Wizard's Barrier keeps its world hash).
+    // An item's barrier.
     u16 item = 0;       // ItemTable id + 1 of the item that raised it
     u16 end_sound = 0;  // config string sound played when it goes down
     u32 dissolve_ticks = 0;
@@ -303,6 +303,21 @@ struct DroppedItemComponent {
     u32 spawn_tick = 0;
     u32 rest_tick = 0;  // tick it came to rest (0 = moving)
 };
+
+// Every component an entity can have: X(type, capacity, accessor). The pools, their clearing and removal, the state hash
+// (gw_hash.cpp) and the state dump (sv_state_dump.cpp) follow from this list; the last two need a function for each type
+// and do not compile without it.
+#define GAME_COMPONENTS(X)                                   \
+    X(PlayerComponent, kMaxPlayers, players)                 \
+    X(MoverComponent, kMaxMovers, movers)                    \
+    X(TriggerComponent, kMaxTriggers, triggers)              \
+    X(DummyComponent, kMaxDummies, dummies)                  \
+    X(BreakableComponent, kMaxBreakables, breakables)        \
+    X(LightComponent, kMaxLights, lights)                    \
+    X(DroppedItemComponent, kMaxDroppedItems, dropped_items) \
+    X(ProjectileComponent, kMaxProjectiles, projectiles)     \
+    X(MinionComponent, kMaxMinions, minions)                 \
+    X(BarrierComponent, kMaxBarriers, barriers)
 
 struct SpawnPoint {
     Vec3 origin;  // as authored (hull centre, 40 above the floor)
@@ -412,8 +427,9 @@ public:
 
     // ---- Map data ----
     std::string_view map_name() const { return map_name_.view(); }
-    u64 map_checksum() const;  // .gbsp source checksum
-    const grim::BspMap& bsp() const { return bsp_; }
+    u64 map_hash() const;  // BspMap::simulation_hash(); 0 without a map
+    const grim::BspMap& bsp() const { return *bsp_; }
+    const grim::SharedBspMap& shared_bsp() const { return bsp_; }
     const grim::EntityList& map_entities() const { return map_entities_; }
     const grim::CollisionWorld& collision() const { return collision_; }
     // The map's navmesh (not loaded() when the map has none): bot and minion paths.
@@ -439,27 +455,12 @@ public:
     // Brush entity of collision model `model` (invalid for the world/unknown).
     EntityHandle entity_for_model(i32 model) const;
 
-    // Component pools (index = entity index).
-    ComponentPool<PlayerComponent, kMaxPlayers>& players() { return players_; }
-    ComponentPool<MoverComponent, kMaxMovers>& movers() { return movers_; }
-    ComponentPool<TriggerComponent, kMaxTriggers>& triggers() { return triggers_; }
-    ComponentPool<DummyComponent, kMaxDummies>& dummies() { return dummies_; }
-    ComponentPool<BreakableComponent, kMaxBreakables>& breakables() { return breakables_; }
-    ComponentPool<LightComponent, kMaxLights>& lights() { return lights_; }
-    ComponentPool<ProjectileComponent, kMaxProjectiles>& projectiles() { return projectiles_; }
-    ComponentPool<DroppedItemComponent, kMaxDroppedItems>& dropped_items() { return dropped_; }
-    const ComponentPool<DroppedItemComponent, kMaxDroppedItems>& dropped_items() const { return dropped_; }
-    ComponentPool<MinionComponent, kMaxMinions>& minions() { return minions_; }
-    const ComponentPool<MinionComponent, kMaxMinions>& minions() const { return minions_; }
-    ComponentPool<BarrierComponent, kMaxBarriers>& barriers() { return barriers_; }
-    const ComponentPool<BarrierComponent, kMaxBarriers>& barriers() const { return barriers_; }
-    const ComponentPool<PlayerComponent, kMaxPlayers>& players() const { return players_; }
-    const ComponentPool<MoverComponent, kMaxMovers>& movers() const { return movers_; }
-    const ComponentPool<TriggerComponent, kMaxTriggers>& triggers() const { return triggers_; }
-    const ComponentPool<DummyComponent, kMaxDummies>& dummies() const { return dummies_; }
-    const ComponentPool<BreakableComponent, kMaxBreakables>& breakables() const { return breakables_; }
-    const ComponentPool<LightComponent, kMaxLights>& lights() const { return lights_; }
-    const ComponentPool<ProjectileComponent, kMaxProjectiles>& projectiles() const { return projectiles_; }
+    // Component pools (index = entity index): players(), movers(), ...
+#define GAME_POOL_ACCESSORS(type, capacity, name)             \
+    ComponentPool<type, capacity>& name() { return name##_; } \
+    const ComponentPool<type, capacity>& name() const { return name##_; }
+    GAME_COMPONENTS(GAME_POOL_ACCESSORS)
+#undef GAME_POOL_ACCESSORS
 
     // ---- Players ----
     static constexpr u32 player_entity_index(u32 slot) { return EntityTable::kFirstPlayerIndex + slot; }
@@ -484,7 +485,8 @@ public:
     bool remove_inventory_item(u32 slot, u32 index);
     // Clears a player's inventory, ward, hood and mode equipment.
     void clear_inventory(u32 slot);
-    // Spawns a dropped item at `origin` moving at `velocity`.
+    // Spawns a dropped item at `origin` moving at `velocity`. When the pool is full the oldest item goes, never an
+    // objective.
     EntityHandle spawn_dropped_item(u16 item_id, Vec3 origin, Vec3 velocity, u16 charges, u16 reserve, bool fresh,
                                     EntityHandle dropper);
     // Drops inventory index `index` of a player: thrown forward (`toss`) or
@@ -502,6 +504,7 @@ public:
     void set_player_info(u32 slot, std::string_view extra);
 
     // Spawn points (in map order) and selection (round-robin, skipping occupied points).
+    u32 spawn_cursor(u8 team) const { return spawn_cursor_[team]; }
     u32 spawn_point_count() const { return static_cast<u32>(spawn_points_.size()); }
     const SpawnPoint& spawn_point(u32 i) const { return spawn_points_[i]; }
     i32 select_spawn_point(u8 team);
@@ -549,6 +552,9 @@ public:
     // The nearest Barrier the segment (a box of half size `radius`) hits: its fraction along
     // start-end (1 = none), the entity and the surface normal.
     f32 trace_barriers(Vec3 start, Vec3 end, f32 radius, EntityHandle* hit, Vec3* normal) const;
+    // Whether spells pass from `from` to `to`: neither the map nor a Barrier is in the way. `target` may be hit itself.
+    // Fog does not count; for sight use sv_sees (sv_spell.h).
+    bool path_clear(Vec3 from, Vec3 to, EntityHandle target = kNullEntity) const;
     // The Barrier whose box, grown by `tolerance`, holds `p` (invalid when none).
     EntityHandle barrier_at(Vec3 p, f32 tolerance) const;
     // Hulls of the other characters and the Barriers for a pmove of `skip` (players, minions).
@@ -569,6 +575,9 @@ public:
     // Movers: open/close by command (round logic, tests).
     void mover_open(EntityHandle h, EntityHandle activator);
     void mover_close(EntityHandle h, EntityHandle activator);
+
+    // Mends every broken func_breakable and gives all of them their full health (a new round).
+    void restore_breakables();
 
     // ---- Game modes ----
     // The Sunder match state (game/server/sv_sunder.cpp drives it; reset by restart()).
@@ -616,6 +625,7 @@ private:
 
     grim::Status finish_load(const GameWorldConfig& config);
     void reset_simulation(const GameWorldConfig& config);
+    void clear_entities();
     void spawn_map_entities();
     void note_input();
 
@@ -625,6 +635,7 @@ private:
     void run_players();
     void run_thinks();
     void run_dropped_items();
+    void make_room_for_drop();
     void run_player_cmd(u32 slot, const UserCmd& cmd);
     void spawn_player(u32 slot);
     void touch_after_move(u32 slot);
@@ -635,7 +646,7 @@ private:
     void sync_player_core(u32 slot);
 
     // Map.
-    grim::BspMap bsp_;
+    grim::SharedBspMap bsp_;
     grim::NavMesh nav_;
     grim::EntityList map_entities_;
     grim::CollisionWorld collision_;
@@ -654,16 +665,9 @@ private:
     u32 tick_ = 0;
     EntityTable entities_;
     EntityFuncs funcs_[kMaxEntities];
-    ComponentPool<PlayerComponent, kMaxPlayers> players_;
-    ComponentPool<MoverComponent, kMaxMovers> movers_;
-    ComponentPool<TriggerComponent, kMaxTriggers> triggers_;
-    ComponentPool<DummyComponent, kMaxDummies> dummies_;
-    ComponentPool<BreakableComponent, kMaxBreakables> breakables_;
-    ComponentPool<LightComponent, kMaxLights> lights_;
-    ComponentPool<ProjectileComponent, kMaxProjectiles> projectiles_;
-    ComponentPool<DroppedItemComponent, kMaxDroppedItems> dropped_;
-    ComponentPool<MinionComponent, kMaxMinions> minions_;
-    ComponentPool<BarrierComponent, kMaxBarriers> barriers_;
+#define GAME_POOL_MEMBER(type, capacity, name) ComponentPool<type, capacity> name##_;
+    GAME_COMPONENTS(GAME_POOL_MEMBER)
+#undef GAME_POOL_MEMBER
     grim::FixedArray<SpawnPoint, kMaxSpawnPoints> spawn_points_;
     u32 spawn_cursor_[kTeamCount] = {};
     grim::FixedString<kMaxNameLength> names_[kMaxNames];

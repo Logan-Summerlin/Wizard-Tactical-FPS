@@ -1,5 +1,6 @@
 # Playtest packages, on a mvp-* tag and on demand: one content build, a Linux and a Windows package, a smoke test of the
-# extracted archives (not of the build trees) and, on a tag, a GitHub release.
+# extracted archives (not of the build trees) and, on a tag, a GitHub release with the packages and their symbols. The
+# release waits for all checks of ci.yml.
 name: release
 
 on:
@@ -25,6 +26,9 @@ env:
   EXECUTABLES: spellstrike spellstrike_ds spike_netsim
 
 jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
   version:
     runs-on: ubuntu-24.04
     outputs:
@@ -89,6 +93,11 @@ jobs:
             dist/*.tar.gz
             dist/*.sha256
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-linux
+          path: dist/symbols/*.zip
+          retention-days: 90
 
   windows:
     name: windows package
@@ -128,6 +137,11 @@ jobs:
             dist/*.zip
             dist/*.sha256
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-windows
+          path: dist/symbols/*.zip
+          retention-days: 90
 
   smoke-linux:
     needs: [version, linux]
@@ -187,7 +201,7 @@ jobs:
   publish:
     name: GitHub release
     if: github.ref_type == 'tag'
-    needs: [version, smoke-linux, smoke-windows]
+    needs: [version, tests, smoke-linux, smoke-windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -196,6 +210,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: package-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: symbols-*
           path: dist
           merge-multiple: true
       - env:

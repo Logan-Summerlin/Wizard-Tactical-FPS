@@ -64,7 +64,6 @@ std::string golden_text(const Scenario& s, const game::ReplayResult& r, u32 inte
     h.final_hash = r.final_hash;
     h.recorded_by.assign(game::replay_build_compiler());
     h.spells_hash = r.spells_hash;
-    h.map_sim_hash = r.map_sim_hash;
     h.reason.assign(reason.substr(0, 255));
     return checkpoints_text(h, r.dumps.view());
 }

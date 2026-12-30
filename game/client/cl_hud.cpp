@@ -153,6 +153,8 @@ void draw_vitals(const ClientFrame& frame, f32 ch) {
 
 // Above the vitals: the statuses that change how the player moves or hurt over time, one word each, while they last.
 void draw_statuses(const ClientFrame& frame, f32 ch) {
+    // Sunder shows the gold there, with the last reward over it (cl_hud_sunder.cpp): one line further up.
+    const f32 y = ch - (cl_frame_sunder(frame) ? 66.0f : 44.0f);
     struct Shown {
         u32 status;
         const char* label;
@@ -169,7 +171,7 @@ void draw_statuses(const ClientFrame& frame, f32 ch) {
     f32 x = 12.0f;
     for (const Shown& sh : kShown) {
         if (!status_active(p.status_end_tick, sh.status, frame.server_tick)) continue;
-        grim::draw2d_text(hs().ui, x, ch - 44.0f, sh.label, sh.color, 1.0f, grim::TEXT_SHADOW);
+        grim::draw2d_text(hs().ui, x, y, sh.label, sh.color, 1.0f, grim::TEXT_SHADOW);
         x += 64.0f;
     }
 }
@@ -321,6 +323,7 @@ void hud_reset() {
     for (KillLine& k : s.kills) k.used = false;
     s.center_time = 0.0f;
     hud_sunder_reset();
+    hud_archetype_reset();
 }
 
 void hud_damage_taken(f32 damage, grim::Vec3 direction, bool ward_hit, bool ward_broke) {

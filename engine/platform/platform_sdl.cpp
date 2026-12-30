@@ -59,6 +59,7 @@ struct PlatformState {
     bool relative_mouse = false;
     bool text_input = false;
     bool keys_down[KEY_COUNT] = {};
+    Key key_of_scancode[SDL_SCANCODE_COUNT] = {};  // what the held scancodes were when they went down
     // Events synthesised from one SDL event (wheel notches, split text,
     // focus-loss key releases) wait here and are returned before polling SDL.
     RingBuffer<Event, 512> pending;
@@ -235,6 +236,15 @@ void push_text(const char* text) {
     }
 }
 
+// SDL gives mouse positions in window units, the game draws in pixels: on a scaled display (Wayland, macOS) they differ.
+void to_pixels(f32 x, f32 y, Event* e) {
+    SDL_Window* window = platform_detail::window_state().window;
+    const f32 density = window ? SDL_GetWindowPixelDensity(window) : 1.0f;
+    const f32 scale = density > 0.0f ? density : 1.0f;  // 0: SDL could not tell
+    e->x = x * scale;
+    e->y = y * scale;
+}
+
 // Converts one SDL event into zero or more pending Grimoire events.
 void translate_event(const SDL_Event& ev) {
     PlatformState& s = state();
@@ -248,7 +258,10 @@ void translate_event(const SDL_Event& ev) {
         }
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP: {
-            const Key key = map_key(ev.key.scancode);
+            // A key that went down as one letter comes up as the same one, also after a change of the layout.
+            Key& held = s.key_of_scancode[ev.key.scancode < SDL_SCANCODE_COUNT ? ev.key.scancode : 0];
+            const Key key = !ev.key.down && held != KEY_NONE ? held : map_key(ev.key.scancode);
+            held = ev.key.down ? key : KEY_NONE;
             if (key == KEY_NONE) break;
             push_pending(make_key_event(key, ev.key.down, ev.key.repeat));
             break;
@@ -261,8 +274,7 @@ void translate_event(const SDL_Event& ev) {
             e.type = EventType::MouseMotion;
             e.dx = ev.motion.xrel;
             e.dy = ev.motion.yrel;
-            e.x = ev.motion.x;
-            e.y = ev.motion.y;
+            to_pixels(ev.motion.x, ev.motion.y, &e);
             push_pending(e);
             break;
         }
@@ -271,8 +283,7 @@ void translate_event(const SDL_Event& ev) {
             const Key key = mouse_button_key(ev.button.button);
             if (key == KEY_NONE) break;
             Event e = make_key_event(key, ev.button.down, false);
-            e.x = ev.button.x;
-            e.y = ev.button.y;
+            to_pixels(ev.button.x, ev.button.y, &e);
             push_pending(e);
             break;
         }
@@ -286,8 +297,7 @@ void translate_event(const SDL_Event& ev) {
             if (count > 16) count = 16;  // clamp bursts
             for (i32 i = 0; i < count; ++i) {
                 Event down = make_key_event(key, true, false);
-                down.x = ev.wheel.mouse_x;
-                down.y = ev.wheel.mouse_y;
+                to_pixels(ev.wheel.mouse_x, ev.wheel.mouse_y, &down);
                 push_pending(down);
                 Event up = down;
                 up.type = EventType::KeyUp;
@@ -646,6 +656,8 @@ void text_input_stop() {
     SDL_StopTextInput(window);
     s.text_input = false;
 }
+
+bool text_input_active() { return state().text_input; }
 
 bool gfx_debug_requested() {
 #if defined(GRIM_GFX_VALIDATION)

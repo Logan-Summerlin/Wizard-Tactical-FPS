@@ -13,6 +13,7 @@
 #include "engine/core/hash.h"
 #include "engine/core/hash_map.h"
 #include "engine/core/log.h"
+#include "engine/core/os.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/gpk_reader.h"
@@ -1165,11 +1166,16 @@ Status fs_write_user(std::string_view rel_path, const void* data, usize size) {
         fs_os::remove_file(temp);
         return make_error(ErrorCode::Io, "fs: write error in '%s'", temp);
     }
-    if (!fs_os::rename_replace(temp, real)) {
+    if (!os_rename_replace(temp, real)) {
         fs_os::remove_file(temp);
         return make_error(ErrorCode::Io, "fs: cannot replace '%s'", real);
     }
     return {};
+}
+
+bool fs_remove_user(std::string_view rel_path) {
+    char real[kFsMaxRealPath];
+    return fs_user_path(rel_path, real, sizeof(real)) && fs_os::remove_file(real);
 }
 
 u32 fs_pack_count() {

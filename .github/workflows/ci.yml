@@ -4,13 +4,15 @@ name: ci
 
 on:
   push:
+    branches: ["**"]  # a release tag runs this through release.yml
   pull_request:
+  workflow_call:
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * *"
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}  # the workflow is the caller's when release.yml calls this one
   cancel-in-progress: true
 
 env:
@@ -135,18 +137,19 @@ jobs:
 
   nightly:
     name: nightly ${{ matrix.name }}
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.workflow == 'ci' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: render, replay, soak
+          - name: render, replay, network, soak
             key: linux-gcc
             run: |
               python3 tools/dev.py test-render --preset linux-gcc -j 4 || failed=1
               python3 tools/dev.py test-replay --preset linux-gcc -j 4 || failed=1
+              python3 tools/dev.py test-net --preset linux-gcc -j 4 || failed=1
               python3 tools/ci/soak.py --minutes 10 || failed=1
               exit ${failed:-0}
           - name: bots

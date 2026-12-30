@@ -291,7 +291,10 @@ void check_fixed_part(const SnapshotEncodeInput& e, const SnapshotEncodeResult& 
     u32 k = 0;
     for (u32 i = 0; i < kCsCount && e.config_strings && !res.cs_overflow; ++i) {
         const u32 modified = g_cs.modified_serial(i);
-        if (modified <= e.cs_from_serial || modified > want.cs_serial) continue;
+        const u8 team = e.player ? e.player->team : static_cast<u8>(kTeamNone);
+        const bool joined = i >= kCsTeamGold && team != (e.base_player ? e.base_player->team : u8{kTeamNone});
+        if (modified == 0 || modified > want.cs_serial || !config_string_visible(i, team)) continue;
+        if (modified <= e.cs_from_serial && !joined) continue;
         check(k < g_out.cs_count);
         const NetConfigString& c = g_out.cs[k++];
         check(c.index == i && c.serial == modified && c.text == net_text(g_cs.get(i)));
@@ -300,22 +303,27 @@ void check_fixed_part(const SnapshotEncodeInput& e, const SnapshotEncodeResult& 
     check(wire_equal(player_state_fields(), &g_out.player, e.player ? e.player : &net_default_player_state()));
 }
 
-// Events: a prefix of the in-window candidates; the tick of one that was not sent is not reported complete.
-void check_events(const SnapshotEncodeInput& e) {
+// Events: the in-window candidates in their order. When some are missing, no kill gave way to something else.
+void check_events(const SnapshotEncodeInput& e, const SnapshotEncodeResult& res) {
     const SnapshotHeader& h = e.header;
     u32 k = 0;
+    u32 candidates = 0;
+    bool lost_kill = false;
     for (const SnapshotEvent& ev : e.events) {
         const bool in_window = ev.tick > e.events_from_tick && ev.tick <= e.events_through_tick && ev.tick < h.tick &&
                                h.tick - ev.tick <= kMaxEventBack;
         if (!in_window) continue;
-        if (k < g_out.event_count) {
-            check(g_out.events[k].tick == ev.tick && wire_equal(game_event_fields(), &g_out.events[k], &ev));
-        } else {
-            check(ev.tick > g_out.header.events_complete_tick);
+        ++candidates;
+        if (k < g_out.event_count && g_out.events[k].tick == ev.tick &&
+            wire_equal(game_event_fields(), &g_out.events[k], &ev)) {
+            ++k;
+        } else if (event_rank(ev.type) == 0) {
+            lost_kill = true;
         }
-        ++k;
     }
-    check(g_out.event_count <= k);
+    check(k == g_out.event_count && res.events_dropped == candidates - k);
+    if (!lost_kill || g_out.event_count < kMaxSnapshotEvents) return;
+    for (u32 i = 0; i < g_out.event_count; ++i) check(event_rank(g_out.events[i].type) == 0);
 }
 
 const EntityState* find(grim::Span<const SnapshotEntity> ents, u16 number) {
@@ -349,7 +357,7 @@ void generated_snapshot(Reader& in) {
     check_decoded(g_msg, size, g_out, g_ents);
     check(g_out.event_count == res.events_written);
     check_fixed_part(e, res);
-    check_events(e);
+    check_events(e, res);
     check_entities(e, res);
     check_reencode(g_out, g_ents);
 

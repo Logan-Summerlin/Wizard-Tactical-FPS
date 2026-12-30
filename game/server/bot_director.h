@@ -37,7 +37,9 @@ private:
     void hit_by(const GameWorld& w, const GameEvent& ev);
     void report_sound(const GameWorld& w, u32 slot, u32 src, f32 d);
     void update_rotation(const GameWorld& w);
+    void update_fetcher(const GameWorld& w);
     void update_sealer(const GameWorld& w);
+    const BotSite* known_plant(const GameWorld& w) const;
     void update_retake(const GameWorld& w);
     void record_round(const GameWorld& w);
     void monitor(const GameWorld& w);

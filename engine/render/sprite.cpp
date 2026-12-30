@@ -33,6 +33,7 @@ struct SpriteRecord {
 };
 
 struct SpriteTable {
+    u32 version = 1;  // see sprite_defs_version
     SpriteDef defs[kMaxSpriteDefs];
     u32 count = 0;
     SpriteRecord records[kMaxSpritesPerFrame];
@@ -91,6 +92,7 @@ Status sprite_defs_parse(std::string_view text, const char* source_name, bool lo
     GRIM_TRY(gdf_parse(text, source_name, doc));
     release_textures();
     SpriteTable& s = st();
+    ++s.version;
     s.count = 0;
     u32 warn = 0;
     for (const GdfNode& node : doc.root().children()) {
@@ -190,10 +192,12 @@ Status sprite_defs_load(std::string_view path) {
 
 void sprite_defs_clear() {
     release_textures();
+    ++st().version;
     st().count = 0;
 }
 
 u32 sprite_def_count() { return st().count; }
+u32 sprite_defs_version() { return st().version; }
 
 SpriteId sprite_find(std::string_view name) {
     const SpriteTable& s = st();
@@ -206,9 +210,9 @@ SpriteId sprite_find(std::string_view name) {
 const SpriteDef* sprite_def(SpriteId id) { return id < st().count ? &st().defs[id] : nullptr; }
 
 SpriteId SpriteByName::get() {
-    if (looked_up_at_count_ != sprite_def_count()) {
+    if (version_ != sprite_defs_version()) {
         id_ = sprite_find(name_);
-        looked_up_at_count_ = sprite_def_count();
+        version_ = sprite_defs_version();
     }
     return id_;
 }

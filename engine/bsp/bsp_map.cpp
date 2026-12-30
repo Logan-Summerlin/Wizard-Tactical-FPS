@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "engine/bsp/bsp_vis.h"
+#include "engine/core/hash.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
 
@@ -61,6 +62,7 @@ void BspMap::move_from(BspMap& other) {
     size_ = other.size_;
     tag_ = other.tag_;
     header_ = other.header_;
+    simulation_hash_ = other.simulation_hash_;
     std::memcpy(name_, other.name_, sizeof(name_));
     entities_ = other.entities_;
     planes_ = other.planes_;
@@ -99,6 +101,7 @@ void BspMap::unload() {
     data_ = nullptr;
     size_ = 0;
     header_ = Header{};
+    simulation_hash_ = 0;
     name_[0] = '\0';
     entities_ = {};
     planes_ = {};
@@ -139,6 +142,36 @@ usize BspMap::memory_bytes() const {
 }
 
 // ---- Loading and validation ----
+
+namespace {
+
+u64 hash_simulation_data(const BspMap& bsp) {
+    Hasher64 h(0x4D41505349484832ull);  // "MAPSIHH2"
+    const auto add = [&h](const void* data, usize bytes) {
+        const u64 n = bytes;
+        h.update(&n, sizeof(n));
+        if (bytes) h.update(data, bytes);
+    };
+    add(bsp.entities_text().data(), bsp.entities_text().size());
+    add(bsp.planes().data(), bsp.planes().size_bytes());
+    add(bsp.materials().data(), bsp.materials().size_bytes());
+    add(bsp.models().data(), bsp.models().size_bytes());
+    add(bsp.brushes().data(), bsp.brushes().size_bytes());
+    add(bsp.brush_sides().data(), bsp.brush_sides().size_bytes());
+    // Of the faces only what gives a brush side its surface material: the rest is light and texture mapping.
+    const u64 faces = bsp.faces().size();
+    h.update(&faces, sizeof(faces));
+    for (const gbsp::Face& f : bsp.faces()) {
+        h.update(&f.plane, sizeof(f.plane));
+        h.update(&f.material, sizeof(f.material));
+        h.update(&f.flags, sizeof(f.flags));
+        h.update(f.mins, sizeof(f.mins));
+        h.update(f.maxs, sizeof(f.maxs));
+    }
+    return h.digest();
+}
+
+}  // namespace
 
 Status BspMap::load(Span<const u8> bytes, MemTag tag, std::string_view name) {
     unload();
@@ -193,6 +226,7 @@ Status BspMap::load(Span<const u8> bytes, MemTag tag, std::string_view name) {
         unload();
         return st;
     }
+    simulation_hash_ = hash_simulation_data(*this);
     return {};
 }
 

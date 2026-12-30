@@ -606,7 +606,9 @@ void footsteps(Tick& t, bool was_on_ground) {
     if (s.step_distance < stride) return;
     s.step_distance -= stride;
     if (s.step_distance >= stride) s.step_distance = 0.0f;  // teleport-sized moves: one step only
-    const f32 silent_below = t.effective_speed * t.v.walk_scale + kFootstepSilentTolerance;
+    const bool quiet = (t.cmd.buttons & (kButtonWalk | kButtonDuck)) != 0;
+    const f32 silent_below =
+        t.effective_speed * t.v.walk_scale + (quiet ? kFootstepSilentTurning : kFootstepSilentTolerance);
     t.ev.flags |= kPmEvFootstep;
     t.ev.footstep_audible = grim::length2d(s.velocity) > silent_below;
     t.ev.footstep_surface = t.w.surface_at(t.ground_trace);

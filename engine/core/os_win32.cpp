@@ -13,6 +13,7 @@
 #include <psapi.h>
 
 #include <io.h>
+#include <share.h>
 
 #include "engine/core/memory.h"  // process_resident_bytes()
 
@@ -26,6 +27,31 @@ usize process_resident_bytes() {
         return static_cast<usize>(counters.WorkingSetSize);
     }
     return 0;
+}
+
+namespace {
+
+constexpr int kMaxWidePath = 2048;
+
+bool widen(const char* utf8, wchar_t* out, int cap) {
+    return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8, -1, out, cap) > 0;
+}
+
+}  // namespace
+
+FILE* os_fopen(const char* path, const char* mode) {
+    wchar_t wide_path[kMaxWidePath];
+    wchar_t wide_mode[16];
+    if (!widen(path, wide_path, kMaxWidePath) || !widen(mode, wide_mode, 16)) return nullptr;
+    // Shared, unlike _wfopen_s: a running server's log can be read and its demo copied.
+    return _wfsopen(wide_path, wide_mode, _SH_DENYNO);
+}
+
+bool os_rename_replace(const char* from, const char* to) {
+    wchar_t wide_from[kMaxWidePath];
+    wchar_t wide_to[kMaxWidePath];
+    return widen(from, wide_from, kMaxWidePath) && widen(to, wide_to, kMaxWidePath) &&
+           MoveFileExW(wide_from, wide_to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 }
 
 bool os_debugger_present() { return IsDebuggerPresent() != FALSE; }
@@ -51,6 +77,23 @@ void os_debug_output(const char* text) {
     if (IsDebuggerPresent()) {
         OutputDebugStringA(text);
         OutputDebugStringA("\n");
+    }
+}
+
+void os_sleep(f64 seconds) {
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+    // Sleep() wakes at the system's 15.6 ms steps, longer than a server tick. High-resolution timers exist from Windows 10
+    // version 1803 on.
+    thread_local HANDLE t_timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                                         TIMER_MODIFY_STATE | SYNCHRONIZE);
+    LARGE_INTEGER due;
+    due.QuadPart = -static_cast<LONGLONG>(seconds * 1e7);  // relative, in steps of 100 ns
+    if (t_timer && SetWaitableTimer(t_timer, &due, 0, nullptr, nullptr, FALSE)) {
+        WaitForSingleObject(t_timer, INFINITE);
+    } else {
+        Sleep(static_cast<DWORD>(seconds * 1000.0));
     }
 }
 

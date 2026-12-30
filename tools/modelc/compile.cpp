@@ -773,7 +773,11 @@ std::vector<uint8_t> serialize(Output& o) {
     h.version = grim::gmdl::kVersion;
     h.num_vertices = static_cast<uint32_t>(o.vertices.size());
     h.num_indices = static_cast<uint32_t>(o.indices.size());
-    h.index_size = h.num_vertices <= 65535 ? 2u : 4u;
+    if (h.num_vertices > grim::gmdl::kMaxVertices) {
+        throw Error("the model has " + std::to_string(h.num_vertices) + " vertices in all levels of detail (max " +
+                    std::to_string(grim::gmdl::kMaxVertices) + ")");
+    }
+    h.index_size = sizeof(uint16_t);
     h.num_meshes = static_cast<uint32_t>(o.meshes.size());
     h.num_lods = static_cast<uint32_t>(o.lods.size());
     h.num_bones = static_cast<uint32_t>(o.bones.size());
@@ -784,12 +788,8 @@ std::vector<uint8_t> serialize(Output& o) {
 
     std::vector<uint8_t> out(sizeof(grim::gmdl::Header), 0);
     h.ofs_vertices = append_section(out, o.vertices.data(), o.vertices.size());
-    if (h.index_size == 2) {
-        std::vector<uint16_t> idx16(o.indices.begin(), o.indices.end());
-        h.ofs_indices = append_section(out, idx16.data(), idx16.size());
-    } else {
-        h.ofs_indices = append_section(out, o.indices.data(), o.indices.size());
-    }
+    const std::vector<uint16_t> idx16(o.indices.begin(), o.indices.end());
+    h.ofs_indices = append_section(out, idx16.data(), idx16.size());
     h.ofs_meshes = append_section(out, o.meshes.data(), o.meshes.size());
     h.ofs_lods = append_section(out, o.lods.data(), o.lods.size());
     h.ofs_bones = append_section(out, o.bones.data(), o.bones.size());
@@ -1510,7 +1510,6 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
     report.bones = static_cast<uint32_t>(out.bones.size());
     report.vertices = out.header.num_vertices;
     report.indices = out.header.num_indices;
-    report.index_size = out.header.index_size;
     report.hitboxes = static_cast<uint32_t>(out.hitboxes.size());
     report.attachments = static_cast<uint32_t>(out.attachments.size());
     report.events = static_cast<uint32_t>(out.events.size());

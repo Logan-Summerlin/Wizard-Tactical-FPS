@@ -219,7 +219,7 @@ void WorldAccess::toggle_use(GameWorld& w, EntityHandle self, EntityHandle activ
                 if (GameEvent* ev = w.push_event(GameEventType::Sound, self)) {
                     ev->id = id;
                     ev->position = e->origin;
-                    ev->fparam = 1.0f;
+                    ev->fparam = w.map_entities().value_f32(static_cast<u32>(e->map_entity), "volume", 1.0f);
                 }
                 break;
             }
@@ -256,6 +256,21 @@ void WorldAccess::breakable_break(GameWorld& w, EntityHandle self, EntityHandle 
         ev->position = e->abs_bounds().center();
     }
     if (e->target) w.fire_targets(e->target, attacker);
+}
+
+void GameWorld::restore_breakables() {
+    const u32 hw = entities_.high_water();
+    for (u32 i = 0; i < hw; ++i) {
+        BreakableComponent* b = breakables_.get(i);
+        if (!b || !entities_.live(i)) continue;
+        b->health = b->max_health;
+        if (!b->broken) continue;
+        b->broken = false;
+        EntityCore& e = entities_.at(i);
+        if (e.brush_model >= 0) collision_.set_model_solid(static_cast<u32>(e.brush_model), true);
+        e.flags = static_cast<u16>((e.flags & ~kEntDead) | kEntSolid | kEntDamageable);
+        e.effect_bits = static_cast<u16>(e.effect_bits & ~kEfHidden);
+    }
 }
 
 // ---- Targets, use, lights, zones ----

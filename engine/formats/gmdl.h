@@ -10,6 +10,7 @@ namespace grim::gmdl {
 constexpr uint32_t kMagic = 0x4C444D47u;  // "GMDL"
 constexpr uint32_t kVersion = 2;
 constexpr uint32_t kMaxBones = 48;
+constexpr uint32_t kMaxVertices = 65535;  // of all levels of detail together: indices have 16 bits
 constexpr uint32_t kMaxLods = 3;
 
 enum HeaderFlags : uint32_t {
@@ -21,8 +22,8 @@ struct Header {
     uint32_t version;
     uint32_t flags;
     uint32_t num_vertices;
-    uint32_t num_indices;  // uint16_t indices if num_vertices <= 65535, else uint32_t (see index_size)
-    uint32_t index_size;   // 2 or 4
+    uint32_t num_indices;  // uint16_t
+    uint32_t index_size;   // 2
     uint32_t num_meshes;
     uint32_t num_lods;   // >= 1
     uint32_t num_bones;  // 0 for rigid models

@@ -18,11 +18,14 @@
 #include "game/server/sv_spell.h"
 #include "game/shared/route.h"
 #include "game_test_util.h"
+#include "server_host.h"
 #include "test_support.h"
 #include "unit/core/core_test_util.h"
 
 using namespace game;
+using gtest::CvarsOf;
 using gtest::MapBuilder;
+using gtest::ServerHost;
 
 namespace {
 
@@ -161,54 +164,6 @@ TEST_CASE("route bot: the shipped route files parse") {
 
 namespace {
 
-namespace fsys = std::filesystem;
-
-// A server on a temporary game directory with the maps cyc_a (which has routes) and cyc_b.
-struct ServerHost {
-    fsys::path base = fsys::temp_directory_path() / "grim_server_test";
-    std::string base_text = base.string();
-    // `defs`: whether the shipped definition files are there from the start.
-    explicit ServerHost(bool defs = false) {
-        fsys::remove_all(base);
-        fsys::create_directories(base / "maps");
-        if (defs) fsys::copy(grim_test::source_path("content/defs"), base / "defs", fsys::copy_options::recursive);
-        for (const char* name : {"cyc_a", "cyc_b"}) {
-            MapBuilder b;
-            b.room(Vec3(-1024, -1024, 0), Vec3(1024, 1024, 256));
-            b.world_box(Vec3(-100, -100, 0), Vec3(100, 100, 64));
-            for (int i = 0; i < 8; ++i) b.spawn(Vec3(-800.0f + 200.0f * static_cast<f32>(i), -600, 40));
-            const std::vector<u8> bytes = b.build(name);
-            std::ofstream(base / "maps" / (std::string(name) + ".gbsp"), std::ios::binary)
-                .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        }
-        std::ofstream(base / "maps" / "cyc_a.route.gdf") << "route loop { loop true\n point -600 -600 0\n point 600 "
-                                                            "-600 0\n point 600 600 0\n point -600 600 0\n}\n";
-        grim::FsConfig fc;
-        fc.base_dir = base_text.c_str();
-        REQUIRE(grim::fs_init(fc).ok());
-        REQUIRE(sv_init(ServerConfig()));
-        REQUIRE(sv_map("cyc_a").ok());
-    }
-    ~ServerHost() {
-        sv_shutdown();
-        sv_spells_shutdown();
-        grim::fs_shutdown();
-        fsys::remove_all(base);
-    }
-    // Replaces the first `from` in defs/<file>.
-    void edit(const char* file, const std::string& from, const std::string& to) const {
-        const fsys::path path = base / "defs" / file;
-        std::stringstream text;
-        text << std::ifstream(path, std::ios::binary).rdbuf();
-        std::string s = text.str();
-        REQUIRE_MESSAGE(s.find(from) != std::string::npos, from);
-        s.replace(s.find(from), from.size(), to);
-        std::ofstream(path, std::ios::binary) << s;
-    }
-    ServerHost(const ServerHost&) = delete;
-    ServerHost& operator=(const ServerHost&) = delete;
-};
-
 // Bots on the server that follow a route (all bots: `any`).
 u32 count_bots(bool any) {
     u32 n = 0;
@@ -275,28 +230,6 @@ TEST_CASE("server: jointeam replaces a bot in warmup, keeps 5v5, follows a frien
     CHECK(w.player(0)->team == kTeamWardens);
     fill->reset();
 }
-
-namespace {
-
-// Sets cvars for one test.
-struct CvarsOf {
-    std::vector<grim::Cvar*> set;
-    CvarsOf(std::initializer_list<std::pair<const char*, const char*>> values) {
-        for (const auto& [name, value] : values) {
-            grim::Cvar* c = grim::cvar_find(name);
-            REQUIRE_MESSAGE(c, name);
-            c->set(value);
-            set.push_back(c);
-        }
-    }
-    ~CvarsOf() {
-        for (grim::Cvar* c : set) c->reset();
-    }
-    CvarsOf(const CvarsOf&) = delete;
-    CvarsOf& operator=(const CvarsOf&) = delete;
-};
-
-}  // namespace
 
 TEST_CASE("server: the shipped definitions load without a warning, and a typing mistake in any of them warns") {
     const CvarsOf sunder{{"mp_mode", "sunder"}};

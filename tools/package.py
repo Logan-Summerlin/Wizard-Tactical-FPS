@@ -7,6 +7,9 @@ Writes <out>/SPELLSTRIKE/ and its archive SPELLSTRIKE-mvp-<version>-<platform>-x
 the executables, base/ (the pack and the configs), PLAYTEST.md, HOSTING.md and LICENSES/ (the libraries of vcpkg.json
 that the client links, and the licence files of the assets).
 
+Writes the symbols of the executables to <out>/symbols/SPELLSTRIKE-mvp-<version>-<platform>-x64-symbols.zip. They turn the
+addresses of a crash report into names: `addr2line -Cfe spellstrike.debug 0x1234` on Linux, the .pdb files on Windows.
+
 The version is the build id the executables were built with (-DSPELLSTRIKE_BUILD_ID), else --version, else
 <milestone>-<commit date>-<commit>, which --print-version prints for the build to use.
 """
@@ -124,6 +127,24 @@ def stage(a: argparse.Namespace, version: str, triplet: str) -> Path:
     return root
 
 
+def symbols(a: argparse.Namespace, root: Path) -> Path:
+    """The symbols of the staged executables in their own folder. The Linux ones are stripped of them."""
+    out = a.out / "symbols" / TOP
+    shutil.rmtree(out.parent, ignore_errors=True)
+    out.mkdir(parents=True)
+    for source, name in EXECUTABLES[a.platform].items():
+        if a.platform == "windows":
+            pdb = (a.build / "bin" / (a.config or "") / source).with_suffix(".pdb")
+            if not pdb.is_file():
+                raise Error(f"{pdb} is missing: use the preset windows-release")
+            shutil.copy2(pdb, out / pdb.name)
+            continue
+        exe, debug = root / name, out / f"{name}.debug"
+        subprocess.run(["objcopy", "--only-keep-debug", exe, debug], check=True)
+        subprocess.run(["objcopy", "--strip-debug", f"--add-gnu-debuglink={debug}", exe], check=True)
+    return out
+
+
 def archive(root: Path, path: Path) -> None:
     """The staged folder in sorted order, without the packager's user, and its checksum in sha256sum format."""
     files = sorted(f for f in root.rglob("*") if f.is_file())
@@ -165,7 +186,9 @@ def main() -> int:
         version = resolve_version(a.version, cache.get("SPELLSTRIKE_BUILD_ID", "dev"), a.milestone)
         root = stage(a, version, cache["VCPKG_TARGET_TRIPLET"])
         path = a.out / f"{TOP}-mvp-{version}-{a.platform}-x64.{'zip' if a.platform == 'windows' else 'tar.gz'}"
+        symbol_files = symbols(a, root)
         archive(root, path)
+        archive(symbol_files, symbol_files.parent / f"{TOP}-mvp-{version}-{a.platform}-x64-symbols.zip")
     except (Error, OSError, subprocess.CalledProcessError) as e:
         print(f"package: error: {e}", file=sys.stderr)
         return 1

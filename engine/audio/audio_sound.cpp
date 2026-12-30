@@ -261,6 +261,29 @@ Result<SoundId> sound_try_load(std::string_view path) {
     return register_sound(norm, key, decoded);
 }
 
+Status sound_reload(std::string_view path) {
+    AudioState& s = state();
+    char norm[kFsMaxPath];
+    if (!s.initialized || !normalize_path(path, norm, sizeof(norm))) {
+        return make_error(ErrorCode::InvalidArgument, "cannot reload the sound '%.*s'",
+                          static_cast<int>(path.size() > 200 ? 200 : path.size()), path.data());
+    }
+    const u64 key = path_key(norm);
+    const u32* index = s.sound_by_path.find(key);
+    if (!index) return {};  // not loaded: the next use reads the new file
+    const SoundId old{*index + 1};
+    s.sound_by_path.remove(key);
+    Result<SoundId> fresh = sound_try_load(norm);
+    if (!fresh) {
+        s.sound_by_path.insert(key, old.value - 1);
+        return fresh.error();
+    }
+    for (SoundDef& def : s.defs) {
+        if (def.sound == old) def.sound = fresh.value();
+    }
+    return {};
+}
+
 SoundId sound_load(std::string_view path) {
     Result<SoundId> r = sound_try_load(path);
     if (!r) {

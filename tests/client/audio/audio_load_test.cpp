@@ -40,6 +40,23 @@ TEST_CASE("audio: a WAV at the device rate loads through the VFS without loss, o
     CHECK_FALSE(sound_load("sounds/missing.wav").valid());
 }
 
+TEST_CASE("audio: a changed file is read again; what cannot be read keeps the old sound") {
+    const AudioFixture fx;
+    fx.add_wav("sounds/test/edit.wav", noise(4800, 0.8));
+    fx.add_text("sounds/edit.gdf", "sound edit { file \"sounds/test/edit.wav\" }");
+    REQUIRE(sound_defs_load("sounds/edit.gdf").ok());
+    CHECK(sound_info(def("edit")->sound)->frames == 4800);
+    fx.add_wav("sounds/test/edit.wav", noise(2400, 0.8));
+    REQUIRE(sound_reload("sounds/test/edit.wav").ok());
+    CHECK(sound_info(def("edit")->sound)->frames == 2400);
+    CHECK(sound_load("sounds/test/edit.wav") == def("edit")->sound);
+    fx.add_text("sounds/test/edit.wav", "not a sound");
+    CHECK_FALSE(sound_reload("sounds/test/edit.wav").ok());
+    CHECK(sound_info(def("edit")->sound)->frames == 2400);
+    CHECK(sound_load("sounds/test/edit.wav") == def("edit")->sound);
+    CHECK(sound_reload("sounds/never_loaded.wav").ok());
+}
+
 TEST_CASE("audio: other sample rates and Ogg Vorbis are resampled to 48 kHz") {
     const AudioFixture fx;
     fx.add_wav("sounds/s44.wav", sine(44100, 1000.0, 44100, 0.5), 1, 44100);

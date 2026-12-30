@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdarg>
+#include <cstdio>
 
 #include "engine/core/types.h"
 
@@ -39,10 +40,18 @@ void log_set_stdout_enabled(bool enabled);
 // Colours default to on when stdout is a terminal.
 void log_set_colors(bool enabled);
 
-// Opens (truncates) a log file; every line is written with a timestamp and level tag. Returns false if the file cannot
-// be opened. Replaces any previously opened file.
+// Starts a log file; every line is written with a timestamp and level tag. A file of that name, the log of the run before,
+// is kept as "<path>.prev". Returns false if the file cannot be opened. Replaces any previously opened file.
 bool log_open_file(const char* path);
 void log_close_file();
+// Writes out what the C library still holds back. Hosts call it once per frame, so a crash costs at most one frame of log.
 void log_flush();
+
+namespace detail {
+// For the crash handler (crash.h): the log file, flushed when no other thread is writing to it, or nullptr.
+FILE* log_file_after_crash();
+// The path of the open log file, "" without one.
+const char* log_file_path();
+}  // namespace detail
 
 }  // namespace grim

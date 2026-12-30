@@ -1,5 +1,8 @@
 """The rules of the playtest package: its version, its libraries, and a pack that matches the content."""
+import argparse
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest

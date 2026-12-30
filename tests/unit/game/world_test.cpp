@@ -103,7 +103,7 @@ TEST_CASE("world: spawning a programmatic map") {
     GameWorld& w = *s.w;
     const ConfigStrings& cs = w.config_strings();
     CHECK(w.map_name() == "testmap");
-    CHECK(w.map_checksum() == 0xABCDEF);
+    CHECK(w.map_hash() == w.bsp().simulation_hash());
     CHECK(w.spawn_point_count() == 3);
     CHECK(w.spawn_point(2).team == kTeamCovenant);
     CHECK(cs.get(kCsMapName) == "testmap");
@@ -158,6 +158,23 @@ TEST_CASE("world: corrupt maps fail, hostile entities are left out") {
     CHECK(w->add_player("x", kTeamNone, false) == 0);
     gtest::run(*w, 0, cmd(0.0f, 0.0f, 127), 64);
     CHECK(grim::is_finite(w->player(0)->pm.origin));
+}
+
+TEST_CASE("world: players without a team spread over the spawn points of both sides") {
+    MapBuilder b;
+    b.room(Vec3(-1024, -512, 0), Vec3(1024, 512, 256));
+    const Vec3 points[] = {Vec3(0, 0, 40), Vec3(-900, 0, 40), Vec3(-800, 0, 40), Vec3(900, 0, 40), Vec3(800, 0, 40)};
+    const char* const classes[] = {"info_player_start", "info_player_covenant", "info_player_covenant",
+                                   "info_player_warden", "info_player_warden"};
+    for (u32 i = 0; i < 5; ++i) b.spawn(points[i], 0.0f, classes[i]);
+    const auto w = gtest::make_world(b.build());
+    for (u32 i = 0; i < 5; ++i) {
+        CAPTURE(i);
+        REQUIRE(w->add_player("free", kTeamNone, false) == static_cast<i32>(i));
+        const Vec3 at = w->player(i)->pm.origin;
+        CHECK(at.x == points[i].x);
+        CHECK(at.y == points[i].y);
+    }
 }
 
 TEST_CASE("world: players spawn on free spawn points of their team, switch items and reuse slots") {

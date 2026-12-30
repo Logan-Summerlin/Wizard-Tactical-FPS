@@ -19,7 +19,7 @@ the same commit.
 | ericw-tools compiles maps; `grimc` drives it and converts the result. No compiler of our own | It is good enough. Reconsider if a full compile takes over 10 minutes or a needed feature cannot be made |
 | Own binary formats; a reader accepts exactly one version | Simple, fast loading; content is rebuilt, never migrated |
 | Release builds link the C and C++ runtimes statically | A playtester extracts an archive and starts it |
-| Memory limits: 640 MB process, 64 MB map data, 26 MB per map | PCs with 2 GB; a listen server holds the map twice |
+| Memory limits: 640 MB process, 64 MB map data, 45 MB per map | PCs with 2 GB. A listen server and its client share one copy, and two maps are never in memory at once |
 
 ## Simulation and network
 
@@ -31,7 +31,9 @@ the same commit.
 | GameNetworkingSockets by default, ENet for private tests | Encryption and address checks without writing them |
 | Demos record inputs, not states | Small, and every demo is a determinism test |
 | Replay goldens are state dumps compared **within tolerances**; bit-exact goldens were rejected | One golden must hold on GCC, Clang and MSVC, whose maths libraries and code generation differ legitimately. The tolerances lie below what the network can transmit |
-| A demo identifies its map by a hash of the simulation data, not of the file | The external light compiler is not deterministic, so a rebuilt map has another checksum |
+| Demos and joining clients identify a map by a hash of the simulation data, not of the file | The external light compiler is not deterministic, so a rebuilt map has another checksum; an edited map must not pass |
+| Every match can be recorded and the last ones are kept | A bug report with the demo can be replayed; one minute costs about 1 MB |
+| Decoration is not sent; the client reads it from the map | More than half of the traffic was things that never change |
 | Prediction errors from bodies touching are accepted | The client cannot know the other player's commands; smoothing hides them |
 
 ## Game
@@ -55,7 +57,7 @@ the same commit.
 | Fire hangs on walls: amber torches lead to A, blue ones to B | Light that is out of the way and tells players where they are |
 | Teams differ by value (light against dark), characters have a light floor | Readable for everyone, in every room |
 | One hit box table for all characters | Looks never change what can be hit |
-| Characters may have 26,500 triangles at LOD 0, items 34,000 in the own hands; Classic and Low never draw a character's LOD 0 | Curved hair, cloth and ornaments are what makes a drawn figure; the next level has a fifth of that and takes over below 12% of the screen's height |
+| Characters may have 26,500 triangles at LOD 0, items 34,000 in the own hands; Classic and Low never draw a character's LOD 0 | Curved hair, cloth and ornaments are what makes a drawn figure; the next level has a fifth of that and takes over below 12% of the screen's height, 530 to 610 units away. 20% (about 335 units) was tried and rejected: the lost detail shows in ordinary fights |
 | The look is hand-drawn anime: characters and weapons cel-shaded with ink lines, the world painted like a film background | The players' wish. Flat figures on painted walls are also the most readable pair |
 | Every item has its own model in third person, not one per class | Players read what an enemy carries |
 

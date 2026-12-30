@@ -30,8 +30,7 @@ struct ArchetypeHudState {
     Vec3 marked_from;      // where the Hex Mark on us was cast (the tether)
     f32 heal_time = 0.0f;  // Soul Siphon "+15" fades
     f32 heal_amount = 0.0f;
-    const ConfigStrings* sent_cs = nullptr;  // the gamestate the pick was sent for
-    u32 sent_serial = 0;
+    bool pick_sent = false;  // to the world shown
 };
 
 ArchetypeHudState& as() {
@@ -62,14 +61,15 @@ bool cl_archetype_state(const ConfigStrings& cs, u32 slot, u8* archetype, u8* ch
     return true;
 }
 
+void hud_archetype_reset() { as() = ArchetypeHudState{}; }
+
 void archetype_frame(const ClientFrame& frame) {
     ArchetypeHudState& s = as();
     if (!frame.cs || !frame.has_player || frame.cs->get(kCsArchetypes).empty()) return;
-    // Once per gamestate: the server applies it when picks are open (warmup, the countdown...).
-    if (s.sent_cs == frame.cs && s.sent_serial != 0) return;
+    // Once per world (hud_archetype_reset): the server applies it when picks are open (warmup, the countdown...).
+    if (s.pick_sent) return;
     const std::string_view want = cl_archetype.view();
-    s.sent_cs = frame.cs;
-    s.sent_serial = 1;
+    s.pick_sent = true;
     char line[64];
     grim::str_format(line, sizeof(line), "archetype %.*s\n", static_cast<int>(want.size()), want.data());
     grim::cbuf_add_text(line);

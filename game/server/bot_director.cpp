@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "game/server/bot_plays.h"
 #include "game/server/sv_spell.h"
 #include "game/shared/effect_events.h"
@@ -27,6 +28,8 @@ constexpr f32 kMaxRotateScale = 1.8f;
 constexpr f32 kEarlyScale = 1.2f;           // from this scale one enemy seen near a site makes them rotate
 constexpr f32 kChokeContact = 160.0f;       // an enemy seen this close to a choke hint is contact there
 constexpr u32 kStackLead = 3;               // the Covenant this many more rounds won on one site: three Wardens hold it
+constexpr f32 kPlantHearRange = 1400.0f;    // how far the planter's call carries (its voice line in sounds.gdf)
+constexpr f32 kNoPathPenalty = 1.0e5f;      // a bot without a way to the seed fetches it only when nobody has one
 constexpr f32 kRetakeReach = 300.0f;        // a Warden this much further out than its gather point is gathered
 constexpr f32 kRetakeWaitBase = 6.0f;       // the Wardens wait for each other this long after a plant ...
 constexpr f32 kRetakeWaitPerRotate = 0.5f;  // ... plus this share of the map's rotation time
@@ -73,14 +76,6 @@ grim::Rng round_rng(const GameWorld& w, u8 team) {
     const u64 state = mix.next();
     const u64 stream = mix.next();
     return grim::Rng(state, stream);
-}
-
-// The site of a planted Rift or of a plant under way.
-const BotSite* planting_site(const GameWorld& w, const BotAnnotations& ann) {
-    const SunderState& s = w.sunder();
-    if (s.planter == 0) return nullptr;
-    const PlayerComponent* q = w.player(s.planter - 1u);
-    return q ? &ann.nearest_site(q->pm.origin) : nullptr;
 }
 
 }  // namespace
@@ -298,7 +293,7 @@ void BotDirector::update_sight(const GameWorld& w, u32 slot) {
             e.pos = bot_feet(*q);
             e.tick = w.tick();
             e.seen = true;
-        } else if (enemy && marked_for(w, *q, me->team)) {
+        } else if (enemy && marked_for(w, *q, me->team) && !know.enemy[o].visible) {
             // The team sees a Marked enemy through walls (Hex Mark): a report, not a sighting.
             EnemyInfo& e = know.enemy[o];
             e.pos = bot_feet(*q);
@@ -377,14 +372,29 @@ void BotDirector::report_sound(const GameWorld& w, u32 slot, u32 src, f32 d) {
         a.distance = d;
     }
     EnemyInfo& e = know_[me->team].enemy[src];
-    if (e.tick == w.tick()) return;  // seen, or heard by a teammate, this tick
+    if (e.visible || e.tick == w.tick()) return;  // a teammate sees it, or heard it too this tick
     e.pos = bot_feet(*q) + off;
     e.tick = w.tick();
     e.seen = false;
 }
 
+// The site of a plant under way the Wardens' bots know of, as a player would: one of them sees the planter, or hears it
+// call out. nullptr otherwise.
+const BotSite* BotDirector::known_plant(const GameWorld& w) const {
+    const SunderState& s = w.sunder();
+    const PlayerComponent* planter = s.planter != 0 ? w.player(s.planter - 1u) : nullptr;
+    if (!planter) return nullptr;
+    bool known = know_[kTeamWardens].enemy[s.planter - 1u].visible;
+    for (u32 slot = 0; slot < kMaxPlayers && !known; ++slot) {
+        const PlayerComponent* me = w.player(slot);
+        known = active_[slot] && me && me->alive && me->team == kTeamWardens &&
+                grim::length(planter->pm.origin - me->pm.origin) <= kPlantHearRange;
+    }
+    return known ? &ann_.nearest_site(planter->pm.origin) : nullptr;
+}
+
 // Wardens rotate on information: to a site where the team knows of enemies (two, or on a large map one seen), where the
-// seed's carrier was seen, where an enemy was seen at a choke on its way, or where a plant has started.
+// seed's carrier was seen, where an enemy was seen at a choke on its way, or where they know of a plant.
 void BotDirector::update_rotation(const GameWorld& w) {
     TeamPlan& p = plans_[kTeamWardens];
     if (!ann_.ready() || w.sunder().phase != MatchPhase::Live) return;
@@ -399,7 +409,7 @@ void BotDirector::update_rotation(const GameWorld& w) {
         }
         return -1;
     }();
-    const BotSite* best = planting_site(w, ann_);
+    const BotSite* best = known_plant(w);
     const char* why = best ? "a plant has started" : "";
     u32 best_count = 0;
     for (u32 i = 0; i < ann_.site_count() && !best; ++i) {
@@ -436,6 +446,38 @@ void BotDirector::update_rotation(const GameWorld& w) {
     if (best && p.rotate_to != best->letter) {
         p.rotate_to = best->letter;
         grim::log_info("bots: wardens rotate to %c (%s)", best->letter, why);
+    }
+}
+
+// A dropped seed: one Covenant bot fetches it, the one with the shortest way. It keeps the job while it lives: chosen
+// again and again by the straight distance, two bots at a corner took it from each other for ever.
+void BotDirector::update_fetcher(const GameWorld& w) {
+    TeamPlan& p = plans_[kTeamCovenant];
+    const EntityCore* seed = w.entity(w.sunder().seed);
+    bool loose = seed && seed->type != EntityType::RiftSeed;
+    for (u32 slot = 0; slot < kMaxPlayers && loose; ++slot) {
+        const PlayerComponent* q = w.player(slot);
+        loose = !(q && q->alive && bot_carries_seed(w, *q));
+    }
+    if (!loose) {
+        p.fetcher = -1;
+        return;
+    }
+    const auto able = [&](u32 slot) {
+        const PlayerComponent* q = w.player(slot);
+        return active_[slot] && q && q->alive && q->team == kTeamCovenant;
+    };
+    if (p.fetcher >= 0 && able(static_cast<u32>(p.fetcher))) return;
+    p.fetcher = -1;
+    f32 best = 0.0f;
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        if (!able(slot)) continue;
+        const Vec3 feet = bot_feet(*w.player(slot));
+        f32 way = w.nav().path_length(feet, seed->origin);
+        if (way < 0.0f) way = kNoPathPenalty + grim::length(seed->origin - feet);
+        if (p.fetcher >= 0 && way >= best) continue;
+        p.fetcher = static_cast<i8>(slot);
+        best = way;
     }
 }
 
@@ -497,6 +539,7 @@ void BotDirector::update_retake(const GameWorld& w) {
 }
 
 void BotDirector::update(const GameWorld& w) {
+    GRIM_PROFILE_SCOPE("bot director");
     if (!game_rules_sunder(w.rules())) return;
     record_round(w);
     make_plans(w);
@@ -516,6 +559,7 @@ void BotDirector::update(const GameWorld& w) {
         }
     }
     update_rotation(w);
+    update_fetcher(w);
     update_sealer(w);
     update_retake(w);
     monitor(w);

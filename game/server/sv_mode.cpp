@@ -37,7 +37,7 @@ static_assert(std::size(g_rule_cvars) == std::size(kCvarRules), "one rule per cv
 // menu's Play Offline turn them on.
 grim::Cvar mp_archetypes("mp_archetypes", "0", grim::CVAR_SERVER,
                          "Archetypes: passives and signature spells (0 = the Classic rule set)", 0.0f, 1.0f);
-grim::Cvar mp_archetype_limit("mp_archetype_limit", "2", grim::CVAR_SERVER,
+grim::Cvar mp_archetype_limit("mp_archetype_limit", "3", grim::CVAR_SERVER,
                               "Players of one team that may share an archetype", 1.0f, 5.0f);
 
 struct ModeState {

@@ -29,10 +29,14 @@ bool boxes_touch(const grim::Bounds& a, const grim::Bounds& b) {
            a.mins.z <= b.maxs.z && a.maxs.z >= b.mins.z;
 }
 
-// The spell system's held-item code (spell_cast.h kSpellFlagHeldMask) after the held index moved.
+// The spell system's held-item code (spell_cast.h kSpellFlagHeldMask).
+u8 held_code(const PlayerComponent& p) {
+    return p.held_index < p.inventory_count ? static_cast<u8>(p.held_index + 1u) : u8{0};
+}
+
+// The same item is held, its index moved.
 void sync_spell_held(PlayerComponent& p) {
-    const u8 code = p.held_index < p.inventory_count ? static_cast<u8>(p.held_index + 1u) : u8{0};
-    p.spell.flags = static_cast<u8>((p.spell.flags & ~kSpellFlagHeldMask) | code);
+    p.spell.flags = static_cast<u8>((p.spell.flags & ~kSpellFlagHeldMask) | held_code(p));
 }
 
 }  // namespace
@@ -118,8 +122,7 @@ bool GameWorld::remove_inventory_item(u32 slot, u32 index) {
     }
     // The held item went away: hold the best remaining one (inventory order is best first).
     p->held_index = p->inventory_count > 0 ? u8{0} : kNoHeldItem;
-    p->spell.zoom = 0;
-    sync_spell_held(*p);
+    spell_state_switch(p->spell, held_code(*p));
     if (p->held_index != kNoHeldItem) {
         p->item_switch_tick = tick_ + seconds_to_ticks(0.5f);
         if (GameEvent* ev = push_event(GameEventType::ItemSwitch, player_handle(slot))) {
@@ -139,19 +142,33 @@ void GameWorld::clear_inventory(u32 slot) {
     for (u16& v : p->spell.reserve) v = 0;
     p->held_index = kNoHeldItem;
     p->last_held_index = kNoHeldItem;
-    p->spell.zoom = 0;
-    sync_spell_held(*p);
+    spell_state_switch(p->spell, 0);
     p->ward = 0.0f;
     p->has_hood = false;
     p->mode_flags = static_cast<u16>(p->mode_flags & ~kModeHasSigil);
 }
 
+// A full pool gives up its oldest item, never an objective: without the Rift Seed nobody could plant.
+void GameWorld::make_room_for_drop() {
+    if (dropped_items_.size() < kMaxDroppedItems) return;
+    i32 oldest = -1;
+    const u32 hw = entities_.high_water();
+    for (u32 i = 0; i < hw; ++i) {
+        const DroppedItemComponent* d = dropped_items_.get(i);
+        if (!d || d->item == 0 || items_->at(d->item - 1u).slot == ItemSlot::Objective) continue;
+        if (oldest < 0 || d->spawn_tick < dropped_items_.get(static_cast<u32>(oldest))->spawn_tick)
+            oldest = static_cast<i32>(i);
+    }
+    if (oldest >= 0) free_entity(entities_.handle_of(static_cast<u32>(oldest)));
+}
+
 EntityHandle GameWorld::spawn_dropped_item(u16 item_id, Vec3 origin, Vec3 velocity, u16 charges, u16 reserve,
                                            bool fresh, EntityHandle dropper) {
     if (item_id >= items_->count()) return kNullEntity;
+    make_room_for_drop();
     const EntityHandle h = spawn_entity(EntityType::DroppedItem, "dropped_item");
     if (!h) return kNullEntity;
-    DroppedItemComponent* d = dropped_.add(h.index());
+    DroppedItemComponent* d = dropped_items_.add(h.index());
     if (!d) {
         game_log(*this, grim::LogLevel::Warn, "game: dropped item pool full (%u); item removed", kMaxDroppedItems);
         free_entity(h);
@@ -277,7 +294,7 @@ bool may_pick_up(const GameWorld& w, const PlayerComponent& p, const ItemDef& de
 void GameWorld::run_dropped_items() {
     const u32 hw = entities_.high_water();
     for (u32 i = 0; i < hw; ++i) {
-        DroppedItemComponent* d = dropped_.get(i);
+        DroppedItemComponent* d = dropped_items_.get(i);
         if (!d || !entities_.live(i)) continue;
         EntityCore& e = entities_.at(i);
         move_dropped(*this, e, *d);

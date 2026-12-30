@@ -46,7 +46,7 @@ enum ModelFlags : u32 {
     MODEL_MIRROR = 1u << 6,        // mirror the model's left/right axis (+Y), winding fixed
                                    // (cl_righthand 0 / left-handed viewmodels)
     MODEL_LIGHT_ORIGIN = 1u << 7,  // sample the light grid at `light_origin`
-    MODEL_NO_CULL = 1u << 8,       // skip frustum culling
+    MODEL_NO_CULL = 1u << 8,       // drawn whatever the camera can see
     MODEL_MIN_LIGHT = 1u << 9,     // light never under r_character_light_floor (characters, minions)
 };
 

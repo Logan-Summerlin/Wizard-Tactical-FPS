@@ -38,8 +38,6 @@ struct ParticleState {
     Particle* parts = nullptr;  // dense: [0, alive)
     u32 alive = 0;
     ParticlePoolStats stats;
-    SpriteId pixel_sprite = kSpriteNone;
-    u32 pixel_sprite_lookup_defs = 0xFFFFFFFFu;
 };
 
 ParticleState& ps() {
@@ -48,13 +46,8 @@ ParticleState& ps() {
 }
 
 SpriteId pixel_sprite() {
-    ParticleState& s = ps();
-    // Re-resolve when the sprite table changes size (reload).
-    if (s.pixel_sprite_lookup_defs != sprite_def_count()) {
-        s.pixel_sprite = sprite_find("pixel");
-        s.pixel_sprite_lookup_defs = sprite_def_count();
-    }
-    return s.pixel_sprite;
+    static SpriteByName pixel{"pixel"};
+    return pixel.get();
 }
 
 // Index of the cosmetic particle closest to its death, or ~0.

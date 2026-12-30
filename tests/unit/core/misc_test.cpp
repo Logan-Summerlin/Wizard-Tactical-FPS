@@ -71,8 +71,11 @@ TEST_CASE("monotonic clock, stopwatch and sleeping") {
     sleep_ms(2);
     CHECK(sw.elapsed_ms() >= 1.5);
     CHECK(sw.restart() > 0.0);
-    sleep_precise(0.003);
-    CHECK(sw.elapsed_seconds() >= 0.003);
+    for (const f64 spin : {0.0, 0.001, 0.01}) {
+        sw.start();
+        sleep_precise(0.003, spin);
+        CHECK(sw.elapsed_seconds() >= 0.003);
+    }
 }
 
 TEST_CASE("FixedTimestep accumulates, steps and clamps") {

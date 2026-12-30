@@ -63,6 +63,10 @@ bool os_debugger_present() {
 #endif
 }
 
+FILE* os_fopen(const char* path, const char* mode) { return std::fopen(path, mode); }
+
+bool os_rename_replace(const char* from, const char* to) { return std::rename(from, to) == 0; }
+
 namespace detail {
 
 bool os_stream_is_terminal(FILE* stream) { return stream && ::isatty(::fileno(stream)) != 0; }
@@ -74,6 +78,13 @@ bool os_enable_terminal_colors(FILE* stream) {
 }
 
 void os_debug_output(const char* text) { GRIM_UNUSED(text); }
+
+void os_sleep(f64 seconds) {
+    timespec t;
+    t.tv_sec = static_cast<time_t>(seconds);
+    t.tv_nsec = static_cast<long>((seconds - static_cast<f64>(t.tv_sec)) * 1e9);
+    ::nanosleep(&t, nullptr);
+}
 
 bool os_local_time(std::time_t t, std::tm* out) { return out && ::localtime_r(&t, out) != nullptr; }
 

@@ -31,8 +31,8 @@ void backend_resize(i32 width, i32 height);
 // Fills the swapchain description for this frame's pass. Returns false when
 // the swapchain cannot be rendered to (lost device, zero size).
 bool backend_swapchain(i32 width, i32 height, sg_swapchain* out);
-// Presents the frame (GL: swap buffers; D3D11: IDXGISwapChain::Present).
-void backend_present(bool vsync);
+// Presents the frame (GL: swap buffers; D3D11: IDXGISwapChain::Present). False when the device is lost.
+bool backend_present(bool vsync);
 // Applies the vsync preference (GL: swap interval; D3D11: next Present).
 void backend_set_vsync(bool vsync);
 // Reads the just-rendered swapchain image as RGBA8, rows top first, into `out` (width * height * 4 bytes). Called after
@@ -48,6 +48,15 @@ u32 backend_texture_binds(const sg_frame_stats& stats);
 // True when the API-level validation is running (GL debug output or the
 // glGetError fallback; D3D11 debug layer).
 bool backend_validation_active();
+// Time stamps on the GPU, for the time of each render stage. A frame has up to kMaxGpuMarks; they are read back
+// kGpuFrames frames later, when no driver has to wait for them.
+inline constexpr u32 kMaxGpuMarks = 64;
+inline constexpr u32 kGpuFrames = 4;
+// Starts the stamps of a frame in ring slot `ring` (< kGpuFrames). Puts the nanoseconds of the slot's earlier frame into
+// `ns` and returns how many there are: 0 when they are not ready or useless (the clock changed), or without support.
+u32 backend_gpu_begin(u32 ring, u64 (&ns)[kMaxGpuMarks]);
+void backend_gpu_mark();
+void backend_gpu_end();
 // Collects pending validation messages (D3D11: drains the info queue; GL without KHR_debug: drains glGetError). Called
 // once per frame after present, by r_gfx_selftest and before shutdown. Main thread.
 void backend_poll_validation();

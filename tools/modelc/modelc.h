@@ -103,7 +103,6 @@ struct CompileReport {
     uint32_t bones = 0;
     uint32_t vertices = 0;
     uint32_t indices = 0;
-    uint32_t index_size = 2;
     std::vector<AnimReport> anims;
     uint32_t hitboxes = 0;
     uint32_t attachments = 0;

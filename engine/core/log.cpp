@@ -11,6 +11,7 @@
 
 #include "engine/core/cvar.h"
 #include "engine/core/os.h"
+#include "engine/core/string_util.h"
 #include "engine/core/time.h"
 
 namespace grim {
@@ -32,7 +33,8 @@ struct LogState {
     Sink sinks[kMaxSinks] = {};
     int sink_count = 0;
     FILE* file = nullptr;
-    int colors = -1;  // -1 = not decided yet (auto-detect on first use)
+    char path[1024] = {};  // of `file`
+    int colors = -1;       // -1 = not decided yet (auto-detect on first use)
 };
 
 // Constructed on first use (so logging works from any static initialiser) and intentionally never destroyed (so it also
@@ -208,13 +210,18 @@ void log_set_colors(bool enabled) {
 }
 
 bool log_open_file(const char* path) {
-    FILE* file = std::fopen(path, "w");
-    if (!file) return false;
     {
         LogState& s = state();
         std::lock_guard<std::mutex> lock(s.mutex);
         if (s.file) std::fclose(s.file);
+        s.file = nullptr;
+        char previous[sizeof(s.path) + 8];
+        str_format(previous, sizeof(previous), "%s.prev", path);
+        os_rename_replace(path, previous);  // fails without a log of an earlier run: nothing to keep
+        FILE* file = os_fopen(path, "w");
+        if (!file) return false;
         s.file = file;
+        str_copy(s.path, sizeof(s.path), path);
         char date[64] = "unknown date";
         const std::time_t now = std::time(nullptr);
         std::tm local{};
@@ -241,5 +248,20 @@ void log_flush() {
     std::fflush(stderr);
     if (s.file) std::fflush(s.file);
 }
+
+namespace detail {
+
+FILE* log_file_after_crash() {
+    LogState& s = state();
+    // Whoever holds the lock may be the crashed thread itself: never wait for it.
+    if (!s.mutex.try_lock()) return s.file;
+    if (s.file) std::fflush(s.file);
+    s.mutex.unlock();
+    return s.file;
+}
+
+const char* log_file_path() { return state().path; }
+
+}  // namespace detail
 
 }  // namespace grim

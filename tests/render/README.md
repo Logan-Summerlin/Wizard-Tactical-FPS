@@ -15,7 +15,8 @@ optionally `cvars`, `commands`, `time`, `wait`, `size`, `app: "modelview"`, and
 
 * `frac_above`: a larger share of differing pixels than the default tolerance;
 * `regions`: statements about a part of the picture, which hold on any renderer;
-* `same_as` with `max_triangles`: the picture equals that of another case, which drew fewer triangles (visibility
+* `log`: a regular expression that the program's output must contain;
+* `same_as`: the picture equals that of another case; with `max_triangles` that one drew fewer triangles (visibility
   culling);
 * `reference: false`: no reference picture, only the other checks.
 

@@ -118,7 +118,7 @@ struct GameRules {
     SunderRules sunder;
     // Archetypes. A demo recorded before these fields existed reads the defaults: the Classic rule set.
     u32 archetypes = 0;       // mp_archetypes: 1 = passives and signatures, 0 = Classic
-    u32 archetype_limit = 2;  // mp_archetype_limit: players of one team sharing an archetype
+    u32 archetype_limit = 3;  // mp_archetype_limit: players of one team sharing an archetype
 };
 static_assert(std::is_trivially_copyable_v<GameRules>, "GameRules must be POD");
 static_assert(sizeof(GameRules) % 4 == 0 && alignof(GameRules) == 4, "GameRules: 4-byte fields only");

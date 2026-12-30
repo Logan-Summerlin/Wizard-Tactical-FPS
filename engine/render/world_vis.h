@@ -6,6 +6,7 @@
 #include "engine/core/math.h"
 #include "engine/core/result.h"
 #include "engine/core/types.h"
+#include "engine/render/light_reach_cache.h"
 #include "engine/render/lights.h"
 
 namespace grim {
@@ -55,6 +56,7 @@ struct WorldVisInput {
     // Whether nothing solid lies between a light at `from` and the point `to`. Null: no test (a light reaches every
     // face in its sphere).
     bool (*light_reaches)(Vec3 from, Vec3 to) = nullptr;
+    u64 reach_serial = 0;  // changes whenever light_reaches may answer differently for the same points
 };
 
 struct WorldVisStats {
@@ -124,6 +126,10 @@ public:
     }
     // World faces drawn this frame (every kind), in collection order.
     Span<const u32> visible_faces() const { return Span<const u32>(visible_faces_.data(), visible_count_); }
+    // Faces of the drawn brush models, the same way.
+    Span<const u32> visible_model_faces() const {
+        return Span<const u32>(model_visible_faces_.data(), model_visible_count_);
+    }
     const WorldVisStats& stats() const { return stats_; }
 
     // ---- static data (tests, tools) ----
@@ -244,7 +250,8 @@ private:
     Array<u32> model_visible_faces_;  // per frame: front faces of drawn models (in model order)
     u32 model_visible_count_ = 0;
 
-    u32 frame_lights_ = 0;       // lights considered this frame (bits)
+    u32 frame_lights_ = 0;  // lights considered this frame (bits)
+    LightReachCache reach_;
     u32 sight_lights_ = 0;       // ... of them, those whose line to a face is tested
     u32 frame_used_lights_ = 0;  // lights touching something drawn this frame
     WorldVisStats stats_;

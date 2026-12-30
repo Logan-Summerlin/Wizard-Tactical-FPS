@@ -293,7 +293,6 @@ TEST_CASE("modelc: skeleton order, axis conversion and quantisation") {
     CHECK(m.bounds().maxs.x >= 25.0f);  // the culling bounds cover the animations
     CHECK(m.lod_count() == 1);
     CHECK(std::string_view(m.mesh(0).material) == "models/bar");
-    CHECK(m.index_size() == 2);
     CHECK(m.index_count() == 16 * 6);
     check_bind_pose_reproduces_mesh(m);
 

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <set>
 #include <vector>
 
@@ -283,6 +284,7 @@ TEST_CASE("world vis: a dynamic light lights only the faces it reaches") {
     const auto check = [&](u32 count, bool (*reaches)(Vec3, Vec3), u32 b_floor, u32 a_floor) {
         in.light_count = count;
         in.light_reaches = reaches;
+        ++in.reach_serial;
         fx.run(in);
         CHECK(fx.lights_on(r.b_floor) == b_floor);
         CHECK(fx.lights_on(r.a_floor_0) == a_floor);
@@ -296,4 +298,44 @@ TEST_CASE("world vis: a dynamic light lights only the faces it reaches") {
     // Something low hides the floor but the strip y > 100: B's floor is lit through its far corners, although its
     // nearest point and centre are hidden; no point of A's (y -256..0) is in sight.
     check(1, [](Vec3, Vec3 to) { return to.y > 100.0f || to.z > 32.0f; }, 1, 0);
+}
+
+TEST_CASE("light reach cache: remembers while nothing moves, and never answers for another place") {
+    constexpr u32 kFaces = 40;
+    LightReachCache cache;
+    cache.init(kFaces, MemTag::Temp);
+    Rng rng(5);
+    f32 door = 0.0f;
+    u64 serial = 0;
+    u32 tests = 0, asked = 0, wrong = 0;
+    DynamicLight lights[4];
+    u32 count = 4;
+    const auto direct = [&](const DynamicLight& l, u32 face) {
+        return std::fmod(std::fabs(l.origin.x * 7.0f + l.radius + door + static_cast<f32>(face) * 3.0f), 5.0f) < 2.5f;
+    };
+    for (u32 frame = 0; frame < 2000; ++frame) {
+        for (DynamicLight& l : lights) {
+            if (rng.range_f32(0.0f, 1.0f) < 0.05f) l.origin.x = std::floor(rng.range_f32(-100.0f, 100.0f));
+            if (rng.range_f32(0.0f, 1.0f) < 0.05f) l.radius = std::floor(rng.range_f32(50.0f, 60.0f));
+        }
+        if (rng.range_f32(0.0f, 1.0f) < 0.1f) std::swap(lights[0], lights[2]);  // the same lights in another order
+        if (rng.range_f32(0.0f, 1.0f) < 0.05f) count = 1 + frame % 4;           // some end, their slots are reused
+        if (rng.range_f32(0.0f, 1.0f) < 0.02f) {
+            door += 1.0f;
+            ++serial;
+        }
+        cache.begin_frame(lights, count, serial);
+        for (u32 i = 0; i < count; ++i) {
+            for (u32 f = frame % 3; f < kFaces; f += 3) {
+                ++asked;
+                const bool answer = cache.reaches(i, f, [&] {
+                    ++tests;
+                    return direct(lights[i], f);
+                });
+                wrong += answer != direct(lights[i], f) ? 1u : 0u;
+            }
+        }
+    }
+    CHECK(wrong == 0);
+    CHECK(tests < asked / 2);
 }

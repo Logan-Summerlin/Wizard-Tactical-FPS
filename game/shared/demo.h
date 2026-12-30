@@ -63,7 +63,7 @@ struct DemoHeader {
     u32 tick_rate = static_cast<u32>(grim::kTickRate);
     u32 start_tick = 0;
     u64 rng_seed = 0;
-    u64 map_checksum = 0;
+    u64 map_hash = 0;  // BspMap::simulation_hash()
     u64 move_vars_hash = 0;
     u64 items_hash = 0;
     grim::FixedString<64> map_name;

@@ -18,6 +18,7 @@
 #include "engine/render/presets.h"
 #include "engine/render/scene.h"
 #include "engine/render/view.h"
+#include "unit/core/core_test_util.h"
 
 using namespace grim;
 using doctest::Approx;
@@ -254,6 +255,8 @@ TEST_CASE("scene: quality settings from the cvars, automatic values from the pre
     CHECK(with_cvar("r_decal_time", "7", render_scene_decal_lifetime) == Approx(7.0f));
     CHECK(render_scene_model_dlights() <= kMaxModelDlights);
 
+    // Every row of the table is a setting that exists.
+    const grim_test::LogCapture log;
     // Classic and Low never draw LOD 0 and load half-size skies.
     for (const auto& [preset, lod_bias, sky_size] :
          {std::tuple(GraphicsPreset::Low, 1, 256), std::tuple(GraphicsPreset::Classic, 1, 256),
@@ -262,4 +265,7 @@ TEST_CASE("scene: quality settings from the cvars, automatic values from the pre
         CHECK(cvar_find("r_model_lod_bias")->i() == lod_bias);
         CHECK(cvar_find("r_sky_size")->i() == sky_size);
     }
+    preset_apply(GraphicsPreset::Low);
+    CHECK(cvar_find("r_max_texture_size")->i() == 256);
+    CHECK(log.count_level(LogLevel::Error) == 0);
 }

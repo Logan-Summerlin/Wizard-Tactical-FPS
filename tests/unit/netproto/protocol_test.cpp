@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "game/shared/sunder.h"
 #include "netproto_test_util.h"
 
 using namespace game;
@@ -113,13 +114,13 @@ TEST_CASE("protocol: entities that do not fit a snapshot follow in the next ones
     check_same_set(client, next);
 }
 
-TEST_CASE("protocol: events beyond the cap are deferred by whole ticks") {
+TEST_CASE("protocol: of too many events the kills and hits go first, then the newest") {
     std::vector<GameEvent> events;
     for (u32 i = 0; i < 200; ++i) {
         GameEvent ev{};
-        ev.type = GameEventType::Sound;
+        ev.type = i == 3 ? GameEventType::Kill : (i % 50 == 7 ? GameEventType::DamageTaken : GameEventType::Sound);
         ev.tick = 50 + i / 20;
-        ev.id = i % 20 + 1;
+        ev.id = i;
         events.push_back(ev);
     }
     SnapshotEncodeInput in;
@@ -130,13 +131,68 @@ TEST_CASE("protocol: events beyond the cap are deferred by whole ticks") {
     in.events_through_tick = 59;
     SnapshotIo io;
     io.write(in);
-    CHECK(io.sent.events_written == 60);  // 3 whole ticks of 20 (the cap is 64)
-    CHECK(io.sent.events_complete_tick == 52);
     io.read();
-    REQUIRE(io.out->event_count == 60);
-    CHECK(io.out->header.events_complete_tick == 52);
-    CHECK(io.out->events[59].tick == 52);
-    CHECK(io.out->events[59].id == 20);
+    CHECK(io.sent.events_written == kMaxSnapshotEvents);
+    CHECK(io.sent.events_dropped == 200 - kMaxSnapshotEvents);
+    CHECK(io.sent.events_complete_tick == 59);
+    REQUIRE(io.out->event_count == kMaxSnapshotEvents);
+    CHECK(io.out->events[0].id == 3);
+    u32 hits = 0;
+    for (u32 i = 1; i < io.out->event_count; ++i) {
+        const GameEvent& e = io.out->events[i];
+        CHECK(e.tick >= io.out->events[i - 1].tick);
+        if (e.type == GameEventType::DamageTaken) ++hits;
+        if (e.type == GameEventType::Sound) CHECK(e.tick >= 56);
+    }
+    CHECK(hits == 4);
+    CHECK(io.out->events[kMaxSnapshotEvents - 1].id == 199);
+}
+
+TEST_CASE("protocol: a team's gold goes to that team only, also after a change of sides") {
+    ConfigStrings cs;
+    cs.set(kCsMapTitle, "title");
+    cs.set(team_gold_string(kTeamCovenant), "00320");
+    cs.set(team_gold_string(kTeamWardens), "104b0");
+    PlayerState warden, covenant;
+    warden.team = kTeamWardens;
+    covenant.team = kTeamCovenant;
+    const auto sent = [&](const PlayerState* base, const PlayerState* player, u32 from) {
+        SnapshotEncodeInput in;
+        in.header.gamestate_id = 1;
+        in.header.tick = 60;
+        in.header.cs_serial = cs.serial();
+        in.events_from_tick = in.events_through_tick = 59;
+        in.config_strings = &cs;
+        in.cs_from_serial = from;
+        in.base_player = base;
+        in.player = player;
+        SnapshotIo io;
+        io.write(in);
+        SnapshotDecodeInput din;
+        din.base_player = base;
+        io.read(din);
+        std::string text;
+        for (u32 i = 0; i < io.out->cs_count; ++i) text += std::string(io.out->cs[i].text) + ";";
+        return text;
+    };
+    CHECK(sent(&warden, &warden, 0) == "title;104b0;");
+    CHECK(sent(&warden, &warden, cs.serial()) == "");
+    CHECK(sent(nullptr, &warden, cs.serial()) == "104b0;");  // after the gamestate, which has neither
+    CHECK(sent(&warden, &covenant, cs.serial()) == "00320;");
+    CHECK(sent(nullptr, nullptr, 0) == "title;");
+    CHECK(sunder_gold_of("00320104b0", 1) == 1200);
+    CHECK(sunder_gold_of("00320104b0", 0) == 800);
+    CHECK(sunder_gold_of("00320104b0", 2) == -1);
+    CHECK(sunder_gold_of("0032", 0) == -1);
+
+    u8 buf[256];
+    const u32 n = net_write_config_strings(3, cs, 0, kTeamCovenant, buf, sizeof(buf));
+    std::string text;
+    REQUIRE(net_read_config_strings(
+        buf, n, nullptr, nullptr,
+        [](void* user, const NetConfigString& e) { *static_cast<std::string*>(user) += std::string(e.text) + ";"; },
+        &text));
+    CHECK(text == "title;00320;");
 }
 
 TEST_CASE("protocol: a snapshot carries changed config strings and MoveVars, or reports too many strings") {

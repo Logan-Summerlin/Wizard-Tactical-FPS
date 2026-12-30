@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstring>
 
+#include "engine/bsp/bsp_map.h"
 #include "engine/core/array.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
@@ -57,7 +58,6 @@ struct ModelEntry {
     Model model;
     GpuBuffer vb;
     GpuBuffer ib;
-    bool index32 = false;
     Array<MeshGpu> meshes{MemTag::Models};
     Array<MeshRange> ranges{MemTag::Models};  // same order as meshes (shadow casters)
     u32 lod_count = 0;
@@ -242,22 +242,14 @@ bool upload_entry(ModelEntry& e) {
     e.vb = gpu_buffer_create(BufferKind::Vertex, m.vertices().data(), m.vertices().size_bytes(), "model.vb",
                              MemTag::Models);
     // Indices are rebased (mesh base_vertex added) so draws need no base vertex.
-    // Always 32-bit: one pipeline set serves every model (index memory is small).
-    e.index32 = true;
-    const u32 n = m.index_count();
-    Array<u8> idx(MemTag::Temp);
-    idx.resize(static_cast<usize>(n) * (e.index32 ? 4u : 2u));
+    if (m.vertex_count() > gmdl::kMaxVertices) return false;
+    Array<u16> idx(MemTag::Temp);
+    idx.resize(m.index_count());
     for (u32 mi = 0; mi < m.mesh_count(); ++mi) {
         const gmdl::Mesh& mesh = m.mesh(mi);
         for (u32 i = 0; i < mesh.num_indices; ++i) {
             const u32 k = mesh.first_index + i;
-            const u32 v = m.index(k) + mesh.base_vertex;
-            if (e.index32) {
-                std::memcpy(idx.data() + static_cast<usize>(k) * 4, &v, 4);
-            } else {
-                const u16 v16 = static_cast<u16>(v);
-                std::memcpy(idx.data() + static_cast<usize>(k) * 2, &v16, 2);
-            }
+            idx[k] = static_cast<u16>(m.index(k) + mesh.base_vertex);
         }
     }
     e.ib = gpu_buffer_create(BufferKind::Index, idx.data(), idx.size_bytes(), "model.ib", MemTag::Models);
@@ -345,13 +337,19 @@ void prepare(const RenderFrame& frame) {
     const u32 light_count = render_dlight_count();
     const ShadowMode shadow_mode = render_scene_shadow_mode();
     SceneStats& st = scene_detail::stats();
+    const BspMap* map = render_scene_map();
+    const i32 camera_cluster = map ? map->cluster_for_point(view.origin) : -1;  // -1 sees everything
     for (u32 i = 0; i < s.instance_count; ++i) {
         InstanceRec& r = s.instances[i];
         ModelEntry& e = s.entries[r.entry];
         r.world_bounds = transform_bounds(r.transform, e.model.bounds());
         r.mirrored = det3(r.transform) < 0.0f;
         const bool vm = (r.flags & MODEL_VIEWMODEL) != 0;
-        r.visible = vm || (r.flags & MODEL_NO_CULL) || view.frustum.test_bounds(r.world_bounds);
+        // Models behind the walls of the map are not drawn at all, except those that show through walls.
+        r.visible =
+            vm || (r.flags & MODEL_NO_CULL) ||
+            (view.frustum.test_bounds(r.world_bounds) &&
+             ((r.flags & MODEL_DEPTH_HACK) || !map || map->bounds_visible_from(camera_cluster, r.world_bounds)));
         if (!r.visible) {
             ++st.culled;
             continue;
@@ -385,7 +383,6 @@ void prepare(const RenderFrame& frame) {
             model_detail::ShadowCaster& c = s.casters[s.caster_count++];
             c.vertex_buffer = e.vb.buffer;
             c.index_buffer = e.ib.buffer;
-            c.index32 = e.index32;
             // One LOD coarser than the drawn one: a projected shadow shows no detail, and LOD 0 of a character carries
             // the outline shell, which would double its cost.
             const u32 shadow_lod = r.lod + 1 < e.lod_count ? r.lod + 1 : r.lod;
@@ -398,6 +395,7 @@ void prepare(const RenderFrame& frame) {
             c.origin = r.transform.translation_part();
             const Vec3 ext = r.world_bounds.extents();
             c.radius = max(ext.x, ext.y);
+            c.height = max(r.world_bounds.maxs.z - c.origin.z, 0.0f);
             c.light_dir = r.light.direction;
             c.mirrored = r.mirrored;
         }
@@ -834,7 +832,7 @@ bool make_pipelines() {
             sg_pipeline_desc d{};
             d.shader = s.shaders[p];
             set_vertex_layout(d, p);
-            d.index_type = SG_INDEXTYPE_UINT32;
+            d.index_type = SG_INDEXTYPE_UINT16;
             d.primitive_type = SG_PRIMITIVETYPE_TRIANGLES;
             d.face_winding = SG_FACEWINDING_CCW;
             d.cull_mode = (v == kVarOpaqueMirror || v == kVarBlendMirror) ? SG_CULLMODE_FRONT : SG_CULLMODE_BACK;

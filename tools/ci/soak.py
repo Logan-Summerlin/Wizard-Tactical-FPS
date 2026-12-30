@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Soak test of the dedicated server: bots for --minutes, a map change every --map-cycle-minutes, optionally network
-clients (spike_netsim --connect) with lag and loss.
+"""Soak test of the dedicated server: ten bots play Sunder rounds for --minutes, with a map change every
+--map-cycle-minutes; optionally network clients (spike_netsim --connect) with lag and loss take the places of some.
 
 The server's own stats lines (spellstrike_ds -stats: tick times, allocating ticks, tracked heap, resident memory) are
 checked after a warm-up:
   run      the server stays alive, logs no error or sanitizer report and exits 0 after `quit`; so do the net clients
+  play     rounds end on every map
   memory   the resident memory and the tracked heap neither grow within a map visit (least-squares slope with one
            intercept per visit) nor between visits of the same map, and the peak stays under --max-rss-mib
   timing   run-wide tick p99, ticks that allocate, and the 64 Hz loop never more than 250 ms behind
@@ -25,6 +26,7 @@ from typing import Any
 from common import CONTENT, ROOT, Report, arguments, binary, cmake_cache, main_status, map_list, parse
 
 SANITIZER = re.compile(r"ERROR: \w+Sanitizer|runtime error:|SUMMARY: \w+Sanitizer")
+ROUND = re.compile(r"sunder: round \d+ to the ")
 STATS_SECONDS = 5
 SETTLE_SECONDS = 15  # of each map visit, not used for the growth checks
 MAX_GROWTH_KIB_PER_MIN = 256.0
@@ -115,10 +117,10 @@ def serve(a: Any, rep: Report, maps: list[str], env: dict[str, str]) -> str:
     network = ["-nonet"]
     if a.net_clients:
         network = ["-ip", "127.0.0.1", "-port", port, "+net_fakelag", f"{a.lag:g}", "+net_fakeloss", f"{a.loss:g}"]
-    bots = [w for i in range(a.bots) for w in ("+bot_add", f"soak{i:02}", ("bhop", "rotate", "wander")[i % 3])]
     argv = [binary(a.build, "spellstrike_ds"), "-basedir", a.build / "base", "-userdir", a.out / "user",
             "-content", CONTENT, "-stats", STATS_SECONDS, *network,
-            "+sv_maxplayers", max(1, a.bots + a.net_clients), "+map", maps[0], *bots]
+            "+sv_maxplayers", max(10, a.net_clients), "+mp_mode", "sunder", "+mp_archetypes", 1, "+mp_bots", 1,
+            "+mp_match_countdown", 0, "+mp_freezetime", 3, "+mp_roundtime", 30, "+mp_maxrounds", 6, "+map", maps[0]]
     log, errors = a.out / "server.txt", a.out / "server_errors.txt"
     clients = None
     with open(log, "wb") as stdout, open(errors, "wb") as stderr:
@@ -158,8 +160,7 @@ def main() -> int:
     ap = arguments(__doc__)
     ap.add_argument("--minutes", type=float, default=10.0)
     ap.add_argument("--maps", default="shipped", help="map cycle, comma-separated (default: the shipped maps)")
-    ap.add_argument("--map-cycle-minutes", type=float, default=0.65, help="0: stay on the first map")
-    ap.add_argument("--bots", type=int, default=10)
+    ap.add_argument("--map-cycle-minutes", type=float, default=1.0, help="0: stay on the first map")
     ap.add_argument("--net-clients", type=int, default=0)
     ap.add_argument("--lag", type=float, default=50.0, help="one-way ms, applied by the server and by the clients")
     ap.add_argument("--loss", type=float, default=2.0, help="percent, applied by the server and by the clients")
@@ -174,6 +175,10 @@ def main() -> int:
     log = serve(a, rep, maps, env)
     for line in [ln for ln in log.splitlines() if SANITIZER.search(ln) or ln.startswith(("ERROR: ", "FATAL: "))][:20]:
         rep.fail(f"log line: {line.strip()[:200]}")
+    played = {name for name, text in re.findall(r"map '(\w+)' loaded(.*?)(?=map '\w+' loaded|\Z)", log, re.S)
+              if ROUND.search(text)}
+    if set(maps[:max(1, int(a.minutes / (a.map_cycle_minutes or a.minutes)))]) - played:
+        rep.fail(f"rounds ended only on {', '.join(sorted(played)) or 'no map'}")
     visits = parse_stats(log)
     summary = check(rep, visits, a.warmup_minutes * 60, a.max_rss_mib, sanitized) if visits else "no stats lines"
     if not visits:

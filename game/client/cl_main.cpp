@@ -1,12 +1,14 @@
 // The game client (see cl_main.h): listen server, NetClient, map binding,
 // frame assembly and the client console commands.
 #include "game/client/cl_main.h"
+#include "game/client/cl_ambient.h"
 
 #include "engine/core/cmd.h"
 #include "engine/core/cvar.h"
 #include "engine/core/fixed_string.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/net/enet_transport.h"
@@ -17,6 +19,8 @@
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
 #include "engine/render/world.h"
+#include "game/client/cl_clock.h"
+#include "game/client/cl_debug.h"
 #include "game/client/cl_demo.h"
 #include "game/client/cl_freecam.h"
 #include "game/client/cl_hud.h"
@@ -24,6 +28,7 @@
 #include "game/client/cl_local.h"
 #include "game/client/cl_map_fx.h"
 #include "game/client/cl_menu.h"
+#include "game/client/cl_reload.h"
 #include "game/client_net/cl_net.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_main.h"
@@ -47,12 +52,16 @@ class ListenHook final : public ServerNetHook {
 public:
     NetServer* server = nullptr;
     void (*after_map_loaded)() = nullptr;
+    void (*map_released)() = nullptr;
 
     void on_map_loaded(GameWorld& world) override {
         server->on_map_loaded(world);
         if (after_map_loaded) after_map_loaded();
     }
     void on_map_unloading(GameWorld& world) override { server->on_map_unloading(world); }
+    void on_map_released() override {
+        if (map_released) map_released();
+    }
     void before_tick(GameWorld& world) override { server->before_tick(world); }
     void after_tick(GameWorld& world) override { server->after_tick(world); }
     void print_status() override { server->print_status(); }
@@ -77,13 +86,15 @@ struct ClientState {
     u32 spectated = 0;
     bool spectate_attack_held = false;
     // The map bound to the world renderer.
-    const grim::BspMap* bound_map = nullptr;
+    grim::SharedBspMap bound_map;
     u64 bound_generation = 0;
     u64 demo_generation = 0;
+    u64 shown_gamestate = 0;  // NetClientStats::gamestates of the world shown
     u32 bound_cs_serial = 0xFFFFFFFFu;
     grim::FixedString<grim::kMaxLightStyleLength + 1> default_styles[kCsMaxLightStyles];
     // Clocks.
-    bool paused = false;  // the local world stood still last frame
+    bool paused = false;     // the local world stood still last frame
+    f64 clock_offset = 0.0;  // now_seconds() - time_seconds(): what `pause` and `timescale` took away or added
     f64 client_time = 0.0;
     f32 frame_dt = 0.0f;
     bool quit = false;
@@ -94,10 +105,22 @@ ClientState& cs() {
     return s;
 }
 
-f64 now_seconds() { return grim::time_seconds(); }
+// The local network connection runs on world time, so that a slow or held world does not look like a slow network.
+f64 now_seconds() { return grim::time_seconds() + cs().clock_offset; }
+
+// Shares the map of the listen server with the client: nothing changes in it after loading.
+class LocalMapProvider final : public VfsMapProvider {
+public:
+    grim::SharedBspMap in_use(std::string_view name, u64 map_hash) override {
+        const GameWorld* w = cs().listen ? sv_world() : nullptr;
+        return w && w->map_name() == name && w->map_hash() == map_hash ? w->shared_bsp() : grim::SharedBspMap();
+    }
+};
 
 NetClientConfig net_config() {
+    static LocalMapProvider s_maps;
     NetClientConfig c;
+    c.maps = &s_maps;
     c.name.assign(cl_name.view().substr(0, 31));
     c.use_cvars = true;
     return c;
@@ -105,49 +128,77 @@ NetClientConfig net_config() {
 
 // ---- Map binding ----
 
-void unbind_map() {
+// Forgets everything the client keeps about the world it shows. Entity numbers and config string ids start again with
+// every world, also when the same map starts again, so whatever is kept by one of them must be forgotten here.
+void forget_world() {
     ClientState& s = cs();
-    if (!s.bound_map) return;
     view_reset();
-    map_fx_clear();
+    hud_reset();
+    radar_reset();
+    buymenu_close();
     grim::fx_stop_all();
-    freecam_map_unloaded();
-    grim::render_scene_set_map(nullptr, nullptr);
-    grim::world_unload();
-    s.bound_map = nullptr;
-    s.bound_generation = 0;
+    s.spectated = 0;
+    s.spectate_attack_held = false;
     s.bound_cs_serial = 0xFFFFFFFFu;
 }
 
-void bind_map(const grim::BspMap& map, const grim::CollisionWorld* collision, u64 generation) {
+// 1 when a wall stands between the ear and the sound. A sound on or just inside a surface (a torch) is not behind it.
+f32 sound_occlusion(grim::Vec3 listener, grim::Vec3 source, void* user) {
+    constexpr f32 kAtSurface = 32.0f;
+    const auto* collision = static_cast<const grim::CollisionWorld*>(user);
+    const grim::TraceResult tr =
+        collision->trace(listener, source, grim::Vec3(), grim::Vec3(), grim::gbsp::kContentsSolid);
+    return tr.fraction < 1.0f && grim::length(tr.end_pos - source) > kAtSurface ? 1.0f : 0.0f;
+}
+
+void unbind_map() {
+    ClientState& s = cs();
+    if (!s.bound_map) return;
+    forget_world();
+    map_fx_clear();
+    ambient_clear();
+    grim::audio_set_occlusion_fn(nullptr, nullptr);
+    freecam_map_unloaded();
+    grim::render_scene_set_map(nullptr, nullptr);
+    grim::world_unload();
+    s.bound_map.reset();
+    s.bound_generation = 0;
+}
+
+void bind_map(const grim::SharedBspMap& map, const grim::CollisionWorld* collision, u64 generation) {
     ClientState& s = cs();
     unbind_map();
     const u64 t0 = grim::time_nanoseconds();
-    if (grim::Status st = grim::world_load(map); !st) {
+    if (grim::Status st = grim::world_load(*map); !st) {
         grim::log_error("client: world renderer: %s", st.error().message);
         return;
     }
-    grim::render_scene_set_map(&map, collision);
-    map_fx_load(map.entities_text());
-    s.bound_map = &map;
+    grim::render_scene_set_map(&*map, collision);
+    map_fx_load(map->entities_text());
+    ambient_load(map->entities_text());
+    // The audio only reads the collision; its callback type has no const.
+    grim::audio_set_occlusion_fn(sound_occlusion, const_cast<grim::CollisionWorld*>(collision));
+    s.bound_map = map;
     s.bound_generation = generation;
     // The light style patterns of defs/lightstyles.gdf (world_load loaded them):
     // a config string "" means "back to the default".
     for (u32 i = 0; i < kCsMaxLightStyles; ++i) s.default_styles[i].assign(grim::render_lightstyle_pattern(i));
+    view_preload(sv_items(), map->entities_text());
     const f64 ms = static_cast<f64>(grim::time_nanoseconds() - t0) * 1e-6;
-    const grim::FixedString<64> name(map.name());
-    freecam_map_loaded(map, name.c_str(), ms);
-    hud_reset();
-    radar_reset();
-    buymenu_close();
+    const grim::FixedString<64> name(map->name());
+    freecam_map_loaded(*map, name.c_str(), ms);
     cl_input_release_all();
     s.input.reset();
 }
 
 }  // namespace
 
+void cl_forget_world() { forget_world(); }
+
+void cl_rebind_map() { unbind_map(); }  // sync_map_binding binds it again in this frame's update
+
 void cl_demo_world_released(const GameWorld& world) {
-    if (cs().bound_map == &world.bsp()) unbind_map();
+    if (&*cs().bound_map == &world.bsp()) unbind_map();
 }
 
 namespace {
@@ -168,14 +219,18 @@ void apply_light_styles(const ConfigStrings& strings) {
 void sync_map_binding() {
     ClientState& s = cs();
     if (const GameWorld* w = demo_world()) {
-        if (s.bound_map != &w->bsp() || s.bound_generation != s.demo_generation) {
-            bind_map(w->bsp(), &w->collision(), s.demo_generation);
+        if (&*s.bound_map != &w->bsp() || s.bound_generation != s.demo_generation) {
+            bind_map(w->shared_bsp(), &w->collision(), s.demo_generation);
         }
         return;
     }
     if (s.net && s.net->map_loaded() && s.net->state() != NetClientState::Disconnected) {
         const u64 gen = s.net->stats().map_loads + 1;  // a new map load gives a new generation
-        if (s.bound_map != &s.net->map() || s.bound_generation != gen) bind_map(s.net->map(), &s.net->collision(), gen);
+        const u64 gamestate = s.net->stats().gamestates;
+        if (gamestate != s.shown_gamestate) forget_world();
+        s.shown_gamestate = gamestate;
+        if (&*s.bound_map != &*s.net->map() || s.bound_generation != gen)
+            bind_map(s.net->map(), &s.net->collision(), gen);
         return;
     }
     unbind_map();
@@ -249,6 +304,11 @@ void on_server_map_loaded() {
     pump_local();
 }
 
+void release_map() {
+    unbind_map();
+    if (cs().net) cs().net->release_map();
+}
+
 bool start_listen_server() {
     ClientState& s = cs();
     if (s.listen) return true;
@@ -273,6 +333,7 @@ bool start_listen_server() {
     }
     s.hook.server = s.server;
     s.hook.after_map_loaded = &on_server_map_loaded;
+    s.hook.map_released = &release_map;
     sv_set_net_hook(&s.hook);
     s.listen = true;
     return true;
@@ -347,8 +408,8 @@ void cmd_listen(const grim::CmdArgs&) { start_listen_server(); }
 bool build_net_frame(ClientFrame* f) {
     ClientState& s = cs();
     NetClient& n = *s.net;
-    if (!n.map_loaded() || n.state() == NetClientState::Disconnected || s.bound_map != &n.map()) return false;
-    f->map = &n.map();
+    if (!n.map_loaded() || n.state() == NetClientState::Disconnected || &*s.bound_map != &*n.map()) return false;
+    f->map = &*n.map();
     f->cs = &n.config_strings();
     f->items = &sv_items();
     f->entities = n.entity_count() ? grim::Span<const EntityState>(&n.entity(0), n.entity_count())
@@ -458,6 +519,8 @@ bool cl_init(const ClientConfig& config) {
     menu_init(menu);
     view_init();
     demo_init();
+    clock_init();
+    reload_init();
     s.net = grim::mem_new<NetClient>(grim::MemTag::Network);
     if (grim::Status st = s.net->init(net_config()); !st) {
         grim::log_error("client: %s", st.error().message);
@@ -488,6 +551,7 @@ bool cl_init(const ClientConfig& config) {
 void cl_shutdown() {
     ClientState& s = cs();
     if (!s.initialized) return;
+    reload_shutdown();
     demo_shutdown();
     disconnect_all("quit");
     music_shutdown();
@@ -528,14 +592,25 @@ void cl_mouse_position(f32 x, f32 y) {
     buymenu_mouse(x, y);
 }
 
-void cl_focus_lost() { cl_input_release_all(); }
+void cl_focus_changed(bool focused) {
+    if (!focused) cl_input_release_all();
+    grim::audio_set_focused(focused);
+}
+
+void cl_update_audio() {
+    if (grim::audio_initialized()) grim::audio_update(cl_has_world() ? view_listener() : grim::AudioListener());
+}
 
 bool cl_wants_mouse() { return grim::world_loaded() && !demo_active() && !buymenu_is_open() && !menu_is_open(); }
 
 void cl_update(f64 dt) {
+    GRIM_PROFILE_SCOPE("client update");
     ClientState& s = cs();
     if (!s.initialized) return;
-    s.frame_dt = static_cast<f32>(dt > 0.25 ? 0.25 : (dt > 0.0 ? dt : 0.0));
+    const f64 real_dt = dt > 0.25 ? 0.25 : (dt > 0.0 ? dt : 0.0);
+    dt = clock_advance(real_dt, demo_active() || (s.listen && sv_cheats.b()));
+    s.clock_offset += dt - real_dt;
+    s.frame_dt = static_cast<f32>(dt);
     // A frozen render clock (render tests) or an open menu in a local game stops the world.
     const bool paused = grim::render_time_frozen(nullptr) || (menu_is_open() && !s.remote);
     // The world resumes: the client's clock ran on meanwhile, so it re-syncs from the next snapshot.
@@ -624,7 +699,7 @@ const char* cl_resolve_server(std::string_view host, grim::NetAddress& address) 
 }
 
 void cl_join(std::string_view address, const char* side) { connect_remote(address, password.view(), side); }
-bool cl_has_world() { return grim::world_loaded() && cs().bound_map != nullptr; }
+bool cl_has_world() { return grim::world_loaded() && cs().bound_map; }
 
 void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
     ClientState& s = cs();
@@ -634,7 +709,7 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
     if (!from_demo && !build_net_frame(&frame)) {
         // Loaded but no frame yet (between gamestates): the free camera at the spawn.
         frame = ClientFrame{};
-        frame.map = s.bound_map;
+        frame.map = &*s.bound_map;
     }
     freecam_update(s.frame_dt);
     if (!from_demo) {
@@ -655,21 +730,27 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
     grim::render_set_view(view);
     view_play_events(frame, view);
     view_draw_scene(frame, view, s.frame_dt);
+    debug_draw_views(frame, view);
     music_update(&frame);
 
     grim::FixedString<160> status;
     if (from_demo) {
         status.assign(demo_status());
-    } else if (sv_recording()) {
+    } else if (sv_recording() && !sv_auto_recording()) {
         status.assign("^1REC^7");
     } else if (s.net->state() != NetClientState::Active) {
         status.format("%s ...", net_client_state_name(s.net->state()));
+    }
+    if (const char* speed = clock_status(); speed[0]) {
+        if (!status.empty()) status.append("  ");
+        status.append(speed);
     }
     if (freecam_active()) {
         freecam_draw_status(width, height, smoothed_ms);
     } else {
         hud_draw(frame, from_demo ? HudNet{} : hud_net(), width, height, smoothed_ms, s.frame_dt, status.view());
     }
+    debug_draw_text();
 }
 
 void cl_draw_menu(i32 width, i32 height) { menu_draw(width, height); }

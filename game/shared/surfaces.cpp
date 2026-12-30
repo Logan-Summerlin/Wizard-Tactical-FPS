@@ -49,9 +49,12 @@ u8 SurfaceTable::find(std::string_view name) const {
 
 namespace {
 
+// A face lies on a brush side when their planes are this close.
+constexpr f32 kSamePlaneDist = 0.05f;
+
 bool same_plane(const grim::gbsp::Plane& a, const grim::gbsp::Plane& b) {
     return std::fabs(a.normal[0] - b.normal[0]) < 1e-3f && std::fabs(a.normal[1] - b.normal[1]) < 1e-3f &&
-           std::fabs(a.normal[2] - b.normal[2]) < 1e-3f && std::fabs(a.dist - b.dist) < 0.05f;
+           std::fabs(a.normal[2] - b.normal[2]) < 1e-3f && std::fabs(a.dist - b.dist) < kSamePlaneDist;
 }
 
 bool overlaps(const grim::gbsp::Face& f, const grim::gbsp::Brush& b) {
@@ -100,7 +103,20 @@ void compute_brush_surfaces(const grim::BspMap& map, const grim::GdfDocument* ma
         mat_surface[i] = s;
     }
 
+    // The faces of a model by plane distance: a side looks only at the faces within same_plane's tolerance.
+    struct FaceRef {
+        f32 dist;
+        u32 face;
+    };
+    grim::Array<FaceRef> refs(grim::MemTag::Temp);
     for (const grim::gbsp::Model& model : models) {
+        refs.clear();
+        for (u32 fi = model.first_face; fi < model.first_face + model.num_faces && fi < faces.size(); ++fi) {
+            const grim::gbsp::Face& face = faces[fi];
+            if (face.plane >= planes.size() || face.material >= mats.size() || !mat_surface[face.material]) continue;
+            refs.push_back({planes[face.plane].dist, fi});
+        }
+        std::sort(refs.begin(), refs.end(), [](const FaceRef& a, const FaceRef& b) { return a.dist < b.dist; });
         for (u32 bi = model.first_brush; bi < model.first_brush + model.num_brushes && bi < brushes.size(); ++bi) {
             const grim::gbsp::Brush& brush = brushes[bi];
             u8 best = 0;
@@ -111,16 +127,17 @@ void compute_brush_surfaces(const grim::BspMap& map, const grim::GdfDocument* ma
                 const grim::gbsp::Plane& plane = planes[side.plane];
                 const bool top = plane.normal[2] >= 0.7f;
                 if (best != 0 && (best_is_top || !top)) continue;
-                for (u32 fi = model.first_face; fi < model.first_face + model.num_faces && fi < faces.size(); ++fi) {
-                    const grim::gbsp::Face& face = faces[fi];
-                    if (face.plane >= planes.size() || face.material >= mats.size()) continue;
-                    if (!same_plane(planes[face.plane], plane) || !overlaps(face, brush)) continue;
-                    const u8 s = mat_surface[face.material];
-                    if (s == 0) continue;
-                    best = s;
-                    best_is_top = top;
-                    break;
+                const FaceRef* it = std::lower_bound(refs.begin(), refs.end(), plane.dist - kSamePlaneDist,
+                                                     [](const FaceRef& a, f32 d) { return a.dist < d; });
+                u32 found = 0xFFFFFFFFu;
+                for (; it != refs.end() && it->dist <= plane.dist + kSamePlaneDist; ++it) {
+                    if (it->face >= found) continue;
+                    const grim::gbsp::Face& face = faces[it->face];
+                    if (same_plane(planes[face.plane], plane) && overlaps(face, brush)) found = it->face;
                 }
+                if (found == 0xFFFFFFFFu) continue;
+                best = mat_surface[faces[found].material];
+                best_is_top = top;
             }
             out[bi] = best;
         }

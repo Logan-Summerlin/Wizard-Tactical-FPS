@@ -1,5 +1,5 @@
 // The match-end screen's table (see cl_menu.h): built once from the player config strings
-// ("name\team\flags\kills\deaths\assists\gold\mvps\alive") and the mode state when a Sunder match ends, then drawn from
+// ("name\team\flags\kills\deaths\assists\mvps\alive") and the mode state when a Sunder match ends, then drawn from
 // the copy.
 #include "engine/core/string_util.h"
 #include "engine/render/draw2d.h"
@@ -14,7 +14,7 @@ namespace {
 using grim::Rgba8;
 using grim::rgba8;
 
-constexpr u32 kFieldFlags = 2, kFieldKills = 3, kFieldDeaths = 4, kFieldAssists = 5, kFieldMvps = 7;
+constexpr u32 kFieldFlags = 2, kFieldKills = 3, kFieldDeaths = 4, kFieldAssists = 5, kFieldMvps = 6;
 
 // Team order of the table, then most kills first (insertion sort: at most 32 rows).
 bool before(const MatchEndPlayer& a, const MatchEndPlayer& b) {

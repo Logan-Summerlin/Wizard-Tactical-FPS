@@ -1,6 +1,7 @@
 // World lightmaps (engine/render/lightmap_build.h): RGBM error bounds, page building from the synthetic map (block
 // placement, border replication, untouched texels) and dynamic compositing of styled layers.
 #include "engine/render/lightmap_build.h"
+#include "engine/render/lightmap_queue.h"
 
 #include <doctest.h>
 
@@ -154,4 +155,47 @@ TEST_CASE("lightmap: border fill is safe at the page edges") {
     lightmap_fill_border(page.data(), 4, 4, 3, 3, 2, 2);  // partly outside: ignored
     lightmap_fill_border(nullptr, 4, 4, 1, 1, 2, 2);
     CHECK(page == before);
+}
+
+TEST_CASE("lightmap queue: what comes into view is done at once, the rest takes turns, hidden faces wait") {
+    LightmapQueue q;
+    q.reset(6);
+    std::vector<u32> done;
+    const auto work = [&](u32 item) {
+        done.push_back(item);
+        return 10u;  // light pixels
+    };
+    const auto frame = [&](std::initializer_list<u32> in_view, u64 budget) {
+        done.clear();
+        q.begin_frame();
+        for (const u32 i : in_view) q.see(i, work);
+        q.run_waiting(budget, work);
+        return done;
+    };
+    using Items = std::vector<u32>;
+    CHECK(frame({0, 1, 2, 3}, 100).empty());  // nothing changed yet
+    const auto mark_all = [&] {
+        for (u32 i = 0; i < q.count(); ++i) q.mark(i);
+    };
+    mark_all();
+    CHECK(frame({0, 1, 2, 3}, 20) == Items{0, 1});
+    mark_all();  // the next step before the last one was finished: 2 and 3 are first now
+    CHECK(frame({0, 1, 2, 3}, 20) == Items{2, 3});
+    CHECK(frame({0, 1, 2, 3}, 20) == Items{0, 1});
+    CHECK(frame({0, 1, 2, 3}, 20).empty());
+    CHECK(q.pending(4));
+    CHECK(q.pending(5));
+    CHECK(frame({0, 1, 2, 3, 4, 5}, 0) == Items{4, 5});  // whatever the budget
+    CHECK_FALSE(q.pending(4));
+    // Out of view for a frame counts as new.
+    CHECK(frame({0}, 0).empty());
+    q.mark(1);
+    q.mark(0);
+    CHECK(frame({0, 1, 1}, 0) == Items{1});
+    CHECK(q.pending(0));
+
+    done.clear();
+    q.run_all(work);
+    CHECK(done.size() == 6);
+    CHECK_FALSE(q.pending(0));
 }

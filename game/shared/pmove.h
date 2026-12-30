@@ -37,7 +37,10 @@ inline constexpr f32 kPmoveOverclip = 1.001f;
 inline constexpr f32 kEdgeProbeAhead = 16.0f;
 inline constexpr f32 kEdgeProbeExtraDepth = 16.0f;
 // Footsteps are audible above walk speed + this tolerance (u/s).
+// Footsteps are silent up to this much above walking speed. Ground acceleration lifts a player who turns while walking
+// or crouching by up to 27 u/s, still well below running: with the key held the limit is higher.
 inline constexpr f32 kFootstepSilentTolerance = 2.0f;
+inline constexpr f32 kFootstepSilentTurning = 32.0f;
 // Water jump probes: kWaterJumpProbeAhead units in front of the hull face.
 inline constexpr f32 kWaterJumpProbeAhead = 8.0f;
 // Velocities below this (u/s, horizontal) are zeroed by ground friction.

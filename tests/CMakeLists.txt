@@ -28,6 +28,7 @@ set(_links_anim      grim_anim grim_fs grim_core)
 set(_links_net       grim_net grim_core)
 set(_links_sandbox   sandbox_game)
 set(_links_grimc     grimc_lib grim_collision grim_nav)
+set(_links_modelc    modelc_lib game_shared)
 set(_links_bots      ${GRIM_ALL_SERVER_LIBS} grimc_lib)  # bots and replay bake their maps' navmeshes
 set(_links_replay    ${GRIM_ALL_SERVER_LIBS} grimc_lib)
 
@@ -35,11 +36,14 @@ file(GLOB _dirs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/unit/*")
 foreach(_dir IN LISTS _dirs)
     get_filename_component(_mod "${_dir}" NAME)
     file(GLOB_RECURSE _srcs CONFIGURE_DEPENDS "${_dir}/*.cpp")
+    if(WIN32)
+        list(FILTER _srcs EXCLUDE REGEX "_posix_test\\.cpp$")
+    endif()
     if(NOT IS_DIRECTORY "${_dir}" OR NOT _srcs)
         continue()
     endif()
     if((_mod STREQUAL "sandbox" AND NOT TARGET sandbox_game) OR
-       (_mod MATCHES "^(bots|replay)$" AND NOT TARGET grimc_lib))
+       (_mod MATCHES "^(bots|replay|grimc|modelc)$" AND NOT TARGET grimc_lib))
         continue()  # GRIM_BUILD_EXAMPLES=OFF, GRIM_BUILD_TOOLS=OFF
     endif()
     if(DEFINED _links_${_mod})

@@ -2,6 +2,7 @@
 #include "game/server/sv_combat.h"
 
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/status.h"
 
@@ -123,8 +124,7 @@ void combat_sound_event(GameWorld& w, EntityHandle source, u16 sound, Vec3 pos, 
 
 // ---- ServerSpellTraceWorld ----
 
-bool ServerSpellTraceWorld::live_boxes(const GameWorld& w, const CharacterHitboxModel& model, u32 entity,
-                                       CharacterHitboxSet& out, LagCompRecord* record) {
+bool ServerSpellTraceWorld::live_pose(const GameWorld& w, u32 entity, LagCompRecord& out) {
     if (entity >= kMaxEntities || !w.entities().live(entity)) return false;
     const EntityCore& e = w.entities().at(entity);
     Vec3 feet;
@@ -150,16 +150,20 @@ bool ServerSpellTraceWorld::live_boxes(const GameWorld& w, const CharacterHitbox
     } else {
         return false;
     }
-    if (record) {
-        record->handle = w.entities().handle_of(entity).value;
-        record->feet = feet;
-        record->yaw = yaw;
-        record->entity = static_cast<u16>(entity);
-        record->pose = static_cast<u8>(pose);
-        record->alive = alive ? 1 : 0;
-    }
-    if (!alive) return false;
-    model.place(pose, feet, yaw, out);
+    out.handle = w.entities().handle_of(entity).value;
+    out.feet = feet;
+    out.yaw = yaw;
+    out.entity = static_cast<u16>(entity);
+    out.pose = static_cast<u8>(pose);
+    out.alive = alive ? 1 : 0;
+    return true;
+}
+
+bool ServerSpellTraceWorld::live_boxes(const GameWorld& w, const CharacterHitboxModel& model, u32 entity,
+                                       CharacterHitboxSet& out) {
+    LagCompRecord rec;
+    if (!live_pose(w, entity, rec) || !rec.alive) return false;
+    model.place(static_cast<HitboxPose>(rec.pose), rec.feet, rec.yaw, out);
     return true;
 }
 
@@ -286,11 +290,6 @@ void combat_run_statuses(SpellWorld& sw) {
         }
         if (b.next_tick > b.end_tick) b = BurnState{};
     }
-    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
-        PlayerComponent* p = w.player(slot);
-        if (!p || !p->alive) continue;
-        p->speed_scale = status_speed_scale(p->status_end_tick, tick);
-    }
 }
 
 // ---- Hitscan, cone pellets, melee ----
@@ -318,13 +317,15 @@ void damage_brush_entity(SpellWorld& sw, EntityHandle attacker, const ItemSpellD
 }
 
 // The characters a shot's traces see: where its human caster saw them (lag compensation) or live.
-void begin_shot_trace(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const SpellShot& shot,
+void begin_shot_trace(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const SpellShot& shot, f32 range,
                       const UserCmd& cmd) {
     bool rewound = false;
+    f64 t = static_cast<f64>(sw.world->tick());
     if (lag_compensate) {
-        const f32 t = LagCompensator::target_time(cmd, sw.world->tick(), sw.settings.max_unlag, shot.time);
+        t = LagCompensator::target_time(cmd, sw.world->tick(), sw.settings.max_unlag, shot.time);
         rewound = sw.lagcomp.rewind(sw.history, *sw.hitboxes, t, caster.index());
     }
+    sw.shots.add({shot.origin, shot.origin + shot.dir * range, t, rewound, caster.index(), sw.world->tick()});
     if (rewound) {
         sw.trace.use_rewound(&sw.lagcomp);
         ++sw.stats.rewinds;
@@ -430,10 +431,11 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
                   const SpellShot& shot, const UserCmd& cmd) {
     GameWorld& w = *sw.world;
     const CastDef& cd = def.cast[shot.cast];
-    begin_shot_trace(sw, caster, lag_compensate, shot, cmd);
+    begin_shot_trace(sw, caster, lag_compensate, shot, cd.range, cmd);
     HitscanResult r;
     hitscan_resolve(sw.trace, cd, shot.origin, shot.dir, caster.index(), sw.penetration, cd.electrify.enabled, &r);
     end_shot_trace(sw);
+    if (r.count > 0) sw.shots.ended_at(r.impacts[r.count - 1].point);
     f32 chain_damage = 0.0f;
     Vec3 chain_point;
 
@@ -545,10 +547,11 @@ void melee_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const 
                 const SpellShot& shot, const UserCmd& cmd) {
     GameWorld& w = *sw.world;
     const CastDef& cd = def.cast[shot.cast];
-    begin_shot_trace(sw, caster, lag_compensate, shot, cmd);
+    begin_shot_trace(sw, caster, lag_compensate, shot, cd.range, cmd);
     const Vec3 end = shot.origin + shot.dir * cd.range;
     const SpellHit h = spell_trace(sw.trace, shot.origin, end, kMeleeHull, grim::gbsp::kMaskShot, caster.index());
     end_shot_trace(sw);
+    sw.shots.ended_at(h.end);
     bool backstab = false;
     f32 dealt = 0.0f;
     EntityHandle target;
@@ -649,7 +652,7 @@ void stream_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const
     grim::det_sincos(grim::deg_to_rad(cd.cone_angle), &sin_cone, &cos_cone);
     StreamHit hits[kLagCompMaxCharacters];
     u32 count = 0;
-    begin_shot_trace(sw, caster, lag_compensate, shot, cmd);
+    begin_shot_trace(sw, caster, lag_compensate, shot, cd.range, cmd);
     for (u32 i = 0; i < sw.trace.character_count() && count < kLagCompMaxCharacters; ++i) {
         const u32 entity = sw.trace.character_entity(i);
         if (entity == caster.index()) continue;
@@ -705,7 +708,6 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
     pc->splash_radius = cd.splash.enabled ? cd.splash.radius : 0.0f;
     pc->ward_penetration = cd.ward_pen;
     pc->user[0] = shot.index;
-    pc->user[1] = shot.time;
     pc->user[kProjectileBounces] = 0;
     pc->user[kProjectileNextAura] = w.tick() + grim::max(seconds_to_ticks(cd.aura.interval), 1u);
     EntityCore& e = *w.entity(ph);
@@ -761,7 +763,7 @@ void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const Spe
     const EntityHandle caster = w.player_handle(slot);
     if (!p || !caster) return;
     const bool lag_compensate = sw.settings.unlag && !p->bot;
-    u32 last_time = 0xFFFFFFFFu;
+    u64 last_time = ~u64{0};
     u8 last_cast = 0xFF;
     for (u32 i = 0; i < step.shot_count; ++i) {
         const SpellShot& shot = step.shots[i];
@@ -904,7 +906,7 @@ void ricochet(SpellWorld& sw, ProjectileComponent& pc, EntityCore& e, const Cast
     const f32 speed = grim::length(r);
     const Vec3 from = hit.end + hit.normal * 0.25f;
     pc.traj =
-        projectile_trajectory(from, grim::normalize_or(r, hit.normal), speed, pc.traj.gravity, (tick + 1) * kSubTicks);
+        projectile_trajectory(from, grim::normalize_or(r, hit.normal), speed, pc.traj.gravity, sub_ticks(tick + 1));
     pc.direct_damage *= cd.bounce_mult;
     ++pc.user[kProjectileBounces];
     e.origin = from;
@@ -1013,6 +1015,7 @@ void run_projectile(SpellWorld& sw, u32 i, ProjectileComponent& pc) {
 }  // namespace
 
 void combat_run_projectiles(SpellWorld& sw) {
+    GRIM_PROFILE_SCOPE("projectiles");
     GameWorld& w = *sw.world;
     sw.live_dirty = true;
     const u32 hw = w.entities().high_water();
@@ -1032,14 +1035,11 @@ void combat_record_history(SpellWorld& sw) {
     GameWorld& w = *sw.world;
     LagCompRecord recs[kLagCompMaxCharacters];
     u32 n = 0;
-    CharacterHitboxSet scratch;
     const u32 hw = w.entities().high_water();
     for (u32 i = 1; i < hw && n < kLagCompMaxCharacters; ++i) {
         if (!w.players().has(i) && !w.dummies().has(i) && !w.minions().has(i)) continue;
-        LagCompRecord rec;
-        ServerSpellTraceWorld::live_boxes(w, *sw.hitboxes, i, scratch, &rec);
-        if (rec.handle == 0) continue;
-        recs[n++] = rec;
+        // The pose only: a cast that rewinds places the boxes of the frame it needs.
+        if (ServerSpellTraceWorld::live_pose(w, i, recs[n])) ++n;
     }
     sw.history.record(w.tick() + 1, recs, n);
 }

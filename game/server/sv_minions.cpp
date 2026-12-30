@@ -179,11 +179,6 @@ void plan_to(GameWorld& w, MinionComponent& m, Vec3 goal) {
 
 // ---- Perception ----
 
-bool can_see(const GameWorld& w, Vec3 eye, Vec3 at) {
-    if (w.collision().trace(eye, at, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit()) return false;
-    return !sv_vision_blocked(w, eye, at);
-}
-
 // The nearest living enemy player in sight within sight_range (invalid when none).
 EntityHandle find_enemy(const GameWorld& w, const MinionComponent& m, u8 team, f32 sight_range) {
     const Vec3 eye = eye_of(m);
@@ -194,7 +189,7 @@ EntityHandle find_enemy(const GameWorld& w, const MinionComponent& m, u8 team, f
         if (!p || !p->alive || p->team == team || p->team == kTeamNone || (p->cheats & kEntNoclip)) continue;
         const f32 d = grim::length(p->pm.origin - m.pm.origin);
         if (d > best_d) continue;
-        if (!can_see(w, eye, spell_eye(p->pm)) && !can_see(w, eye, p->pm.origin)) continue;
+        if (!sv_sees(w, eye, spell_eye(p->pm)) && !sv_sees(w, eye, p->pm.origin)) continue;
         best_d = d;
         best = w.player_handle(slot);
     }
@@ -318,7 +313,7 @@ bool steer_point(const GameWorld& w, MinionComponent& m, Vec3* out) {
     if (m.state == MinionState::Rise || m.state == MinionState::Collapse || m.state == MinionState::Guard) return false;
     if (m.state == MinionState::Engage) {
         const EntityCore* t = w.entity(m.target);
-        if (t && can_see(w, eye_of(m), t->origin)) {
+        if (t && sv_sees(w, eye_of(m), t->origin)) {
             *out = t->origin;
             return true;
         }

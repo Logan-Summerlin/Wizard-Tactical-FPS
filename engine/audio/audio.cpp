@@ -8,6 +8,7 @@
 #include "engine/audio/audio_ma.h"
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
@@ -780,6 +781,7 @@ AudioListener audio_listener_from_angles(Vec3 position, const Angles& angles) {
 }
 
 void audio_update(const AudioListener& listener) {
+    GRIM_PROFILE_SCOPE("audio update");
     AudioState& s = g_state;
     if (!s.initialized) return;
     const f64 now = time_seconds();

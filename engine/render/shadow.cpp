@@ -70,6 +70,36 @@ bool find_ground(Vec3 origin, Ground* out) {
     return out->normal.z > 0.3f;  // no shadows on walls or ceilings
 }
 
+// How far a planar shadow may lie along `dir` on the ground at `g`, at most `wanted`: up to the first wall, and only
+// over floor. Flattened onto an endless plane it would come out on the other side of the wall its owner hides behind.
+f32 shadow_reach(const Ground& g, Vec3 dir, f32 wanted) {
+    constexpr f32 kOverFloor = 8.0f;    // the trace passes over kerbs
+    constexpr f32 kFloorBelow = 24.0f;  // and follows gentle slopes
+    constexpr u32 kFloorChecks = 4;
+    const Vec3 start = g.point + g.normal * kOverFloor;
+    const SceneTrace wall = render_scene_trace(start, start + dir * wanted);
+    const f32 reach = wall.hit ? length(wall.end_pos - start) : wanted;
+    for (u32 i = 1; i <= kFloorChecks; ++i) {
+        const f32 at = reach * static_cast<f32>(i) / static_cast<f32>(kFloorChecks) - 1.0f;
+        const Vec3 over = start + dir * max(at, 0.0f);
+        if (!render_scene_trace(over, over - g.normal * kFloorBelow).hit) {
+            return reach * static_cast<f32>(i - 1) / static_cast<f32>(kFloorChecks);
+        }
+    }
+    return reach;
+}
+
+// Where the light of a planar shadow comes from, raised so that the shadow stays where shadow_reach allows it.
+Vec3 planar_light(const model_detail::ShadowCaster& c, const Ground& g) {
+    const Vec3 l = shadow_planar_direction(c.light_dir, g.normal);
+    const f32 up = dot(l, g.normal);
+    const Vec3 along = l - g.normal * up;
+    const f32 slant = length(along);
+    if (slant < 1e-3f || !render_scene_collision()) return l;
+    const f32 height = g.height + c.height;
+    return shadow_shorten(l, g.normal, height, shadow_reach(g, along * (-1.0f / slant), height * slant / up));
+}
+
 void stage_shadows(const RenderFrame& frame, void* user) {
     GRIM_UNUSED(user);
     ShadowState& s = shs();
@@ -115,7 +145,7 @@ void stage_shadows(const RenderFrame& frame, void* user) {
         vs.plane[1] = g.normal.y;
         vs.plane[2] = g.normal.z;
         vs.plane[3] = dot(g.normal, g.point);
-        const Vec3 l = shadow_planar_direction(c.light_dir, g.normal);
+        const Vec3 l = planar_light(c, g);
         vs.light_dir[0] = l.x;
         vs.light_dir[1] = l.y;
         vs.light_dir[2] = l.z;
@@ -186,6 +216,14 @@ Vec3 shadow_planar_direction(Vec3 light_dir, Vec3 n) {
     return normalize(t * 0.8660254f + n * 0.5f);
 }
 
+Vec3 shadow_shorten(Vec3 l, Vec3 n, f32 height, f32 reach) {
+    const f32 up = dot(l, n);
+    const Vec3 along = l - n * up;
+    const f32 slant = length(along);
+    if (slant < 1e-6f || height * slant <= reach * up) return l;
+    return normalize(n * height + along * (max(reach, 0.0f) / slant));
+}
+
 namespace fx_batch {
 
 void build_blob_shadows(const Camera& cam) {
@@ -228,7 +266,7 @@ bool shadows_init() {
     d.layout.attrs[ATTR_shadow_position].offset = offsetof(gmdl::Vertex, pos);
     d.layout.attrs[ATTR_shadow_skin].format = SG_VERTEXFORMAT_UBYTE4N;
     d.layout.attrs[ATTR_shadow_skin].offset = offsetof(gmdl::Vertex, bones);
-    d.index_type = SG_INDEXTYPE_UINT32;
+    d.index_type = SG_INDEXTYPE_UINT16;
     d.primitive_type = SG_PRIMITIVETYPE_TRIANGLES;
     d.cull_mode = SG_CULLMODE_NONE;
     d.depth.pixel_format = render_depth_format();

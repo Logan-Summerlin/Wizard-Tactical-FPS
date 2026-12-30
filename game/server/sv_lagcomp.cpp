@@ -1,6 +1,10 @@
 // Lag compensation history and rewind.
 #include "game/server/sv_lagcomp.h"
 
+#include <cmath>
+
+#include "game/shared/entity_state.h"
+
 namespace game {
 
 namespace {
@@ -72,13 +76,13 @@ const LagCompFrame* LagCompHistory::frame_at(u32 tick) const {
     return nullptr;
 }
 
-bool LagCompHistory::sample(u32 entity, u32 handle, f32 t, LagCompRecord* out) const {
-    if (count_ == 0 || !grim::is_finite(t) || t < 0.0f) return false;
+bool LagCompHistory::sample(u32 entity, u32 handle, f64 t, LagCompRecord* out) const {
+    if (count_ == 0 || !std::isfinite(t) || t < 0.0) return false;
     const u32 newest = newest_tick();
     const u32 oldest = oldest_tick();
-    if (t > static_cast<f32>(newest) || t < static_cast<f32>(oldest)) return false;
+    if (t > static_cast<f64>(newest) || t < static_cast<f64>(oldest)) return false;
     const u32 t0 = static_cast<u32>(t);  // floor (t >= 0)
-    const f32 frac = t - static_cast<f32>(t0);
+    const f32 frac = static_cast<f32>(t - static_cast<f64>(t0));
     const LagCompFrame* fa = frame_at(t0);
     const LagCompFrame* fb = frac > 0.0f ? frame_at(t0 + 1) : fa;
     const LagCompRecord* a = fa ? find_record(*fa, entity, handle) : nullptr;
@@ -101,24 +105,24 @@ bool LagCompHistory::sample(u32 entity, u32 handle, f32 t, LagCompRecord* out) c
     return true;
 }
 
-f32 LagCompensator::target_time(const UserCmd& cmd, u32 now_tick, f32 max_unlag_seconds, u32 shot_time) {
-    const f32 now = static_cast<f32>(now_tick);
-    const f32 fraction = static_cast<f32>(shot_time % 256u) / 256.0f;
-    f32 t = static_cast<f32>(cmd.tick) - static_cast<f32>(cmd.interp_ticks) + fraction;
+f64 LagCompensator::target_time(const UserCmd& cmd, u32 now_tick, f32 max_unlag_seconds, u64 shot_time) {
+    const f64 now = now_tick;
+    const f64 fraction = static_cast<f64>(shot_time % kSubTicks) / static_cast<f64>(kSubTicks);
+    f64 t = static_cast<f64>(cmd.tick) - static_cast<f64>(cmd.interp_ticks) + fraction;
     const f32 max_unlag = grim::clamp(grim::is_finite(max_unlag_seconds) ? max_unlag_seconds : 0.0f, 0.0f, 1.0f);
-    const f32 earliest = now - max_unlag * static_cast<f32>(grim::kTickRate);
+    const f64 earliest = now - static_cast<f64>(max_unlag * static_cast<f32>(grim::kTickRate));
     if (!(t >= earliest)) t = earliest;
     if (t > now) t = now;
     return t;
 }
 
-bool LagCompensator::rewind(const LagCompHistory& history, const CharacterHitboxModel& model, f32 t,
+bool LagCompensator::rewind(const LagCompHistory& history, const CharacterHitboxModel& model, f64 t,
                             u32 shooter_entity) {
     restore();
-    if (history.frame_count() == 0 || !grim::is_finite(t)) return false;
+    if (history.frame_count() == 0 || !std::isfinite(t)) return false;
     // The present needs no rewind (within 1/256 tick of the newest frame).
-    if (t >= static_cast<f32>(history.newest_tick()) - (1.0f / 256.0f)) return false;
-    if (t < static_cast<f32>(history.oldest_tick())) t = static_cast<f32>(history.oldest_tick());
+    if (t >= static_cast<f64>(history.newest_tick()) - 1.0 / kSubTicks) return false;
+    if (t < static_cast<f64>(history.oldest_tick())) t = history.oldest_tick();
     const u32 t0 = static_cast<u32>(t);
     const LagCompFrame* fa = history.frame_at(t0);
     const LagCompFrame* fb = history.frame_at(t0 + 1);
@@ -153,7 +157,7 @@ bool LagCompensator::rewind(const LagCompHistory& history, const CharacterHitbox
 void LagCompensator::restore() {
     active_ = false;
     count_ = 0;
-    time_ = 0.0f;
+    time_ = 0.0;
 }
 
 }  // namespace game

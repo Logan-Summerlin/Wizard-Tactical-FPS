@@ -46,14 +46,19 @@ plant that completes as the round timer expires counts; a Seal that completes on
 players trade kills, the Wardens win without a plant and the Covenant with one. `tests/unit/game/sunder_rules_test.cpp`
 locks these rulings.
 
+**A new round** gives the map back as it was: broken walls stand again, timed gates close, and everything conjured,
+thrown or dropped is gone. A new match, a half and overtime start with fresh gold and the free items ([what resets
+when](architecture.md#what-resets-when)). Nobody spawns at the enemy's side: when all spawn points of the team are
+taken, a player gets a free place beside one.
+
 **The seed.** Given to a random Covenant player each round, dropped on death or with `drop`, picked up by touching it
 (only by the Covenant; by the dropper after 1 s). In lava, slime, deep water or out of the world it returns to its last
 safe position. The Covenant always sees it on the radar, the Wardens only when they spot it.
 
 **Channels.** Planting needs the feet inside the Nexus volume; Sealing needs to be within 64 u of the Rift with a clear
-line. The player holds use, stands on the ground and must not move more than 8 u. Damage from an enemy (never from a
-teammate or oneself) interrupts either. A plant starts over; a Seal that had reached half keeps that half, for any
-Warden to continue. A Sealing Sigil doubles the speed.
+line. The player holds use, stands on the ground and must not move their feet more than 8 u; crouching is no move.
+Damage from an enemy (never from a teammate or oneself) interrupts either. A plant starts over; a Seal that had reached
+half keeps that half, for any Warden to continue. A Sealing Sigil doubles the speed.
 
 **Eruption** hurts everyone within 1,500 u for 500 × (1 − distance / radius), through walls and wards, so Wardens who
 cannot Seal should run to save their equipment.
@@ -83,9 +88,9 @@ enemy who hurt the victim within 5 s.
 
 Survivors keep everything; the dead lose everything, and their focus and wand drop. Everyone respawns with their side's
 free wand and a Dagger. Buying needs the team's buy zone and the buy time; a player carries up to four utilities, each
-up to its `max_carry`. An unused item bought this round can be sold back during the freeze time. The server decides
-every purchase and the client never predicts gold. The client draws the menu the server sent, but the server accepts any
-item sold to that side, listed or not.
+up to its `max_carry`. An unused item bought this round can be sold back during the freeze time; a ward sold back leaves
+the ward and hood the player had before. The server decides every purchase and the client never predicts gold. The
+client draws the menu the server sent, but the server accepts any item sold to that side, listed or not.
 
 ## 3. Damage
 
@@ -102,7 +107,7 @@ Fall damage starts at an impact speed of 580 u/s (a drop of about 210 u) and kil
 The feel is GoldSrc's: accelerate, strafe in the air, hop. `pmove_run` is a pure function of state, command and world
 that server and client both run.
 
-* Speed comes from the held item (200–250 u/s), × 0.52 walking (silent), × 0.34 crouched.
+* Speed comes from the held item (200–250 u/s), × 0.52 walking (silent, also while turning), × 0.34 crouched.
 * Air: `sv_airaccelerate 12` with a wish-speed clamp of 30 u/s, which is what makes strafe-jumping and surfing work.
 * Bunny-hopping is a travelling skill, not a fighting one: a jump is capped at `sv_bhop_cap` (1.20) × the item's speed,
   and every landing slows the player to 80%, recovering over 0.5 s.
@@ -169,7 +174,8 @@ Shock (aim punch), Grounded (cannot jump), Blind, Marked, Revealed.
 | A Sunburst in fog blinds only those inside the same cloud | `spell_flash_duration` |
 | Fire breaks wood and does double damage to ice walls | `breaks`, `weak_to fire 2.0` |
 | Sanctuary heals the thrower's team and ends Burn | a `heal` field |
-| Any blast destroys the Snare Glyphs it reaches; a team has at most three armed | `sv_glyph.cpp` |
+| Conjured walls stop blasts like stone does | `GameWorld::path_clear` |
+| Any blast destroys the Snare Glyphs it reaches; a team has at most three armed; one whose floor is gone falls | `sv_glyph.cpp` |
 
 Only players trigger glyphs and field effects; Skeletons and dummies do not.
 
@@ -177,7 +183,8 @@ Only players trigger glyphs and field effects; Skeletons and dummies do not.
 
 The menu and `server.cfg` turn them on (`mp_archetypes 1`). The cvar's own default is 0, the **Classic** rule set
 without passives and signatures, which scripts and tests use. Two archetypes are playable; the other four in
-`archetypes.gdf` are designs whose signatures have no code. At most two players of a team share one. Players pick with
+`archetypes.gdf` are designs whose signatures have no code. At most three players of a team share one
+(`mp_archetype_limit`), so a team of five fits into the two. Players pick with
 `archetype wizard|warlock|auto` in warmup, countdown, halftime and the first freeze time of a half.
 
 | | Passive | Signature (Q; one free charge per round, only while a round is live) |
@@ -205,9 +212,9 @@ A hitscan, cone, melee, projectile, thrown or barrier item needs no code:
    the `arsenal` replay ([testing.md](testing.md)). `spellstrike_ds … +map spike_d +spike_d_range` prints shots to kill
    by range and hit group; `spell_info <item>` prints what was parsed.
 
-A new **setting** of a cast is a field in `spell_defs.h`, one line in the settings table of its block in `spell_defs.cpp`
-(which parses it, checks its range, knows its key and adds it to the hash of the definitions), and its key in
-`defschema.gdf`; a unit test compares the last two.
+A new **setting** of a cast is a field in `spell_defs.h`, one line in the settings table of its block in
+`spell_defs.cpp` (which parses it, checks its range, knows its key and adds it to the hash of the definitions), and its
+key in `defschema.gdf`; a unit test compares the last two.
 
 A behaviour the deliveries cannot express is a new primitive in `spell_defs`, `spell_cast` and `sv_combat` with unit
 tests, never a special case for one item.

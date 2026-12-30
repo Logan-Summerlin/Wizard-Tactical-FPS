@@ -10,6 +10,7 @@
 #include "engine/audio/audio.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
+#include "engine/core/crash.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
@@ -26,6 +27,7 @@
 #include "engine/render/scene.h"
 #include "engine/render/world.h"
 #include "game/client/cl_binds.h"
+#include "game/client/cl_demo.h"
 #include "game/client/cl_main.h"
 #include "game/client/cl_menu.h"
 
@@ -51,6 +53,7 @@ Cvar fps_max("fps_max", "0", CVAR_ARCHIVE, "Frame rate cap (0 = uncapped)", 0.0f
 Cvar con_font_size("con_font_size", "16", CVAR_ARCHIVE, "Console font size in pixels (restart)", 8.0f, 64.0f);
 
 bool g_quit = false;
+bool g_failed = false;  // the program ends because of an error
 
 void cmd_quit(const CmdArgs& args) {
     GRIM_UNUSED(args);
@@ -438,8 +441,9 @@ void pump_events(ConsoleHost* console, bool* relative) {
             case EventType::WindowResized: render_resize(e.width, e.height); break;
             case EventType::FocusLost:
                 game::binds_release_all();
-                game::cl_focus_lost();
+                game::cl_focus_changed(false);
                 break;
+            case EventType::FocusGained: game::cl_focus_changed(true); break;
             default: break;
         }
         if (console->handle_event(e)) continue;
@@ -480,7 +484,7 @@ void limit_frame_rate(f64 frame_start) {
     if (fps_max.i() > 0) {
         const f64 budget = 1.0 / fps_max.f();
         const f64 spent = time_seconds() - frame_start;
-        if (spent < budget) sleep_precise(budget - spent);
+        if (spent < budget) sleep_precise(budget - spent, 0.002);
     } else if (window_is_minimized()) {
         sleep_ms(10);
     }
@@ -516,10 +520,16 @@ void run_frame(ConsoleHost* console, FrameLoop* loop, FrameTimes* bench) {
 
     console->update(static_cast<f32>(dt));
     draw_frame(frame_start, loop->smoothed_ms);
+    if (render_device_lost()) {
+        fatal("The graphics driver stopped or was updated. Please start the game again.");
+        g_failed = g_quit = true;
+    }
+    game::cl_update_audio();
     profile_counters_end_frame();
     game::cl_end_frame(dt * 1000.0);
     if (game::cl_quit_requested()) g_quit = true;
 
+    log_flush();
     const f64 frame_ms = (time_seconds() - frame_start) * 1000.0;
     limit_frame_rate(frame_start);
     smooth_frame_time(loop, dt);
@@ -539,9 +549,10 @@ void run_frames(ConsoleHost* console, FrameTimes* bench) {
 // uses) and returns the process exit code.
 int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
     log_info("shutting down");
+    game::demo_stop();  // a benchmark that still runs has changed settings; config.cfg must not keep them
     write_config();
     mem_free(bench->samples);
-    const int client_exit = game::cl_exit_code();  // 1: a command-line timedemo could not start
+    const int client_exit = g_failed ? 1 : game::cl_exit_code();  // 1: a command-line timedemo could not start
     game::cl_shutdown();
     audio_shutdown();
     world_shutdown();
@@ -560,6 +571,7 @@ int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    crash_handler_install();
     cmdline_init(argc, argv);
     if (cmdline_has("-version")) return run_version_query();
 

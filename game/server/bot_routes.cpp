@@ -3,6 +3,7 @@
 // candidate via; the candidates are tried from the shortest route to the longest and one is kept when its route
 #include "game/server/bot_routes.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "game/server/map_rules.h"
@@ -23,6 +24,7 @@ constexpr f32 kFloorHeight = 64.0f;    // ... and so is one a straight walk on t
 constexpr f32 kLaneLength = 600.0f;    // another lane: this much of a route lies on no other route
 constexpr f32 kSampleStep = 64.0f;     // ... measured at points this far apart
 constexpr f32 kDetourRange = 1024.0f;  // a detour's via point lies this close to the bot (2D)
+constexpr u32 kMaxDetourPolys = 2048;  // ... of the first so many polygons in range (the shipped maps have about 600)
 constexpr f32 kDetourClear = 48.0f;    // a detour keeps this far from the blocker (2D): two hull halves and a margin
 
 // A walk on the mesh: corners in order and its length.
@@ -233,18 +235,38 @@ bool bot_find_detour_clear(const grim::NavMesh& nav, Vec3 from, Vec3 goal, Vec3 
                            f32* length) {
     // The bot touches the blocker: its way out starts that close, but comes no closer.
     const f32 start_clear = grim::min(clear, grim::length2d(blocker - from) - 1.0f);
-    f32 best = -1.0f;
-    for (u32 i = 0; i < nav.poly_count(); ++i) {
+    struct Candidate {
+        f32 least;  // no walk through its centre is shorter: the two straight lines
+        u32 poly;
+        // For a heap with the shortest on top; of equal ones, the lowest number.
+        bool operator<(const Candidate& o) const { return least != o.least ? least > o.least : poly > o.poly; }
+    };
+    Candidate heap[kMaxDetourPolys];
+    u32 count = 0;
+    for (u32 i = 0; i < nav.poly_count() && count < kMaxDetourPolys; ++i) {
         if (!nav.poly_usable(i)) continue;  // a roof: its centre snaps to the floor below
         const Vec3 c = nav.poly_center(i);
-        // No walk through c is shorter than the two straight lines.
-        const f32 least = grim::distance(from, c) + grim::distance(c, goal);
-        if (grim::length2d(c - from) > kDetourRange || (best >= 0.0f && least >= best)) continue;
+        if (grim::length2d(c - from) <= kDetourRange) {
+            heap[count++] = {grim::distance(from, c) + grim::distance(c, goal), i};
+        }
+    }
+    std::make_heap(heap, heap + count);
+    // The path searches are what costs time: the first candidate that cannot win ends them. The shortest walk wins, of
+    // equal ones the polygon with the lowest number.
+    f32 best = -1.0f;
+    u32 best_poly = 0;
+    while (count > 0 && (best < 0.0f || heap[0].least <= best)) {
+        const u32 poly = heap[0].poly;
+        std::pop_heap(heap, heap + count--);
+        const Vec3 c = nav.poly_center(poly);
         const f32 there = clear_leg(nav, from, c, blocker, start_clear);
         if (there < 0.0f) continue;
         const f32 on = clear_leg(nav, c, goal, blocker, clear);
-        if (on < 0.0f || (best >= 0.0f && there + on >= best)) continue;
-        best = there + on;
+        if (on < 0.0f) continue;
+        const f32 total = there + on;
+        if (best >= 0.0f && (total > best || (total == best && poly > best_poly))) continue;
+        best = total;
+        best_poly = poly;
         *via = c;
     }
     *length = best;

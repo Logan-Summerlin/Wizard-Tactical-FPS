@@ -65,8 +65,9 @@ void ConsoleHost::set_open(bool open) {
     if (open) {
         if (on_open_) on_open_();  // keys held for gameplay must not stick
         set_relative_mouse(false);
+        text_was_on_ = text_input_active();
         text_input_start();
-    } else {
+    } else if (!text_was_on_) {  // else a menu field below is still being edited
         text_input_stop();
     }
 }

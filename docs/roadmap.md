@@ -7,7 +7,10 @@ maps, 13 wands and foci, nine utilities, two archetypes, ten characters.
 
 * **Playtests.** No person has judged the compact maps, the current arsenal or the pace; all balance comes from bot
   matches. Values in `items.gdf` are first values.
-* **Minimum hardware.** 60 FPS at 720p on an Intel HD 520 with 2 GB of RAM has never been measured.
+* **Minimum hardware.** 60 FPS at 720p on an Intel HD 520 with 2 GB of RAM has never been measured. The GPU timers for
+  it exist. Decided with the results: one queued frame on Direct3D 11, drawing near walls first.
+* **Bug:** on the Low preset the round shadow under a character is about 145 units across and can show round a corner.
+* **To judge by eye and ear:** sky textures as BC1 (banding), sounds at their own sample rate.
 * **Online.** Play between separate networks, on a public host, and with the packaged Windows build is untested. Home
   hosting needs a forwarded port; a relay or P2P is undecided.
 * **Bots:** zoom, drops and jumps (navmesh links), reading splits and fakes, telling a human teammate the plan, a

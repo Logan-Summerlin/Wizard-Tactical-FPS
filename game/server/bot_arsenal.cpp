@@ -146,10 +146,7 @@ bool choose_lob(const BotContext& ctx, const PlayerComponent& p, BotAltRequest* 
         // A flat flight needs a clear line; an arc, a clear way up to its top and down from it.
         const Vec3 dir = grim::angles_forward(grim::Angles(pitch, yaw, 0.0f));
         const Vec3 mid = projectile_gravity(cd, w.move_vars().gravity) > 0.0f ? eye + dir * (dist * 0.5f) : at;
-        const auto clear = [&](Vec3 a, Vec3 b) {
-            return !w.collision().trace(a, b, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit();
-        };
-        if (!clear(eye, mid) || !clear(mid, at)) continue;
+        if (!w.path_clear(eye, mid) || !w.path_clear(mid, at)) continue;
         *out = BotAltRequest{BotAltKind::Lob, item, cast, at};
         return true;
     }
@@ -166,10 +163,7 @@ bool choose_bomb(const BotContext& ctx, const PlayerComponent& p, i32 target, Bo
     const Vec3 eye = spell_eye(p.pm);
     const f32 dist = grim::length(q->pm.origin - eye);
     if (dist < kBombMin || dist > kBombMax) return false;
-    const auto blocked = [&](Vec3 to) {
-        return w.collision().trace(eye, to, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit();
-    };
-    if (blocked(bot_eye(*q)) || !blocked(q->pm.origin)) return false;
+    if (!w.path_clear(eye, bot_eye(*q)) || w.path_clear(eye, q->pm.origin)) return false;
     f32 yaw = 0.0f;
     f32 pitch = 0.0f;
     const CastDef& cd = ctx.spells->item(item)->cast[cast];
@@ -282,7 +276,7 @@ bool BotAltCaster::run(const BotContext& ctx, const PlayerComponent& p, f32 view
         grim::abs(*want_pitch - view_pitch) > kAimTolerance) {
         return true;
     }
-    if (p.spell.next_cast_tick >= (tick + 1) * kSubTicks) return true;  // the item is not ready yet
+    if (p.spell.next_cast() >= sub_ticks(tick + 1)) return true;  // the item is not ready yet
     if (cd->delivery == CastDelivery::Barrier) {
         BarrierPlacement place;
         const Vec3 forward = grim::angles_forward(grim::Angles(view_pitch, view_yaw, 0.0f));
@@ -369,7 +363,7 @@ bool bot_enemy_glyph_near(const GameWorld& w, const PlayerComponent& p, Vec3 pos
         if (!def || def->cast[0].thrown.fuse != FuseKind::Proximity) continue;
         const f32 r = def->cast[0].thrown.trigger_radius;
         if (grim::length(e.origin - pos) > r + margin || grim::length(e.origin - eye) > range) continue;
-        if (w.collision().trace(eye, e.origin, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit()) continue;
+        if (!w.path_clear(eye, e.origin)) continue;
         *at = e.origin;
         *trigger = r;
         return true;

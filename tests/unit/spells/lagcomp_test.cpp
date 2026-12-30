@@ -160,3 +160,32 @@ TEST_CASE("lag compensation: a bolt at what the client saw 8 ticks ago hits a st
     }
     unlag->reset();
 }
+
+TEST_CASE("lag compensation: the history holds the pose of a crouched and of a dead player as traces see them") {
+    stest::MapBuilder b;
+    b.room(Vec3(-512, -512, 0), Vec3(512, 512, 256));
+    b.spawn(Vec3(-300, 0, 40));
+    stest::Sim t(b.build());
+    const u32 standing = t.add("standing", Vec3(-200, 0, 40));
+    const u32 crouched = t.add("crouched", Vec3(0, 0, 40));
+    const u32 dead = t.add("dead", Vec3(200, 0, 40));
+    t.cmds[crouched].buttons |= kButtonDuck;
+    t.run(64);
+    REQUIRE(t.w->kill_player(dead));
+    t.run(1);
+    for (const u32 slot : {standing, crouched, dead}) {
+        CAPTURE(slot);
+        const u32 entity = GameWorld::player_entity_index(slot);
+        LagCompRecord rec;
+        REQUIRE(t.sw->history.sample(entity, t.w->entities().handle_of(entity).value,
+                                     static_cast<f64>(t.sw->history.newest_tick()), &rec));
+        CHECK((rec.alive != 0) == (slot != dead));
+        CHECK((rec.pose == static_cast<u8>(HitboxPose::Crouch)) == (slot == crouched));
+        CharacterHitboxSet live, recorded;
+        CHECK(ServerSpellTraceWorld::live_boxes(*t.w, *t.sw->hitboxes, entity, live) == (slot != dead));
+        if (slot == dead) continue;
+        t.sw->hitboxes->place(static_cast<HitboxPose>(rec.pose), rec.feet, rec.yaw, recorded);
+        REQUIRE(recorded.count == live.count);
+        for (u32 i = 0; i < live.count; ++i) CHECK(recorded.boxes[i].center == live.boxes[i].center);
+    }
+}
