@@ -9,7 +9,7 @@ and what is still open. The audit describes the state before; this document desc
 | Optimization proposals | 11 of 15 done, 1 done in part and otherwise rejected, 1 done but for two rows, 2 open |
 | Architecture changes, tools, testing gaps | done, but for two small points ([what is open](#6-what-is-open)) |
 | Tests | 759 → 816 test cases, and new checks for content builds, servers, network and memory |
-| Never run | Windows, Direct3D 11, Wayland, a real graphics card, a sound card, play between two machines |
+| Never run | the game on Windows, Direct3D 11, Wayland, a real graphics card, a sound card, play between two machines |
 
 1. [Results](#1-results)
 2. [Bugs](#2-bugs)
@@ -111,6 +111,9 @@ team away from the spawn points of the teams. In a sandbox game everybody then s
 everybody else, and the traffic doubled. Sunder was not affected. It is fixed and has a test (`game`). The network gate had
 not noticed, because it only knows a limit (40 KB/s), not the usual value.
 
+**Another one, found by CI on Windows.** The first version of L19 opened files for one program only, so nobody could read
+the log or copy the demo of a running server there. They are shared again.
+
 ## 3. Optimizations
 
 | Proposal | State |
@@ -194,8 +197,8 @@ would be a small step.
 
 **Never tried**
 
-* everything on Windows: MSVC, Direct3D 11, crash dumps, console, sleep between ticks. The code was only checked for
-  syntax with MinGW;
+* the game on Windows: Direct3D 11, crash dumps, console, sleep between ticks. CI builds it with MSVC and runs the tests
+  without a window there;
 * a real graphics card, so also the target of 60 FPS on an Intel HD 520 with 2 GB;
 * a sound card, Wayland, a laptop with two graphics cards;
 * two machines playing over a network;

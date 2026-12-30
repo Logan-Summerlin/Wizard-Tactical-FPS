@@ -13,6 +13,7 @@
 #include <psapi.h>
 
 #include <io.h>
+#include <share.h>
 
 #include "engine/core/memory.h"  // process_resident_bytes()
 
@@ -42,8 +43,8 @@ FILE* os_fopen(const char* path, const char* mode) {
     wchar_t wide_path[kMaxWidePath];
     wchar_t wide_mode[16];
     if (!widen(path, wide_path, kMaxWidePath) || !widen(mode, wide_mode, 16)) return nullptr;
-    FILE* file = nullptr;
-    return _wfopen_s(&file, wide_path, wide_mode) == 0 ? file : nullptr;
+    // Shared, unlike _wfopen_s: a running server's log can be read and its demo copied.
+    return _wfsopen(wide_path, wide_mode, _SH_DENYNO);
 }
 
 bool os_rename_replace(const char* from, const char* to) {
