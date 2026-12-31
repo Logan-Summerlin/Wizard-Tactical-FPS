@@ -167,6 +167,11 @@ u32 sunder_seal_after_cancel(const SunderRules& r, u32 progress);
 // ---- Mode config string (kCsModeState) ----
 // What the HUD shows, written by the server whenever it changes (never every
 // tick: the client computes the remaining time from the server tick).
+
+// SunderHud::planter and sealer when the other side channels: everyone hears the chant, but who it is, since when and
+// how far is that side's to know.
+inline constexpr u8 kHudSomeone = 255;
+
 struct SunderHud {
     MatchPhase phase = MatchPhase::Warmup;
     RoundEndReason result = RoundEndReason::None;
@@ -180,10 +185,10 @@ struct SunderHud {
     u32 buy_end_tick = 0;
     u32 rift_end_tick = 0;
     char rift_site = 0;
-    u8 planter = 0;  // slot + 1
+    u8 planter = 0;  // slot + 1, or kHudSomeone
     u32 plant_start_tick = 0;
     u32 plant_ticks = 0;
-    u8 sealer = 0;  // slot + 1
+    u8 sealer = 0;  // slot + 1, or kHudSomeone
     u32 seal_start_tick = 0;
     u32 seal_progress_base = 0;
     u32 seal_rate = 0;
@@ -196,6 +201,9 @@ struct SunderHud {
 bool sunder_hud_encode(const SunderState& s, const SunderRules& r, u8 match_winner, char* out, usize capacity);
 // Parses a kCsModeState string; false (and `out` untouched) when malformed.
 bool sunder_hud_decode(std::string_view text, SunderHud* out);
+// The kCsModeState string `text` as a player of `team` may read it: without the other side's plant or Seal
+// (kHudSomeone). Returns false when `text` is malformed.
+bool sunder_hud_for_team(std::string_view text, u8 team, grim::FixedString<kConfigStringLength>& out);
 // The kCsTeamGold string of a team: "<slot><gold>" per player, a character from '0' on and four hexadecimal digits.
 // Players beyond the length of a config string are left out (19 fit).
 void sunder_gold_append(grim::FixedString<kConfigStringLength>& text, u32 slot, u32 gold);

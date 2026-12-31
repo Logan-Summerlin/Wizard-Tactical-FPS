@@ -31,7 +31,7 @@ struct Bytes {
 void check_hud(const SunderHud& h) {
     check(h.phase < MatchPhase::Count && h.result < RoundEndReason::Count);
     check(h.winner < kTeamCount && h.match_winner < kTeamCount);
-    check(h.planter <= kMaxPlayers && h.sealer <= kMaxPlayers);
+    for (const u8 who : {h.planter, h.sealer}) check(who <= kMaxPlayers || who == kHudSomeone);
     check(h.rift_site == 0 || h.rift_site == 'A' || h.rift_site == 'B');
     for (const u8 l : h.loss_level) check(l < kLossBonusLevels);
     for (const u32 t : {0u, 1u, h.seal_start_tick, h.seal_start_tick + 1000u, 0xFFFFFFFFu}) {
@@ -42,10 +42,22 @@ void check_hud(const SunderHud& h) {
 void decode_hud(std::string_view text) {
     SunderHud h;
     h.round_number = 4242;
-    if (sunder_hud_decode(text, &h)) {
+    const bool ok = sunder_hud_decode(text, &h);
+    if (ok) {
         check_hud(h);
     } else {
         check(h.round_number == 4242);  // untouched
+    }
+    // In the words of a team: the same round, and nothing about the other side's channel.
+    for (u8 team = 0; team < kTeamCount; ++team) {
+        grim::FixedString<kConfigStringLength> said;
+        const bool told = sunder_hud_for_team(text, team, said);
+        check(!told || ok);
+        SunderHud t;
+        if (!told) continue;
+        check(sunder_hud_decode(said.view(), &t) && t.phase == h.phase && t.round_number == h.round_number);
+        check(team == kTeamCovenant || ((t.planter == 0 || t.planter == kHudSomeone) && t.plant_start_tick == 0));
+        check(team == kTeamWardens || ((t.sealer == 0 || t.sealer == kHudSomeone) && t.seal_rate == 0));
     }
 }
 

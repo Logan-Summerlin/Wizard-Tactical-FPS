@@ -76,8 +76,9 @@ void check_delta_chain(const NetFieldTable& t, u64 seed) {
 TEST_CASE("netfields: the tables are consistent and cover every byte of their structs") {
     CHECK(net_fields_self_check());
     // The number travels as the entity gap, the ticks in the snapshot header and the event group; the rest is padding.
-    check_coverage(entity_state_fields(),
-                   {{offsetof(EntityState, number), 2}, {offsetof(EntityState, pos) + offsetof(Trajectory, pad), 3}});
+    check_coverage(entity_state_fields(), {{offsetof(EntityState, number), 2},
+                                           {offsetof(EntityState, pad), 1},
+                                           {offsetof(EntityState, pos) + offsetof(Trajectory, pad), 3}});
     check_coverage(player_state_fields(), {{offsetof(PlayerState, server_tick), 4},
                                            {offsetof(PlayerState, pad), 2},
                                            {offsetof(PlayerState, pad2), 2},

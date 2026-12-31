@@ -13,6 +13,7 @@
 #include "game/shared/items.h"
 #include "game/shared/move_vars.h"
 #include "game/shared/player_step.h"
+#include "game/shared/team_strings.h"
 #include "game/shared/usercmd.h"
 
 namespace game {
@@ -21,7 +22,7 @@ namespace game {
 
 // NetConnectionConfig::protocol_version of the game protocol (Hello/Welcome
 // reject other values). Bump on any wire change.
-inline constexpr u32 kNetGameProtocol = 0x53500005u;  // "SP" v5: gold per team, zoom data of the items
+inline constexpr u32 kNetGameProtocol = 0x53500006u;  // "SP" v6: strings in the words of a team, dated by tick
 
 // Unreliable payload budget (engine/net kNetMaxUnreliablePayload = 1,200 - 10 header bytes).
 inline constexpr u32 kNetGamePayloadBytes = 1190;
@@ -103,22 +104,21 @@ u32 net_write_cmd_packet(const NetCmdPacket& msg, u8* out, u32 capacity);
 // Rejects counts outside 1..3 and command numbers that do not increase by 1.
 bool net_read_cmd_packet(const u8* data, u32 size, NetCmdPacket* out);
 
-// One config string update: text of string `index` as of server serial `serial`.
+// One config string update: the text of string `index` as of server tick `tick`. The tick and not the serial of the
+// server's table goes over the wire, because the serial also counts changes the client may not know of.
 struct NetConfigString {
     u16 index = 0;
-    u32 serial = 0;
-    std::string_view text;  // borrowed (encoder: the ConfigStrings table; decoder: the message buffer copy)
+    u32 tick = 0;
+    std::string_view text;  // borrowed (encoder: the table; decoder: the message buffer copy)
 };
 
 // kSvcConfigStrings (reliable): entries in ascending index order.
-// Encoder: every string of `cs` that `team` may read and whose modified_serial is in (from_serial, cs.serial()].
-u32 net_write_config_strings(u16 gamestate_id, const ConfigStrings& cs, u32 from_serial, u8 team, u8* out,
-                             u32 capacity);
+// Encoder: the secret strings of the team and every other one modified after `from_serial`.
+u32 net_write_config_strings(u16 gamestate_id, u32 tick, const TeamStrings& cs, u32 from_serial, u8* out, u32 capacity);
 // Decoder: calls fn(user, entry) per string (entry.text is valid during the call only; control characters are replaced
 // with '?').
 using NetConfigStringFn = void (*)(void* user, const NetConfigString& entry);
-bool net_read_config_strings(const u8* data, u32 size, u16* gamestate_id, u32* cs_serial, NetConfigStringFn fn,
-                             void* user);
+bool net_read_config_strings(const u8* data, u32 size, u16* gamestate_id, u32* tick, NetConfigStringFn fn, void* user);
 
 // ---- Gamestate ----
 
@@ -135,7 +135,6 @@ struct NetGamestateInfo {
     u64 map_hash = 0;  // BspMap::simulation_hash()
     MoveVars move_vars = move_vars_default();
     GameRules rules;
-    u32 cs_serial = 0;              // ConfigStrings::serial() of the strings below
     u32 item_count = 0;             // ItemTable entries (ids 0..count-1)
     PlayerItem items[kCsMaxItems];  // per item id, for the prediction
 };
@@ -151,8 +150,8 @@ struct NetBaselines {
 const EntityState& net_default_entity_state();
 const PlayerState& net_default_player_state();
 
-// Writes a kSvcGamestate message (without the strings of one team only: the first snapshots bring those). Returns the
-// byte size, or 0 when it does not fit.
+// Writes a kSvcGamestate message (without the secret strings: the first snapshots bring those). Returns the byte size, or
+// 0 when it does not fit.
 u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, const NetBaselines& baselines, u8* out,
                         u32 capacity);
 // Parses a kSvcGamestate message. `cs` is cleared and filled; `baselines`

@@ -279,7 +279,7 @@ private:
     grim::Status load_gamestate_map();
     void handle_config_strings(const u8* data, u32 size);
     void handle_snapshot(const u8* data, u32 size, f64 now);
-    void apply_config_string(u32 index, u32 serial, std::string_view text);
+    void apply_config_string(const NetConfigString& string);
     void reconcile(const Frame& frame);
     void note_prediction_error(u32 ack, u32 kind, f32 err);
     void generate_commands(f64 now, f64 dt, CmdSource* input);
@@ -304,7 +304,7 @@ private:
     // Gamestate.
     NetGamestateInfo gamestate_;
     ConfigStrings cs_;
-    u32 cs_serials_[kCsCount] = {};
+    u32 cs_ticks_[kCsCount] = {};  // the server tick each string is from
     MoveVars move_vars_ = move_vars_default();
     GameRules rules_;
     grim::SharedBspMap map_;

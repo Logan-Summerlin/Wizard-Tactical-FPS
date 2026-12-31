@@ -8,6 +8,7 @@
 
 #include "engine/core/cvar.h"
 #include "engine/core/rng.h"
+#include "game/server/sv_relevancy.h"
 #include "game/server/sv_spell.h"
 #include "game/shared/net_fields.h"
 #include "game/shared/status.h"
@@ -19,14 +20,6 @@ using namespace netsim_test;
 
 namespace {
 
-SimOptions perfect_network(u32 clients) {
-    SimOptions o;
-    o.lag_ms = 0.0f;
-    o.loss_pct = 0.0f;
-    o.clients = clients;
-    return o;
-}
-
 // What the server sent about one of its ticks.
 struct ServerFrame {
     PlayerState players[kMaxPlayers];
@@ -34,20 +27,12 @@ struct ServerFrame {
     std::vector<SnapshotEntity> entities;
 };
 
-// As replicated_type() in sv_net.cpp.
-bool replicated(const EntityState& s) {
-    const EntityType type = static_cast<EntityType>(s.type);
-    const bool point = type == EntityType::Info || type == EntityType::Trigger || type == EntityType::Light;
-    if (type == EntityType::Effect) return s.brush_model >= 0;
-    return !point || s.model_id != 0;
-}
-
 ServerFrame capture(const GameWorld& w) {
     ServerFrame f;
     for (u32 s = 0; s < kMaxPlayers; ++s) f.valid[s] = w.fill_player_state(s, f.players[s]);
     for (u32 i = 1; i < w.entities().high_water(); ++i) {
         SnapshotEntity e;
-        if (!w.fill_entity_state(i, e.state) || !replicated(e.state)) continue;
+        if (!w.fill_entity_state(i, e.state) || !replicated_type(e.state)) continue;
         e.number = static_cast<u16>(i);
         net_quantize_copy(entity_state_fields(), &e.state, &e.state);
         f.entities.push_back(e);
@@ -99,6 +84,7 @@ TEST_CASE("netsim: clients stay connected and predict, reconcile and interpolate
         o.jitter_ms = k.jitter;
         o.loss_pct = k.loss;
         o.duplicate_pct = k.dup;
+        o.occlusion = false;  // every entity, to compare
         Sim sim(o);
         std::map<u32, ServerFrame> history;
         u32 compared[3] = {}, last_tick[3] = {};
@@ -116,6 +102,13 @@ TEST_CASE("netsim: clients stay connected and predict, reconcile and interpolate
         });
         CHECK(sim.unexpected_disconnects() == 0);
         CHECK(sim.server->stats().disconnects == 0);
+        for (u32 i = 0; i < 3; ++i) {
+            // An honest client's view of the past is hardly ever corrected, and it never floods.
+            NetServerClientInfo info;
+            REQUIRE(sim.server->client_info(i, &info));
+            CHECK(info.cmds_view_clamped * 100 <= (k.loss > 5.0f ? info.cmds_received : 0));
+            CHECK(info.messages_flooded == 0);
+        }
         u64 stale = 0;
         for (u32 i = 0; i < 3; ++i) {
             const NetClient& c = sim.bots[i]->client();
@@ -304,61 +297,6 @@ TEST_CASE("netsim: a released transport is never used again") {
 }
 
 namespace {
-
-// A hand-driven connection that speaks the protocol badly on purpose.
-struct RawClient {
-    Sim& sim;
-    grim::LoopbackTransport link;
-    grim::NetConnection conn;
-    bool connected = false;
-    bool closed = false;
-    u16 gamestate_id = 0;
-
-    explicit RawClient(Sim& s, const char* auth = "b=" GAME_BUILD_ID "&p=") : sim(s), link(*s.hub) {
-        grim::PeerId peer = 0;
-        REQUIRE(link.connect(grim::NetAddress::loopback(), &peer).ok());
-        grim::NetConnectionConfig cc;
-        cc.protocol_version = kNetGameProtocol;
-        cc.clock = &sim.clock;
-        conn.init_client(link, peer, cc, "mallory", false, auth);
-    }
-    // Runs the simulation with this client's messages pumped.
-    void run(f64 seconds) {
-        sim.run(seconds, [this] { pump(); });
-    }
-    // Answers the gamestate, so the server spawns the client.
-    void begin(u32 rate) {
-        run(0.25);
-        REQUIRE(gamestate_id != 0);
-        NetBegin b;
-        b.gamestate_id = gamestate_id;
-        b.rate = rate;
-        u8 buf[64];
-        REQUIRE(conn.send_reliable(buf, net_write_begin(b, buf, sizeof(buf))));
-        run(0.25);
-    }
-
-private:
-    void pump() {
-        grim::NetEvent ev;
-        grim::NetMessage m;
-        while (link.poll(&ev)) {
-            if (!conn.process(ev, &m)) continue;
-            if (m.type == grim::NetMessageType::Connected) connected = true;
-            if (m.type == grim::NetMessageType::Disconnected) closed = true;
-            if (m.type == grim::NetMessageType::Reliable && m.size >= 7 && m.data[0] == kSvcGamestate) {
-                grim::BitReader r(m.data, m.size);
-                char build[32];
-                r.read_u8();
-                r.read_u32();
-                r.read_u32();
-                REQUIRE(r.read_string(build, sizeof(build), 31));
-                gamestate_id = r.read_u16();
-            }
-        }
-        if (conn.update(&m) && m.type == grim::NetMessageType::Disconnected) closed = true;
-    }
-};
 
 // Sets a cvar for the length of a test.
 struct CvarScope {
@@ -686,7 +624,7 @@ TEST_CASE("netsim: a kill in a tick with more events than fit arrives at once, a
     CHECK(later == 1);
 }
 
-TEST_CASE("netsim: what a client cannot see or hear is not told: silent steps, the place of a kill") {
+TEST_CASE("netsim: what a client cannot see or hear is not told: silent steps, who steps, the place of a kill") {
     SimOptions o = perfect_network(2);
     o.behavior = HeadlessBehavior::Idle;
     o.build_map = build_two_room_map;
@@ -698,8 +636,8 @@ TEST_CASE("netsim: what a client cannot see or hear is not told: silent steps, t
     for (const auto& b : sim.bots)
         clients[b->client().own_entity() == GameWorld::player_entity_index(west) ? 0 : 1] = &b->client();
     struct Heard {
-        u32 silent = 0, loud = 0;
-        Vec3 near_kill, far_kill;
+        u32 silent = 0, loud = 0, anonymous = 0;
+        Vec3 near_kill, far_kill, step;
     } heard[2];
     const Vec3 here = w.player(east)->pm.origin;
     const Vec3 far_away(9000.0f, 0.0f, 40.0f);  // east of the wall and out of earshot
@@ -724,16 +662,25 @@ TEST_CASE("netsim: what a client cannot see or hear is not told: silent steps, t
             for (const GameEvent& e : clients[i]->events()) {
                 if (e.type == GameEventType::Footstep && e.entity == walker)
                     ++(e.iparam ? heard[i].loud : heard[i].silent);
+                if (e.type == GameEventType::Footstep && !e.entity.valid()) {
+                    ++heard[i].anonymous;
+                    heard[i].step = e.position;
+                }
                 if (e.type == GameEventType::Kill)
                     (e.iparam == 2 ? heard[i].far_kill : heard[i].near_kill) = e.position;
             }
         }
     });
+    // Through the wall it is one sound, of nobody, from about there.
     CHECK(heard[0].silent == 0);
-    CHECK(heard[0].loud == 1);
+    CHECK(heard[0].loud == 0);
+    CHECK(heard[0].anonymous == 1);
+    CHECK(heard[0].step != here);
+    CHECK(length(heard[0].step - here) < 64.0f);
     CHECK(length(heard[0].near_kill - here) < 1.0f);  // within earshot
     CHECK(heard[0].far_kill == Vec3());
     CHECK(heard[1].silent == 1);  // the walker itself
+    CHECK(heard[1].loud == 1);
     CHECK(length(heard[1].far_kill - far_away) < 1.0f);
 }
 

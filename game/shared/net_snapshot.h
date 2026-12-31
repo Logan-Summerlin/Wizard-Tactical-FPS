@@ -27,7 +27,6 @@ struct SnapshotHeader {
     u16 cmd_lost = 0;              // cumulative command numbers never received (wraps)
     u16 choked = 0;                // cumulative snapshots skipped by the client's rate (wraps)
     u16 server_frame_us10 = 0;     // server frame time of the previous tick in 10 us units (saturates)
-    u32 cs_serial = 0;             // ConfigStrings::serial() on the server
     u32 events_complete_tick = 0;  // newest tick whose events the client now has completely
 };
 
@@ -52,8 +51,9 @@ struct SnapshotEncodeInput {
     SnapshotHeader header;                // events_complete_tick is computed by the encoder
     const MoveVars* move_vars = nullptr;  // non-null: written (sets kSnapMoveVars)
     const GameRules* rules = nullptr;     // non-null: written (sets kSnapRules)
-    // With cs_from_serial: the strings the player's team may read, modified in (from, header.cs_serial].
-    const ConfigStrings* config_strings = nullptr;
+    // The strings in the words of the player's team: those modified after cs_from_serial are written, and the secret
+    // ones also while no acknowledged snapshot shows the player in this team.
+    const TeamStrings* config_strings = nullptr;
     u32 cs_from_serial = 0;
     const PlayerState* base_player = nullptr;  // nullptr: the default PlayerState
     const PlayerState* player = nullptr;       // nullptr: the default (kSnapNoPlayer is set)

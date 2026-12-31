@@ -110,10 +110,10 @@ struct EntityState {
     u8 event_seq = 0;    // increments per entity event (send the low 2 bits)
     u8 health_frac = 0;  // 0..255 health fraction (dummies, breakables; 0 for players)
     u8 duck_frac = 0;    // characters: PmoveState::duck_amount as unorm8
-    u8 item_slot = 0;    // characters: held inventory index + 1 (0 none)
-    u16 held_item = 0;   // characters: ItemTable id + 1 of the held item (0 none)
-    u16 mode_bits = 0;   // EntityModeBits (game modes: spotting, the Rift Seed, zoom glint)
-    Trajectory pos;      // projectiles/movers: authoritative trajectory (Stationary otherwise)
+    u8 pad = 0;
+    u16 held_item = 0;  // characters: ItemTable id + 1 of the held item (0 none)
+    u16 mode_bits = 0;  // EntityModeBits (game modes: spotting, the Rift Seed, zoom glint)
+    Trajectory pos;     // projectiles/movers: authoritative trajectory (Stationary otherwise)
 };
 static_assert(std::is_trivially_copyable_v<EntityState>, "EntityState must be POD");
 static_assert(std::is_standard_layout_v<EntityState>, "EntityState must be standard layout");

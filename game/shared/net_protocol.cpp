@@ -224,13 +224,11 @@ bool net_read_cmd_packet(const u8* data, u32 size, NetCmdPacket* out) {
 
 namespace {
 
-void write_cs_entries(grim::BitWriter& w, const ConfigStrings& cs, u32 from_serial, u32 to_serial, u8 team) {
+void write_cs_entries(grim::BitWriter& w, const TeamStrings& cs, u32 from_serial) {
     for (u32 i = 0; i < kCsCount; ++i) {
-        const u32 serial = cs.modified_serial(i);
-        if (serial <= from_serial || serial > to_serial || !config_string_visible(i, team)) continue;
+        if (cs.modified_serial(i) <= from_serial && !config_string_secret(i)) continue;
         w.write_bool(true);
         w.write_var_u32(i);
-        w.write_var_u32(to_serial - serial);
         w.write_string(cs.get(i), kMaxCsText);
     }
     w.write_bool(false);
@@ -238,7 +236,7 @@ void write_cs_entries(grim::BitWriter& w, const ConfigStrings& cs, u32 from_seri
 
 // Reads entries until the end bit; calls fn per entry. Text is copied into
 // `scratch` (kConfigStringLength) and sanitised.
-bool read_cs_entries(grim::BitReader& r, u32 to_serial, u32 max_entries, NetConfigStringFn fn, void* user) {
+bool read_cs_entries(grim::BitReader& r, u32 tick, u32 max_entries, NetConfigStringFn fn, void* user) {
     u32 count = 0;
     u32 prev = 0;
     bool first = true;
@@ -249,9 +247,8 @@ bool read_cs_entries(grim::BitReader& r, u32 to_serial, u32 max_entries, NetConf
             return false;
         }
         const u32 index = r.read_var_u32();
-        const u32 back = r.read_var_u32();
         if (!r.read_string(text, sizeof(text), kMaxCsText)) return false;
-        if (r.has_error() || index >= kCsCount || back > to_serial || (!first && index <= prev)) {
+        if (r.has_error() || index >= kCsCount || (!first && index <= prev)) {
             r.set_error();
             return false;
         }
@@ -260,7 +257,7 @@ bool read_cs_entries(grim::BitReader& r, u32 to_serial, u32 max_entries, NetConf
         sanitize_text(text);
         NetConfigString e;
         e.index = static_cast<u16>(index);
-        e.serial = to_serial - back;
+        e.tick = tick;
         e.text = std::string_view(text);
         if (fn) fn(user, e);
     }
@@ -269,26 +266,25 @@ bool read_cs_entries(grim::BitReader& r, u32 to_serial, u32 max_entries, NetConf
 
 }  // namespace
 
-u32 net_write_config_strings(u16 gamestate_id, const ConfigStrings& cs, u32 from_serial, u8 team, u8* out,
+u32 net_write_config_strings(u16 gamestate_id, u32 tick, const TeamStrings& cs, u32 from_serial, u8* out,
                              u32 capacity) {
     grim::BitWriter w(out, capacity);
     w.write_u8(kSvcConfigStrings);
     w.write_u16(gamestate_id);
-    w.write_var_u32(cs.serial());
-    write_cs_entries(w, cs, from_serial, cs.serial(), team);
+    w.write_u32(tick);
+    write_cs_entries(w, cs, from_serial);
     return w.overflowed() ? 0 : net_bytes(w);
 }
 
-bool net_read_config_strings(const u8* data, u32 size, u16* gamestate_id, u32* cs_serial, NetConfigStringFn fn,
-                             void* user) {
+bool net_read_config_strings(const u8* data, u32 size, u16* gamestate_id, u32* tick, NetConfigStringFn fn, void* user) {
     grim::BitReader r(data, size);
     if (!begin_message(r, kSvcConfigStrings)) return false;
     const u16 id = r.read_u16();
-    const u32 serial = r.read_var_u32();
+    const u32 at = r.read_u32();
     if (r.has_error()) return false;
     if (gamestate_id) *gamestate_id = id;
-    if (cs_serial) *cs_serial = serial;
-    return read_cs_entries(r, serial, kCsCount, fn, user);
+    if (tick) *tick = at;
+    return read_cs_entries(r, at, kCsCount, fn, user);
 }
 
 // ---- Gamestate ----
@@ -317,11 +313,10 @@ u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, c
         w.write_u8(static_cast<u8>(item.slot));
         w.write_u8(item.zoom_levels);
     }
-    // Every non-empty config string (as of cs.serial()).
-    w.write_var_u32(cs.serial());
+    // Every non-empty config string that is for everyone.
     for (u32 i = 0; i < kCsCount; ++i) {
         const std::string_view s = cs.get(i);
-        if (s.empty() || i >= kCsTeamGold) continue;
+        if (s.empty() || config_string_secret(i)) continue;
         w.write_bool(true);
         w.write_var_u32(i);
         w.write_string(s, kMaxCsText);
@@ -391,7 +386,6 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
         if (!ok) return false;
     }
     if (g.map_name.empty()) return false;
-    g.cs_serial = r.read_var_u32();
     cs->clear();
     u32 count = 0;
     char text[kConfigStringLength];
@@ -400,7 +394,10 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
         if (++count > kCsCount) return false;
         const u32 index = r.read_var_u32();
         if (!r.read_string(text, sizeof(text), kMaxCsText)) return false;
-        if (r.has_error() || index >= kCsTeamGold || static_cast<i32>(index) <= prev_index) return false;
+        if (r.has_error() || index >= kCsCount || config_string_secret(index) ||
+            static_cast<i32>(index) <= prev_index) {
+            return false;
+        }
         prev_index = static_cast<i32>(index);
         sanitize_text(text);
         cs->set(index, text);

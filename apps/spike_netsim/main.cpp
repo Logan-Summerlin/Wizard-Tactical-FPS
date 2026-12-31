@@ -19,6 +19,7 @@
 #include "engine/net/loopback_transport.h"
 #include "game/client_net/cl_cvars.h"
 #include "game/client_net/headless_client.h"
+#include "game/server/map_rules.h"
 #include "game/server/sv_main.h"
 #include "game/server/sv_net.h"
 
@@ -114,6 +115,7 @@ struct ClientSlot {
     f64 rtt_sum = 0.0;
     u64 rtt_samples = 0;
     u64 alloc_frames = 0;
+    u64 frames = 0;
 };
 
 struct Result {
@@ -152,6 +154,9 @@ struct Result {
     u64 waypoints = 0, stuck = 0;
     // Interpolation.
     u64 interp_frames = 0, extrapolated = 0, frozen = 0, underflow = 0, backwards = 0;
+    // What the clients are told of the others, against what their players can see (in-process only).
+    u64 seen = 0, seen_missing = 0;   // characters in sight, and of them those the client did not know
+    u64 hidden = 0, hidden_told = 0;  // characters behind walls, and of them those the client knew
     // Clock.
     f64 clock_err_sum = 0.0, clock_abs_sum = 0.0, clock_abs_max = 0.0;
     u64 clock_samples = 0;
@@ -161,7 +166,7 @@ struct Result {
     f64 down[kMaxClients] = {};
     // Gate.
     bool pass = false;
-    bool gate_connect = false, gate_pred = false, gate_tick = false, gate_bw = false;
+    bool gate_connect = false, gate_pred = false, gate_tick = false, gate_bw = false, gate_sight = false;
     f64 rate_excl = 0.0, rate_all = 0.0;
 };
 
@@ -355,6 +360,83 @@ void wait_until(f64 t) {
     if (t > now) std::this_thread::sleep_for(std::chrono::microseconds(static_cast<i32>((t - now) * 1e6)));
 }
 
+// ---- Sight ----
+
+// Compares what a client shows with what its player would see in the server's world: the other characters where they
+// were at the client's interpolation time, seen from the predicted eye. An enemy who is in sight and missing would pop
+// into view; one who is behind a wall and known is what a wall hack could show.
+class SightAudit {
+public:
+    SightAudit() = default;
+    ~SightAudit() { reset(); }
+    SightAudit(const SightAudit&) = delete;
+    SightAudit& operator=(const SightAudit&) = delete;
+    void reset() {
+        if (map_) grim::mem_delete(map_);
+        map_ = nullptr;
+    }
+    // After a tick of the server.
+    void record(const game::GameWorld& w) {
+        if (!map_) map_ = grim::mem_new<game::MapSight>(grim::MemTag::Network, w, grim::MemTag::Network);
+        Tick& t = ticks_[w.tick() % kTicks];
+        t.tick = w.tick();
+        for (u32 slot = 0; slot < game::kMaxPlayers; ++slot) {
+            const game::PlayerComponent* p = w.player(slot);
+            t.alive[slot] = p && p->alive;
+            if (!t.alive[slot]) continue;
+            t.origin[slot] = p->pm.origin;
+            t.top[slot] = game::pmove_hull_maxs(p->pm).z;
+        }
+    }
+    void check(const game::NetClient& c, Result* r) const {
+        const game::LocalView& view = c.local_view();
+        if (!map_ || !c.active() || !view.valid || !view.state.alive) return;
+        const f64 time = c.interpolation_tick();
+        const u32 tick = time > 0.0 ? static_cast<u32>(time) : 0u;
+        const Tick& a = ticks_[tick % kTicks];
+        const Tick& b = ticks_[(tick + 1) % kTicks];
+        if (a.tick != tick || b.tick != tick + 1) return;
+        const f32 fraction = static_cast<f32>(time - static_cast<f64>(tick));
+        const grim::Vec3 eye = view.origin + grim::Vec3(0.0f, 0.0f, view.view_offset);
+        for (u32 slot = 0; slot < game::kMaxPlayers; ++slot) {
+            if (slot == view.state.slot || !a.alive[slot] || !b.alive[slot]) continue;
+            if (grim::length(b.origin[slot] - a.origin[slot]) > 64.0f) continue;  // a new life
+            const bool in_sight = sees(eye, a.origin[slot] + (b.origin[slot] - a.origin[slot]) * fraction, b.top[slot]);
+            bool known = false;
+            for (u32 i = 0; i < c.entity_count(); ++i) {
+                known = known || c.entity(i).number == game::GameWorld::player_entity_index(slot);
+            }
+            ++(in_sight ? r->seen : r->hidden);
+            if (in_sight && !known) ++r->seen_missing;
+            if (!in_sight && known) ++r->hidden_told;
+        }
+    }
+
+private:
+    static constexpr u32 kTicks = 128;
+    struct Tick {
+        u32 tick = 0;
+        bool alive[game::kMaxPlayers] = {};
+        grim::Vec3 origin[game::kMaxPlayers];
+        f32 top[game::kMaxPlayers] = {};  // of the hull, above the origin
+    };
+
+    // A grid of points on the body, as wide as the hull.
+    bool sees(grim::Vec3 eye, grim::Vec3 body, f32 top) const {
+        const grim::Vec3 to = body - eye;
+        const grim::Vec3 side = grim::normalize_or(grim::Vec3(-to.y, to.x, 0.0f), grim::Vec3(0.0f, 1.0f, 0.0f));
+        for (const f32 up : {0.9f, 0.4f, -0.2f, -0.9f}) {
+            for (const f32 across : {0.0f, -15.0f, 15.0f, -7.5f, 7.5f}) {
+                if (map_->clear_of_walls(eye, body + side * across + grim::Vec3(0.0f, 0.0f, up * top))) return true;
+            }
+        }
+        return false;
+    }
+
+    game::MapSight* map_ = nullptr;
+    Tick ticks_[kTicks];
+};
+
 // ---- The simulation ----
 
 struct Harness {
@@ -369,6 +451,7 @@ struct Harness {
     f64 last_tick_time = 0.0;
     grim::u32 last_tick = 0;
     ClientSlot clients[kMaxClients];
+    SightAudit sight;
 
     bool in_process() const { return opt.connect == nullptr; }
 
@@ -381,7 +464,10 @@ struct Harness {
             if (t.last_allocs > 0) ++r->server_alloc_ticks;
         }
         last_tick_time = grim::time_seconds();
-        if (game::GameWorld* w = game::sv_world()) last_tick = w->tick();
+        if (game::GameWorld* w = game::sv_world()) {
+            last_tick = w->tick();
+            sight.record(*w);
+        }
         GRIM_UNUSED(now);
     }
 
@@ -522,6 +608,7 @@ struct Harness {
                 grim::mem_begin_frame();
                 s.bot->update(now);
                 if (measure && grim::mem_frame_alloc_count() > 0) ++s.alloc_frames;
+                if (measure && in_process() && ++s.frames % 4 == 0) sight.check(s.bot->client(), r);
                 s.next_frame += s.frame_dt;
                 if (now - s.next_frame > 0.25) s.next_frame = now;
                 const game::NetClient& c = s.bot->client();
@@ -726,7 +813,8 @@ struct Harness {
         const f64 tick_avg = in_process() ? r.tick.avg() : r.header_tick.avg();
         r.gate_tick = tick_avg <= 2.0;
         r.gate_bw = r.down_avg_max <= 40000.0;
-        r.pass = r.gate_connect && r.gate_pred && r.gate_tick && r.gate_bw;
+        r.gate_sight = r.seen_missing * 1000 <= r.seen;
+        r.pass = r.gate_connect && r.gate_pred && r.gate_tick && r.gate_bw && r.gate_sight;
     }
 };
 
@@ -813,6 +901,16 @@ void print_result(const Options& o, const Result& r, FILE* out, bool markdown) {
                      bullet, r.clock_err_sum / static_cast<f64>(r.clock_samples),
                      r.clock_abs_sum / static_cast<f64>(r.clock_samples), r.clock_abs_max);
     }
+    if (inproc && r.seen + r.hidden) {
+        std::fprintf(
+            out,
+            "%ssight: %llu characters in view, %llu of them unknown to the client (%.3f%%); %llu behind walls, "
+            "%.1f%% of them known\n",
+            bullet, static_cast<unsigned long long>(r.seen), static_cast<unsigned long long>(r.seen_missing),
+            r.seen ? 100.0 * static_cast<f64>(r.seen_missing) / static_cast<f64>(r.seen) : 0.0,
+            static_cast<unsigned long long>(r.hidden),
+            r.hidden ? 100.0 * static_cast<f64>(r.hidden_told) / static_cast<f64>(r.hidden) : 0.0);
+    }
     std::fprintf(out, "%sinputs: %u route bunny-hop bots (%llu waypoints reached, %llu stuck events), %u random bots\n",
                  bullet, r.route_bots, static_cast<unsigned long long>(r.waypoints),
                  static_cast<unsigned long long>(r.stuck), r.random_bots);
@@ -827,9 +925,10 @@ void print_result(const Options& o, const Result& r, FILE* out, bool markdown) {
     if (r.cond.gate) {
         std::fprintf(out,
                      "%sgate: connections %s, prediction %s (%.3f%% < 1%%), server tick %s (%.3f <= 2 ms), bandwidth "
-                     "%s (%.2f <= 40 KB/s)\n",
+                     "%s (%.2f <= 40 KB/s), sight %s (unknown in view <= 0.1%%)\n",
                      bullet, r.gate_connect ? "ok" : "FAIL", r.gate_pred ? "ok" : "FAIL", r.rate_excl * 100.0,
-                     r.gate_tick ? "ok" : "FAIL", tick_avg, r.gate_bw ? "ok" : "FAIL", r.down_avg_max / 1000.0);
+                     r.gate_tick ? "ok" : "FAIL", tick_avg, r.gate_bw ? "ok" : "FAIL", r.down_avg_max / 1000.0,
+                     r.gate_sight ? "ok" : "FAIL");
     }
     if (markdown) std::fprintf(out, "\n");
 }
@@ -959,6 +1058,7 @@ int main(int argc, char** argv) {
             wait_until(grim::time_seconds() + 0.005);
         }
         game::sv_set_net_hook(nullptr);
+        h.sight.reset();
         game::sv_shutdown();
         if (h.server) grim::mem_delete(h.server);
         if (h.server_net) {

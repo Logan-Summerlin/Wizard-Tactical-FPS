@@ -81,7 +81,6 @@ const NetField kEntityStateFields[] = {
     f_uint("anim_seq", ES(anim_seq), 2, 16),
     f_uint("health_frac", ES(health_frac), 1, 8),
     f_uint("held_item", ES(held_item), 2, 16),
-    f_uint("item_slot", ES(item_slot), 1, 8),
     f_sint("mins.x", ES(mins) + 0, 2, 16),
     f_sint("mins.y", ES(mins) + 2, 2, 16),
     f_sint("mins.z", ES(mins) + 4, 2, 16),

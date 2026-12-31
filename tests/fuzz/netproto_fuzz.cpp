@@ -87,19 +87,29 @@ void on_config_string(void* user, const NetConfigString& e) {
     check(e.index < kCsCount && e.index > s.last);
     check(e.text.size() < kConfigStringLength && printable(e.text));
     s.last = e.index;
-    if (config_string_visible(e.index, kTeamCovenant)) check(s.table->set(e.index, e.text));
+    check(s.table->set(e.index, e.text));
 }
 
 struct ConfigStringsMessage {
     u16 id = 0;
+    u32 tick = 0;
     ConfigStrings table;
 };
+
+// `table` in the words of the Covenant, whose players have the even slots.
+const TeamStrings& covenant_strings(const ConfigStrings& table) {
+    static TeamStrings strings;
+    u8 slot_team[kMaxPlayers];
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) slot_team[slot] = slot % 2 ? kTeamWardens : kTeamCovenant;
+    strings.reset(kTeamCovenant);
+    strings.refresh(table, slot_team);
+    return strings;
+}
 
 bool read_strings(const u8* data, u32 size, ConfigStringsMessage* m) {
     m->table.clear();
     StringSink sink{&m->table};
-    u32 serial = 0;
-    const bool ok = net_read_config_strings(data, size, &m->id, &serial, &on_config_string, &sink);
+    const bool ok = net_read_config_strings(data, size, &m->id, &m->tick, &on_config_string, &sink);
     check(net_read_config_strings(data, size, nullptr, nullptr, nullptr, nullptr) == ok);  // all optional
     return ok;
 }
@@ -107,7 +117,7 @@ bool read_strings(const u8* data, u32 size, ConfigStringsMessage* m) {
 bool decode_config_strings(const u8* data, u32 size, bool ours) {
     return check_round_trip<ConfigStringsMessage>(
         data, size, ours, read_strings, [](const ConfigStringsMessage& m, u8* out, u32 capacity) {
-            return net_write_config_strings(m.id, m.table, 0, kTeamCovenant, out, capacity);
+            return net_write_config_strings(m.id, m.tick, covenant_strings(m.table), 0, out, capacity);
         });
 }
 
@@ -196,12 +206,14 @@ u32 gen_config_strings(Reader& in) {
     read_config_strings(in, 24, kCsCount + 2, &g_cs);  // a few out-of-range indices (rejected by set)
     const u16 id = in.u16();
     const u32 from = in.u8() % (g_cs.serial() + 1);
-    const u32 n = net_write_config_strings(id, g_cs, from, kTeamCovenant, g_encoded, kBufBytes);
+    const u32 tick = in.u32();
+    const TeamStrings& strings = covenant_strings(g_cs);
+    const u32 n = net_write_config_strings(id, tick, strings, from, g_encoded, kBufBytes);
     static ConfigStringsMessage got;
-    check(read_strings(g_encoded, n, &got) && got.id == id);
-    for (u32 i = 0; i < kCsCount; ++i) {  // exactly the strings modified after `from` that the team may read
-        const bool sent = g_cs.modified_serial(i) > from && config_string_visible(i, kTeamCovenant);
-        check(got.table.get(i) == (sent ? net_text(g_cs.get(i)) : std::string()));
+    check(read_strings(g_encoded, n, &got) && got.id == id && got.tick == tick);
+    for (u32 i = 0; i < kCsCount; ++i) {  // the strings modified after `from` and the secrets, as the team reads them
+        const bool sent = g_cs.modified_serial(i) > from || config_string_secret(i);
+        check(got.table.get(i) == (sent ? net_text(strings.get(i)) : std::string()));
     }
     return n;
 }
@@ -250,7 +262,7 @@ u32 gen_gamestate(Reader& in) {
     if (!ok) return n;
     const NetGamestateInfo& d = got.info;
     check(d.sim_version == g.sim_version && d.server_tick == g.server_tick && d.client_slot == g.client_slot &&
-          d.map_name == name && d.map_hash == g.map_hash && d.cs_serial == g_sent.cs.serial());
+          d.map_name == name && d.map_hash == g.map_hash);
     move_vars_sanitize(g.move_vars);
     game_rules_sanitize(g.rules);
     check(move_vars_equal(g.move_vars, d.move_vars) && rules_bits_equal(g.rules, d.rules));
@@ -262,7 +274,9 @@ u32 gen_gamestate(Reader& in) {
         check(d.items[i].move_speed_zoomed == expected(g.items[i].move_speed_zoomed, 0.0f));
         check(d.items[i].slot == g.items[i].slot && d.items[i].zoom_levels == g.items[i].zoom_levels);
     }
-    for (u32 i = 0; i < kCsTeamGold; ++i) check(got.cs.get(i) == net_text(g_sent.cs.get(i)));
+    for (u32 i = 0; i < kCsCount; ++i) {  // never what only one side may know
+        check(got.cs.get(i) == (config_string_secret(i) ? std::string() : net_text(g_sent.cs.get(i))));
+    }
     for (u32 i = 0; i < kMaxEntities; ++i) {
         check(got.baselines.valid[i] == b.valid[i]);
         check(!b.valid[i] || wire_equal(entity_state_fields(), &got.baselines.states[i], &b.states[i]));

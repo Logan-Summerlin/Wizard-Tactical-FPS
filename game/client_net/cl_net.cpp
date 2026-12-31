@@ -302,8 +302,7 @@ void NetClient::update(f64 now, CmdSource* input) {
     impl_->now = now;
 
     grim::ClockSyncConfig sc = impl_->sync.config();
-    const f64 interp =
-        static_cast<f64>(config_.interp_ticks < 1 ? 1 : (config_.interp_ticks > 3 ? 3 : config_.interp_ticks));
+    const f64 interp = static_cast<f64>(grim::clamp(config_.interp_ticks, u8{1}, kMaxInterpTicks));
     if (sc.interp_ticks != interp || sc.tick_rate != gamestate_.tick_rate) {
         sc.interp_ticks = interp;
         sc.tick_rate = gamestate_.tick_rate ? gamestate_.tick_rate : 64;
@@ -424,7 +423,7 @@ void NetClient::handle_gamestate(const u8* data, u32 size) {
     }
     ++stats_.gamestates;
     gamestate_ = info;
-    for (u32 i = 0; i < kCsCount; ++i) cs_serials_[i] = cs_.get(i).empty() ? 0u : info.cs_serial;
+    for (u32& tick : cs_ticks_) tick = info.server_tick;
     move_vars_ = info.move_vars;
     rules_ = info.rules;
     if (grim::Status st = load_gamestate_map(); !st) {
@@ -476,29 +475,20 @@ bool NetClient::send_command(std::string_view line) {
     return n != 0 && impl_->conn.send_reliable(buffer, n);
 }
 
-void NetClient::apply_config_string(u32 index, u32 serial, std::string_view text) {
-    if (index >= kCsCount || serial <= cs_serials_[index]) return;
-    cs_serials_[index] = serial;
-    cs_.set(index, text);
+void NetClient::apply_config_string(const NetConfigString& string) {
+    if (string.index >= kCsCount || string.tick < cs_ticks_[string.index]) return;  // a newer text overtook it
+    cs_ticks_[string.index] = string.tick;
+    cs_.set(string.index, string.text);
 }
 
 void NetClient::handle_config_strings(const u8* data, u32 size) {
-    u16 id = 0;
-    u32 serial = 0;
-    struct Ctx {
-        NetClient* self;
-    } ctx{this};
     const bool ok = net_read_config_strings(
-        data, size, &id, &serial,
-        [](void* user, const NetConfigString& e) {
-            static_cast<Ctx*>(user)->self->apply_config_string(e.index, e.serial, e.text);
-        },
-        &ctx);
+        data, size, nullptr, nullptr,
+        [](void* user, const NetConfigString& e) { static_cast<NetClient*>(user)->apply_config_string(e); }, this);
     if (!ok) {
         impl_->conn.disconnect(kNetGameDisconnectBadMessage, "malformed config strings");
         close(kNetGameDisconnectBadMessage, "malformed config strings", false);
     }
-    GRIM_UNUSED(id);
 }
 
 const NetClient::Frame* NetClient::find_frame(u32 tick) const {
@@ -576,7 +566,7 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
     const u32 bucket = size / 16 < kSnapshotSizeBuckets ? size / 16 : kSnapshotSizeBuckets - 1;
     ++stats_.snapshot_size_hist[bucket];
 
-    for (u32 i = 0; i < out.cs_count; ++i) apply_config_string(out.cs[i].index, out.cs[i].serial, out.cs[i].text);
+    for (u32 i = 0; i < out.cs_count; ++i) apply_config_string(out.cs[i]);
     if (out.has_move_vars) move_vars_ = out.move_vars;
     if (out.has_rules) rules_ = out.rules;
 

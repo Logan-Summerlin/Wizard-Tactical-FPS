@@ -43,6 +43,8 @@ inline constexpr f32 kMaxPitch = 89.0f;
 inline constexpr i32 kMaxPitchSteps = 16202;
 // Movement axes use [-kMoveAxisMax, kMoveAxisMax].
 inline constexpr i8 kMoveAxisMax = 127;
+// The longest interpolation delay a client may use (cl_interp_ratio), in ticks.
+inline constexpr u8 kMaxInterpTicks = 3;
 
 struct UserCmd {
     u32 command_number = 0;  // increments by one per command; never reused within a connection

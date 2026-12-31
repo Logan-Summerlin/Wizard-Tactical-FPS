@@ -4,7 +4,6 @@
 #include <cstring>
 #include <new>
 
-#include "engine/bsp/cluster_cache.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
@@ -15,6 +14,7 @@
 #include "engine/net/connection.h"
 #include "engine/net/transport.h"
 #include "game/server/sv_cvars.h"
+#include "game/server/sv_relevancy.h"
 #include "game/server/sv_spell.h"
 #include "game/shared/game_types.h"
 #include "game/shared/net_snapshot.h"
@@ -45,8 +45,11 @@ grim::Cvar sv_cmd_prebuffer("sv_cmd_prebuffer", "2", grim::CVAR_SERVER,
                             "Commands a client must have buffered before its first one runs", 0.0f, 8.0f);
 grim::Cvar sv_pvs(
     "sv_pvs", "1", grim::CVAR_SERVER,
-    "Send only entities in the PVS of a client's eye (dead: of its living teammates' eyes too), teammates and movers",
-    0.0f, 1.0f);
+    "Send only entities in the PVS of a client's eye (dead: of its living teammates' eyes), teammates and movers", 0.0f,
+    1.0f);
+grim::Cvar sv_occlusion("sv_occlusion", "1", grim::CVAR_SERVER,
+                        "Send an enemy only when no wall hides them from where the client's player is or soon can be",
+                        0.0f, 1.0f);
 
 NetServer* g_current = nullptr;
 
@@ -65,8 +68,16 @@ constexpr u32 kMaxMalformedPackets = 256;  // disconnect a client after this man
 constexpr u32 kMaxRepeatedCmds = 16;  // a client that sends nothing keeps its last input this many ticks, then stands
 constexpr u32 kMaxHandshakesPerAddress = 4;  // connections of one address that have not said Hello yet ...
 constexpr f64 kHandshakeSeconds = 3.0;       // ... and how long one may take
-constexpr f32 kEventAudibleRadius = 2048.0f;
 constexpr f64 kRateBurstSeconds = 0.25;
+// How far the view time of a command may lie behind the newest snapshot its client has acknowledged: the client's clock
+// runs smoothly behind the snapshots, by as much as their arrival varies.
+constexpr u32 kViewLagTicks = 4;
+constexpr u32 kViewJitterTicks = 4;        // ... and at most this much more on a connection that jitters
+constexpr u32 kInterpHoldCmds = 64;        // commands between two changes of a client's interpolation delay
+constexpr f64 kPacketsPerSecond = 256;     // a client sends one packet per command ...
+constexpr f64 kOrdersPerSecond = 10;       // ... and an order (buy, drop, ready, rcon) when its player gives one
+constexpr f64 kOrderBurst = 32;            // a buy script gives several at once
+constexpr u32 kMaxFloodedMessages = 1024;  // messages beyond those rates before the client is disconnected
 
 // ---- Per-client state ----
 
@@ -94,6 +105,19 @@ enum class ClientState : u8 {
     Active,       // in the world, receiving snapshots
 };
 
+// Messages a client may send: `rate` per second, `burst` at once.
+struct MessageBudget {
+    f64 tokens = 0.0;
+    f64 time = 0.0;
+    bool take(f64 now, f64 rate, f64 burst) {
+        tokens = grim::min(tokens + (now - time) * rate, burst);
+        time = now;
+        if (tokens < 1.0) return false;
+        tokens -= 1.0;
+        return true;
+    }
+};
+
 struct SvClient {
     ClientState state = ClientState::Free;
     grim::NetConnection conn;
@@ -105,7 +129,8 @@ struct SvClient {
     u16 gamestate_id = 0;  // id of the last gamestate sent
     // Begin parameters.
     u32 rate = kDefaultRate;
-    u8 interp_ticks = 2;
+    u8 interp_ticks = 2;   // the interpolation delay its commands may claim ...
+    u32 interp_since = 0;  // ... and the command that chose it
     u32 snapshot_interval = 1;
     f64 rate_tokens = 0.0;
     // Commands.
@@ -118,6 +143,9 @@ struct SvClient {
     u32 last_cmd_tick = 0;
     bool starved_this_tick = false;
     u32 repeated_cmds = 0;  // ticks in a row without a new command
+    u32 seen_tick = 0;      // the newest snapshot the client has acknowledged: what its player can have seen
+    MessageBudget packets, orders;
+    u32 flooded = 0;
     u64 buffer_depth_sum = 0;
     u64 buffer_depth_samples = 0;
     // Snapshots.
@@ -140,28 +168,6 @@ struct EventTickSlot {
     u32 count = 0;
     GameEvent events[kEventsPerTickStored];
 };
-
-bool replicated_type(const EntityState& s) {
-    switch (static_cast<EntityType>(s.type)) {
-        case EntityType::Info:
-        case EntityType::Trigger:
-        case EntityType::Light: return s.model_id != 0;
-        // Glows and flames: the client draws them from the map (cl_map_fx.h). One with a brush model (a fog
-        // volume) is sent, because prediction must know that it is not solid.
-        case EntityType::Effect: return s.brush_model >= 0;
-        case EntityType::Sound: return s.loop_sound != 0;  // silent, or a loop the client plays from the map
-        default: return true;
-    }
-}
-
-bool global_event(GameEventType type) {
-    switch (type) {
-        case GameEventType::Kill:
-        case GameEventType::Message:
-        case GameEventType::LightStyle: return true;
-        default: return false;
-    }
-}
 
 f64 now_seconds(const grim::NetClock* clock) { return clock ? clock->now() : grim::time_seconds(); }
 
@@ -190,14 +196,10 @@ struct NetServerState {
     NetBaselines* baselines = nullptr;
     u8* gamestate_buffer = nullptr;
     // Per tick.
-    EntityState* states = nullptr;  // [kMaxEntities] filled once per tick
-    u8* state_valid = nullptr;      // [kMaxEntities]
-    u32 state_high = 0;
-    grim::ClusterCache clusters[kMaxEntities];  // where each entity can be seen from
-    EventTickSlot* event_history = nullptr;     // [kEventHistoryTicks]
-    SnapshotEntity relevant[kMaxSnapshotEntities];
+    Relevancy relevancy;                     // what each client is told
+    TeamStrings strings[kTeamCount];         // the world's config strings in the words of each team
+    EventTickSlot* event_history = nullptr;  // [kEventHistoryTicks]
     GameEvent candidates[kMaxEventCandidates];
-    u8 relevant_bits[kMaxEntities / 8] = {};
     u8 packet[kNetGamePayloadBytes + 16] = {};
     f64 frame_start = 0.0;
     NetServerStats stats;
@@ -226,6 +228,7 @@ struct NetServerState {
         return config.use_cvars ? static_cast<u32>(sv_cmd_prebuffer.i()) : config.cmd_prebuffer;
     }
     bool pvs() const { return config.use_cvars ? sv_pvs.b() : config.pvs; }
+    bool occlusion() const { return config.use_cvars ? sv_occlusion.b() : config.occlusion; }
     u32 max_players() const {
         const u32 v = config.max_players ? config.max_players : static_cast<u32>(sv_maxplayers.i());
         return v > kMaxPlayers ? kMaxPlayers : v;
@@ -281,6 +284,7 @@ void reset_commands(SvClient& c) {
     c.last_cmd_tick = 0;
     c.starved_this_tick = false;
     c.repeated_cmds = 0;
+    c.seen_tick = 0;
 }
 
 void on_delivery(void* user, u16 sequence, bool delivered) {
@@ -289,6 +293,7 @@ void on_delivery(void* user, u16 sequence, bool delivered) {
     for (SvFrame& f : c->frames) {
         if (!f.valid || f.acked || f.sequence != sequence) continue;
         f.acked = true;
+        if (f.gamestate_id == c->gamestate_id && f.tick > c->seen_tick) c->seen_tick = f.tick;
         if (f.gamestate_id == c->gamestate_id && f.events_complete_tick > c->events_acked_tick) {
             c->events_acked_tick = f.events_complete_tick;
         }
@@ -305,7 +310,24 @@ void remove_player(NetServerState& s, SvClient& c) {
     c.slot = -1;
 }
 
+// What the server had to do with a client's messages, for `net_clients` and for the log when the client leaves: the
+// network's part, which honest clients have too, and what only a broken or modified client sends.
+void log_client_record(const SvClient& c) {
+    const NetServerClientInfo& i = c.info;
+    const grim::NetStats& n = c.conn.stats();
+    const auto count = [](u64 v) { return static_cast<unsigned long long>(v); };
+    grim::log_info(
+        "net: record of client %u '%s': rtt %.0f ms, jitter %.0f ms, loss %.1f%%; commands: %llu run, %llu late, "
+        "%llu lost, %llu early; corrected: %llu values, %llu view times; refused: %llu commands, %llu malformed and "
+        "%llu flooded messages",
+        c.index, c.name.c_str(), static_cast<double>(n.rtt_ms), static_cast<double>(n.jitter_ms),
+        static_cast<double>(n.loss_in_pct), count(i.cmds_executed), count(i.cmds_starved), count(i.cmds_lost),
+        count(i.cmds_overflow), count(i.cmds_clamped), count(i.cmds_view_clamped), count(i.cmds_rejected),
+        count(i.cmd_packets_malformed), count(i.messages_flooded));
+}
+
 void free_client(NetServerState& s, SvClient& c) {
+    if (c.info.cmds_executed > 0) log_client_record(c);
     remove_player(s, c);
     c.conn.reset();
     c.state = ClientState::Free;
@@ -356,7 +378,6 @@ void send_gamestate(NetServerState& s, SvClient& c) {
     info.map_hash = w.map_hash();
     info.move_vars = w.move_vars();
     info.rules = w.rules();
-    info.cs_serial = w.config_strings().serial();
     info.item_count = w.items().count() < kCsMaxItems ? w.items().count() : kCsMaxItems;
     const SpellWorld* spells = sv_spell_world(w);
     for (u32 i = 0; i < info.item_count && i < kCsMaxItems; ++i) {
@@ -421,7 +442,8 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
         c.name.assign(w.player(static_cast<u32>(c.slot))->name.view());
     }
     c.rate = b.rate < kMinRate ? kMinRate : (b.rate > kMaxRate ? kMaxRate : b.rate);
-    c.interp_ticks = b.interp_ticks > 8 ? 8 : b.interp_ticks;
+    c.interp_ticks = grim::min(b.interp_ticks, kMaxInterpTicks);
+    c.interp_since = 0;
     const u32 server_rate = s.snapshot_rate();
     u32 want = b.snapshot_rate == 0 ? server_rate : b.snapshot_rate;
     if (want > server_rate) want = server_rate;
@@ -437,8 +459,32 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
                    c.slot, s.effective_rate(c.rate), static_cast<u32>(grim::kTickRate) / c.snapshot_interval);
 }
 
-// Inserts a validated command into the sorted buffer.
-void insert_cmd(NetServerState& s, SvClient& c, UserCmd cmd, u32 world_tick) {
+// What a command says about the moment its player saw decides where lag compensation finds the enemies, so it has to
+// agree with what the client can have seen: snapshots it has acknowledged, with an interpolation delay that stays.
+// `age`: how many newer commands came in the same packet. Returns whether something had to be changed.
+bool bind_view_time(SvClient& c, UserCmd& cmd, u32 age) {
+    bool changed = false;
+    if (cmd.interp_ticks != c.interp_ticks) {
+        const bool held = c.interp_since != 0 && cmd.command_number - c.interp_since < kInterpHoldCmds;
+        if (cmd.interp_ticks > kMaxInterpTicks || held) {
+            cmd.interp_ticks = c.interp_ticks;
+            changed = true;
+        } else {
+            c.interp_ticks = cmd.interp_ticks;
+            c.interp_since = cmd.command_number;
+        }
+    }
+    const f32 jitter = c.conn.stats().jitter_ms * static_cast<f32>(grim::kTickRate) / 1000.0f;
+    const u32 lag = kViewLagTicks + age + static_cast<u32>(grim::clamp(jitter, 0.0f, f32{kViewJitterTicks}));
+    if (cmd.tick + lag < c.seen_tick) {
+        cmd.tick = c.seen_tick - lag;
+        changed = true;
+    }
+    return changed;
+}
+
+// Inserts a validated command into the sorted buffer. `age`: how many newer ones came in the same packet.
+void insert_cmd(SvClient& c, UserCmd cmd, u32 age, u32 world_tick) {
     NetServerClientInfo& st = c.info;
     if (c.have_executed && static_cast<i32>(cmd.command_number - c.last_executed) <= 0) {
         ++st.cmds_redundant;
@@ -456,16 +502,11 @@ void insert_cmd(NetServerState& s, SvClient& c, UserCmd cmd, u32 world_tick) {
         ++st.cmds_rejected;
         return;
     }
-    bool clamped = usercmd_sanitize(cmd);
-    if (cmd.interp_ticks > 8) {
-        cmd.interp_ticks = 8;
-        clamped = true;
-    }
+    if (usercmd_sanitize(cmd)) ++st.cmds_clamped;
+    if (bind_view_time(c, cmd, age)) ++st.cmds_view_clamped;
     if (world_tick > kCmdMaxViewAgeTicks && cmd.tick + kCmdMaxViewAgeTicks < world_tick) {
         cmd.tick = world_tick - kCmdMaxViewAgeTicks;
-        clamped = true;
     }
-    if (clamped) ++st.cmds_clamped;
     ++st.cmds_received;
     // Sorted insert (the buffer is small).
     u32 pos = c.cmd_count;
@@ -484,7 +525,6 @@ void insert_cmd(NetServerState& s, SvClient& c, UserCmd cmd, u32 world_tick) {
     std::memmove(&c.cmds[pos + 1], &c.cmds[pos], sizeof(UserCmd) * (c.cmd_count - pos));
     c.cmds[pos] = cmd;
     ++c.cmd_count;
-    GRIM_UNUSED(s);
 }
 
 void handle_move(NetServerState& s, SvClient& c, const u8* data, u32 size) {
@@ -502,7 +542,15 @@ void handle_move(NetServerState& s, SvClient& c, const u8* data, u32 size) {
     }
     if (p.need_full_snapshot) c.need_full = true;
     const u32 tick = s.world->tick();
-    for (u32 i = 0; i < p.count; ++i) insert_cmd(s, c, p.cmds[i], tick);
+    for (u32 i = 0; i < p.count; ++i) insert_cmd(c, p.cmds[i], p.count - 1 - i, tick);
+}
+
+// Whether the client may send one more message of the kind `budget` counts. One that floods the server is disconnected.
+bool within_budget(NetServerState& s, SvClient& c, MessageBudget& budget, f64 rate, f64 burst) {
+    if (budget.take(s.now(), rate, burst)) return true;
+    ++c.info.messages_flooded;
+    if (++c.flooded > kMaxFloodedMessages) drop_client(s, c, grim::kNetDisconnectProtocolError, "too many messages");
+    return false;
 }
 
 // A player command (kClcCommand: buy, sell, drop, give, ready) for the client's own player.
@@ -658,6 +706,9 @@ void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
             c.state = ClientState::Connected;
             c.slot = -1;
             c.malformed = 0;
+            c.flooded = 0;
+            c.packets = MessageBudget{kPacketsPerSecond, s.now()};
+            c.orders = MessageBudget{kOrderBurst, s.now()};
             c.info = NetServerClientInfo{};
             ++s.stats.connects;
             grim::log_info("net: client %u '%s' connected from %s", c.index, c.name.c_str(),
@@ -666,7 +717,7 @@ void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
             return;
         }
         case grim::NetMessageType::Reliable: {
-            if (m.size == 0) return;
+            if (m.size == 0 || !within_budget(s, c, c.orders, kOrdersPerSecond, kOrderBurst)) return;
             switch (m.data[0]) {
                 case kClcRcon: handle_rcon(s, c, m); return;
                 case kClcBegin: handle_begin(s, c, m.data, m.size); return;
@@ -675,7 +726,7 @@ void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
             }
         }
         case grim::NetMessageType::Unreliable: {
-            if (m.size == 0) return;
+            if (m.size == 0 || !within_budget(s, c, c.packets, kPacketsPerSecond, kPacketsPerSecond)) return;
             if (m.data[0] == kClcMove) {
                 handle_move(s, c, m.data, m.size);
             } else {
@@ -844,131 +895,9 @@ void record_events(NetServerState& s, const GameWorld& w) {
     }
 }
 
-void fill_states(NetServerState& s, const GameWorld& w) {
-    const u32 hw = w.entities().high_water();
-    s.state_high = hw < kMaxEntities ? hw : kMaxEntities;
-    for (u32 i = 0; i < s.state_high; ++i) {
-        s.state_valid[i] = 0;
-        if (i == 0) continue;
-        if (!w.fill_entity_state(i, s.states[i])) continue;
-        if (!replicated_type(s.states[i])) continue;
-        s.state_valid[i] = 1;
-    }
-}
-
-grim::Bounds entity_bounds(const EntityState& e) {
-    Vec3 mins(static_cast<f32>(e.mins[0]), static_cast<f32>(e.mins[1]), static_cast<f32>(e.mins[2]));
-    Vec3 maxs(static_cast<f32>(e.maxs[0]), static_cast<f32>(e.maxs[1]), static_cast<f32>(e.maxs[2]));
-    if (!(maxs.x > mins.x) || !(maxs.y > mins.y) || !(maxs.z > mins.z)) {
-        mins = Vec3(-16.0f);
-        maxs = Vec3(16.0f);
-    }
-    return grim::Bounds(e.origin + mins, e.origin + maxs);
-}
-
-// The places a client looks from, with their PVS clusters: its own eye and, for a dead player of a team, the eye of
-// every living teammate (it may spectate any of them, and changes between them without asking the server).
-struct ClientEyes {
-    Vec3 eye[kMaxPlayers + 1];
-    i32 cluster[kMaxPlayers + 1] = {};
-    u32 count = 0;
-    bool pvs = false;  // cull by the PVS (off with sv_pvs 0 and when an eye is outside the world)
-
-    void add(const GameWorld& w, Vec3 position) {
-        eye[count] = position;
-        cluster[count] = w.bsp().cluster_for_point(position);
-        pvs = (count == 0 || pvs) && cluster[count] >= 0;
-        ++count;
-    }
-    bool bounds_visible(const GameWorld& w, grim::ClusterCache& clusters, const grim::Bounds& bounds) const {
-        return !pvs || clusters.visible_from(w.bsp(), cluster, count, bounds);
-    }
-    bool point_visible(const GameWorld& w, Vec3 point) const {
-        const i32 target = pvs ? w.bsp().cluster_for_point(point) : -1;
-        for (u32 i = 0; pvs && i < count; ++i) {
-            if (w.bsp().cluster_visible(cluster[i], target)) return true;
-        }
-        return !pvs;
-    }
-    bool within(Vec3 point, f32 radius) const {
-        for (u32 i = 0; i < count; ++i) {
-            if (grim::length_sq(point - eye[i]) <= radius * radius) return true;
-        }
-        return false;
-    }
-};
-
-ClientEyes client_eyes(const NetServerState& s, const GameWorld& w, const PlayerState* ps) {
-    ClientEyes eyes;
-    if (!ps) return eyes;
-    eyes.add(w, ps->pm.origin + Vec3(0.0f, 0.0f, pmove_hull_eye_offset(ps->pm)));
-    if (!ps->alive && ps->team != kTeamNone) {
-        for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
-            const u32 i = GameWorld::player_entity_index(slot);
-            if (i >= s.state_high || !s.state_valid[i] || slot == ps->slot) continue;
-            const EntityState& e = s.states[i];
-            if (e.team != ps->team || (e.effect_bits & (kEfDead | kEfHidden))) continue;
-            eyes.add(w, e.origin + Vec3(0.0f, 0.0f, e.duck_frac > 127 ? kEyeOffsetDuck : kEyeOffsetStand));
-        }
-    }
-    eyes.pvs = eyes.pvs && s.pvs();
-    return eyes;
-}
-
-// Builds the relevant entity set of a client (sorted by number) into s.relevant.
-u32 select_entities(NetServerState& s, const GameWorld& w, const SvClient& c, const PlayerState* ps,
-                    const ClientEyes& eyes) {
-    std::memset(s.relevant_bits, 0, sizeof(s.relevant_bits));
-    const u32 own = c.slot >= 0 ? GameWorld::player_entity_index(static_cast<u32>(c.slot)) : 0;
-    const u8 team = ps ? ps->team : static_cast<u8>(kTeamNone);
-    u32 n = 0;
-    for (u32 i = 1; i < s.state_high && n < kMaxSnapshotEntities; ++i) {
-        if (!s.state_valid[i]) continue;
-        const EntityState& e = s.states[i];
-        const bool relevant =
-            i == own ||
-            // collision for prediction (movers, walls, breakables)
-            (e.brush_model >= 0 && e.solid == static_cast<u8>(SolidKind::BrushModel)) ||
-            // teammates: HUD and radar
-            (static_cast<EntityType>(e.type) == EntityType::Player && team != kTeamNone && e.team == team) ||
-            // a Hex Mark of the client's team shows its target through walls; Barriers are walls to predict
-            (e.mode_bits & mode_bit_marked_by(team)) != 0 || static_cast<EntityType>(e.type) == EntityType::Barrier ||
-            eyes.bounds_visible(w, s.clusters[i], entity_bounds(e));
-        if (!relevant) continue;
-        s.relevant[n].number = static_cast<u16>(i);
-        s.relevant[n].state = e;
-        ++n;
-        s.relevant_bits[i >> 3] = static_cast<u8>(s.relevant_bits[i >> 3] | (1u << (i & 7)));
-    }
-    return n;
-}
-
-bool event_relevant(const NetServerState& s, const GameWorld& w, const GameEvent& e, u32 own, const ClientEyes& eyes) {
-    const u32 index = e.entity.index();
-    if (own != 0 && index == own) return true;
-    if (global_event(e.type)) return true;
-    if (index != 0 && index < kMaxEntities && (s.relevant_bits[index >> 3] & (1u << (index & 7)))) return true;
-    if (e.type == GameEventType::Footstep && e.iparam == 0) return false;  // silent: nothing to tell
-    // An event of no entity and no place (RoundLive, RoundEnd) is for everyone; one of an entity the
-    // client does not see, at no place, for nobody.
-    const bool placeless = e.position.x == 0.0f && e.position.y == 0.0f && e.position.z == 0.0f;
-    if (placeless) return !e.entity.valid();
-    return eyes.within(e.position, kEventAudibleRadius) || eyes.point_visible(w, e.position);
-}
-
-// Whether the client may know where event `e` happened: it sees the place, or could hear it.
-bool event_place_known(const NetServerState& s, const GameWorld& w, const GameEvent& e, u32 own,
-                       const ClientEyes& eyes) {
-    const u32 index = e.entity.index();
-    if (own != 0 && (index == own || e.other.index() == own)) return true;
-    if (index != 0 && index < kMaxEntities && (s.relevant_bits[index >> 3] & (1u << (index & 7)))) return true;
-    return eyes.within(e.position, kEventAudibleRadius) || eyes.point_visible(w, e.position);
-}
-
 // The events of the ticks (from, tick) that the client may know, oldest first, into s.candidates. When there are more
 // than fit, the oldest go first; the last places are for events that are more than sound and light.
-grim::Span<const GameEvent> collect_events(NetServerState& s, const GameWorld& w, u32 from, u32 own,
-                                           const ClientEyes& eyes) {
+grim::Span<const GameEvent> collect_events(NetServerState& s, const GameWorld& w, u32 from) {
     u32 begin = kMaxEventCandidates;
     for (u32 t = w.tick(); --t > from && begin > 0;) {
         const EventTickSlot& slot = s.event_history[t % kEventHistoryTicks];
@@ -976,13 +905,31 @@ grim::Span<const GameEvent> collect_events(NetServerState& s, const GameWorld& w
         for (u32 k = slot.count; k-- > 0 && begin > 0;) {
             const GameEvent& e = slot.events[k];
             if (begin <= kRankedEventReserve && event_is_cosmetic(e.type)) continue;
-            if (!event_relevant(s, w, e, own, eyes)) continue;
-            GameEvent& out = s.candidates[--begin];
-            out = e;
-            if (e.type == GameEventType::Kill && !event_place_known(s, w, e, own, eyes)) out.position = Vec3();
+            if (s.relevancy.tell_event(w, e, &s.candidates[begin - 1])) --begin;
         }
     }
     return grim::Span<const GameEvent>(s.candidates + begin, kMaxEventCandidates - begin);
+}
+
+// How far behind the world each client shows it, for what its player may soon see.
+void refresh_delays(NetServerState& s) {
+    CharacterSight& sight = s.relevancy.sight();
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) sight.set_delay(slot, 0.0f);
+    for (u32 i = 0; i < s.max_clients; ++i) {
+        const SvClient& c = s.clients[i];
+        if (c.state != ClientState::Active || c.slot < 0) continue;
+        sight.set_delay(static_cast<u32>(c.slot), c.conn.stats().rtt_ms / 1000.0f);
+    }
+}
+
+// The config strings of this tick in the words of each team.
+void refresh_strings(NetServerState& s, const GameWorld& w) {
+    u8 slot_team[kMaxPlayers];
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* p = w.player(slot);
+        slot_team[slot] = p ? p->team : static_cast<u8>(kTeamNone);
+    }
+    for (TeamStrings& strings : s.strings) strings.refresh(w.config_strings(), slot_team);
 }
 
 const SvFrame* choose_base(const SvClient& c, u32 tick, u64 new_pos) {
@@ -1010,9 +957,8 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     }
     PlayerState ps;
     const bool has_player = c.slot >= 0 && w.fill_player_state(static_cast<u32>(c.slot), ps);
-    const u32 own = has_player ? GameWorld::player_entity_index(static_cast<u32>(c.slot)) : 0;
-    const ClientEyes eyes = client_eyes(s, w, has_player ? &ps : nullptr);
-    const u32 count = select_entities(s, w, c, has_player ? &ps : nullptr, eyes);
+    s.relevancy.view_as(w, has_player ? &ps : nullptr);
+    const TeamStrings& strings = s.strings[has_player ? ps.team : static_cast<u8>(kTeamNone)];
 
     // Ring position of the new frame (contiguous).
     u64 pos = c.ring_head;
@@ -1043,21 +989,20 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     in.header.choked = static_cast<u16>(st.snapshots_choked);
     const f64 us10 = s.stats.last_frame_ms * 100.0;
     in.header.server_frame_us10 = static_cast<u16>(us10 > 65535.0 ? 65535.0 : (us10 < 0.0 ? 0.0 : us10));
-    in.header.cs_serial = w.config_strings().serial();
     in.move_vars = mv_hash != base_mv ? &w.move_vars() : nullptr;
     in.rules = rules_hash != base_rules ? &w.rules() : nullptr;
-    in.config_strings = &w.config_strings();
+    in.config_strings = &strings;
     in.cs_from_serial = cs_from;
     in.base_player = base && base->has_player ? &base->player : nullptr;
     in.player = has_player ? &ps : nullptr;
-    in.events = collect_events(s, w, from, own, eyes);
+    in.events = collect_events(s, w, from);
     in.events_from_tick = from;
     in.events_through_tick = tick - 1;
     if (base) {
         in.base_entities =
             grim::Span<const SnapshotEntity>(c.ring + base->entity_pos % kEntityRingSize, base->entity_count);
     }
-    in.entities = grim::Span<const SnapshotEntity>(s.relevant, count);
+    in.entities = s.relevancy.entities();
     in.baselines = s.baselines;
     in.budget_bytes = kNetGamePayloadBytes;
     SnapshotEntity* frame_out = c.ring + pos % kEntityRingSize;
@@ -1069,9 +1014,8 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     }
     if (res.cs_overflow) {
         // Too many config string changes for a snapshot: send them reliably.
-        const u32 n = net_write_config_strings(c.gamestate_id, w.config_strings(), cs_from,
-                                               has_player ? ps.team : static_cast<u8>(kTeamNone), s.gamestate_buffer,
-                                               kGamestateBufferBytes);
+        const u32 n =
+            net_write_config_strings(c.gamestate_id, tick, strings, cs_from, s.gamestate_buffer, kGamestateBufferBytes);
         if (n == 0 || !c.conn.send_reliable(s.gamestate_buffer, n)) {
             drop_client(s, c, grim::kNetDisconnectProtocolError, "cannot send config strings");
             return;
@@ -1168,8 +1112,6 @@ NetServer::~NetServer() {
         }
         grim::mem_free(s_->baselines);
         grim::mem_free(s_->gamestate_buffer);
-        grim::mem_free(s_->states);
-        grim::mem_free(s_->state_valid);
         grim::mem_free(s_->event_history);
         grim::mem_delete(s_);
     }
@@ -1187,11 +1129,6 @@ grim::Status NetServer::start(grim::Transport& transport, const NetServerConfig&
         new (s_->baselines) NetBaselines();
         s_->baselines->clear();
         s_->gamestate_buffer = static_cast<u8*>(grim::mem_alloc(kGamestateBufferBytes, 16, grim::MemTag::Network));
-        s_->states =
-            static_cast<EntityState*>(grim::mem_alloc(sizeof(EntityState) * kMaxEntities, 16, grim::MemTag::Network));
-        for (u32 i = 0; i < kMaxEntities; ++i) new (&s_->states[i]) EntityState();
-        s_->state_valid = static_cast<u8*>(grim::mem_alloc(kMaxEntities, 16, grim::MemTag::Network));
-        std::memset(s_->state_valid, 0, kMaxEntities);
         s_->event_history = static_cast<EventTickSlot*>(
             grim::mem_alloc(sizeof(EventTickSlot) * kEventHistoryTicks, 16, grim::MemTag::Network));
         for (u32 i = 0; i < kEventHistoryTicks; ++i) new (&s_->event_history[i]) EventTickSlot();
@@ -1253,7 +1190,8 @@ void NetServer::on_map_loaded(GameWorld& world) {
     s.gamestate_rules_hash = game_rules_hash(world.rules());
     s.gamestate_cs_serial = world.config_strings().serial();
     for (u32 i = 0; i < kEventHistoryTicks; ++i) s.event_history[i].valid = false;
-    for (grim::ClusterCache& clusters : s.clusters) clusters.clear();
+    s.relevancy.reset(world);
+    for (u32 team = 0; team < kTeamCount; ++team) s.strings[team].reset(static_cast<u8>(team));
     for (u32 i = 0; i < s.max_clients; ++i) {
         SvClient& c = s.clients[i];
         if (c.state != ClientState::Connected && c.state != ClientState::Primed && c.state != ClientState::Active)
@@ -1298,7 +1236,9 @@ void NetServer::after_tick(GameWorld& world) {
     NetServerState& s = *s_;
     const f64 t0 = grim::time_seconds();
     record_events(s, world);
-    fill_states(s, world);
+    s.relevancy.begin_tick(world, s.pvs(), s.occlusion());
+    refresh_strings(s, world);
+    refresh_delays(s);
     const u32 tick = world.tick();
     for (u32 i = 0; i < s.max_clients; ++i) {
         SvClient& c = s.clients[i];
@@ -1337,6 +1277,7 @@ void NetServer::print_status() {
             static_cast<double>(n.choke_pct), static_cast<unsigned long long>(c.info.cmds_executed),
             static_cast<unsigned long long>(c.info.cmds_starved), static_cast<unsigned long long>(c.info.cmds_lost),
             c.cmd_count);
+        log_client_record(c);
     }
 }
 
