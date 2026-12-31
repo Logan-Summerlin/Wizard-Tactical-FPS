@@ -69,7 +69,8 @@ sv_frame()                                        game/server/sv_main.cpp
   GameWorld::run_tick()                           game/server/gw_world.cpp
     GameSystem::on_tick_begin -> movers -> dummies -> players in slot order (item switch, pmove, touches, +use,
     on_player_cmd: casting) -> entity thinks -> on_tick_end (projectiles, fields, round rules) -> tick += 1
-  net hook after_tick    snapshots from events, entity and player state
+  ConductMonitor         reads how humans aim, changes nothing ([fair play](fair-play.md))
+  net hook after_tick    snapshots from events, entity and player state, as far as each client may know them
 ```
 
 * **`GameWorld`** simulates one map. Everything that can change it is an input: player commands, `player_action` (buy,
@@ -100,10 +101,10 @@ and compares the worlds; the smoke test does it with a window.
 |---|---|---|
 | a life | movement, health, ward, inventory (survivors of a round get theirs back), cooldowns, drift, statuses, channel | `GameWorld::spawn_player`, then every system's `on_player_spawn` |
 | a round | who hurt whom, round kills, purchases, signature charges, dropped items, projectiles, fields, minions, conjured walls, the seed and the Rift; broken map walls stand again, timed gates close | `start_round` in `sv_sunder.cpp` |
-| a half | gold, kits, loss levels | `reset_economy` |
+| a half | gold (also what leavers left to their team), kits, loss levels | `reset_economy` |
 | a match | score, round number, kills, deaths, assists, MVPs | `start_match` |
 | a map or `map_restart` | the whole `GameWorld`, spell worlds, bot plans, lag-compensation history, the recording | `GameWorld::unload`, every system's `on_map_unload` |
-| a connection | command buffer, snapshots, relevancy | `NetServer`, one slot per client |
+| a connection | command buffer, snapshots, message budgets, the record of what was refused | `NetServer`, one slot per client |
 | the process (server) | cvars, definitions until `map` or `reload_defs` reads them again, bans, password failures | – |
 | what a client knows of a world | animations, corpses, footsteps, announced scores, buy menu, chosen archetype, held buttons | `forget_world` in `cl_main.cpp`, also on `map_restart` and a jump in a demo |
 | a bound map (client) | world geometry, light styles, map effects, ambient loops, occlusion | `unbind_map` |

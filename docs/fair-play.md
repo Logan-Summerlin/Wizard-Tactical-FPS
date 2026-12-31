@@ -1,0 +1,105 @@
+# Fair play
+
+How the game keeps a match honest. The client runs on a PC that belongs to the player, so everything in it can be read
+and changed; nothing here trusts it, inspects it or needs a driver on it. Three questions decide what a cheat can gain:
+
+1. **What can it do?** Nothing but press the keys faster. The server simulates everything (section 1).
+2. **What can it know?** Little more than the player may know. The rest is not sent (section 2).
+3. **What if it plays too well with that?** It stands out, and a person looks at the recording (section 3).
+
+A change to the protocol, to an event or to a replicated field answers the second question again: who receives it, and
+what does it tell them? `tests/unit/netsim/relevancy_test.cpp` is the place to write the answer down.
+
+## 1. What a client can do
+
+A client sends commands (view, movement, buttons), orders (buy, sell, drop, team, ready) and nothing else.
+
+| Attempt | Why it fails |
+|---|---|
+| speed, fly, teleport, no-clip | the server runs the movement from the commands, one command per tick; more commands wait and are then dropped, copies are ignored |
+| cast without charges, faster, out of a wall, through a wall | casts, charges, cooldowns, origin, spread, hits and damage come from the server's world |
+| no spread, or aim that allows for it | the spread follows from the match seed. A dedicated server draws a new secret seed for every world (`sv_seed 0`); it is written only into the recording |
+| shoot where an enemy was (*backtrack*) | the moment a cast is judged at must fit what the client has seen: not older than the snapshots it has acknowledged, but for the play of its clock and its jitter; the interpolation delay is at most 3 ticks and cannot change from shot to shot; never more than `sv_maxunlag` |
+| lag on purpose | a silent client repeats its last command for 16 ticks, then stands; what it holds back arrives too late and is dropped. Steady latency gains what it gains an honest player, up to `sv_maxunlag` |
+| gold by leaving and joining again | the gold of a leaver stays with the team and goes to whoever joins next |
+| floods, malformed or replayed messages | 256 packets and 10 orders a second; what exceeds that is dropped, and a client that goes on is disconnected. Lengths, ranges and ids are checked, and every decoder is fuzzed |
+| another build, other definitions, an edited map | refused when joining. This finds mistakes, it is no proof of an honest client |
+
+`net_clients` and `status` print a *record* of each client, and the log has it when a client leaves: what was late or
+lost, which the network does to everybody, and what had to be corrected or refused. View times are corrected for an
+honest client in less than one command of a hundred even on a bad connection; malformed or flooding messages only come
+from a broken or modified one.
+
+## 2. What a client can know
+
+Every fact is one of four kinds (`game/server/sv_relevancy.h`):
+
+| Kind | Who is told | What |
+|---|---|---|
+| seen | whoever could see it within the next moments | the full state |
+| heard | whoever is in earshot | the sound, from about where it comes (a grid of a sixteenth of its distance, 16 to 64 units), without a name |
+| shared | one team | teammates, gold, charges, the seed, the progress of a plant or a Seal, and enemies a teammate has in sight: a dot on the radar, to 32 units, without speed or direction |
+| public | everyone | the score, the clock, who killed whom, movers and Barriers (prediction needs them) |
+
+**Seen.** The PVS of a map only says which rooms can see each other. Of the pairs of places it lets through, four in
+five have a wall between them. For enemies `CharacterSight` (`sv_sight.h`) therefore looks along rays, from every place
+the player could reach before the next snapshots arrive (latency, interpolation, a lost packet: 0.13 to 0.28 s) to a
+body a little larger than it is. Only the fixed walls of the map hide anything: doors, breakables and fog do not. It
+errs on the side of telling, because an enemy who pops into view is worse than one known a moment early.
+`spike_netsim` measures both errors with dense rays from the eyes of real clients. Ten clients and four bots on Ashford
+Keep, 200 ms round trip, 20 ms jitter and 5% loss, six runs of 20 s each:
+
+| | the PVS alone | with the rays |
+|---|---|---|
+| characters behind walls that the client knows: what a wall hack can show | 13.7% | 2.5% |
+| characters in view that the client does not know (the gate: 0.1%) | 0 of 139,702 | 4 of 132,816 |
+
+At 100 ms on three of the shipped maps 0.6 to 4.5% of those behind walls were known. The rays take 0.1 to 0.2 ms of a tick.
+
+**What else gives an enemy away.** These are not told: that a side has spotted or marked an enemy (to the enemy), how
+much a hit hurt or what is left of a ward (to anyone but the victim), when somebody buys, an empty focus, a recharge or
+a new life out of sight, where in the Nexus the Rift was planted (to a Warden who is far away), and when a text that
+only the other side may read has changed. A dead player gets what living teammates can see, and nothing for a corpse as
+long as one of them lives. A client without a player is told of no character.
+
+`sv_occlusion 0` and `sv_pvs 0` switch the two tests off, to look for errors in them.
+
+## 3. Who aims like a machine
+
+An aim bot sends legal commands, so no rule can refuse them. The **conduct monitor** (`game/server/sv_conduct.h`)
+counts how often the aim of a human shows a pattern that programs leave:
+
+| Sign | Counted | Stands out from |
+|---|---|---|
+| round trips | the view jumps to an enemy for the tick of a cast and back | 10% of 20 casts |
+| one-tick snaps | a turn that ends in a cast happened in one tick, still before and after | 50% of 10 turns |
+| instant reactions | from a view held still, a cast hits within 109 ms after the enemy came into sight | 60% of 8 casts |
+| same point | one turn after another ends at the same point of the body, to a fifth of a head's radius | 50% of 12 turns |
+| locked aim | the aim follows the enemy in the same tick by the same angle | 40% of 96 ticks |
+
+It only reads the world. It never refuses a command, kicks or bans, and one sign proves nothing: **two that stand out**
+make the log ask for a review. The limits lie between what `tests/unit/spells/conduct_test.cpp` measures for simulated
+hands and for simulated programs. In 1,600 simulated matches with hands from a beginner's to better than anybody's, on
+computers with 64, 32 and 21 pictures a second, no sign stood out once (the closest: 32% snaps on the slowest
+computer). A silent aim bot, a snapping one and a smooth one each stood out in at least two ways within a match, a
+trigger bot in one. **These hands are a model.** Before anybody is judged by the counts, compare them with recorded
+matches of real players.
+
+## 4. Reviewing a match
+
+1. Run the server with `sv_autorecord N`: it keeps the last N matches. A recording holds every command, join, order and
+   the seed, so it is the whole match and not a description of it. It has names and must not be public while its players
+   play on.
+2. `conduct` prints the counts of the running match; `demo_verify <recording>` plays one again, checks that every tick
+   is the same, and prints its counts. A recording needs the build that made it.
+3. `playdemo <recording>` in a client shows the match, `demo_watch <player>` through the eyes of any player, and
+   `demo_jump <seconds>` goes to a moment of it.
+4. Decide with the recording, the record of the client in the log, and what the player says. `kick` removes a client; a
+   new `sv_password` keeps it out.
+
+What no server can prevent: a program that aims with human errors at an enemy who is in view, another person or a second
+screen telling where enemies are, a brighter picture. Known limits of this game: projectiles, thrown items, dropped
+items, fields and minions follow the PVS and not the finer test; Barriers are public; a solid
+brush counts as a wall even when its faces are not drawn; fog hides nothing from a modified client; ENet is not encrypted; a recording does
+not hold `sv_unlag` and `sv_maxunlag`, so play it with the settings of the match; the random numbers of spells are
+quick, not cryptographic; a listen server is as honest as its host.

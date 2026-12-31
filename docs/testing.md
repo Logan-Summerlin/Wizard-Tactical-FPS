@@ -91,6 +91,9 @@ See [tests/fuzz/README.md](../tests/fuzz/README.md).
 
 * **Bot matches:** `tools/ci/bot_matches.py --build <build> --matches 20`; what fails is listed in [bots.md](bots.md).
 * **Network load:** `spike_netsim` with its gate, see [netcode.md](netcode.md).
+* **Cheats:** `tests/unit/netsim/fair_play_test.cpp` runs modified clients against a real server, `relevancy_test.cpp`
+  asks what one client is told, `tests/unit/spells/conduct_test.cpp` measures the conduct monitor with simulated hands
+  and programs. A new kind of event or state needs a case in `relevancy_test.cpp` ([fair-play.md](fair-play.md)).
 * **Movement:** `movelab <map.gbsp>` (or `--builtin`) runs jumps, bunny hops, ledges, stairs, surf, ladders and water
   through the real player movement and prints the measured speeds, heights and distances as Markdown.
 * **Memory:** `tools/ci/mem_check.py` plays each shipped map with ten players and fails above 640 MB resident or 480 MB

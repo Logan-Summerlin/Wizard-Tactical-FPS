@@ -18,7 +18,9 @@ maps, 13 wands and foci, nine utilities, two archetypes, ten characters.
 * **Simulation details:** a demo does not record the lag-compensation settings; triggers and sliding off a wall are not
   predicted; `prop_static` has no collision; the round time set in a map is not applied.
 * **Art:** the voices are synthesised, characters and textures generated.
-* **Undecided:** business model, launch platforms, final names, anti-cheat, voice chat, ranked play.
+* **Undecided:** business model, launch platforms, final names, voice chat, ranked play.
+* **Fair play:** the limits of the conduct monitor come from simulated hands; compare them with recordings of real
+  players ([fair-play.md](fair-play.md)). Finer sight tests for projectiles and items.
 
 ## Designed, not built
 

@@ -73,6 +73,7 @@ instead of fixing them silently.
 | Renderer | `engine/render`, `shaders` | [rendering](docs/rendering.md) |
 | Client, audio, demos | `game/client`, `engine/audio`, `apps/spellstrike` | [client](docs/client.md) |
 | Network, prediction | `engine/net`, `game/client_net`, `game/server/sv_net.cpp` | [netcode](docs/netcode.md) |
+| What a client may know, cheats | `game/server/sv_relevancy.cpp`, `sv_sight.cpp`, `sv_conduct.cpp` | [fair play](docs/fair-play.md) |
 | Movement, spells, rounds | `game/shared`, `game/server` | [gameplay](docs/gameplay.md) |
 | Bots, navigation | `game/server/bot_*`, `engine/nav` | [bots](docs/bots.md) |
 | Maps | `tools/content_gen/mapgen`, `tools/grimc` | [maps](docs/maps.md) |
