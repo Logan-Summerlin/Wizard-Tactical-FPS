@@ -89,7 +89,9 @@ enemy who hurt the victim within 5 s.
 Survivors keep everything; the dead lose everything, and their focus and wand drop. Everyone respawns with their side's
 free wand and a Dagger. Buying needs the team's buy zone and the buy time; a player carries up to four utilities, each
 up to its `max_carry`. An unused item bought this round can be sold back during the freeze time; a ward sold back leaves
-the ward and hood the player had before. The server decides every purchase and the client never predicts gold. The
+the ward and hood the player had before. A player who leaves sells back what can be sold; their gold stays with the
+team, and the next one who joins it gets that instead of the start money. The server decides every purchase and the
+client never predicts gold. The
 client draws the menu the server sent, but the server accepts any item sold to that side, listed or not.
 
 ## 3. Damage
