@@ -56,6 +56,19 @@ TEST_CASE("server: a map that does not exist leaves the running match alone") {
     CHECK(sv_world()->player_count() == 1);
 }
 
+TEST_CASE("server: a dedicated server draws the seed of every world, unless sv_seed names one") {
+    const ServerHost host;  // dedicated
+    const u64 first = sv_world()->rng_seed();
+    REQUIRE(sv_restart().ok());
+    const u64 second = sv_world()->rng_seed();
+    CHECK(first != GameWorldConfig{}.rng_seed);
+    CHECK(second != GameWorldConfig{}.rng_seed);
+    CHECK(first != second);  // the spread of one match says nothing about the next
+    const CvarsOf fixed({{"sv_seed", "77"}});
+    REQUIRE(sv_restart().ok());
+    CHECK(sv_world()->rng_seed() == 77);
+}
+
 TEST_CASE("server: a restart ends a recording, which then plays") {
     const ServerHost host;
     REQUIRE(sv_add_bot("bot", "loop", kTeamNone) >= 0);

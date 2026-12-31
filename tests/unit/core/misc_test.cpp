@@ -13,6 +13,7 @@
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
 #include "engine/core/log.h"
+#include "engine/core/os.h"
 #include "engine/core/profile.h"
 #include "engine/core/result.h"
 #include "engine/core/rng.h"
@@ -65,6 +66,14 @@ TEST_CASE("Rng streams and ranges") {
 }
 
 // ---- Time ----
+
+TEST_CASE("the system's random numbers differ from call to call") {
+    u64 seen[4] = {};
+    for (u64& n : seen) REQUIRE(os_random_u64(&n));
+    for (u32 i = 0; i < 4; ++i) {
+        for (u32 k = 0; k < i; ++k) CHECK(seen[i] != seen[k]);
+    }
+}
 
 TEST_CASE("monotonic clock, stopwatch and sleeping") {
     Stopwatch sw;

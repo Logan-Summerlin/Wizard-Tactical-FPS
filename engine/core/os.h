@@ -22,6 +22,10 @@ FILE* os_fopen(const char* path, const char* mode);
 // Renames `from` to `to`, atomically replacing `to` when it exists (UTF-8 paths).
 bool os_rename_replace(const char* from, const char* to);
 
+// 64 bits from the operating system's cryptographic random generator: what nobody outside the process can guess (a
+// match seed). Not for simulation code. False when the system has none to give.
+bool os_random_u64(u64* out);
+
 namespace detail {
 
 // True when `stream` is an interactive terminal.

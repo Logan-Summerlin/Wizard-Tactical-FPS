@@ -4,6 +4,7 @@
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/os.h"
 #include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
@@ -271,6 +272,22 @@ void sv_shutdown() {
 
 // ---- Settings ----
 
+namespace {
+
+// The random seed of the next world. Spread, the Seed's carrier and the bots follow from it, so a client that knew it
+// could compute every shot before firing: a dedicated server draws a new one for every world.
+u64 next_world_seed(const ServerState& s) {
+    u64 seed = 0;
+    if (grim::parse_u64(sv_seed.view(), &seed) && seed != 0) return seed;
+    if (s.config.dedicated) {
+        if (grim::os_random_u64(&seed)) return seed;
+        grim::log_error("server: no random numbers from the system; the match seed is the public default");
+    }
+    return GameWorldConfig{}.rng_seed;
+}
+
+}  // namespace
+
 GameRules sv_rules_from_cvars() {
     GameRules r;
     r.respawn_time = sv_respawn_time.f();
@@ -287,8 +304,7 @@ GameWorldConfig sv_world_config() {
     GameWorldConfig cfg;
     cfg.move_vars = sv_move_vars();
     cfg.rules = sv_rules_from_cvars();
-    u64 seed = 0;
-    if (grim::parse_u64(sv_seed.view(), &seed) && seed != 0) cfg.rng_seed = seed;
+    cfg.rng_seed = next_world_seed(s);
     cfg.items = &s.items;
     cfg.surfaces = &s.surfaces;
     cfg.materials = s.have_materials ? &s.materials : nullptr;

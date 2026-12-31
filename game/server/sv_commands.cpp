@@ -20,7 +20,8 @@ grim::Cvar sv_respawn_time("sv_respawn_time", "3", grim::CVAR_SERVER,
 grim::Cvar mp_friendlyfire("mp_friendlyfire", "1", grim::CVAR_SERVER,
                            "Friendly fire: 33% direct, 50% area damage between teammates (0 = off)", 0.0f, 1.0f);
 grim::Cvar sv_fall_damage("sv_fall_damage", "1", grim::CVAR_SERVER, "Fall damage on/off", 0.0f, 1.0f);
-grim::Cvar sv_seed("sv_seed", "0", grim::CVAR_SERVER, "World RNG seed for the next map (0 = default)");
+grim::Cvar sv_seed("sv_seed", "0", grim::CVAR_SERVER | grim::CVAR_SECRET,
+                   "World RNG seed for the next map, for repeatable tests (0 = a dedicated server draws a secret one)");
 grim::Cvar sv_dummy_report("sv_dummy_report", "0", grim::CVAR_SERVER,
                            "Logs every hit on a training dummy (damage, hit group, ward)", 0.0f, 1.0f);
 
