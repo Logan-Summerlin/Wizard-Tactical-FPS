@@ -49,6 +49,7 @@ struct Range : stest::Sim {
     u32 number = 0;
     View view;  // the hand's
     i8 enemy_side = 0;
+    u32 most_signs = 0;  // that stood out at any moment
 
     static std::vector<u8> map() {
         MapBuilder b;
@@ -117,6 +118,7 @@ struct Range : stest::Sim {
         put(enemy, stest::cmd(180.0f, 0.0f, 0, enemy_side));
         w->run_tick();
         monitor.after_tick(*w);
+        if (const Conduct* c = monitor.of(shooter)) most_signs = std::max(most_signs, conduct_signs(*c));
     }
     // The enemy changes direction as nobody can foresee.
     void dodge() {
@@ -251,7 +253,6 @@ bool stands_out(const Conduct& c, ConductSign sign) {
 }  // namespace
 
 TEST_CASE("conduct: hands of every skill are left alone, also on a slow computer") {
-    u32 signs = 0;
     for (u32 i = 0; i < 24; ++i) {
         const f32 skill = static_cast<f32>(i % 8) / 7.0f;
         CAPTURE(skill);
@@ -262,10 +263,8 @@ TEST_CASE("conduct: hands of every skill are left alone, also on a slow computer
         // There was something to judge.
         CHECK(c.signs[static_cast<u32>(ConductSign::Snap)].seen >= 10);
         CHECK(c.signs[static_cast<u32>(ConductSign::Reaction)].seen >= 8);
-        CHECK(conduct_signs(c) < kConductReview);
-        signs += conduct_signs(c);
+        CHECK(r.most_signs == 0);
     }
-    CHECK(signs == 0);
 }
 
 TEST_CASE("conduct: aim programs stand out in two ways, a trigger program in one") {
@@ -278,7 +277,7 @@ TEST_CASE("conduct: aim programs stand out in two ways, a trigger program in one
     silent.silent = true;
     const Conduct a = play(silent);
     CHECK(stands_out(a, ConductSign::RoundTrip));
-    CHECK(conduct_signs(a) >= kConductReview);
+    CHECK(conduct_signs(a) >= kConductKick);
 
     Aim aimbot = hand(0.5f, 1);
     aimbot.snap = aimbot.lock = true;

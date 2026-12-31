@@ -107,6 +107,7 @@ public:
     void on_map_unloading(GameWorld& world) override;
     void before_tick(GameWorld& world) override;
     void after_tick(GameWorld& world) override;
+    void kick_player(u32 slot, const char* reason) override;
     void print_status() override;
 
     // Clients are numbered 0..max_clients-1 (stable while connected).

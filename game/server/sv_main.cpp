@@ -539,6 +539,19 @@ GameWorld* sv_world() { return sv_running() ? state().world : nullptr; }
 
 // ---- Tick ----
 
+namespace {
+
+// Disconnects the players whose aim looks like a program's (sv_conduct.h).
+void kick_suspects(ServerState& s) {
+    if (!s.hook || !sv_conduct_kick.b()) return;
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const Conduct* conduct = s.conduct.of(slot);
+        if (conduct && conduct_signs(*conduct) >= kConductKick) s.hook->kick_player(slot, "suspected cheating");
+    }
+}
+
+}  // namespace
+
 void sv_frame() {
     GRIM_PROFILE_SCOPE("server frame");
     ServerState& s = state();
@@ -593,6 +606,7 @@ void sv_frame() {
     watch_recording(s);
     s.rotation.after_tick(w, s.auto_recording);
     if (s.hook) s.hook->after_tick(w);
+    kick_suspects(s);
     const f64 ms = (grim::time_seconds() - t0) * 1000.0;
     ServerTiming& t = s.timing;
     ++t.ticks;

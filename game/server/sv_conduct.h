@@ -1,7 +1,6 @@
-// How a player aims, for a person who reviews a match. An aim bot or a trigger bot sends commands that are legal, so
-// nothing here refuses a command, changes the match or punishes anyone: it counts how often a player's aim shows a
-// pattern that such programs leave and hands hardly ever do. One count proves nothing. Players whose counts stand out in
-// two independent ways are named in the log, for someone to watch the recording of the match.
+// Whether a player aims like a program. An aim bot or a trigger bot sends commands that are legal, so none of them can
+// be refused. This counts how often a player's aim shows a pattern that such programs leave and hands hardly ever do.
+// One pattern proves nothing; a player whose aim shows two of them is disconnected by the server host (sv_conduct_kick).
 //
 // The monitor only reads the world after each tick. A recording holds every command, so it gives the same counts when it
 // is played (console command `conduct`, demo_verify).
@@ -32,9 +31,9 @@ struct Conduct {
 
 // Whether a count is beyond what hands do: enough occasions, and the pattern in too many of them.
 bool conduct_stands_out(ConductSign sign, const ConductCount& count);
-// How many signs stand out. From kConductReview on someone should look at the match.
+// How many signs stand out. From kConductKick on the server disconnects the player.
 u32 conduct_signs(const Conduct& conduct);
-inline constexpr u32 kConductReview = 2;
+inline constexpr u32 kConductKick = 2;
 
 class ConductMonitor {
 public:

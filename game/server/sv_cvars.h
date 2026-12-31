@@ -14,6 +14,7 @@ extern grim::Cvar sv_respawn_time;       // GameRules::respawn_time
 extern grim::Cvar mp_friendlyfire;       // GameRules::friendly_fire
 extern grim::Cvar sv_fall_damage;        // GameRules::fall_damage
 extern grim::Cvar sv_seed;               // world RNG seed for the next map ("0" = secret, drawn per map)
+extern grim::Cvar sv_conduct_kick;       // disconnect who aims like a program (sv_conduct.h)
 extern grim::Cvar sv_dummy_report;       // log every hit on a training dummy
 extern grim::Cvar bot_difficulty;        // skill of new bots: 0 easy, 1 normal, 2 hard (sv_bots.cpp)
 extern grim::Cvar bot_debug;             // slot of a Sunder bot whose state is logged (-1 off)

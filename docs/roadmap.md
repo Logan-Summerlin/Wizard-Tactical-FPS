@@ -19,8 +19,8 @@ maps, 13 wands and foci, nine utilities, two archetypes, ten characters.
   predicted; `prop_static` has no collision; the round time set in a map is not applied.
 * **Art:** the voices are synthesised, characters and textures generated.
 * **Undecided:** business model, launch platforms, final names, voice chat, ranked play.
-* **Fair play:** the limits of the conduct monitor come from simulated hands; compare them with recordings of real
-  players ([fair-play.md](fair-play.md)). Finer sight tests for projectiles and items.
+* **Fair play:** the limits at which a player is kicked for their aim come from simulated hands; compare them with the
+  counts of real players ([fair-play.md](fair-play.md)). A kicked player can connect again. Finer sight tests for projectiles and items.
 
 ## Designed, not built
 

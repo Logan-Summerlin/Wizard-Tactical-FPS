@@ -1318,6 +1318,13 @@ bool NetServer::kick(u32 index, const char* reason) {
     return true;
 }
 
+void NetServer::kick_player(u32 slot, const char* reason) {
+    for (u32 i = 0; s_ && i < s_->max_clients; ++i) {
+        const SvClient& c = s_->clients[i];
+        if (c.state == ClientState::Active && c.slot == static_cast<i32>(slot)) kick(i, reason);
+    }
+}
+
 const NetServerStats& NetServer::stats() const {
     static const NetServerStats kEmpty;
     return s_ ? s_->stats : kEmpty;

@@ -5,7 +5,7 @@ and changed; nothing here trusts it, inspects it or needs a driver on it. Three 
 
 1. **What can it do?** Nothing but press the keys faster. The server simulates everything (section 1).
 2. **What can it know?** Little more than the player may know. The rest is not sent (section 2).
-3. **What if it plays too well with that?** It stands out, and a person looks at the recording (section 3).
+3. **What if it plays too well with that?** A player who aims like a program is kicked (section 3).
 
 A change to the protocol, to an event or to a replicated field answers the second question again: who receives it, and
 what does it tell them? `tests/unit/netsim/relevancy_test.cpp` is the place to write the answer down.
@@ -72,20 +72,33 @@ counts how often the aim of a human shows a pattern that programs leave:
 | Sign | Counted | Stands out from |
 |---|---|---|
 | round trips | the view jumps to an enemy for the tick of a cast and back | 10% of 20 casts |
-| one-tick snaps | a turn that ends in a cast happened in one tick, still before and after | 50% of 10 turns |
+| one-tick snaps | a turn that ends in a cast happened in one tick, still before and after | 75% of 10 turns |
 | instant reactions | from a view held still, a cast hits within 109 ms after the enemy came into sight | 60% of 8 casts |
 | same point | one turn after another ends at the same point of the body, to a fifth of a head's radius | 50% of 12 turns |
 | locked aim | the aim follows the enemy in the same tick by the same angle | 40% of 96 ticks |
 
-It only reads the world. It never refuses a command, kicks or bans, and one sign proves nothing: **two that stand out**
-make the log ask for a review. The limits lie between what `tests/unit/spells/conduct_test.cpp` measures for simulated
-hands and for simulated programs. In 1,600 simulated matches with hands from a beginner's to better than anybody's, on
-computers with 64, 32 and 21 pictures a second, no sign stood out once (the closest: 32% snaps on the slowest
-computer). A silent aim bot, a snapping one and a smooth one each stood out in at least two ways within a match, a
-trigger bot in one. **These hands are a model.** Before anybody is judged by the counts, compare them with recorded
-matches of real players.
+One sign proves nothing. **A player for whom two stand out is kicked** with the text "suspected cheating", and the log
+has the counts. With `sv_conduct_kick 0` there is only the log. The gold of a kicked player stays with the team, as that
+of everyone who leaves. Bots are not watched, and a listen server kicks nobody.
 
-## 4. Reviewing a match
+The signs are judged after every command, so honest aim must not reach two at any moment. `conduct_test.cpp`
+(`tests/unit/spells`) measures that with simulated hands and simulated programs:
+
+| Simulated matches of 75 duels | Kicked |
+|---|---|
+| 2,000 with hands from a beginner's to better than anybody's, on computers with 64, 32, 21 and 16 pictures a second | 0; one sign in 22, nearly all with the fastest hands at 16 pictures a second |
+| 40 each with a silent aim bot, a snapping one, and two that turn smoothly like a hand | all, after 18 to 41 casts at the median and 73 at most (25 to 62 s of duels) |
+| 40 with a trigger bot | none: it shows one sign |
+
+**These hands are a model**, so how often a real player is kicked by mistake is not known. Before a match that counts,
+play some with `sv_conduct_kick 0`, look at the counts of honest players (`conduct`), and correct the limits in
+`sv_conduct.cpp`.
+
+A kicked player can connect again, and the counts begin anew. Only a new `sv_password` keeps somebody out.
+
+## 4. When a kick is disputed
+
+Nobody has to review anything. This is for a player who says that they did not cheat, and for correcting the limits.
 
 1. Run the server with `sv_autorecord N`: it keeps the last N matches. A recording holds every command, join, order and
    the seed, so it is the whole match and not a description of it. It has names and must not be public while its players
@@ -94,8 +107,7 @@ matches of real players.
    is the same, and prints its counts. A recording needs the build that made it.
 3. `playdemo <recording>` in a client shows the match, `demo_watch <player>` through the eyes of any player, and
    `demo_jump <seconds>` goes to a moment of it.
-4. Decide with the recording, the record of the client in the log, and what the player says. `kick` removes a client; a
-   new `sv_password` keeps it out.
+4. The log has the counts and the record of the client. `kick` removes a player by hand.
 
 What no server can prevent: a program that aims with human errors at an enemy who is in view, another person or a second
 screen telling where enemies are, a brighter picture. Known limits of this game: projectiles, thrown items, dropped

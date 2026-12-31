@@ -69,7 +69,7 @@ sv_frame()                                        game/server/sv_main.cpp
   GameWorld::run_tick()                           game/server/gw_world.cpp
     GameSystem::on_tick_begin -> movers -> dummies -> players in slot order (item switch, pmove, touches, +use,
     on_player_cmd: casting) -> entity thinks -> on_tick_end (projectiles, fields, round rules) -> tick += 1
-  ConductMonitor         reads how humans aim, changes nothing ([fair play](fair-play.md))
+  ConductMonitor         reads how humans aim; who aims like a program is kicked after the tick ([fair play](fair-play.md))
   net hook after_tick    snapshots from events, entity and player state, as far as each client may know them
 ```
 

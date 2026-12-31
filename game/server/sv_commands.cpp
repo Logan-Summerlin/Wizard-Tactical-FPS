@@ -23,6 +23,9 @@ grim::Cvar mp_friendlyfire("mp_friendlyfire", "1", grim::CVAR_SERVER,
 grim::Cvar sv_fall_damage("sv_fall_damage", "1", grim::CVAR_SERVER, "Fall damage on/off", 0.0f, 1.0f);
 grim::Cvar sv_seed("sv_seed", "0", grim::CVAR_SERVER | grim::CVAR_SECRET,
                    "World RNG seed for the next map, for repeatable tests (0 = a dedicated server draws a secret one)");
+grim::Cvar sv_conduct_kick("sv_conduct_kick", "1", grim::CVAR_SERVER,
+                           "Kicks a player whose aim looks like a program's in two ways (0 = only the log says so)",
+                           0.0f, 1.0f);
 grim::Cvar sv_dummy_report("sv_dummy_report", "0", grim::CVAR_SERVER,
                            "Logs every hit on a training dummy (damage, hit group, ward)", 0.0f, 1.0f);
 
@@ -407,9 +410,10 @@ grim::ConCommand g_ent_fire("ent_fire", cmd_ent_fire, "Uses every entity with a 
 grim::ConCommand g_map_rules("map_rules", cmd_map_rules, "Checks the loaded map against the game's map rules.");
 grim::ConCommand g_map_pace("map_pace", cmd_map_pace,
                             "Prints when each team can reach each place of the map, and where two rushes meet");
-grim::ConCommand g_conduct("conduct", cmd_conduct,
-                           "Prints how the players aim, for a review (docs/fair-play.md); demo_verify does it for a "
-                           "recording");
+grim::ConCommand g_conduct(
+    "conduct", cmd_conduct,
+    "Prints how the players aim, and which signs of a program stand out; demo_verify does it for a "
+    "recording");
 grim::ConCommand g_dummies("dummies", cmd_dummies, "Prints the training dummies' damage reports");
 
 }  // namespace

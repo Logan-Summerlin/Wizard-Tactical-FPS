@@ -28,6 +28,11 @@ public:
     virtual void before_tick(GameWorld& world) { GRIM_UNUSED(world); }
     // After run_tick: build and send snapshots.
     virtual void after_tick(GameWorld& world) { GRIM_UNUSED(world); }
+    // Disconnects the client that plays in `slot`. A server whose players are all local has nobody to disconnect.
+    virtual void kick_player(u32 slot, const char* reason) {
+        GRIM_UNUSED(slot);
+        GRIM_UNUSED(reason);
+    }
     // Appends lines to the `status` command output.
     virtual void print_status() {}
 };

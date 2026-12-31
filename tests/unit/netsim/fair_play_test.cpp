@@ -225,6 +225,20 @@ TEST_CASE("fair play: more commands than ticks move nobody faster") {
     CHECK(info.cmds_redundant >= 96 * 3);
 }
 
+TEST_CASE("fair play: the client of a kicked player is told why, the others play on") {
+    Sim sim(perfect_network(2));
+    sim.run(1.0);
+    const u32 slot = sim.bots[1]->client().own_entity() - GameWorld::player_entity_index(0);
+    sim.server->kick_player(kMaxPlayers - 1, "nobody is there");
+    CHECK(sim.server->active_count() == 2);
+    sim.server->kick_player(slot, "suspected cheating");
+    sim.run(0.5);
+    CHECK(sim.world->player(slot) == nullptr);
+    CHECK(sim.bots[1]->client().state() == NetClientState::Disconnected);
+    CHECK(std::string(sim.bots[1]->client().disconnect_text()).find("suspected cheating") != std::string::npos);
+    CHECK(sim.bots[0]->client().state() == NetClientState::Active);
+}
+
 TEST_CASE("fair play: a client that floods the server is held back, then disconnected") {
     Sim sim(perfect_network(1));
     RawClient evil(sim);

@@ -21,9 +21,9 @@ struct SignRule {
     f32 share;  // of them that show the pattern
 };
 // Between what tests/unit/spells/conduct_test.cpp measures for hands, good, slow and on a slow computer, and for
-// programs.
+// programs. They are asked after every command, so hands must not reach them at any moment of a match.
 constexpr SignRule kRules[kConductSignCount] = {
-    {"round trips", 20, 0.1f}, {"one-tick snaps", 10, 0.5f}, {"instant reactions", 8, 0.6f},
+    {"round trips", 20, 0.1f}, {"one-tick snaps", 10, 0.75f}, {"instant reactions", 8, 0.6f},
     {"same point", 12, 0.5f},  {"locked aim", 96, 0.4f},
 };
 
@@ -134,8 +134,8 @@ void log_conduct(const char* name, const Conduct& conduct) {
                          conduct_stands_out(static_cast<ConductSign>(i), c) ? " (!)" : "");
     }
     const u32 signs = conduct_signs(conduct);
-    if (signs >= kConductReview) {
-        grim::log_warn("conduct: %s: %u signs stand out, please watch the recording: %s", name, signs, line);
+    if (signs >= kConductKick) {
+        grim::log_warn("conduct: %s: aims like a program, %u signs stand out: %s", name, signs, line);
     } else {
         grim::log_info("conduct: %s: %s", name, line);
     }
