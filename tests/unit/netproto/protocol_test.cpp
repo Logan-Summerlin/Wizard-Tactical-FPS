@@ -55,7 +55,7 @@ TEST_CASE("protocol: a command packet carries 1-3 consecutive commands in at mos
         c.forward = 127;
         c.side = k == 2 ? -127 : 0;
         c.buttons = kButtonJump;
-        c.interp_ticks = 2;
+        c.view_fraction = static_cast<u8>(70 + k);
     }
     u8 buf[128];
     u32 n = net_write_cmd_packet(p, buf, sizeof(buf));

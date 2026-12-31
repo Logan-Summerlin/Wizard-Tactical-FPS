@@ -272,12 +272,18 @@ void disconnect_all(const char* reason) {
     unbind_map();
 }
 
+void update_net(CmdSource* input) {
+    ClientState& s = cs();
+    s.net->set_spells(&cl_spells(sv_items()));  // read again with the server's definitions: a new address
+    s.net->update(now_seconds(), input);
+}
+
 // Pumps the loopback until the client has loaded the server's map (or gives up).
 void pump_local() {
     ClientState& s = cs();
     if (!s.listen || !s.net || !s.server) return;
     for (u32 i = 0; i < kSyncPumpRounds; ++i) {
-        s.net->update(now_seconds(), nullptr);
+        update_net(nullptr);
         s.server->poll_idle();
         const NetClientState st = s.net->state();
         if ((st == NetClientState::Primed || st == NetClientState::Active) && s.net->map_loaded() &&
@@ -419,6 +425,7 @@ bool build_net_frame(ClientFrame* f) {
     f->has_player = lv.valid;
     if (lv.valid) {
         f->player = lv.state;
+        f->player_tick = lv.tick;
         f->player_origin = lv.origin;
         f->view_height = lv.view_offset;
         f->player_velocity = lv.velocity;
@@ -656,7 +663,7 @@ void cl_update(f64 dt) {
     } else if (s.listen) {
         s.server->poll_idle();
     }
-    s.net->update(now_seconds(), paused ? nullptr : &s.input);
+    update_net(paused ? nullptr : &s.input);
     if (s.remote) {
         if (s.net->state() == NetClientState::Disconnected) {
             grim::FixedString<160> reason(s.net->disconnect_text());

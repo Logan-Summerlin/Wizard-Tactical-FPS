@@ -29,7 +29,7 @@ protected:
     void add(game::GameWorld& w, const char* name, grim::u8 team = 0, bool bot = false);
     // Numbers `c` like a client and sends it (nothing while the slot is empty).
     void send(game::GameWorld& w, grim::u32 slot, game::UserCmd c);
-    grim::u8 interp_ticks_[4] = {};
+    grim::u32 behind_[4] = {};  // ticks between the world and what the player's client shows
 
 private:
     grim::u32 number_[4] = {};

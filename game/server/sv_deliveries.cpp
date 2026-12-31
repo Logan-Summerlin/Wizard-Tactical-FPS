@@ -4,6 +4,7 @@
 #include "game/server/sv_barrier.h"
 #include "game/server/sv_combat.h"
 #include "game/shared/effect_events.h"
+#include "game/shared/player_step.h"
 
 namespace game {
 
@@ -61,13 +62,10 @@ void combat_refuse_cast(SpellWorld& sw, u32 slot, const ItemSpellDef& def, const
 
 void combat_cast_leap(SpellWorld& sw, u32 slot, const CastDef& cd, const SpellShot& shot) {
     GameWorld& w = *sw.world;
-    w.apply_knockback(w.player_handle(slot), shot.aim * -1.0f, cd.self_impulse);
     PlayerComponent* p = w.player(slot);
-    if (!p || !p->alive) return;
-    // Off the ground even when the impulse is level (a dash): it lands again through pmove.
-    p->pm.flags &= ~static_cast<u32>(kPmOnGround);
-    p->pm.ground_model = -1;
-    p->pm.ground_brush = -1;
+    if (!p || !p->alive || (p->cheats & kEntNoclip)) return;
+    player_leap(p->pm, shot.aim, cd.self_impulse);
+    w.entities().at(GameWorld::player_entity_index(slot)).velocity = p->pm.velocity;
 }
 
 }  // namespace game

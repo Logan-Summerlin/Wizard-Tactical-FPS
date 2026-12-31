@@ -67,7 +67,7 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
     DummyComponent* d = dummies_.get(index);
     MinionComponent* mn = minions_.get(index);
     if (!p && !d && !mn) return r;  // a character always has one of the three; never trust it blindly
-    if (p && !p->alive) return r;
+    if (p && (!p->alive || p->health <= 0.0f)) return r;  // dead, or killed by a cast of this tick
     if (d && d->dead) return r;
     if (mn && mn->dead) return r;
     if (p && (p->cheats & kEntGod) && !(info.flags & kDamageIgnoreGod)) return r;
@@ -156,7 +156,7 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
         ev->fparam = r.to_health;
         ev->fparam2 = r.to_ward;
     }
-    if (r.killed) WorldAccess::character_died(*this, target, info);
+    if (r.killed && !WorldAccess::death_waits(*this, target, info)) WorldAccess::character_died(*this, target, info);
     WorldAccess::systems_damage(*this, target, info, r);
     return r;
 }
@@ -197,6 +197,13 @@ void GameWorld::kill(EntityHandle target, const DamageInfo& info) {
     k.flags |= kDamageInstantKill | kDamageIgnoreGod | kDamageNoKnockback;
     if (k.amount <= 0.0f) k.amount = 1000.0f;
     apply_damage(target, k);
+}
+
+bool WorldAccess::death_waits(GameWorld& w, EntityHandle victim, const DamageInfo& info) {
+    if (w.casting_ == kNullEntity || w.casting_ == victim || w.player_slot(victim) < 0) return false;
+    if (w.cast_death_count_ >= kMaxPlayers) return false;
+    w.cast_deaths_[w.cast_death_count_++] = {victim, info};
+    return true;
 }
 
 void WorldAccess::character_died(GameWorld& w, EntityHandle victim, const DamageInfo& info) {

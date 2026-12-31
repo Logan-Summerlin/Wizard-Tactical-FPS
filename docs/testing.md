@@ -91,6 +91,9 @@ See [tests/fuzz/README.md](../tests/fuzz/README.md).
 
 * **Bot matches:** `tools/ci/bot_matches.py --build <build> --matches 20`; what fails is listed in [bots.md](bots.md).
 * **Network load:** `spike_netsim` with its gate, see [netcode.md](netcode.md).
+* **Latency:** `tests/unit/netsim/latency_test.cpp` lets players with perfect aim fight at 0 to 300 ms with jitter and
+  loss, each with their own connection: do shots hit, for how long is somebody in cover still hit, whom does a peek
+  favour, do own casts show at once. What moves its limits is a decision about balance ([netcode.md](netcode.md#4-high-latency)).
 * **Cheats:** `tests/unit/netsim/fair_play_test.cpp` runs modified clients against a real server, `relevancy_test.cpp`
   asks what one client is told, `tests/unit/spells/conduct_test.cpp` measures the conduct monitor with simulated hands
   and programs. A new kind of event or state needs a case in `relevancy_test.cpp` ([fair-play.md](fair-play.md)).

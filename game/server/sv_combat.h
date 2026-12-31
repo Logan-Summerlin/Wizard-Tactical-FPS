@@ -5,6 +5,7 @@
 
 #include "game/server/game_world.h"
 #include "game/server/sv_lagcomp.h"
+#include "game/shared/cast_events.h"
 #include "game/shared/spell_cast.h"
 #include "game/shared/spell_trace.h"
 
@@ -48,9 +49,10 @@ private:
 };
 
 struct CombatSettings {
-    bool unlag = true;      // sv_unlag
-    f32 max_unlag = 0.2f;   // sv_maxunlag (seconds)
-    bool log_hits = false;  // sv_spell_log
+    bool unlag = true;       // sv_unlag
+    f32 max_unlag = 0.25f;   // sv_maxunlag (seconds)
+    f32 cover_unlag = 0.1f;  // sv_maxunlag_cover (seconds)
+    bool log_hits = false;   // sv_spell_log
 };
 
 struct CombatStats {
@@ -62,6 +64,16 @@ struct CombatStats {
     u32 explosions = 0;
     u32 rewinds = 0;
     u32 penetrations = 0;
+};
+
+// How far back the shots of one player were judged (`net_clients` prints it).
+struct RewindRecord {
+    EntityHandle player;  // whose shots these are
+    u32 shots = 0;
+    f64 ticks = 0.0;       // sum
+    f64 most = 0.0;        // ticks
+    u32 beyond_limit = 0;  // the player saw a moment older than sv_maxunlag
+    u32 in_cover = 0;      // targets judged by sv_maxunlag_cover
 };
 
 // Burn damage over time of one character: 1 damage at next_tick, then every
@@ -153,8 +165,11 @@ struct SpellWorld {
     FieldState fields[kMaxFields];
     CombatSettings settings;
     CombatStats stats;
+    RewindRecord rewinds[kMaxPlayers];
 };
 
+// Tells everyone what a command's cast step shows.
+void combat_push_events(GameWorld& w, const CastEvents& events, u32 command);
 // Event helpers shared by the combat code (sv_combat.cpp, sv_thrown.cpp).
 GameEvent* combat_spell_event(GameWorld& w, u8 kind, bool alt, EntityHandle entity, u16 item_id);
 void combat_fx_event(GameWorld& w, EntityHandle source, u16 fx, Vec3 pos, Vec3 dir, f32 scale);

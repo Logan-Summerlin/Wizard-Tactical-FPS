@@ -60,7 +60,7 @@ void usercmd_serialize(const UserCmd& c, u8 out[kUserCmdWireBytes]) {
     out[15] = c.fire_fraction;
     put_u16_le(out + 16, c.buttons);
     out[18] = c.item_select;
-    out[19] = c.interp_ticks;
+    out[19] = c.view_fraction;
 }
 
 UserCmd usercmd_deserialize(const u8 in[kUserCmdWireBytes]) {
@@ -75,7 +75,7 @@ UserCmd usercmd_deserialize(const u8 in[kUserCmdWireBytes]) {
     c.fire_fraction = in[15];
     c.buttons = get_u16_le(in + 16);
     c.item_select = in[18];
-    c.interp_ticks = in[19];
+    c.view_fraction = in[19];
     return c;
 }
 

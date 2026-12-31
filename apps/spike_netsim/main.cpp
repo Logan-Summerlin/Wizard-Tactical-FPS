@@ -135,6 +135,7 @@ struct Result {
     u64 exact_mismatch = 0;
     u64 reconciles = 0, replays = 0;
     u32 replays_max = 0;
+    u64 casts_shown = 0, casts_told = 0, cast_checked = 0, cast_errors = 0;
     // Snapshots.
     u64 snapshots = 0, snapshot_bytes = 0;
     u32 snapshot_max = 0;
@@ -452,6 +453,9 @@ struct Harness {
     grim::u32 last_tick = 0;
     ClientSlot clients[kMaxClients];
     SightAudit sight;
+    // The game's definitions, with which the clients predict their casts.
+    game::ItemTable items;
+    game::SpellTable spells;
 
     bool in_process() const { return opt.connect == nullptr; }
 
@@ -526,6 +530,17 @@ struct Harness {
         return true;
     }
 
+    void load_spells() {
+        if (const grim::Result<grim::Blob> text = grim::fs_read_text("defs/items.gdf", grim::MemTag::Temp)) {
+            if (items.load_gdf(text->text(), "defs/items.gdf").ok() &&
+                spells.load_gdf(text->text(), "defs/items.gdf", items).ok())
+                return;
+        }
+        grim::log_warn("spike_netsim: no usable defs/items.gdf, using the built-in items");
+        items.load_builtin();
+        spells.load_builtin(items);
+    }
+
     bool create_clients(const Condition& c) {
         grim::FakeNetSettings fs;
         fs.lag_ms = c.lag_ms;
@@ -550,6 +565,7 @@ struct Harness {
             hc.seed = opt.seed * 1000 + i;
             hc.route_index = static_cast<i32>(i / 2);  // spread route bots over the map's routes
             if (grim::Status st = s.bot->init(hc); !st) return false;
+            s.bot->client().set_spells(&spells);
             if (grim::Status st = s.bot->connect(*s.net, address); !st) {
                 grim::log_error("spike_netsim: client %u: %s", i, st.error().message);
                 return false;
@@ -757,6 +773,10 @@ struct Harness {
             r.snapshot_bytes += st.snapshot_bytes;
             r.snapshot_max = std::max(r.snapshot_max, st.max_snapshot_bytes);
             for (u32 b = 0; b < game::kSnapshotSizeBuckets; ++b) r.hist[b] += st.snapshot_size_hist[b];
+            r.casts_shown += st.casts_shown;
+            r.casts_told += st.casts_told;
+            r.cast_checked += st.cast_checked;
+            r.cast_errors += st.cast_errors;
             r.interp_frames += st.interp_frames;
             r.extrapolated += st.interp_extrapolated;
             r.frozen += st.interp_frozen;
@@ -873,6 +893,11 @@ void print_result(const Options& o, const Result& r, FILE* out, bool markdown) {
                  n_other > 0 ? r.err_sum_other / n_other : 0.0, static_cast<double>(r.err_max_other));
     std::fprintf(out, "%sreconciliation: %.2f commands replayed per snapshot (max %u)\n", bullet,
                  r.reconciles ? static_cast<f64>(r.replays) / static_cast<f64>(r.reconciles) : 0.0, r.replays_max);
+    std::fprintf(out,
+                 "%sown casts: %llu shown at once, %llu when the server told of them; %llu commands checked, %llu "
+                 "corrections\n",
+                 bullet, static_cast<unsigned long long>(r.casts_shown), static_cast<unsigned long long>(r.casts_told),
+                 static_cast<unsigned long long>(r.cast_checked), static_cast<unsigned long long>(r.cast_errors));
     std::fprintf(out, "%ssnapshots: %llu received, avg %.0f B, p95 %u B, max %u B; %.1f entities per snapshot\n",
                  bullet, static_cast<unsigned long long>(r.snapshots),
                  r.snapshots ? static_cast<f64>(r.snapshot_bytes) / static_cast<f64>(r.snapshots) : 0.0,
@@ -997,6 +1022,7 @@ int main(int argc, char** argv) {
 
     Harness h;
     h.opt = opt;
+    h.load_spells();
     if (opt.enet) grim::cvar_set("net_transport", "enet", grim::CvarSource::Code);
     if (opt.connect) {
         grim::Result<grim::NetAddress> a = grim::EnetTransport::resolve(opt.connect, grim::kNetDefaultPort);
@@ -1013,14 +1039,17 @@ int main(int argc, char** argv) {
     if (opt.lag_ms == 50.0f && opt.loss_pct == 2.0f && opt.jitter_ms == 0.0f && opt.dup_pct == 0.0f) {
         single.name = "100 ms RTT / 2% loss (gate)";
     }
-    const Condition matrix[3] = {
+    constexpr u32 kMatrix = 5;
+    const Condition matrix[kMatrix] = {
         {"0 ms / 0% loss", 0.0f, 0.0f, 0.0f, 0.0f, false},
+        {"60 ms RTT / 1% loss", 30.0f, 1.0f, opt.jitter_ms, opt.dup_pct, false},
         {"100 ms RTT / 2% loss (gate)", 50.0f, 2.0f, opt.jitter_ms, opt.dup_pct, true},
+        {"150 ms RTT / 2% loss", 75.0f, 2.0f, opt.jitter_ms, opt.dup_pct, false},
         {"200 ms RTT / 5% loss", 100.0f, 5.0f, opt.jitter_ms, opt.dup_pct, false},
     };
     const Condition* conds = opt.matrix ? matrix : &single;
-    const u32 count = opt.matrix ? 3u : 1u;
-    Result results[3];
+    const u32 count = opt.matrix ? kMatrix : 1u;
+    Result results[kMatrix];
     for (u32 i = 0; i < count && !g_quit; ++i) {
         results[i] = h.run_condition(conds[i]);
         print_result(opt, results[i], stdout, false);

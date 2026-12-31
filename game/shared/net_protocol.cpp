@@ -110,7 +110,6 @@ u32 net_write_begin(const NetBegin& msg, u8* out, u32 capacity) {
     w.write_u8(kClcBegin);
     w.write_u16(msg.gamestate_id);
     w.write_var_u32(msg.rate);
-    w.write_u8(msg.interp_ticks);
     w.write_u8(msg.snapshot_rate);
     return w.overflowed() ? 0 : net_bytes(w);
 }
@@ -121,7 +120,6 @@ bool net_read_begin(const u8* data, u32 size, NetBegin* out) {
     NetBegin m;
     m.gamestate_id = r.read_u16();
     m.rate = r.read_var_u32();
-    m.interp_ticks = r.read_u8();
     m.snapshot_rate = r.read_u8();
     if (r.has_error() || m.gamestate_id == 0) return false;
     *out = m;
@@ -303,6 +301,7 @@ u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, c
     w.write_u8(info.client_slot);
     w.write_string(info.map_name.view(), 63);
     w.write_u64(info.map_hash);
+    w.write_u64(info.spells_hash);
     net_write_move_vars(w, info.move_vars);
     net_write_rules(w, info.rules);
     w.write_u8(static_cast<u8>(info.item_count > kCsMaxItems ? kCsMaxItems : info.item_count));
@@ -360,6 +359,7 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
     if (!r.read_string(name, sizeof(name), 63)) return false;
     g.map_name.assign(name);
     g.map_hash = r.read_u64();
+    g.spells_hash = r.read_u64();
     if (!net_read_move_vars(r, &g.move_vars)) return false;
     if (!net_read_rules(r, &g.rules)) return false;
     g.item_count = r.read_u8();

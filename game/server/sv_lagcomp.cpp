@@ -31,6 +31,19 @@ f32 lerp_yaw(f32 a, f32 b, f32 t) {
     return a + d * t;
 }
 
+void place(const CharacterHitboxModel& model, const LagCompRecord& r, CharacterHitboxSet& out) {
+    model.place(static_cast<HitboxPose>(r.pose < kHitboxPoseCount ? r.pose : 0), r.feet, r.yaw, out);
+}
+
+// Whether something solid is between the eye and the middle of every box.
+bool hidden(const CharacterHitboxSet& boxes, const LagCompCover& cover) {
+    for (u32 i = 0; i < boxes.count; ++i) {
+        const Vec3 to = boxes.boxes[i].center;
+        if (!cover.world->trace_brushes(cover.eye, to, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit()) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 void LagCompHistory::clear() {
@@ -108,7 +121,7 @@ bool LagCompHistory::sample(u32 entity, u32 handle, f64 t, LagCompRecord* out) c
 f64 LagCompensator::target_time(const UserCmd& cmd, u32 now_tick, f32 max_unlag_seconds, u64 shot_time) {
     const f64 now = now_tick;
     const f64 fraction = static_cast<f64>(shot_time % kSubTicks) / static_cast<f64>(kSubTicks);
-    f64 t = static_cast<f64>(cmd.tick) - static_cast<f64>(cmd.interp_ticks) + fraction;
+    f64 t = usercmd_view_time(cmd) + fraction;
     const f32 max_unlag = grim::clamp(grim::is_finite(max_unlag_seconds) ? max_unlag_seconds : 0.0f, 0.0f, 1.0f);
     const f64 earliest = now - static_cast<f64>(max_unlag * static_cast<f32>(grim::kTickRate));
     if (!(t >= earliest)) t = earliest;
@@ -116,8 +129,8 @@ f64 LagCompensator::target_time(const UserCmd& cmd, u32 now_tick, f32 max_unlag_
     return t;
 }
 
-bool LagCompensator::rewind(const LagCompHistory& history, const CharacterHitboxModel& model, f64 t,
-                            u32 shooter_entity) {
+bool LagCompensator::rewind(const LagCompHistory& history, const CharacterHitboxModel& model, f64 t, u32 shooter_entity,
+                            const LagCompCover& cover) {
     restore();
     if (history.frame_count() == 0 || !std::isfinite(t)) return false;
     // The present needs no rewind (within 1/256 tick of the newest frame).
@@ -145,7 +158,16 @@ bool LagCompensator::rewind(const LagCompHistory& history, const CharacterHitbox
         if (r->entity == shooter_entity) continue;
         LagCompRecord s;
         if (!history.sample(r->entity, r->handle, t, &s) || !s.alive) continue;
-        model.place(static_cast<HitboxPose>(s.pose < kHitboxPoseCount ? s.pose : 0), s.feet, s.yaw, sets_[count_]);
+        place(model, s, sets_[count_]);
+        LagCompRecord later;
+        if (t < cover.time && history.sample(r->entity, r->handle, cover.time, &later) && later.alive) {
+            CharacterHitboxSet boxes;
+            place(model, later, boxes);
+            if (hidden(boxes, cover)) {
+                sets_[count_] = boxes;
+                ++covered_;
+            }
+        }
         entities_[count_] = s.entity;
         ++count_;
     }
@@ -157,6 +179,7 @@ bool LagCompensator::rewind(const LagCompHistory& history, const CharacterHitbox
 void LagCompensator::restore() {
     active_ = false;
     count_ = 0;
+    covered_ = 0;
     time_ = 0.0;
 }
 

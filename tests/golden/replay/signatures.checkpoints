@@ -5,16 +5,16 @@ demo signatures.gdem
 map replay_signatures
 ticks 960
 interval 256
-final_hash 0x01c8f0dc80ca53a9
+final_hash 0xf81a2b65dc852657
 recorded_by gcc 13.3.0
 spells_hash 0x98ff0b9125639088
-reason The demo names its map by what the simulation reads, so a relit map replays bit for bit; earlier: channels start at the feet, the last charge of a focus frees the wand, the state hash covers every component
+reason Simulation 3: a command holds the exact time its player saw (it was a whole number of interpolation ticks), and players who kill each other in one tick both die
 statedump 2
 tick 0
-world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=2 live=7 high_water=36 players=3 projectiles=0 names=0 spawn_cursor=0,0,0
+world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=3 live=7 high_water=36 players=3 projectiles=0 names=0 spawn_cursor=0,0,0
 movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1 archetypes=1 archetype_limit=2
-cs hash=0x8c229ed9f5c2a2de serial=139
+cs hash=0xebdf54d367660fba serial=139
 spells defs_hash=0x98ff0b9125639088 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-600,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=4,0
@@ -38,10 +38,10 @@ ent 35 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 2
 tick 256
-world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=2 live=8 high_water=37 players=3 projectiles=0 names=0 spawn_cursor=0,0,0
+world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=3 live=8 high_water=37 players=3 projectiles=0 names=0 spawn_cursor=0,0,0
 movevars =
 rules =
-cs hash=0xa3c196c0163d031f serial=144
+cs hash=0xc5d69f3278a29903 serial=144
 spells defs_hash=0x98ff0b9125639088 casts=4 shots=4 character_hits=0 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=2.5543213,12.875977,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
@@ -67,10 +67,10 @@ barrier 36 base=-250.10843,0,0.03125 half=8,128,64 health=379.68085 start=30 ris
 end
 statedump 2
 tick 512
-world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=2 live=7 high_water=37 players=3 projectiles=0 names=0 spawn_cursor=0,0,0
+world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=3 live=7 high_water=37 players=3 projectiles=0 names=0 spawn_cursor=0,0,0
 movevars =
 rules =
-cs hash=0x36587515f9be8951 serial=145
+cs hash=0xfb0d41f90ebcabca serial=145
 spells defs_hash=0x98ff0b9125639088 casts=12 shots=12 character_hits=0 world_hits=12 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
@@ -94,10 +94,10 @@ ent 35 =
 end
 statedump 2
 tick 768
-world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=2 live=7 high_water=38 players=3 projectiles=0 names=0 spawn_cursor=0,0,0
+world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=3 live=7 high_water=38 players=3 projectiles=0 names=0 spawn_cursor=0,0,0
 movevars =
 rules =
-cs hash=0x139c5856d454301d serial=151
+cs hash=0x4711d69c88a25b29 serial=151
 spells defs_hash=0x98ff0b9125639088 casts=14 shots=14 character_hits=2 world_hits=12 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
@@ -111,9 +111,9 @@ archetype 1 =
 pmove 1 =
 spell 1 charges=8,10,10,0,0,0,0,0 reserve=24,30,60,0,0,0,0,0 next_cast=203264 recharge_end=0 charge_start=0 cast_seq=8 heat=0 drift=0.8,0.05 drift_index=2 burst=0 flags=0x81 zoom=0
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0004 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,3,1 spawn=6,0
-player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 status=0,0,768,0,0,0,0,0 cheats=0x0000 cmds=762 cmd=768 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=762 respawn_tick=954 kills=0 deaths=1 dealt=0 taken=118.20152 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 status=0,0,768,0,0,0,0,0 cheats=0x0000 cmds=763 cmd=768 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=762 respawn_tick=954 kills=0 deaths=1 dealt=0 taken=118.20152 attacker=2:1 lava_tick=0 punch=-1.5,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1.1 marked_from=-600,250,64.03125
-pmove 2 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.4 wj_timer=0 ladder_cd=0 fall_speed=0 step=45.160736 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+pmove 2 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.384375 wj_timer=0 ladder_cd=0 fall_speed=0 step=45.160736 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
 ent 33 =
 ent 34 =
@@ -138,7 +138,7 @@ archetype 1 =
 pmove 1 =
 spell 1 charges=8,10,10,0,0,0,0,0 reserve=24,30,60,0,0,0,0,0 next_cast=203264 recharge_end=0 charge_start=0 cast_seq=8 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81 zoom=0
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=400,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=5,3,1 spawn=6,0
-player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=954 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=767 cmd=960 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=954 death_tick=762 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=118.20152 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=2
+player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=954 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=960 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=954 death_tick=762 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=118.20152 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=2
 archetype 2 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1 marked_from=-600,250,64.03125
 pmove 2 origin=400,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =

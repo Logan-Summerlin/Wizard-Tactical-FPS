@@ -27,6 +27,8 @@ const PlayerState* steering_state(const NetClient& client) {
     return client.has_server_player() ? &client.server_player() : nullptr;
 }
 
+constexpr u32 kClickTicks = 24;  // between the clicks of a RandomInput that casts
+
 f32 speed2d(const PlayerState& ps) { return grim::length2d(ps.pm.velocity); }
 
 }  // namespace
@@ -41,6 +43,7 @@ void RandomInput::reset(u64 seed) {
     forward_ = 0;
     side_ = 0;
     hold_buttons_ = 0;
+    cast_buttons_ = 0;
     bhop_ = false;
     jump_once_ = false;
     jump_held_ = false;
@@ -64,6 +67,11 @@ void RandomInput::decide(const PlayerState& ps) {
     const i32 m = rng_.range_i32(0, 19);
     if (m == 0) hold_buttons_ = kButtonDuck;
     if (m == 1) hold_buttons_ = kButtonWalk;
+    cast_buttons_ = 0;
+    const i32 c = rng_.range_i32(0, 9);
+    if (c < 3) cast_buttons_ = kButtonCast;
+    if (c == 3) cast_buttons_ = kButtonAlt;
+    if (c == 4) cast_buttons_ = kButtonRecharge;
 }
 
 void RandomInput::build_cmd(const NetClient& client, UserCmd& cmd) {
@@ -89,6 +97,7 @@ void RandomInput::build_cmd(const NetClient& client, UserCmd& cmd) {
     cmd.forward = forward_;
     cmd.side = side_;
     u16 buttons = hold_buttons_;
+    if (ticks_left_ % kClickTicks >= kClickTicks / 2) buttons |= cast_buttons_;
     const bool on_ground = ps && pmove_on_ground(ps->pm);
     if ((bhop_ || jump_once_) && on_ground && !jump_held_) {
         buttons |= kButtonJump;

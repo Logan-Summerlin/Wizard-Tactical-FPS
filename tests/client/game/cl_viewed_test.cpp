@@ -45,7 +45,7 @@ TEST_CASE("viewed character: the own player's held item and recharge") {
     Scene s;
     const ViewedCharacter v = s.viewed();
     CHECK((v.entity == kOwn && v.item == s.item("fireball_staff") && v.recharge_seconds == 0.0f && !v.recharge_due));
-    s.frame.server_tick = 1000;
+    s.frame.player_tick = 1000;
     s.frame.player.spell.recharge_end_tick = 1000 + grim::kTickRate * 2;
     CHECK(s.viewed().recharge_seconds == doctest::Approx(2.0f));
     s.frame.player.spell.recharge_end_tick = 0;

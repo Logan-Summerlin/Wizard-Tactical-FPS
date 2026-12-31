@@ -116,7 +116,7 @@ TEST_CASE("fair play: an enemy behind a wall is not sent, and is there before th
     struct Network {
         f32 lag, loss;
     };
-    for (const Network& n : {Network{0, 0}, Network{25, 2}, Network{75, 5}}) {
+    for (const Network& n : {Network{0, 0}, Network{25, 2}, Network{75, 5}, Network{100, 5}}) {
         CAPTURE(n.lag);
         const Peek r = peek(n.lag, n.loss, true);
         CHECK(r.in_view > 200);
@@ -166,11 +166,10 @@ TEST_CASE("fair play: a client cannot choose how far into the past it shoots") {
     evil.begin(kMaxRate);
     u32 number = 1;
     u32 furthest = 0;
-    // The view times of a "backtrack": the enemy as they were 0.19 s ago, though newer snapshots have arrived.
+    // The view times of a "backtrack": the enemy as they were 0.22 s ago, though newer snapshots have arrived.
     for (u32 i = 0; i < 128; ++i) {
         UserCmd cmd;
-        cmd.interp_ticks = 2;
-        cmd.tick = sim.world->tick() - 12;
+        cmd.tick = sim.world->tick() - 14;
         send_cmds(evil, number++, 1, cmd);
         evil.run(1.0 / 64.0);
         if (i < 32) continue;
@@ -178,24 +177,20 @@ TEST_CASE("fair play: a client cannot choose how far into the past it shoots") {
         furthest = grim::max(furthest, age);
     }
     CHECK(info_of(sim, 1).cmds_view_clamped > 90);
-    CHECK(furthest <= 8);  // the clock's play, and the commands and snapshots on their way
+    // The interpolation, the clock's play, and the commands and snapshots on their way.
+    CHECK(furthest <= 11);
 
-    // The interpolation delay reaches as far back: it is limited, and does not change from shot to shot.
-    u32 changes = 0, longest = 0;
-    u8 last = player_of(evil, 1).last_cmd.interp_ticks;
+    // Nor does its view jump back and forth in what is left.
+    f64 last = usercmd_view_time(player_of(evil, 1).last_cmd);
     for (u32 i = 0; i < 128; ++i) {
         UserCmd cmd;
-        cmd.interp_ticks = static_cast<u8>(i % 2 ? 8 : i % 4);
-        cmd.tick = sim.world->tick();
+        cmd.tick = sim.world->tick() - (i % 2 ? 6 : 0);
         send_cmds(evil, number++, 1, cmd);
         evil.run(1.0 / 64.0);
-        const u8 now = player_of(evil, 1).last_cmd.interp_ticks;
-        changes += now != last ? 1u : 0u;
-        longest = grim::max(longest, u32{now});
+        const f64 now = usercmd_view_time(player_of(evil, 1).last_cmd);
+        CHECK(now >= last);
         last = now;
     }
-    CHECK(changes <= 2);
-    CHECK(longest <= kMaxInterpTicks);
 }
 
 TEST_CASE("fair play: more commands than ticks move nobody faster") {

@@ -487,6 +487,7 @@ bool demo_frame(ClientFrame* frame) {
     }
     frame->events = grim::Span<const GameEvent>(s.events, s.event_count);
     frame->server_tick = w.tick();
+    frame->player_tick = w.tick();
     frame->server_time = w.time();
     return true;
 }

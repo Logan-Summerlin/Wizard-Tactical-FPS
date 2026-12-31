@@ -23,6 +23,7 @@ private:
     i8 forward_ = 0;
     i8 side_ = 0;
     u16 hold_buttons_ = 0;  // duck / walk
+    u16 cast_buttons_ = 0;  // what it clicks
     bool bhop_ = false;
     bool jump_once_ = false;
     bool jump_held_ = false;

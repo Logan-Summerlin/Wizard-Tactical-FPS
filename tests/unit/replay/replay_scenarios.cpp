@@ -23,8 +23,7 @@ void Driver::add(GameWorld& w, const char* name, u8 team, bool bot) { REQUIRE(w.
 void Driver::send(GameWorld& w, u32 slot, UserCmd c) {
     if (!w.player(slot)) return;
     c.command_number = ++number_[slot];
-    c.tick = w.tick();
-    c.interp_ticks = interp_ticks_[slot];
+    c.tick = w.tick() - behind_[slot];
     w.set_player_cmd(slot, c);
 }
 
@@ -354,7 +353,7 @@ public:
         add(w, "storm");
         add(w, "fire");
         add(w, "runner", 0, true);
-        interp_ticks_[0] = 2;  // a client 2 ticks behind: its bolts rewind the targets
+        behind_[0] = 2;  // its bolts rewind the targets
     }
     void inputs(GameWorld& w) override {
         send(w, 0, storm_cmd(w, w.tick()));

@@ -11,6 +11,7 @@
 namespace game {
 
 using grim::f32;
+using grim::f64;
 using grim::i16;
 using grim::i32;
 using grim::i8;
@@ -43,21 +44,21 @@ inline constexpr f32 kMaxPitch = 89.0f;
 inline constexpr i32 kMaxPitchSteps = 16202;
 // Movement axes use [-kMoveAxisMax, kMoveAxisMax].
 inline constexpr i8 kMoveAxisMax = 127;
-// The longest interpolation delay a client may use (cl_interp_ratio), in ticks.
+// The longest interpolation delay a client uses (cl_interp_ratio), in ticks.
 inline constexpr u8 kMaxInterpTicks = 3;
 
 struct UserCmd {
     u32 command_number = 0;  // increments by one per command; never reused within a connection
-    u32 tick = 0;            // client's estimate of the server tick this command is for
-    u16 pitch = 0;           // view pitch, 16-bit angle (two's complement: 0xFFFF is -360/65536 deg)
-    u16 yaw = 0;             // view yaw, 16-bit angle, 0 = +X, counter-clockwise
-    i8 forward = 0;          // -127..127, + = along the view
-    i8 side = 0;             // -127..127, + = to the right
-    i8 up = 0;               // -127..127, + = up (swimming)
-    u8 fire_fraction = 0;    // sub-tick moment the cast was pressed: 0 = start of the tick, 255 = end
-    u16 buttons = 0;         // UserCmdButton bits
-    u8 item_select = 0;      // item slot change request (0 = none)
-    u8 interp_ticks = 0;     // client interpolation delay in ticks (validated by the server)
+    u32 tick = 0;    // the moment of the world on the player's screen when they gave the command: a server tick ...
+    u16 pitch = 0;   // view pitch, 16-bit angle (two's complement: 0xFFFF is -360/65536 deg)
+    u16 yaw = 0;     // view yaw, 16-bit angle, 0 = +X, counter-clockwise
+    i8 forward = 0;  // -127..127, + = along the view
+    i8 side = 0;     // -127..127, + = to the right
+    i8 up = 0;       // -127..127, + = up (swimming)
+    u8 fire_fraction = 0;  // sub-tick moment the cast was pressed: 0 = start of the tick, 255 = end
+    u16 buttons = 0;       // UserCmdButton bits
+    u8 item_select = 0;    // item slot change request (0 = none)
+    u8 view_fraction = 0;  // ... and 1/256 of a tick (usercmd_view_time; validated by the server)
 };
 static_assert(std::is_trivially_copyable_v<UserCmd>, "UserCmd must be POD");
 static_assert(sizeof(UserCmd) == 20, "UserCmd must have no padding (hashing/memcmp rely on it)");
@@ -72,6 +73,17 @@ inline f32 usercmd_yaw(const UserCmd& cmd) { return grim::u16_to_angle(cmd.yaw);
 // Both, as the simulation sees them (roll 0).
 inline grim::Angles usercmd_angles(const UserCmd& cmd) {
     return grim::Angles(usercmd_pitch(cmd), usercmd_yaw(cmd), 0.0f);
+}
+
+// ---- View time ----
+// The moment of the world, in ticks, that the player saw: what lag compensation rewinds the others to.
+inline f64 usercmd_view_time(const UserCmd& cmd) {
+    return static_cast<f64>(cmd.tick) + static_cast<f64>(cmd.view_fraction) / 256.0;
+}
+inline void usercmd_set_view_time(UserCmd& cmd, f64 ticks) {
+    const f64 t = ticks > 0.0 ? ticks : 0.0;
+    cmd.tick = static_cast<u32>(t);
+    cmd.view_fraction = static_cast<u8>((t - static_cast<f64>(cmd.tick)) * 256.0);
 }
 
 // ---- Buttons ----

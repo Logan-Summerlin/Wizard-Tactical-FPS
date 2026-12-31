@@ -5,6 +5,7 @@
 #include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "game/server/gw_internal.h"
+#include "game/server/sv_archetypes.h"
 #include "game/shared/player_step.h"
 
 namespace game {
@@ -38,7 +39,7 @@ UserCmd idle_cmd(const UserCmd& last) {
     c.tick = last.tick;
     c.pitch = last.pitch;
     c.yaw = last.yaw;
-    c.interp_ticks = last.interp_ticks;
+    c.view_fraction = last.view_fraction;
     return c;
 }
 
@@ -357,6 +358,11 @@ void GameWorld::run_players() {
         }
         if (ran == 0 && !playback_ && p->alive) run_player_cmd(slot, idle_cmd(p->last_cmd));
     }
+    // Everybody has cast: now those die who were hit.
+    for (u32 i = 0; i < cast_death_count_; ++i) {
+        WorldAccess::character_died(*this, cast_deaths_[i].victim, cast_deaths_[i].info);
+    }
+    cast_death_count_ = 0;
 }
 
 void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
@@ -398,11 +404,13 @@ void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
     if (p->alive) player_use(slot, cmd);
     p->last_cmd = cmd;
     if (p->alive) {
+        casting_ = h;
         for (u32 i = 0; i < game_system_count(); ++i) {
             const GameSystem& s = game_system(i);
             if (s.on_player_cmd) s.on_player_cmd(*this, h, cmd, s.user);
             if (!p->alive) break;
         }
+        casting_ = kNullEntity;
     }
 }
 
@@ -757,6 +765,8 @@ bool GameWorld::fill_player_state(u32 slot, PlayerState& out) const {
     out.gold = static_cast<u16>(p->gold > 65535 ? 65535 : p->gold);
     out.mode_flags = p->mode_flags;
     out.assists = p->assists;
+    out.last_held_index = p->last_held_index;
+    out.recharge_scale = sv_archetype_recharge_scale(*this, *p);
     return true;
 }
 

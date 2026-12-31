@@ -102,6 +102,18 @@ GameEvent* combat_spell_event(GameWorld& w, u8 kind, bool alt, EntityHandle enti
     return ev;
 }
 
+void combat_push_events(GameWorld& w, const CastEvents& events, u32 command) {
+    for (u32 i = 0; i < events.count; ++i) {
+        const GameEvent& e = events.events[i];
+        GameEvent* ev = w.push_event(e.type, e.entity);
+        if (!ev) return;
+        const u32 tick = ev->tick;
+        *ev = e;
+        ev->tick = tick;
+        ev->command = command;
+    }
+}
+
 void combat_fx_event(GameWorld& w, EntityHandle source, u16 fx, Vec3 pos, Vec3 dir, f32 scale) {
     if (!fx) return;
     if (GameEvent* ev = w.push_event(GameEventType::Fx, source)) {
@@ -316,14 +328,30 @@ void damage_brush_entity(SpellWorld& sw, EntityHandle attacker, const ItemSpellD
     w.apply_damage(ent, info);
 }
 
+void record_rewind(SpellWorld& sw, EntityHandle caster, f64 seen, f64 judged) {
+    const i32 slot = sw.world->player_slot(caster);
+    if (slot < 0) return;
+    RewindRecord& r = sw.rewinds[slot];
+    if (r.player != caster) r = RewindRecord{caster};
+    const f64 age = static_cast<f64>(sw.world->tick()) - judged;
+    ++r.shots;
+    r.ticks += age;
+    r.most = grim::max(r.most, age);
+    if (seen < judged) ++r.beyond_limit;
+    r.in_cover += sw.lagcomp.covered();
+}
+
 // The characters a shot's traces see: where its human caster saw them (lag compensation) or live.
 void begin_shot_trace(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const SpellShot& shot, f32 range,
                       const UserCmd& cmd) {
     bool rewound = false;
     f64 t = static_cast<f64>(sw.world->tick());
     if (lag_compensate) {
-        t = LagCompensator::target_time(cmd, sw.world->tick(), sw.settings.max_unlag, shot.time);
-        rewound = sw.lagcomp.rewind(sw.history, *sw.hitboxes, t, caster.index());
+        const u32 tick = sw.world->tick();
+        t = LagCompensator::target_time(cmd, tick, sw.settings.max_unlag, shot.time);
+        const f64 cover = static_cast<f64>(tick) - static_cast<f64>(sw.settings.cover_unlag) * grim::kTickRate;
+        rewound = sw.lagcomp.rewind(sw.history, *sw.hitboxes, t, caster.index(), {&sw.trace, shot.origin, cover});
+        record_rewind(sw, caster, usercmd_view_time(cmd), t);
     }
     sw.shots.add({shot.origin, shot.origin + shot.dir * range, t, rewound, caster.index(), sw.world->tick()});
     if (rewound) {
@@ -340,17 +368,12 @@ void end_shot_trace(SpellWorld& sw) {
     sw.live_dirty = true;
 }
 
+// `command`: the one that cast it when it leaves the caster, 0 for a jump from another target.
 void spell_tracer_event(GameWorld& w, EntityHandle caster, EntityHandle hit, const ItemSpellDef& def, const CastDef& cd,
-                        bool alt, Vec3 from, Vec3 to, i32 flags) {
-    if (GameEvent* ev = combat_spell_event(w, kSpellEvTracer, alt, caster, def.item_id)) {
-        ev->other = hit;
-        ev->position = from;
-        ev->normal = to;
-        ev->id = cd.tracer.beam.id;
-        ev->iparam = static_cast<i32>(cd.tracer.segments) | (flags << 8);
-        ev->fparam = cd.tracer.noise;
-        ev->fparam2 = grim::length(to - from);
-    }
+                        bool alt, Vec3 from, Vec3 to, i32 flags, u32 command = 0) {
+    CastEvents line;
+    tracer_event(def, alt ? u8{1} : u8{0}, cast_event_ids(cd), caster, hit, from, to, flags, &line);
+    combat_push_events(w, line, command);
 }
 
 // Area damage of a spell (no hit group, no knockback) and its on_hit statuses: chain jumps, auras
@@ -503,7 +526,8 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
     }
     // A channelled beam is drawn by the clients from the caster's view (no tracer per tick).
     if (!cd.channel) {
-        spell_tracer_event(w, caster, hit_entity, def, cd, shot.cast != 0, shot.origin, r.end, tracer_flags);
+        spell_tracer_event(w, caster, hit_entity, def, cd, shot.cast != 0, shot.origin, r.end, tracer_flags,
+                           cmd.command_number);
     }
     if (cd.chain.count && hit_entity && w.entity(hit_entity)) {
         chain_from(sw, caster, def, cd, shot.cast != 0, hit_entity, chain_point, chain_damage);
@@ -733,26 +757,9 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
         ev->iparam = static_cast<i32>(shot.predict_id);
         ev->fparam = speed;
         ev->fparam2 = cd.projectile_fx.scale;
+        ev->command = shot.command_number;
     }
     ++sw.stats.projectiles;
-}
-
-// A new cast's flash, sounds and dynamic light (a Cast event).
-void cast_event(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const SpellShot& shot) {
-    GameWorld& w = *sw.world;
-    const CastDef& cd = def.cast[shot.cast];
-    ++sw.stats.casts;
-    if (GameEvent* ev = combat_spell_event(w, kSpellEvCast, shot.cast != 0, caster, def.item_id)) {
-        ev->position = shot.origin;
-        ev->normal = shot.aim;
-        ev->id = cd.cast_fx.id;
-        ev->iparam = cd.dlight.enabled ? pack_rgb8(cd.dlight.color) : 0;
-        ev->fparam = cd.dlight.enabled ? cd.dlight.radius : 0.0f;
-        ev->fparam2 = cd.dlight.time;
-    }
-    combat_fx_event(w, caster, cd.cast_fx.id, shot.origin, shot.aim, 1.0f);
-    combat_sound_event(w, caster, cd.cast_sound.id, shot.origin);
-    combat_sound_event(w, caster, cd.cast_sound.far_id, shot.origin, 1);
 }
 
 }  // namespace
@@ -763,8 +770,6 @@ void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const Spe
     const EntityHandle caster = w.player_handle(slot);
     if (!p || !caster) return;
     const bool lag_compensate = sw.settings.unlag && !p->bot;
-    u64 last_time = ~u64{0};
-    u8 last_cast = 0xFF;
     for (u32 i = 0; i < step.shot_count; ++i) {
         const SpellShot& shot = step.shots[i];
         const ItemSpellDef* def = sw.spells.item(shot.item_id);
@@ -776,10 +781,11 @@ void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const Spe
             continue;
         }
         // A channel's ticks send no Cast event: its ChannelStart did (sv_spell).
-        if (!cd.channel && (shot.time != last_time || shot.cast != last_cast)) {
-            last_time = shot.time;
-            last_cast = shot.cast;
-            cast_event(sw, caster, *def, shot);
+        if (!cd.channel && first_shot_of_cast(step, i)) {
+            CastEvents shown;
+            cast_events(*def, shot, cast_event_ids(cd), caster, &shown);
+            combat_push_events(w, shown, cmd.command_number);
+            ++sw.stats.casts;
         }
         ++sw.stats.shots;
         switch (shot.delivery) {

@@ -11,6 +11,9 @@ maps, 13 wands and foci, nine utilities, two archetypes, ten characters.
   it exist. Decided with the results: one queued frame on Direct3D 11, drawing near walls first.
 * **Bug:** on the Low preset the round shadow under a character is about 145 units across and can show round a corner.
 * **To judge by eye and ear:** sky textures as BC1 (banding), sounds at their own sample rate.
+* **High latency.** That the game is playable at 200 ms is measured with simulated networks and perfect aim, not felt by
+  people. At 200 ms and 60 pictures a second two shots in three at a running head miss: the picture is older than
+  `sv_maxunlag`.
 * **Online.** Play between separate networks, on a public host, and with the packaged Windows build is untested. Home
   hosting needs a forwarded port; a relay or P2P is undecided.
 * **Bots:** zoom, drops and jumps (navmesh links), reading splits and fakes, telling a human teammate the plan, a

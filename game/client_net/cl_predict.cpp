@@ -39,8 +39,7 @@ const PlayerItem* held_item(const PlayerState& ps, const PredictParams& params) 
     return id < params.item_count && params.items ? &params.items[id] : nullptr;
 }
 
-// GameWorld::select_item for the predicted state. `last_held` is not
-// replicated, so "last item" selections are not predicted.
+// GameWorld::select_item for the predicted state.
 bool predict_select_item(PlayerState& ps, u8 item_select, u32 tick, const PredictParams& params) {
     if (!ps.alive || ps.inventory_count == 0 || item_select == 0) return false;
     const u32 count = ps.inventory_count > kMaxInventory ? kMaxInventory : ps.inventory_count;
@@ -50,11 +49,70 @@ bool predict_select_item(PlayerState& ps, u8 item_select, u32 tick, const Predic
         const u32 id = ps.inventory[i] - 1u;  // 0 (empty) wraps above every id
         if (id < params.item_count && params.items) slots[i] = params.items[id].slot;
     }
-    const u32 index = inventory_select_index(slots, count, held, count, item_select);
+    const u32 index = inventory_select_index(slots, count, held, ps.last_held_index, item_select);
     if (index >= count || index == ps.held_index) return false;
+    ps.last_held_index = ps.held_index;
     ps.held_index = static_cast<u8>(index);
     ps.item_switch_tick = tick + seconds_to_ticks(kItemDeploySeconds);
     return true;
+}
+
+// GameWorld::remove_inventory_item for the held item, which leaves the hand when it is thrown.
+void predict_remove_held(PlayerState& ps, u32 tick) {
+    const u32 index = ps.held_index;
+    if (index >= ps.inventory_count || ps.inventory_count > kMaxInventory) return;
+    const u32 last = --ps.inventory_count;
+    for (u32 i = index; i < last; ++i) {
+        ps.inventory[i] = ps.inventory[i + 1];
+        ps.spell.charges[i] = ps.spell.charges[i + 1];
+        ps.spell.reserve[i] = ps.spell.reserve[i + 1];
+    }
+    ps.inventory[last] = 0;
+    ps.spell.charges[last] = 0;
+    ps.spell.reserve[last] = 0;
+    if (ps.last_held_index == index) {
+        ps.last_held_index = kSpellNoHeld;
+    } else if (ps.last_held_index != kSpellNoHeld && ps.last_held_index > index) {
+        --ps.last_held_index;
+    }
+    ps.held_index = last > 0 ? u8{0} : kSpellNoHeld;
+    spell_state_switch(ps.spell, last > 0 ? u8{1} : u8{0});
+    if (last > 0) ps.item_switch_tick = tick + seconds_to_ticks(kItemDeploySeconds);
+}
+
+// The cast step, as the server's spell system runs it after the move (hook_player_cmd), and what it does to the caster.
+// What it does to anybody else is the server's to say.
+void predict_cast_step(PlayerState& ps, const UserCmd& cmd, u32 tick, const PredictParams& params,
+                       SpellStepResult* out) {
+    SpellCaster c;
+    c.slot = ps.slot;
+    c.pm = ps.pm;
+    c.inventory_count = ps.inventory_count;
+    c.held_index = ps.held_index;
+    for (u32 i = 0; i < kMaxInventory; ++i) c.inventory[i] = static_cast<u16>(ps.inventory[i] - 1u);
+    c.item_switch_tick = ps.item_switch_tick;
+    c.item_speed = ps.item_move_speed;
+    for (u32 i = 0; i < kStatusCount; ++i) c.status_end_tick[i] = ps.status_end_tick[i];
+    c.recharge_scale = ps.recharge_scale;
+    SpellStepParams p;
+    p.spells = params.spells;
+    p.move_vars = params.move_vars;
+    p.seed_known = false;
+    p.tick = tick;
+    spell_step(p, c, cmd, ps.spell, out);
+    ps.punch_angles[0] = out->punch.x;
+    ps.punch_angles[1] = out->punch.y;
+    ps.punch_angles[2] = out->punch.z;
+    for (u32 i = 0; i < out->shot_count; ++i) {
+        const SpellShot& shot = out->shots[i];
+        const ItemSpellDef* def = params.spells->item(shot.item_id);
+        if (!def) continue;
+        if (shot.delivery == CastDelivery::Leap && !(ps.flags & kEntNoclip)) {
+            player_leap(ps.pm, shot.aim, def->cast[shot.cast].self_impulse);
+        } else if (shot.delivery == CastDelivery::Thrown) {
+            predict_remove_held(ps, tick);
+        }
+    }
 }
 
 }  // namespace
@@ -235,8 +293,9 @@ u8 PredictionWorld::proximity_flags(const PmoveState& from, const PmoveState& to
 // ---- Player simulation ----
 
 u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd_in, u32 exec_tick, PredictionWorld& world,
-                      const PredictParams& params, PmoveEvents* events) {
+                      const PredictParams& params, PmoveEvents* events, SpellStepResult* step) {
     if (events) events->clear();
+    *step = SpellStepResult{};
     UserCmd cmd = cmd_in;
     usercmd_sanitize(cmd);
     usercmd_apply_mode_flags(cmd, ps.mode_flags);  // as GameWorld::run_player_cmd does
@@ -284,7 +343,9 @@ u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd_in, u32 exec_tick, Pre
         }
         if (events) *events = ev;
     }
-    if (ps.alive) {
+    if (ps.alive && params.spells && (ps.spell.flags & kSpellFlagReady)) {
+        predict_cast_step(ps, cmd, exec_tick, params, step);
+    } else if (ps.alive) {
         const u8 held_code = item ? static_cast<u8>(ps.held_index + 1u) : u8{0};
         player_predict_zoom(ps.spell, cmd, held_code, exec_tick >= ps.item_switch_tick,
                             item ? item->zoom_levels : u8{0});

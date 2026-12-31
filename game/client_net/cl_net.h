@@ -10,6 +10,7 @@
 #include "engine/core/result.h"
 #include "engine/net/net_stats.h"
 #include "engine/net/net_types.h"
+#include "game/client_net/cl_own_shots.h"
 #include "game/client_net/cl_predict.h"
 #include "game/shared/config_strings.h"
 #include "game/shared/net_snapshot.h"
@@ -35,8 +36,8 @@ const char* net_client_state_name(NetClientState state);
 class CmdSource {
 public:
     virtual ~CmdSource() = default;
-    // Fill angles (usercmd_set_angles), forward/side/up, buttons, fire_fraction and item_select. command_number, tick
-    // and interp_ticks are set by the client. Called once per command tick, in order.
+    // Fill angles (usercmd_set_angles), forward/side/up, buttons, fire_fraction and item_select. command_number and the
+    // view time are set by the client. Called once per command tick, in order.
     virtual void build_cmd(const NetClient& client, UserCmd& cmd) = 0;
 };
 
@@ -74,7 +75,7 @@ struct NetClientConfig {
     u32 show_error = 0;                     // cl_showerror (1: log mispredictions, 2: also field details)
     f32 cmd_margin_ticks = 1.0f;            // cl_cmd_margin: target minimum depth of the server's command
                                             // buffer in ticks (the command lead is steered towards it)
-    bool predict = true;                    // cl_predict
+    bool predict = true;                    // cl_predict (movement and casts)
     bool adaptive_lead = true;              // adjust the command lead from the server's buffer reports
 };
 
@@ -123,6 +124,11 @@ struct NetClientStats {
     u64 replays = 0;  // commands re-simulated in reconciliations
     u32 replays_max = 0;
     u64 smoothing_snaps = 0;  // corrections too large to smooth
+    // Casts.
+    u64 casts_shown = 0;   // shown at the command, before the server knew of it
+    u64 casts_told = 0;    // the server told of a cast that had not been shown
+    u64 cast_checked = 0;  // commands whose cast step was compared with the server's
+    u64 cast_errors = 0;   // times it differed (charges, times), from its beginning to its correction
     // Interpolation.
     u64 interp_frames = 0;
     u64 interp_extrapolated = 0;  // frames past the newest snapshot (<= 2 ticks: extrapolated)
@@ -171,6 +177,7 @@ struct LocalView {
     Vec3 correction;                    // smoothing offset currently applied
     f32 alpha = 0.0f;                   // fraction between the previous and the newest predicted tick
     u32 command_number = 0;             // newest predicted command
+    u32 tick = 0;                       // the server tick `state` stands at: what its cast times compare with
 };
 
 struct PredictedEvent {
@@ -194,6 +201,9 @@ public:
     // Allocates rings and tables. Call once.
     grim::Status init(const NetClientConfig& config);
     void set_config(const NetClientConfig& config);
+    // The spell definitions of the item table the server uses: with them the client predicts its casts, as long as they
+    // are the server's (NetGamestateInfo::spells_hash). Borrowed until the next call.
+    void set_spells(const SpellTable* spells) { spells_ = spells; }
     const NetClientConfig& config() const { return config_; }
 
     // Starts connecting over `transport` (borrowed until disconnect).
@@ -239,7 +249,8 @@ public:
     const UserCmd& last_cmd() const { return last_cmd_; }
     u32 pending_cmds() const { return last_cmd_number_ - last_ack_; }
 
-    // ---- Remote entities (interpolated, sorted by number, own player excluded) ----
+    // ---- Remote entities (interpolated, sorted by number, own player excluded). The own player's projectiles have
+    // numbers from kOwnShotEntityBase on while they are shown ahead of the others ----
     u32 entity_count() const { return interp_count_; }
     const EntityState& entity(u32 i) const { return interp_[i]; }
     // Server time (ticks) at which remote entities are rendered.
@@ -249,7 +260,8 @@ public:
     u32 latest_snapshot_tick() const { return newest_tick_; }
 
     // ---- Events ----
-    // Server events released this frame (in tick order; interpolation time reached their tick).
+    // The events of this frame: those of the own player's new casts, then the server's (in tick order; interpolation time
+    // reached their tick) without the ones that have been shown already.
     grim::Span<const GameEvent> events() const { return grim::Span<const GameEvent>(released_, released_count_); }
     // pmove events of commands predicted for the first time this frame (local sounds).
     u32 predicted_event_count() const { return predicted_event_count_; }
@@ -284,7 +296,12 @@ private:
     void note_prediction_error(u32 ack, u32 kind, f32 err);
     void generate_commands(f64 now, f64 dt, CmdSource* input);
     void send_cmd_packet();
+    PredictParams predict_params() const;
+    bool channelling() const;
+    void show_cast_step(CmdSlot& slot, const SpellStepResult& step, bool was_channelling);
+    bool already_shown(const GameEvent& event) const;
     void interpolate(f64 now);
+    f64 own_tick() const;
     void update_local_view(f64 now);
     void release_events();
     void update_graph();
@@ -294,7 +311,9 @@ private:
     f64 now_seconds() const;
 
     NetClientConfig config_;
-    Impl* impl_ = nullptr;  // transport, connection, clock sync, rings (heap)
+    const SpellTable* spells_ = nullptr;
+    bool spells_match_ = false;  // they are the server's
+    Impl* impl_ = nullptr;       // transport, connection, clock sync, rings (heap)
     NetClientState state_ = NetClientState::Disconnected;
     u32 disconnect_reason_ = 0;
     grim::FixedString<128> disconnect_text_;
@@ -345,6 +364,7 @@ private:
     u32 error_last_cmd_ = 0;
     f32 error_size_ = 0.0f;
     bool window_server_input_ = false;
+    bool cast_error_open_ = false;
 
     // Command clock.
     bool cmd_clock_valid_ = false;
@@ -362,10 +382,12 @@ private:
     f64 correction_time_ = 0.0;
 
     // Interpolation output.
-    EntityState interp_[kMaxSnapshotEntities];
+    EntityState interp_[kMaxSnapshotEntities + kMaxOwnShots];
     u32 interp_count_ = 0;
     f64 interp_tick_ = 0.0;
     f64 last_interp_tick_ = -1.0;
+    f64 shown_tick_ = 0.0;  // the moment of the world the last frame showed: what the player aims at
+    OwnShots own_shots_;
     bool extrapolating_ = false;
 
     // Events.

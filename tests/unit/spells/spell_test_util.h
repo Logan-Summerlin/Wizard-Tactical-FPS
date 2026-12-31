@@ -46,6 +46,7 @@ struct Sim {
     std::unique_ptr<game::GameWorld> w;
     game::SpellWorld* sw = nullptr;
     game::UserCmd cmds[game::kMaxPlayers] = {};
+    u32 view_lag[game::kMaxPlayers] = {};  // ticks between the world and what the player's client shows
     u32 command = 0;
     u32 seen[game::kSpellEvCount] = {};  // spell events of every tick run
 
@@ -123,7 +124,7 @@ struct Sim {
             for (u32 slot = 0; slot < game::kMaxPlayers; ++slot) {
                 if (!w->player(slot) || w->player(slot)->bot) continue;
                 cmds[slot].command_number = ++command;
-                cmds[slot].tick = w->tick();
+                cmds[slot].tick = w->tick() - view_lag[slot];
                 w->set_player_cmd(slot, cmds[slot]);
                 cmds[slot].item_select = 0;  // a selection is one command
             }

@@ -133,8 +133,8 @@ void hud_archetype_draw(const ClientFrame& frame, f32 cw, f32 ch, f32 dt) {
                         school_ui_color(sig->school));
     }
     // Marked: a warning and an arrow toward where the bolt came from.
-    if (p.alive && status_active(p.status_end_tick, kStatusMarked, frame.server_tick)) {
-        const f32 left = static_cast<f32>(p.status_end_tick[kStatusMarked] - frame.server_tick) * grim::kTickSecondsF;
+    if (p.alive && status_active(p.status_end_tick, kStatusMarked, frame.player_tick)) {
+        const f32 left = static_cast<f32>(p.status_end_tick[kStatusMarked] - frame.player_tick) * grim::kTickSecondsF;
         grim::str_format(text, sizeof(text), "MARKED %.1f", static_cast<f64>(left));
         hud_text_center(hud_font_big(), cw * 0.5f, 52.0f, text, rgba8(150, 255, 110));
         const Vec3 to = s.marked_from - frame.player_origin;

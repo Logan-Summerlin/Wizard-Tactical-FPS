@@ -46,6 +46,9 @@ struct SpellStepParams {
     const SpellTable* spells = nullptr;
     const MoveVars* move_vars = nullptr;
     u64 seed = 0;  // match seed (GameWorld::rng_seed)
+    // A client does not know the seed: its shots go where the aim points, however far they may stray (SpellShot::spread),
+    // and its drift does not wander.
+    bool seed_known = true;
     u32 tick = 0;  // the tick that executes this command
 };
 
@@ -63,7 +66,7 @@ struct SpellShot {
     f32 spread = 0.0f;   // degrees used
     f32 power = 1.0f;    // draw casts: 0 at the minimum draw .. 1 at a full draw (others 1)
     Vec3 origin;         // eye
-    Vec3 dir;            // unit, spread and drift applied
+    Vec3 dir;            // unit, spread and drift applied (the aim when the seed is not known)
     Vec3 aim;            // unit, drift applied, no spread (tracers, debugging)
 };
 

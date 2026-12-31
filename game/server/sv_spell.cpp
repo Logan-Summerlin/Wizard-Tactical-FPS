@@ -19,8 +19,11 @@ namespace {
 
 // Cvars (internal linkage: only this file reads them).
 grim::Cvar sv_unlag("sv_unlag", "1", grim::CVAR_SERVER, "Lag-compensate hitscan and melee casts", 0.0f, 1.0f);
-grim::Cvar sv_maxunlag("sv_maxunlag", "0.2", grim::CVAR_SERVER, "Maximum lag compensation rewind in seconds", 0.0f,
+grim::Cvar sv_maxunlag("sv_maxunlag", "0.25", grim::CVAR_SERVER, "Maximum lag compensation rewind in seconds", 0.0f,
                        1.0f);
+grim::Cvar sv_maxunlag_cover("sv_maxunlag_cover", "0.1", grim::CVAR_SERVER,
+                             "... of a target who has reached cover since: how late one can be hit round a corner",
+                             0.0f, 1.0f);
 grim::Cvar sv_spell_log("sv_spell_log", "0", grim::CVAR_SERVER,
                         "Logs every spell hit: item, target, hit group, distance, raw/health/ward damage", 0.0f, 1.0f);
 grim::Cvar sv_hitbox_model_cvar("sv_hitbox_model", "models/characters/blockout.gmdl", grim::CVAR_SERVER,
@@ -75,6 +78,7 @@ void load_hitbox_model() {
 void refresh_settings(SpellWorld& sw) {
     sw.settings.unlag = sv_unlag.b();
     sw.settings.max_unlag = sv_maxunlag.f();
+    sw.settings.cover_unlag = sv_maxunlag_cover.f();
     sw.settings.log_hits = sv_spell_log.b();
 }
 
@@ -183,32 +187,6 @@ void hook_player_spawn(GameWorld& w, EntityHandle h, void*) {
     clear_spell_bits(w, h);
 }
 
-void push_step_event(GameWorld& w, EntityHandle h, u8 kind, const SpellStepResult& r, i32 iparam) {
-    GameEvent* ev = w.push_event(GameEventType::Spell, h);
-    if (!ev) return;
-    ev->flags = static_cast<u8>(kind | (r.cast ? kSpellEvAltFlag : 0));
-    ev->id2 = r.held_valid ? static_cast<u16>(r.item_id + 1u) : 0;
-    ev->iparam = iparam;
-    if (const EntityCore* e = w.entity(h)) ev->position = e->origin;
-}
-
-// The first tick of a channel: its ChannelStart (with the cast's flash, sounds and light, which a
-// channel's ticks do not repeat).
-void channel_start_event(SpellWorld& sw, EntityHandle h, const SpellStepResult& r) {
-    GameWorld& w = *sw.world;
-    const ItemSpellDef* def = sw.spells.item(r.item_id);
-    if (!def || r.shot_count == 0) return;
-    const CastDef& cd = def->cast[r.channel_cast];
-    const SpellShot& shot = r.shots[0];
-    if (GameEvent* ev = combat_spell_event(w, kSpellEvChannelStart, r.channel_cast != 0, h, def->item_id)) {
-        ev->position = shot.origin;
-        ev->normal = shot.aim;
-        ev->id = cd.cast_fx.id;
-    }
-    combat_sound_event(w, h, cd.cast_sound.id, shot.origin);
-    combat_sound_event(w, h, cd.cast_sound.far_id, shot.origin, 1);
-}
-
 void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
     SpellWorld* sw = sv_spell_world(w);
     const i32 slot = w.player_slot(h);
@@ -253,20 +231,18 @@ void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
         const bool glint = held && p->spell.zoom > 0 && held->cast[1].zoom.glint;
         e->mode_bits = static_cast<u16>(glint ? (e->mode_bits | kMbZoomGlint) : (e->mode_bits & ~kMbZoomGlint));
     }
-    if (r.events & kStepDryFire) push_step_event(w, h, kSpellEvDryFire, r, r.charges);
-    if (r.events & kStepRechargeStart)
-        push_step_event(w, h, kSpellEvRechargeStart, r, static_cast<i32>(r.recharge_ticks));
-    if (r.events & kStepRechargeDone) push_step_event(w, h, kSpellEvRechargeDone, r, r.charges);
-    if (r.events & kStepChargeStart) push_step_event(w, h, kSpellEvChargeStart, r, static_cast<i32>(r.charge_ticks));
-    if (r.events & kStepChargeCancel) push_step_event(w, h, kSpellEvChargeCancel, r, 0);
-    if (channel_start) channel_start_event(*sw, h, r);
+    CastEvents shown;
+    step_events(r, h, p->pm.origin, &shown);
+    const ItemSpellDef* def = r.held_valid ? sw->spells.item(r.item_id) : nullptr;
+    if (channel_start && def && r.shot_count) {
+        channel_start_events(*def, r.shots[0], cast_event_ids(def->cast[r.shots[0].cast]), h, &shown);
+    }
+    combat_push_events(w, shown, cmd.command_number);
     if (r.shot_count) combat_execute_cast(*sw, static_cast<u32>(slot), cmd, r);
     if (channel_stop) {
-        if (GameEvent* ev = w.push_event(GameEventType::Spell, h)) {
-            ev->flags = kSpellEvChannelStop;
-            ev->id2 = r.held_valid ? static_cast<u16>(r.item_id + 1u) : 0;
-            if (const EntityCore* e = w.entity(h)) ev->position = e->origin;
-        }
+        CastEvents stopped;
+        channel_stop_event(def ? static_cast<u16>(r.item_id + 1u) : u16{0}, h, p->pm.origin, &stopped);
+        combat_push_events(w, stopped, cmd.command_number);
     }
 }
 

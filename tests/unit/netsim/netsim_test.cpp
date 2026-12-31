@@ -242,7 +242,7 @@ TEST_CASE("netsim: running through a door mispredicts only until the client hear
     CHECK(s.pred_errors <= 20);
 }
 
-TEST_CASE("netsim: an item chosen by its slot key is in the hand at once, and the server agrees") {
+TEST_CASE("netsim: an item chosen by its slot or as the last one is in the hand at once, and the server agrees") {
     SimOptions o;
     o.clients = 1;
     o.behavior = HeadlessBehavior::Scripted;
@@ -250,7 +250,7 @@ TEST_CASE("netsim: an item chosen by its slot key is in the hand at once, and th
     o.loss_pct = 0.0f;
     Sim sim(o);
     for (const u8 select : {item_select_for_slot(ItemSlot::Secondary), item_select_for_slot(ItemSlot::Melee),
-                            item_select_for_slot(ItemSlot::Primary), kItemSelectNext}) {
+                            item_select_for_slot(ItemSlot::Primary), kItemSelectNext, kItemSelectLast}) {
         ScriptStep s;
         s.ticks = 40;
         s.item_select = select;
@@ -331,7 +331,7 @@ TEST_CASE("netsim: hostile client input is validated, rejected or dropped") {
             c.forward = -128;
             c.pitch = 0x7FFF;
             c.buttons = 0xFFFF;
-            c.interp_ticks = 255;
+            c.view_fraction = 255;
         }
         evil.conn.send_unreliable(buf, net_write_cmd_packet(p, buf, sizeof(buf)));
         // Garbage with a valid id and pure noise.
@@ -354,7 +354,6 @@ TEST_CASE("netsim: hostile client input is validated, rejected or dropped") {
     CHECK(p->last_cmd.forward == -127);
     CHECK(usercmd_pitch(p->last_cmd) <= kMaxPitch + 0.01f);
     CHECK((p->last_cmd.buttons & ~kButtonMaskValid) == 0);
-    CHECK(p->last_cmd.interp_ticks <= 8);
     // A malformed reliable message gets the client dropped; the others are unaffected.
     buf[0] = 0xEE;
     buf[1] = 0x01;

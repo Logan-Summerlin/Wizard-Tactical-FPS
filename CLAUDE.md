@@ -39,7 +39,8 @@ Run: `build/linux-gcc/bin/spellstrike +map gb_box` (`+sv_cheats 1` for cheats), 
   reads. Never fast-math.
 * **Layers** (checked by `check_arch.py`): `engine` never includes `game` and names no game; `game/shared` includes no
   render, audio, platform or net; `game/server` no render, audio or platform.
-* **Predicted code runs twice:** what a command does to speed, movement and zoom is in `game/shared/player_step`. Any
+* **Predicted code runs twice:** what a command does to speed, movement and zoom is in `game/shared/player_step`, what a
+  cast costs in `spell_step` and what it looks and sounds like in `game/shared/cast_events`. Any
   other change to `GameWorld::run_player_cmd` that a client predicts needs the same change in `predict_player_cmd`.
 * **Scope:** no parameters, options or modules "for later"; delete code that nothing calls.
 * **Entities** are declared in `content/defs/entities.gdf` and in the spawner table (`game/server/gw_spawn.cpp`)
