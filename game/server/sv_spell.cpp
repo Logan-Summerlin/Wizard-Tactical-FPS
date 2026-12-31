@@ -19,7 +19,7 @@ namespace {
 
 // Cvars (internal linkage: only this file reads them).
 grim::Cvar sv_unlag("sv_unlag", "1", grim::CVAR_SERVER, "Lag-compensate hitscan and melee casts", 0.0f, 1.0f);
-grim::Cvar sv_maxunlag("sv_maxunlag", "0.25", grim::CVAR_SERVER, "Maximum lag compensation rewind in seconds", 0.0f,
+grim::Cvar sv_maxunlag("sv_maxunlag", "0.2", grim::CVAR_SERVER, "Maximum lag compensation rewind in seconds", 0.0f,
                        1.0f);
 grim::Cvar sv_maxunlag_cover("sv_maxunlag_cover", "0.1", grim::CVAR_SERVER,
                              "... of a target who has reached cover since: how late one can be hit round a corner",

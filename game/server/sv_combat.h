@@ -50,7 +50,7 @@ private:
 
 struct CombatSettings {
     bool unlag = true;       // sv_unlag
-    f32 max_unlag = 0.25f;   // sv_maxunlag (seconds)
+    f32 max_unlag = 0.2f;    // sv_maxunlag (seconds)
     f32 cover_unlag = 0.1f;  // sv_maxunlag_cover (seconds)
     bool log_hits = false;   // sv_spell_log
 };

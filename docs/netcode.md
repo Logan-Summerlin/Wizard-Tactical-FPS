@@ -113,7 +113,8 @@ they see is late. It must not cost the others.
 
 **What a rewind may do.** A shot is judged by the shooter's picture, but
 
-* no picture older than `sv_maxunlag` (0.25 s) counts: enough for 200 ms at 144 pictures a second, not for more;
+* no picture older than `sv_maxunlag` (0.2 s) counts: enough for 150 ms at 144 pictures a second. With more ping a shot
+  falls behind a runner by what is missing, at 200 ms by about 15 units: the body is hit, the head often not;
 * a target who has reached cover is judged at most `sv_maxunlag_cover` (0.1 s) back. In cover is a target none of whose
   hit boxes had its centre in view of the shooter's eye at that moment. So nobody is shot who passed the corner more
   than a tenth of a second ago, whatever the shooter's ping, and with 60 ms or less nearly every shot made in time
@@ -124,12 +125,15 @@ code and players with perfect aim, and keeps it so:
 
 | Round trip | 0 | 30 | 60 | 100 | 150 | 200 ms |
 |---|---:|---:|---:|---:|---:|---:|
-| shots at the head of a strafing player, aimed at the picture: heads hit | 32 of 32 | 32 | 32 | 32 | 32 | 32 |
-| the same with 15 ms of jitter and 5% loss | | 32 of 32 | | 32 | 32 | 23 |
+| shots at the head of a strafing player, aimed at the picture: heads hit | 32 of 32 | 32 | 32 | 32 | 32 | 11 |
+| shots at the chest: hits | 32 of 32 | 32 | 32 | 32 | 32 | 32 |
+| heads with 15 ms of jitter and 5% loss | 32 of 32 | 32 | 31 | 32 | 20 | 11 |
+| chest with 15 ms of jitter and 5% loss: hits | 32 of 32 | 32 | 31 | 32 | 32 | 15 |
 | age of the picture at the server | 58 | 98 | 129 | 167 | 207 | 261 ms |
 | advantage of one who peeks over one with 20 ms who waits | | 85 (20 ms) | 86 | 83 | 86 | 86 ms |
 
-(144 pictures a second. At 60 the picture is up to 40 ms older: 200 ms hits 11 of 32 heads, 150 ms all.)
+(144 pictures a second. At 60 the picture is up to 40 ms older: at 100 ms every shot hits, at 150 ms 11 of 32 heads and
+every chest, at 200 ms 7 heads and 12 chests.)
 
 * **A ping does not help a peek.** The one who peeks sees the other earlier by what the picture of the one who waits is
   late: their round trip, the interpolation, the command buffer. The peeker's own ping is not in it. It is the ping of
@@ -137,8 +141,9 @@ code and players with perfect aim, and keeps it so:
 * **Casts** come at the same rate and look the same at every ping.
 
 `net_clients`, `status` and the log give the age of the pictures each player's shots were judged by, how many were older
-than the limit and how many targets had reached cover. A server that wants to be stricter sets `sv_maxunlag 0.2`: shots
-at moving targets then begin to miss from about 150 ms on.
+than the limit and how many targets had reached cover. A server for players far away can set `sv_maxunlag 0.25`: at
+200 ms and 144 pictures a second every head is hit then, and players in the open are hit where they were 0.05 s longer
+ago. The limit for cover is not touched by it.
 
 ## 5. Load check: `spike_netsim`
 

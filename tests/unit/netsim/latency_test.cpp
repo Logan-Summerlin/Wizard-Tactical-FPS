@@ -83,11 +83,12 @@ void each_hit_of_first(LatencyLab& lab, const Fn& hit) {
 
 struct Aim {
     u32 shots = 0;
-    u32 heads = 0;
+    u32 hits = 0;  // on the head when that was the aim, else anywhere
 };
 
-// Shots at the head of a player who strafes 500 units away, each aimed exactly at what the shooter's screen shows.
-Aim shoot_strafing_head(const Link& shooter) {
+// Shots at the head or chest (`group`) of a player who strafes 500 units away, each aimed exactly at what the shooter's
+// screen shows.
+Aim shoot_strafing_player(const Link& shooter, u8 group) {
     LatencyLab lab({shooter, Link{20.0f}}, build_corner_map);
     lab.place(0, Vec3(-300, -500, 40));
     lab.place(1, Vec3(200, -500, 40));
@@ -103,7 +104,7 @@ Aim shoot_strafing_head(const Link& shooter) {
     lab.seat(0).drive = [&](const NetClient& c, UserCmd& cmd) {
         const EntityState* es = shown_entity(c, target);
         if (!es) return;
-        look_at(c, box_center(shown_boxes(*es), kHitHead), cmd);
+        look_at(c, box_center(shown_boxes(*es), group), cmd);
         // The drift of a shot is over by the next one; the odd number meets every phase of the strafing.
         ++n;
         if (n > 64 && n % 117 == 0) {
@@ -114,7 +115,8 @@ Aim shoot_strafing_head(const Link& shooter) {
     lab.run(40.0, [&] {
         refresh(lab, 0);
         refresh(lab, 1);
-        each_hit_of_first(lab, [&](const GameEvent& e) { r.heads += (e.iparam & 0xFF) == kHitHead ? 1u : 0u; });
+        each_hit_of_first(
+            lab, [&](const GameEvent& e) { r.hits += group != kHitHead || (e.iparam & 0xFF) == kHitHead ? 1u : 0u; });
     });
     return r;
 }
@@ -345,34 +347,36 @@ Flight watch_projectiles(const Link& link) {
 
 }  // namespace
 
-TEST_CASE("latency: aiming at what the screen shows hits a moving head, up to 200 ms") {
+TEST_CASE("latency: aiming at what the screen shows hits a moving head up to 150 ms and the body up to 200") {
     struct Row {
         Link link;
+        u8 group;
         u32 percent;  // of the shots, at least
     };
     const Row rows[] = {
-        {{0.0f}, 100},
-        {{30.0f}, 100},
-        {{60.0f}, 100},
-        {{100.0f}, 100},
-        {{150.0f}, 100},
-        {{200.0f}, 100},
-        {{60.0f, 0.0f, 0.0f, 60.0}, 100},
-        {{150.0f, 0.0f, 0.0f, 60.0}, 100},
-        {{30.0f, 5.0f, 1.0f}, 100},
-        {{60.0f, 15.0f, 2.0f}, 100},
-        {{100.0f, 15.0f, 5.0f}, 95},
-        {{150.0f, 30.0f, 5.0f}, 95},
-        // Here the picture is older than sv_maxunlag now and then.
-        {{200.0f, 15.0f, 2.0f}, 75},
+        {{0.0f}, kHitHead, 100},
+        {{30.0f}, kHitHead, 100},
+        {{60.0f}, kHitHead, 100},
+        {{100.0f}, kHitHead, 100},
+        {{150.0f}, kHitHead, 100},
+        {{60.0f, 0.0f, 0.0f, 60.0}, kHitHead, 100},
+        {{100.0f, 0.0f, 0.0f, 60.0}, kHitHead, 100},
+        {{30.0f, 5.0f, 1.0f}, kHitHead, 100},
+        {{60.0f, 15.0f, 2.0f}, kHitHead, 100},
+        {{100.0f, 15.0f, 5.0f}, kHitHead, 95},
+        // From here on the picture is older than sv_maxunlag: the shots fall a little behind a runner.
+        {{150.0f, 0.0f, 0.0f, 60.0}, kHitChest, 100},
+        {{150.0f, 15.0f, 5.0f}, kHitChest, 95},
+        {{200.0f}, kHitChest, 100},
+        {{200.0f, 5.0f, 1.0f}, kHitChest, 75},
     };
     for (const Row& row : rows) {
         CAPTURE(row.link.rtt_ms);
         CAPTURE(row.link.jitter_ms);
         CAPTURE(row.link.fps);
-        const Aim r = shoot_strafing_head(row.link);
+        const Aim r = shoot_strafing_player(row.link, row.group);
         CHECK(r.shots >= 20);
-        CHECK(r.heads * 100 >= r.shots * row.percent);
+        CHECK(r.hits * 100 >= r.shots * row.percent);
     }
 }
 

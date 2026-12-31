@@ -166,7 +166,7 @@ TEST_CASE("lag compensation: a bolt at what the client saw 8 ticks ago hits a st
 }
 
 TEST_CASE("lag compensation: who went behind a wall more than sv_maxunlag_cover ago is not hit where they were") {
-    constexpr u32 kLag = 14;  // the shooter sees the world of 0.22 s ago
+    constexpr u32 kLag = 12;  // the shooter sees the world of 0.19 s ago
     stest::MapBuilder b;
     b.room(Vec3(-1024, -1024, 0), Vec3(1024, 1024, 256));
     b.world_box(Vec3(0, 0, 0), Vec3(32, 600, 256));
@@ -179,7 +179,7 @@ TEST_CASE("lag compensation: who went behind a wall more than sv_maxunlag_cover 
         const char* limit;
         bool hit;
     };
-    for (const Case& c : {Case{0, "0.1", true}, Case{4, "0.1", true}, Case{9, "0.1", false}, Case{9, "0.25", true},
+    for (const Case& c : {Case{0, "0.1", true}, Case{4, "0.1", true}, Case{7, "0.1", false}, Case{7, "0.2", true},
                           Case{4, "0", false}}) {
         CAPTURE(c.hidden_ticks);
         CAPTURE(std::string(c.limit));
