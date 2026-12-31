@@ -69,6 +69,7 @@ directory. A demo is replayed by simulating it again, never from stored states:
 | `timedemo <name>` | one tick per frame as fast as possible; writes `benchmarks/timedemo_<name>.json` and quits when given on the command line |
 | `demo_bot <map> <route> <seconds> <name>` | record a route bot without a display |
 | `demo_jump <s>`, `demo_jump +<s>`, `demo_jump -<s>` | go to a time of the running demo, or that far on or back; back simulates again from the start, about 100 times faster than it plays |
+| `demo_watch <name or number>` | watch through the eyes of this player; at the start it is the first human |
 | `pause`, `step [ticks]`, `timescale <x>` | hold the world, run single ticks, slow it down; also in a local game with `sv_cheats 1` |
 
 `sv_autorecord N` records every match by itself and keeps the last N as `demos/auto_<date>_<map>.gdem`; a recording is

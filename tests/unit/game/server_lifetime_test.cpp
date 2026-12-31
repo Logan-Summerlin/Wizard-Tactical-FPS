@@ -10,6 +10,7 @@
 
 #include "engine/core/cmd.h"
 #include "engine/fs/fs.h"
+#include "game/server/sv_conduct.h"
 #include "game/server/sv_lifetime.h"
 #include "server_host.h"
 #include "unit/core/core_test_util.h"
@@ -67,6 +68,20 @@ TEST_CASE("server: a dedicated server draws the seed of every world, unless sv_s
     const CvarsOf fixed({{"sv_seed", "77"}});
     REQUIRE(sv_restart().ok());
     CHECK(sv_world()->rng_seed() == 77);
+}
+
+TEST_CASE("server: the aim of humans is watched, also after a restart, and never that of bots") {
+    const ServerHost host;
+    const i32 bot = sv_add_bot("bot", "loop", kTeamNone);
+    REQUIRE(bot >= 0);
+    const i32 human = sv_world()->add_player("human", kTeamNone, false);
+    REQUIRE(human >= 0);
+    run_ticks(4);
+    CHECK(sv_conduct().of(static_cast<u32>(human)) != nullptr);
+    CHECK(sv_conduct().of(static_cast<u32>(bot)) == nullptr);
+    REQUIRE(sv_restart().ok());
+    run_ticks(1);
+    CHECK(sv_conduct().of(static_cast<u32>(human)) != nullptr);
 }
 
 TEST_CASE("server: a restart ends a recording, which then plays") {

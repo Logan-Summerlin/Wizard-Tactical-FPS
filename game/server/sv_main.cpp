@@ -11,6 +11,7 @@
 #include "engine/fs/fs.h"
 #include "game/server/bot_director.h"
 #include "game/server/sv_archetypes.h"
+#include "game/server/sv_conduct.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_lifetime.h"
 #include "game/server/sv_minions.h"
@@ -50,6 +51,7 @@ struct ServerState {
     MapRotation rotation;
     ServerNetHook* hook = nullptr;
     ServerTiming timing;
+    ConductMonitor conduct;
     u32 movevars_modified = 0xFFFFFFFFu;
     u32 rules_modified = 0xFFFFFFFFu;
 };
@@ -587,6 +589,7 @@ void sv_frame() {
         w.set_rules(sv_rules_from_cvars());
     }
     w.run_tick();
+    s.conduct.after_tick(w);
     watch_recording(s);
     s.rotation.after_tick(w, s.auto_recording);
     if (s.hook) s.hook->after_tick(w);
@@ -600,6 +603,7 @@ void sv_frame() {
 }
 
 const ServerTiming& sv_timing() { return state().timing; }
+const ConductMonitor& sv_conduct() { return state().conduct; }
 void sv_reset_timing() { state().timing = ServerTiming{}; }
 
 void sv_set_net_hook(ServerNetHook* hook) { state().hook = hook; }
@@ -736,18 +740,24 @@ grim::Status sv_playdemo(std::string_view name, DemoPlaybackReport* report) {
     grim::Result<grim::Blob> bytes = grim::fs_read(rel, grim::MemTag::Demo);
     if (!bytes) return grim::error_with_context(bytes.error(), "playdemo");
     GameWorld* world = grim::mem_new<GameWorld>(grim::MemTag::Game);
+    ConductMonitor* conduct = grim::mem_new<ConductMonitor>(grim::MemTag::Game);
     DemoPlayback play;
     grim::Status st = play.begin(*world, bytes->span(), sv_world_config());
     if (st) {
         for (;;) {
             const DemoPlayback::Step step = play.step();
-            if (step == DemoPlayback::Step::Tick) continue;
+            if (step == DemoPlayback::Step::Tick) {
+                conduct->after_tick(*world);
+                continue;
+            }
             if (step == DemoPlayback::Step::Error) st = play.error();
             break;
         }
     }
     const DemoPlaybackReport r = play.report();
+    conduct->report();
     play.end();
+    grim::mem_delete(conduct);
     grim::mem_delete(world);
     if (report) *report = r;
     if (!st) return st;

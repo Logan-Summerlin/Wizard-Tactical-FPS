@@ -260,6 +260,26 @@ void cmd_demo_jump(const grim::CmdArgs& args) {
     s.seek_tick = target;
 }
 
+void cmd_demo_watch(const grim::CmdArgs& args) {
+    DemoState& s = ds();
+    if (!s.active) {
+        grim::log_info("demo_watch: no demo is playing");
+        return;
+    }
+    const i32 slot = sv_find_player(*s.world, args.argv(1));
+    if (slot < 0) {
+        grim::log_info("usage: demo_watch <player>   (name or number of a player of the demo)");
+        for (u32 i = 0; i < kMaxPlayers; ++i) {
+            if (const PlayerComponent* p = s.world->player(i)) grim::log_info("  %2u %s", i, p->name.c_str());
+        }
+        return;
+    }
+    s.view_slot = slot;
+    s.has_player = s.world->fill_player_state(static_cast<u32>(slot), s.player_cur);
+    s.player_prev = s.player_cur;
+    s.view_entity = s.has_player ? s.player_cur.entity : 0;
+}
+
 void cmd_stopdemo(const grim::CmdArgs&) {
     if (!demo_active()) {
         grim::log_info("stopdemo: no demo is playing");
@@ -280,6 +300,8 @@ void demo_init() {
     static grim::ConCommand stopdemo_cmd("stopdemo", cmd_stopdemo, "Stops demo playback");
     static grim::ConCommand jump_cmd(
         "demo_jump", cmd_demo_jump, "Goes to a time of the demo: demo_jump 90, demo_jump +30, demo_jump -10 (seconds)");
+    static grim::ConCommand watch_cmd("demo_watch", cmd_demo_watch,
+                                      "Watches the demo through the eyes of a player: demo_watch <name or number>");
     sv_set_demo_viewer(&demo_viewer);
 }
 
