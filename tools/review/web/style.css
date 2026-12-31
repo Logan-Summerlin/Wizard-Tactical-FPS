@@ -1,0 +1,72 @@
+/* The three review pages: a list, a stage and a side panel; one column on a narrow screen. Ink lines and flat colours,
+   like the game's figures; crimson is the Covenant, sky blue the Wardens. */
+:root { color-scheme: light dark; --bg: light-dark(#fff, #1d1626); --ink: light-dark(#1d1626, #f6f1f8);
+  --quiet: light-dark(#62596c, #b9aec4); --rule: light-dark(#d9d2de, #463b54); --pick: light-dark(#ece5f1, #382c47);
+  --red: light-dark(#b8141c, #ff7c84); --blue: light-dark(#8cc7fa, #8cc7fa); }
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100% }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip;
+  font: 500 16px/1.5 "Zen Kaku Gothic New", "Hiragino Sans", system-ui, sans-serif }
+h1, h2, p, ul, dl, dd { margin: 0; padding: 0 }
+h1 { font-size: 22px; font-weight: 900; line-height: 1.15 }
+h2 { font-size: 16px; font-weight: 900 }
+ul { list-style: none }
+button, select, textarea, input { font: inherit; color: inherit }
+button, select { min-height: 40px; padding: 4px 12px; background: var(--bg); border: 2px solid var(--ink); border-radius: 6px;
+  cursor: pointer }
+button:hover { background: var(--pick) }
+button[aria-pressed=true], button[aria-current=true], button.strong { background: var(--ink); color: var(--bg) }
+button.link { min-height: 0; padding: 0; border: 0; background: none; text-align: start; font-weight: 900;
+  text-decoration: underline; text-underline-offset: 3px }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px }
+textarea { width: 100%; padding: 8px 10px; background: var(--bg); border: 2px solid var(--ink); border-radius: 6px; resize: vertical }
+input[type=range] { width: 100%; height: 32px; margin: 0; accent-color: var(--red) }
+.quiet { color: var(--quiet); font-size: 14px }
+.quiet:empty { display: none }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.grow { flex: 1 }
+
+main { display: grid; height: 100%; grid-template: "head head head" auto "list stage side" minmax(0, 1fr) / 236px minmax(0, 1fr) 320px }
+header { grid-area: head; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 16px;
+  border-bottom: 2px solid var(--ink) }
+#list { grid-area: list; overflow-y: auto; padding: 8px; border-right: 2px solid var(--ink) }
+#list h2 { padding: 10px 6px 4px }
+#list button { display: flex; width: 100%; gap: 10px; align-items: center; padding: 5px 8px; border: 0; text-align: start; line-height: 1.2 }
+#list button b { margin-inline-start: auto; padding: 0 7px; border-radius: 9px; background: var(--red); color: var(--bg); font-size: 13px }
+#list img { width: 46px; height: 46px; flex: none; object-fit: cover; border: 2px solid var(--ink); border-radius: 6px; background: #8d8794 }
+#stage { grid-area: stage; display: flex; flex-direction: column; overflow-y: auto }
+#side { grid-area: side; overflow-y: auto; padding: 14px 16px; border-left: 2px solid var(--ink); display: grid; gap: 18px; align-content: start }
+#screen { position: relative; flex: 1; min-height: 260px; background: #8d8794 }
+#screen canvas, #screen video { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#screen video { object-fit: contain; background: #1d1626 }
+#wait { position: absolute; inset: auto 0 16px; text-align: center; color: #1d1626; font-weight: 900 }
+#wait:empty { display: none }
+.bar { padding: 8px 16px; border-top: 2px solid var(--ink) }
+.bar + .bar { border-top: 1px solid var(--rule) }
+#form { display: grid; gap: 8px }
+#form label { font-weight: 900 }
+#notes { display: grid; gap: 10px }
+#notes li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--rule) }
+#notes li p { white-space: pre-wrap; overflow-wrap: anywhere }
+#notes li button:not(.link) { min-height: 32px; padding: 0 9px; border-width: 1px; font-size: 14px }
+#notes .done { color: var(--quiet) }
+#notes .done p { text-decoration: line-through }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; font-size: 15px }
+dt { color: var(--quiet) }
+dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+
+@media (max-width: 1000px) {
+  html, body { height: auto }
+  main { height: auto; grid-template: "head" auto "list" auto "stage" auto "side" auto / minmax(0, 1fr) }
+  #list { display: flex; gap: 4px; overflow: auto hidden; border: 0; border-bottom: 2px solid var(--ink) }
+  #list h2 { display: none }
+  #list > div { display: flex; flex: none; gap: 4px }
+  #list button { width: 104px; flex: none; flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 13px; text-align: center }
+  #list button b { margin: 0 }
+  #stage, #side { overflow: visible }
+  #screen { flex: none; aspect-ratio: 16 / 10 }
+  #side { border-left: 0; border-top: 2px solid var(--ink) }
+}

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>@TITLE@</title>
+<meta name="claude:search" content="@SEARCH@">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+main { grid-template: "head head" auto "gallery side" minmax(0, 1fr) / minmax(0, 1fr) 320px }
+#gallery { grid-area: gallery; overflow-y: auto; padding: 4px 16px 24px }
+#gallery h2 { padding: 14px 0 8px }
+#gallery div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); grid-auto-flow: dense; gap: 14px }
+#gallery button { display: grid; width: 100%; padding: 0; overflow: hidden; text-align: start }
+#gallery button[aria-pressed=true] { grid-column: 1 / -1 }
+#gallery img { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; background: #1d1626 }
+#gallery span { display: flex; justify-content: space-between; padding: 6px 12px; font-weight: 900 }
+#gallery b { padding: 0 8px; border-radius: 10px; background: var(--red); color: var(--bg); font-size: 14px }
+#gallery #form { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 4px 0 12px }
+#gallery #form button { display: block; padding: 4px 12px; text-align: center }
+#source { overflow-wrap: anywhere }
+@media (max-width: 1000px) {
+  main { grid-template: "head" auto "gallery" auto "side" auto / minmax(0, 1fr) }
+  #gallery { overflow: visible }
+}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>@TITLE@</h1><p class="quiet grow">@INTRO@ Click one to enlarge it and to write about it.</p></header>
+  <section id="gallery" aria-label="@TITLE@"></section>
+  <aside id="side">
+    <div id="form"></div>
+    <div id="notes"></div>
+    <p id="about"></p>
+    <p id="source" class="quiet"></p>
+  </aside>
+</main>
+<script src="notes.js"></script>
+<script src="idle.js"></script>
+</body>
+</html>

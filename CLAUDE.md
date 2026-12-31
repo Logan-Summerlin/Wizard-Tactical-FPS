@@ -77,5 +77,6 @@ instead of fixing them silently.
 | Bots, navigation | `game/server/bot_*`, `engine/nav` | [bots](docs/bots.md) |
 | Maps | `tools/content_gen/mapgen`, `tools/grimc` | [maps](docs/maps.md) |
 | Art, sound, definitions | `content`, `tools/content_gen`, `texc`, `modelc`, `defc` | [content](docs/content.md) |
+| Review pages: maps, weapons, characters | `tools/review` | [review](docs/review.md) |
 | Checks, CI | `tools/dev.py`, `tools/ci`, `tests` | [testing](docs/testing.md) |
 | Why it is like this | | [decisions](docs/decisions.md) |
