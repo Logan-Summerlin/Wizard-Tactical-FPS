@@ -103,8 +103,8 @@ half a round trip late.
 `cl_showerror 1` logs each error with its kind, `net_graph 3` shows the counters, `net_clients` and `status` the
 server's view.
 
-Known limits: triggers (push, teleport) are not predicted; signatures wait for the server; standing on a wall that slides players off is predicted as standing; a listen server accepts no
-remote clients.
+Known limits: triggers (push, teleport) are not predicted; signatures wait for the server; standing on a wall that
+slides players off is predicted as standing; a listen server accepts no remote clients.
 
 ## 4. High latency
 
