@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>@TITLE@</title>
+<meta name="claude:search" content="@SEARCH@">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+#list button { min-height: 34px }
+#screen { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 420px); min-height: 0; margin: 0 auto; background: #1d1626; overflow: hidden }
+#shot { position: absolute; inset: 0; margin: auto; aspect-ratio: 16 / 9; max-width: 100%; height: 100%; overflow: hidden; cursor: crosshair }
+#shot img { position: absolute; left: 0; width: 100%; max-width: none }
+.pin { position: absolute; width: 28px; height: 28px; min-height: 0; margin: -14px 0 0 -14px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #b8141c; color: #fff; font-size: 14px; font-weight: 900; line-height: 1 }
+.pin.new { background: #1d1626 }
+#views button { min-height: 34px; padding: 2px 10px }
+#plan { flex: 1; width: 100%; min-height: 250px; padding: 8px 16px; display: block; border-top: 1px solid var(--rule) }
+#plan .room { fill: var(--pick); stroke: var(--ink); stroke-width: 6; cursor: pointer }
+#plan .way { fill: var(--pick); stroke: none }
+#plan .low { opacity: .55 }
+#plan .here { fill: var(--blue) }
+#plan .spot { fill: var(--ink); cursor: pointer }
+#plan .noted { fill: var(--red) }
+#plan .cone { fill: var(--red); opacity: .45; pointer-events: none }
+#plan .eye { fill: var(--red); stroke: var(--bg); stroke-width: 6; pointer-events: none }
+#plan text { font-weight: 900; text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none }
+@media (max-width: 1000px) {
+  #screen { max-height: none }
+  #maps { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto }
+  #maps button { flex: none }
+  #plan { max-height: 420px }
+}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>@TITLE@</h1><div id="maps" class="row grow"></div></header>
+  <nav id="list" aria-label="Rooms"></nav>
+  <section id="stage">
+    <div class="bar row"><h2 id="name" class="grow"></h2><div id="views" class="row"></div></div>
+    <div id="screen"><div id="shot"><img id="img" alt=""></div></div>
+    <div class="bar row">
+      <button id="back">Back</button><button id="ahead" class="strong">Next view</button>
+      <span id="count" class="grow"></span>
+      <span class="quiet">Click the picture to pin a note to a spot.</span>
+    </div>
+    <svg id="plan" role="img" aria-label="Plan of the map"></svg>
+  </section>
+  <aside id="side">
+    <div id="form"></div>
+    <div id="notes"></div>
+    <p id="about"></p>
+    <dl id="facts"></dl>
+  </aside>
+</main>
+<script src="notes.js"></script>
+<script src="maps.js"></script>
+</body>
+</html>

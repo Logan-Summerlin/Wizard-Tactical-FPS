@@ -33,6 +33,7 @@ To play without building, get a [playtest release](PLAYTESTING.md).
 | know the rules, spells and movement | [docs/gameplay.md](docs/gameplay.md) |
 | build or change a map | [docs/maps.md](docs/maps.md) |
 | add textures, models, sounds, items | [docs/content.md](docs/content.md) |
+| look at the maps, weapons and characters and suggest edits | [docs/review.md](docs/review.md) |
 | work on network, bots, renderer or client | [netcode](docs/netcode.md), [bots](docs/bots.md), [rendering](docs/rendering.md), [client](docs/client.md) |
 | know why something is as it is | [docs/decisions.md](docs/decisions.md) |
 | see the known bugs and optimization proposals | [docs/engine-audit.md](docs/engine-audit.md), an audit of commit `8a361e1`; [what was done about it and what is open](docs/engine-audit-work.md) |

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>@TITLE@</title>
+<meta name="claude:search" content="@SEARCH@">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+#top { padding-block: 6px }
+#top button, #top select { min-height: 34px; padding: 2px 10px; border-width: 1px }
+/* First person and recordings keep the frame of the game. */
+#screen.framed { flex: none; aspect-ratio: 16 / 9; min-height: 0 }
+#hint { position: absolute; inset: auto 12px 8px auto; color: #1d1626; font-size: 13px; pointer-events: none }
+#clips .row { gap: 6px }
+#clips .row > span { width: 100%; padding-top: 6px; color: var(--quiet); font-size: 14px }
+#clips button { min-height: 32px; padding: 2px 9px; border-width: 1px }
+#marks { position: relative; height: 18px; margin: 0 8px; font-size: 13px; color: var(--quiet) }
+#marks span { position: absolute; white-space: nowrap; padding-inline-start: 4px; border-inline-start: 2px solid var(--red) }
+#marks span.left { transform: translateX(-100%); padding-inline: 0 4px; border-inline: 0 2px solid var(--red) }
+#clock { font-variant-numeric: tabular-nums; min-width: 140px }
+#views { display: flex; flex-wrap: wrap; gap: 8px }
+/* Thirty clips stand beside the figure, five under the hands. */
+@media (min-width: 1001px) {
+  #stage.many { display: grid; grid-template: "top top" auto "screen clips" minmax(0, 1fr) "time clips" auto / minmax(0, 1fr) 208px }
+  #stage.many #top { grid-area: top }
+  #stage.many #screen { grid-area: screen; border-top: 2px solid var(--ink) }
+  #stage.many #timeline { grid-area: time }
+  #stage.many #clips { grid-area: clips; overflow-y: auto; border-left: 2px solid var(--ink); border-top: 2px solid var(--ink) }
+}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>@TITLE@</h1><p class="quiet grow">@INTRO@</p></header>
+  <nav id="list" aria-label="@TITLE@"></nav>
+  <section id="stage">
+    <div id="top" class="bar row"><h2 id="name"></h2><div id="views" class="grow"></div>
+      <span id="orbit" class="row"><button id="front">Front</button><button id="side-view">Side</button><button id="rear">Back</button><button id="turn" aria-pressed="false">Turn</button></span>
+      <label id="held-box" hidden>Holds <select id="held"></select></label>
+      <select id="backdrop" aria-label="Backdrop"><option value="mid">Mid backdrop</option><option value="dark">Dark backdrop</option><option value="bright">Bright backdrop</option></select>
+    </div>
+    <div id="screen"><canvas id="canvas"></canvas><video id="video" muted playsinline hidden></video><p id="wait" role="status">Loading…</p><p id="hint">Drag to turn, scroll or pinch to zoom</p></div>
+    <div id="timeline" class="bar">
+      <div id="marks"></div>
+      <input id="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Position in the animation">
+      <div class="row">
+        <button id="play" class="strong">Pause</button>
+        <button id="back" aria-label="One frame back">− 1 frame</button>
+        <button id="ahead" aria-label="One frame ahead">+ 1 frame</button>
+        <select id="speed" aria-label="Speed"><option value="1">1× speed</option><option value="0.5">½× speed</option><option value="0.25">¼× speed</option><option value="0.1">⅒× speed</option></select>
+        <button id="loop" aria-pressed="true">Repeat</button>
+        <span id="clock"></span>
+      </div>
+    </div>
+    <div id="clips" class="bar"></div>
+  </section>
+  <aside id="side">
+    <div id="form"></div>
+    <div id="notes"></div>
+    <div><p id="about"></p></div>
+    <dl id="facts"></dl>
+  </aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="viewer.js"></script>
+<script src="notes.js"></script>
+<script src="models.js"></script>
+</body>
+</html>
