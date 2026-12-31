@@ -1,23 +1,24 @@
 # Review pages
 
-Three web pages to look at the game's maps, weapons and characters closely and to write down what should change. They
+Four web pages to look at the game's maps, weapons and characters closely and to write down what should change. They
 show what is in the repository; build them again after a change.
 
 ```bash
-python3 tools/review/build.py                        # all three, into build/review
+python3 tools/review/build.py                        # all of them, into build/review
 python3 tools/review/build.py maps --maps emberforge
-python3 -m http.server -d build/review               # http://localhost:8000/maps/, /weapons/, /characters/
+python3 -m http.server -d build/review               # http://localhost:8000/maps/, /weapons/, /characters/, /idle/
 ```
 
 They need a build with its content, a display or `xvfb-run`, numpy, Pillow, for the weapons `ffmpeg`, and in the browser
-the internet (three.js and the font come from a CDN). On four cores the characters take seconds, the maps two minutes,
-the weapons about ten.
+the internet (three.js and the font come from a CDN). On four cores the characters take seconds, the maps and the
+idle pictures two or three minutes each, the weapons about ten.
 
 | Page | Shows |
 |---|---|
 | `maps` | a walk through every room of the shipped maps, in screenshots of the game at eye level, with a plan |
 | `weapons` | weapons with every clip, in first person, in a character's hand and alone; also utilities; all recorded in the game |
 | `characters` | every character with every clip, holding any item |
+| `idle` | every weapon as a player sees it who stands still, in large screenshots of the game |
 
 ## How they are made
 
@@ -29,6 +30,7 @@ the weapons about ten.
   `engine/render/model.cpp` change, change the copy too**; `test_review.py` compares the numbers.
 * **Recordings** (`tools/review/capture.py`): the client runs two ticks per picture in the Wardens' solar of Ashford
   Keep, with an idle bot as the target.
+* **Idle pictures** come from the same place, without the bot, 2 s after the item is given: each at the same moment.
 * What there is to see comes from the definitions, the `.gqc` scripts and the docstrings of the generators
   (`tools/review/catalogue.py`). A new item, character, clip or room appears by itself.
 
@@ -43,8 +45,8 @@ text.
 
 | Key | Meaning |
 |---|---|
-| `page` | `maps`, `weapons` or `characters` |
-| `target` | `<map>/<room>-<view>`, or `<item or character>/<view>/<clip>`; names as in the source |
+| `page` | `maps`, `weapons`, `characters` or `idle` |
+| `target` | `<map>/<room>-<view>`, or `<item or character>/<view>/<clip>`, on `idle` the item alone; names as in the source |
 | `label`, `text`, `status`, `at` | the target in words, the suggestion, `open` or `done`, when |
 | `context` of a map | `eye`, `pitch`, `yaw` as for `setviewpos`; `pin`: the spot, shares of width and height from the top left |
 | `context` of a model | `view`, `clip`, `frame` (30 a second; recordings 32), `seconds`, `camera` (units), `held` |

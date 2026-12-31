@@ -37,6 +37,11 @@ class Catalogue(unittest.TestCase):
         self.assertEqual({n for n, i in items.items() if catalogue.value(i, "slot") not in ("equipment", "objective")},
                          set(shown))
 
+    def test_every_weapon_with_a_model_has_an_idle_picture(self):
+        shown = entries(catalogue.idle(self.weapons))
+        self.assertEqual(set(shown), set(viewmodels.ITEMS))
+        self.assertEqual([e["source"] for e in shown.values() if not (ROOT / e["source"]).is_file()], [])
+
     def test_every_clip_of_a_weapon_is_shown(self):
         for name in viewmodels.ITEMS:
             first = entries(self.weapons)[name]["views"][0]

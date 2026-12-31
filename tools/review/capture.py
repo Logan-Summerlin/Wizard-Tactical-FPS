@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Sequence
 
-from common import XVFB, InfraError, binary, run
+from common import InfraError, binary, run
 
 Shot = tuple[str, Sequence[str]]    # name of the screenshot, console commands before it
 
@@ -36,7 +36,9 @@ def screenshots(program: str, build: Path, out: Path, size: Sequence[int], setup
     user.mkdir(parents=True)
     (user / "review.cfg").write_text(text, encoding="utf-8")
     before = [w for c in setup for w in ("+" + c).split()]
-    p = run([*([] if os.environ.get("DISPLAY") else XVFB), binary(build, program), "-basedir", build / "base",
+    screen = f"-screen 0 {max(size[0], 1280)}x{max(size[1], 720)}x24"
+    display = [] if os.environ.get("DISPLAY") else ["xvfb-run", "-a", "-s", screen]
+    p = run([*display, binary(build, program), "-basedir", build / "base",
              "-userdir", user, "-nosound", "-windowed", "-nomessagebox", "-width", size[0], "-height", size[1], *before,
              "+exec", "review.cfg"], out, 900)
     missing = [name for name, _ in shots if not (made / f"{name}.png").is_file()]
@@ -75,6 +77,17 @@ def recording(build: Path, work: Path, item: str, seconds: float, presses: Seque
     shots[0] = (shots[0][0], [*setup, *shots[0][1]])
     return screenshots("spellstrike", build, work, RECORD_SIZE, [
         "sv_cheats 1", f"map {STUDIO}", "cl_drawhud 0", "wait 5"], shots, settle=1)
+
+
+def idle_picture(build: Path, work: Path, item: str, keep: bool) -> Path:
+    """What a player who stands still and holds `item` sees, 1920 x 1080 without HUD. The world runs tick by tick from
+    the moment the item is given, so every item is seen at the same time: 2 s, long after it is drawn (0.5 s)."""
+    ticks = 128
+    made = screenshots("spellstrike", build, work, (1920, 1080), [
+        "sv_cheats 1", f"map {STUDIO}", "cl_drawhud 0", "wait 5"], [
+        (item, [f"setpos {STUDIO_X} {STUDIO_Y} {STAND}", "setang 0 90 0", f"give {item}", f"step {ticks}",
+                f"wait {ticks - 1}"])], keep=keep)
+    return made / f"{item}.png"
 
 
 def encode(frames: Path, video: Path) -> None:

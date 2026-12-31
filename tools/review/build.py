@@ -5,8 +5,9 @@ them can be written (docs/review.md).
   maps        a walk through every room of the shipped maps in screenshots of the game, with a plan
   weapons     every weapon and utility: first person, in a character's hand, alone, and recorded in the game
   characters  every character with all clips
+  idle        every weapon as a player sees it who stands still, in large screenshots of the game
 
-  python3 tools/review/build.py                     # all three into build/review/<page>
+  python3 tools/review/build.py                     # all of them into build/review/<page>
   python3 tools/review/build.py maps --maps emberforge
   python3 -m http.server -d build/review            # then open http://localhost:8000/maps/
 
@@ -56,7 +57,11 @@ PAGES = {
                    "A 3D viewer of a game's characters: turn each one round, play, slow down and step through every "
                    "animation, change what they hold, and write notes on what should change. Also known as a character "
                    "gallery or model viewer."),
+    "idle": ("idle.html", "Weapons at idle", "Every weapon as a player holds it, in screenshots of the game.",
+             "Large screenshots of every weapon of a game, held at idle in first person. Click one to enlarge it and "
+             "write a note on what should change. Also known as a weapon gallery or viewmodel sheet."),
 }
+SCRIPTS = {"maps": ("maps.js", "notes.js"), "idle": ("idle.js", "notes.js")}        # the others: the 3D viewer
 
 
 def write_page(page: str, out: Path, data: dict[str, Any]) -> None:
@@ -65,8 +70,7 @@ def write_page(page: str, out: Path, data: dict[str, Any]) -> None:
     for mark, text in (("@TITLE@", title), ("@INTRO@", intro), ("@SEARCH@", search)):
         html = html.replace(mark, text)
     (out / "index.html").write_text(html, encoding="utf-8")
-    scripts = ("maps.js", "notes.js") if page == "maps" else ("models.js", "viewer.js", "notes.js")
-    for name in ("style.css", *scripts):
+    for name in ("style.css", *SCRIPTS.get(page, ("models.js", "viewer.js", "notes.js"))):
         shutil.copyfile(WEB / name, out / name)
     (out / "data.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
 
@@ -214,6 +218,20 @@ def build_characters(a: argparse.Namespace, out: Path) -> dict[str, Any]:
     return data
 
 
+def build_idle(a: argparse.Namespace, out: Path) -> dict[str, Any]:
+    data = catalogue.idle(catalogue.weapons())
+    entries = [e for g in data["groups"] for e in g["entries"]]
+
+    def take(entry: dict[str, Any]) -> None:
+        made = capture.idle_picture(a.build, a.out / "work" / f"{entry['id']}_idle", entry["id"], a.keep)
+        save_picture(made, out / entry["picture"], (1920, 1080))
+
+    with ThreadPoolExecutor(a.jobs) as pool:
+        list(pool.map(take, entries))
+    print(f"  {len(entries)} weapons")
+    return data
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pages", nargs="*", choices=[[], *PAGES], help="(default: all)")
@@ -222,10 +240,11 @@ def main() -> int:
     ap.add_argument("--maps", default="shipped", help="comma-separated maps (default: %(default)s)")
     ap.add_argument("-j", "--jobs", type=int, default=4, help="programs that run at the same time")
     ap.add_argument("--keep", action="store_true",
-                    help="use the pictures of the maps and the recordings of the last time; for work on the pages")
+                    help="use the pictures and recordings of the last time; for work on the pages")
     a = ap.parse_args()
     a.build, a.out = a.build.resolve(), a.out.resolve()
-    builders = {"maps": build_maps, "weapons": build_weapons, "characters": build_characters}
+    builders = {"maps": build_maps, "weapons": build_weapons, "characters": build_characters,
+                "idle": build_idle}
     for page in a.pages or PAGES:
         out = a.out / page
         out.mkdir(parents=True, exist_ok=True)

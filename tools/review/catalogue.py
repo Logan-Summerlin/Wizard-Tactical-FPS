@@ -184,6 +184,15 @@ def weapons() -> dict[str, Any]:
             "groups": [{"name": n, "entries": groups[s]} for n, s in SLOTS if groups[s]]}
 
 
+def idle(weapons_page: dict[str, Any]) -> dict[str, Any]:
+    """The weapons that have a model, for the page of idle pictures."""
+    groups = [{"name": g["name"], "entries": [
+        {"id": e["id"], "name": e["name"], "about": e["about"], "picture": f"pictures/{e['id']}.webp",
+         "source": f"tools/content_gen/assets/viewmodels/{e['id']}.py"}
+        for e in g["entries"] if e["views"][0]["kind"] == "first"]} for g in weapons_page["groups"]]
+    return {"page": "idle", "groups": [g for g in groups if g["entries"]]}
+
+
 def hand() -> dict[str, Any]:
     """The attachment `focus` that holds an item: the bone and the offset (forward, left, up)."""
     script = (CONTENT / "models/characters/cinder_witch.gqc").read_text(encoding="utf-8")
