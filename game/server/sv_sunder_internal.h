@@ -25,12 +25,17 @@ struct SunderPurchase {
 };
 inline constexpr u32 kMaxPurchases = 12;
 
-// Transient per-world helpers of the module: filled and consumed within one tick (kits during the round-start respawns)
-// or per round (purchases), so they need no place in the hashed world state.
+// Per-world helpers of the module that are not part of the hashed world state: the kits live within one tick (the
+// round-start respawns), the purchases within a round, and the gold follows from who joined and left.
 struct SunderScratch {
     SunderKit kits[kMaxPlayers];
     SunderPurchase purchases[kMaxPlayers][kMaxPurchases];
     u32 purchase_count[kMaxPlayers] = {};
+    // The money of a team stays with it: a player who joins gets what the last one who left it had, so leaving and
+    // coming back earns nothing.
+    bool has_gold[kMaxPlayers] = {};  // the player has got their first gold of this half
+    u32 left_gold[kTeamCount][kMaxPlayers] = {};
+    u32 left_count[kTeamCount] = {};
     bool erupting = false;       // the eruption blast is being applied (world deaths, no rewards)
     bool round_respawn = false;  // the module itself is respawning players (round start)
     // What write_player_strings wrote last, and the state of the config strings after that.

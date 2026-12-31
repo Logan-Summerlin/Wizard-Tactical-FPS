@@ -28,9 +28,16 @@ public:
     virtual void before_tick(GameWorld& world) { GRIM_UNUSED(world); }
     // After run_tick: build and send snapshots.
     virtual void after_tick(GameWorld& world) { GRIM_UNUSED(world); }
+    // Disconnects the client that plays in `slot`. A server whose players are all local has nobody to disconnect.
+    virtual void kick_player(u32 slot, const char* reason) {
+        GRIM_UNUSED(slot);
+        GRIM_UNUSED(reason);
+    }
     // Appends lines to the `status` command output.
     virtual void print_status() {}
 };
+
+class ConductMonitor;
 
 struct ServerConfig {
     bool dedicated = true;
@@ -59,6 +66,10 @@ GameWorld* sv_world();
 // One server tick (see the top of the file).
 void sv_frame();
 const ServerTiming& sv_timing();
+// The slot of the player with this name or slot number; -1 when there is none.
+i32 sv_find_player(const GameWorld& w, std::string_view name);
+// How the players of the running world aim (sv_conduct.h).
+const ConductMonitor& sv_conduct();
 void sv_reset_timing();
 
 void sv_set_net_hook(ServerNetHook* hook);

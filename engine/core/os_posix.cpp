@@ -2,6 +2,7 @@
 #include "engine/core/os.h"
 
 #include <fcntl.h>
+#include <sys/random.h>
 #include <sys/resource.h>
 #include <unistd.h>
 
@@ -66,6 +67,8 @@ bool os_debugger_present() {
 FILE* os_fopen(const char* path, const char* mode) { return std::fopen(path, mode); }
 
 bool os_rename_replace(const char* from, const char* to) { return std::rename(from, to) == 0; }
+
+bool os_random_u64(u64* out) { return ::getentropy(out, sizeof(*out)) == 0; }
 
 namespace detail {
 

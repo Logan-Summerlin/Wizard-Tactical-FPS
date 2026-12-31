@@ -10,6 +10,8 @@
 
 #include "engine/core/cmd.h"
 #include "engine/fs/fs.h"
+#include "game/server/sv_combat.h"
+#include "game/server/sv_conduct.h"
 #include "game/server/sv_lifetime.h"
 #include "server_host.h"
 #include "unit/core/core_test_util.h"
@@ -54,6 +56,112 @@ TEST_CASE("server: a map that does not exist leaves the running match alone") {
     CHECK(sv_world()->map_name() == "cyc_a");
     CHECK(sv_world()->tick() == 100);
     CHECK(sv_world()->player_count() == 1);
+}
+
+TEST_CASE("server: a dedicated server draws the seed of every world, unless sv_seed names one") {
+    const ServerHost host;  // dedicated
+    const u64 first = sv_world()->rng_seed();
+    REQUIRE(sv_restart().ok());
+    const u64 second = sv_world()->rng_seed();
+    CHECK(first != GameWorldConfig{}.rng_seed);
+    CHECK(second != GameWorldConfig{}.rng_seed);
+    CHECK(first != second);  // the spread of one match says nothing about the next
+    const CvarsOf fixed({{"sv_seed", "77"}});
+    REQUIRE(sv_restart().ok());
+    CHECK(sv_world()->rng_seed() == 77);
+}
+
+TEST_CASE("server: the aim of humans is watched, also after a restart, and never that of bots") {
+    const ServerHost host;
+    const i32 bot = sv_add_bot("bot", "loop", kTeamNone);
+    REQUIRE(bot >= 0);
+    const i32 human = sv_world()->add_player("human", kTeamNone, false);
+    REQUIRE(human >= 0);
+    run_ticks(4);
+    CHECK(sv_conduct().of(static_cast<u32>(human)) != nullptr);
+    CHECK(sv_conduct().of(static_cast<u32>(bot)) == nullptr);
+    REQUIRE(sv_restart().ok());
+    run_ticks(1);
+    CHECK(sv_conduct().of(static_cast<u32>(human)) != nullptr);
+}
+
+namespace {
+
+// Two humans: one turns to the other's head for the tick of each cast and back again, the other stands still.
+struct SilentAim final : ServerNetHook {
+    u32 cheat = 0, honest = 0;
+    u32 number = 0;
+    std::vector<std::string> kicked;
+
+    explicit SilentAim(GameWorld& w) {
+        const i32 wand = w.items().find_id("hex_wand");
+        REQUIRE(wand >= 0);
+        for (u32* slot : {&cheat, &honest}) {
+            *slot = static_cast<u32>(w.add_player(slot == &cheat ? "cheat" : "honest", kTeamNone, false));
+            w.clear_inventory(*slot);
+            REQUIRE(w.add_inventory_item(*slot, static_cast<u16>(wand)) >= 0);
+        }
+        gtest::place(w, cheat, Vec3(-600, 400, 40));
+        gtest::place(w, honest, Vec3(600, 400, 40));
+        sv_set_net_hook(this);
+    }
+    ~SilentAim() override { sv_set_net_hook(nullptr); }
+    SilentAim(const SilentAim&) = delete;
+    SilentAim& operator=(const SilentAim&) = delete;
+
+    void before_tick(GameWorld& w) override {
+        ++number;
+        for (const u32 slot : {cheat, honest}) {
+            PlayerComponent* p = w.player(slot);
+            if (!p) continue;
+            p->health = 100000.0f;
+            p->spell.charges[p->held_index] = 5;
+            const bool cast = slot == cheat && number % 40 == 0;
+            const Vec3 to = cast ? head_of(w, honest) : Vec3(0, 900, 60);
+            const grim::Angles aim = grim::vec_to_angles(to - pmove_eye_position(p->pm));
+            UserCmd c = gtest::cmd(aim.yaw, aim.pitch, 0, 0, cast ? u16{kButtonCast} : u16{0});
+            c.command_number = number;
+            c.tick = w.tick();
+            w.set_player_cmd(slot, c);
+        }
+    }
+    void kick_player(u32 slot, const char* reason) override {
+        kicked.push_back(std::string(sv_world()->player(slot)->name.view()) + ": " + reason);
+        sv_world()->remove_player(slot);
+    }
+
+private:
+    static Vec3 head_of(const GameWorld& w, u32 slot) {
+        const PmoveState& pm = w.player(slot)->pm;
+        CharacterHitboxSet set;
+        const Vec3 feet(pm.origin.x, pm.origin.y, pmove_feet_z(pm));
+        sv_spell_world(w)->hitboxes->place(hitbox_pose_for_pmove(pm), feet, usercmd_yaw(w.player(slot)->last_cmd), set);
+        for (u32 i = 0; i < set.count; ++i) {
+            if (set.groups[i] == kHitHead) return set.boxes[i].center;
+        }
+        return feet;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("server: a player who aims like a program is kicked, unless sv_conduct_kick is off") {
+    const ServerHost host(true);
+    {
+        SilentAim match(*sv_world());
+        run_ticks(1200);
+        CHECK(match.kicked == std::vector<std::string>{"cheat: suspected cheating"});
+        CHECK(sv_world()->player(match.honest) != nullptr);
+    }
+    REQUIRE(sv_restart().ok());
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) sv_world()->remove_player(slot);
+    const CvarsOf off({{"sv_conduct_kick", "0"}});
+    SilentAim match(*sv_world());
+    run_ticks(1200);
+    CHECK(match.kicked.empty());
+    const Conduct* conduct = sv_conduct().of(match.cheat);
+    REQUIRE(conduct);
+    CHECK(conduct_signs(*conduct) >= kConductKick);
 }
 
 TEST_CASE("server: a restart ends a recording, which then plays") {

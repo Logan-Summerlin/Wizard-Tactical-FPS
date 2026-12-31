@@ -231,7 +231,7 @@ SightlineScan scan_sightlines(const GameWorld& w, const MapRuleLimits& lim, cons
 
 // ---- MapSight ----
 
-MapSight::MapSight(const GameWorld& w) : w_(&w), open_(grim::MemTag::Temp) {
+MapSight::MapSight(const GameWorld& w, grim::MemTag tag) : w_(&w), open_(tag) {
     open_.resize(w.bsp().brushes().size(), 0);
     mark_alpha_tested(w.bsp(), open_);
     mark_see_through_entities(w, open_);
@@ -241,14 +241,16 @@ bool MapSight::see_through(i32 brush) const {
     return brush >= 0 && static_cast<usize>(brush) < open_.size() && open_[static_cast<usize>(brush)] != 0;
 }
 
-bool MapSight::clear(Vec3 a, Vec3 b) const {
+bool MapSight::clear_of(Vec3 a, Vec3 b, bool walls_only) const {
+    const grim::CollisionWorld& collision = w_->collision();
     const Vec3 d = b - a;
     const f32 len = grim::length(d);
     if (len <= 0.0f) return true;
     const Vec3 dir = d * (1.0f / len);
     Vec3 from = a;
     for (u32 layer = 0; layer < kMaxSeeThroughLayers; ++layer) {
-        const grim::TraceResult tr = w_->collision().trace(from, b, Vec3(), Vec3(), gb::kMaskShot);
+        const grim::TraceResult tr = walls_only ? collision.trace_model(0, from, b, Vec3(), Vec3(), gb::kMaskShot)
+                                                : collision.trace(from, b, Vec3(), Vec3(), gb::kMaskShot);
         if (!tr.hit()) return true;
         if (!see_through(tr.brush)) return false;
         from = tr.end_pos + dir * kSeeThroughStep;  // inside the brush: a trace starting there leaves it freely

@@ -41,6 +41,7 @@ SnapshotEntity g_frame[kMaxSnapshotEntities];
 SnapshotEntity g_next[kMaxSnapshotEntities + 32];
 SnapshotEvent g_events[kMaxGenEvents];
 ConfigStrings g_cs;
+TeamStrings g_strings;
 MoveVars g_move_vars;
 GameRules g_rules;
 PlayerState g_player;
@@ -83,7 +84,7 @@ bool decode(const u8* data, u32 size, SnapshotDecodeOutput* out, SnapshotEntity*
 bool headers_equal(const SnapshotHeader& a, const SnapshotHeader& b) {
     return a.gamestate_id == b.gamestate_id && a.tick == b.tick && a.delta_tick == b.delta_tick && a.flags == b.flags &&
            a.cmd_buffer == b.cmd_buffer && a.cmd_starved == b.cmd_starved && a.cmd_lost == b.cmd_lost &&
-           a.choked == b.choked && a.server_frame_us10 == b.server_frame_us10 && a.cs_serial == b.cs_serial;
+           a.choked == b.choked && a.server_frame_us10 == b.server_frame_us10;
 }
 
 bool frames_equal(const SnapshotEntity* a, const SnapshotEntity* b, u32 count) {
@@ -107,7 +108,7 @@ void check_decoded(const u8* data, u32 size, const SnapshotDecodeOutput& o, cons
     check(o.cs_count <= kMaxSnapshotConfigStrings);
     for (u32 i = 0; i < o.cs_count; ++i) {
         const NetConfigString& e = o.cs[i];
-        check(e.index < kCsCount && e.serial <= h.cs_serial);
+        check(e.index < kCsCount && e.tick == h.tick);
         check(i == 0 || e.index > o.cs[i - 1].index);
         check(e.text.data() == o.cs_text[i] && e.text.size() == std::strlen(o.cs_text[i]) && printable(e.text));
     }
@@ -162,7 +163,6 @@ enum GenOptions : u8 {
     kGenMoveVars = 1,
     kGenRules = 2,
     kGenStrings = 4,
-    kGenStringSerial = 8,  // fuzzed config string serial
     kGenNoPlayer = 16,
     kGenEventsThrough = 32,  // fuzzed events_through_tick
     kGenBudget = 64,         // fuzzed byte budget
@@ -250,10 +250,13 @@ SnapshotEncodeInput read_encoder_input(Reader& in) {
     g_cs.clear();
     if ((opts & kGenStrings) != 0) {
         read_config_strings(in, 40, kCsCount, &g_cs);
-        e.config_strings = &g_cs;
+        u8 slot_team[kMaxPlayers];
+        for (u32 slot = 0; slot < kMaxPlayers; ++slot) slot_team[slot] = static_cast<u8>(slot % kTeamCount);
+        g_strings.reset(static_cast<u8>(in.u8() % kTeamCount));
+        g_strings.refresh(g_cs, slot_team);
+        e.config_strings = &g_strings;
         e.cs_from_serial = in.u8() % (g_cs.serial() + 1);
     }
-    e.header.cs_serial = (opts & kGenStringSerial) != 0 ? in.u8() : g_cs.serial();
     e.base_player = g_base.player;
     if ((opts & kGenNoPlayer) == 0) {
         g_player = g_base.player ? *g_base.player : net_default_player_state();
@@ -287,17 +290,16 @@ void check_fixed_part(const SnapshotEncodeInput& e, const SnapshotEncodeResult& 
     check(!e.move_vars || move_vars_equal(g_move_vars, g_out.move_vars));
     check(!e.rules || rules_bits_equal(g_rules, g_out.rules));
 
-    // Every config string modified in (from, cs_serial], unless they overflowed.
+    // Every config string modified after `from`, and the secret ones when the base does not show the player in this
+    // team, unless they overflowed.
     u32 k = 0;
+    const u8 team = e.player ? e.player->team : static_cast<u8>(kTeamNone);
+    const bool joined = !e.base_player || e.base_player->team != team;
     for (u32 i = 0; i < kCsCount && e.config_strings && !res.cs_overflow; ++i) {
-        const u32 modified = g_cs.modified_serial(i);
-        const u8 team = e.player ? e.player->team : static_cast<u8>(kTeamNone);
-        const bool joined = i >= kCsTeamGold && team != (e.base_player ? e.base_player->team : u8{kTeamNone});
-        if (modified == 0 || modified > want.cs_serial || !config_string_visible(i, team)) continue;
-        if (modified <= e.cs_from_serial && !joined) continue;
+        if (g_strings.modified_serial(i) <= e.cs_from_serial && !(joined && config_string_secret(i))) continue;
         check(k < g_out.cs_count);
         const NetConfigString& c = g_out.cs[k++];
-        check(c.index == i && c.serial == modified && c.text == net_text(g_cs.get(i)));
+        check(c.index == i && c.tick == want.tick && c.text == net_text(g_strings.get(i)));
     }
     check(k == g_out.cs_count && k == res.cs_written);
     check(wire_equal(player_state_fields(), &g_out.player, e.player ? e.player : &net_default_player_state()));

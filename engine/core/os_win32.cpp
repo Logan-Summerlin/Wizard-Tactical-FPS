@@ -1,4 +1,5 @@
 // Windows implementation of engine/core/os.h.
+#define _CRT_RAND_S  // rand_s(), before the first C header
 #include "engine/core/os.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -14,6 +15,8 @@
 
 #include <io.h>
 #include <share.h>
+
+#include <cstdlib>
 
 #include "engine/core/memory.h"  // process_resident_bytes()
 
@@ -52,6 +55,15 @@ bool os_rename_replace(const char* from, const char* to) {
     wchar_t wide_to[kMaxWidePath];
     return widen(from, wide_from, kMaxWidePath) && widen(to, wide_to, kMaxWidePath) &&
            MoveFileExW(wide_from, wide_to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+}
+
+bool os_random_u64(u64* out) {
+    // rand_s draws from the system's generator (RtlGenRandom) and needs no import library.
+    unsigned int high = 0;
+    unsigned int low = 0;
+    if (rand_s(&high) != 0 || rand_s(&low) != 0) return false;
+    *out = (static_cast<u64>(high) << 32) | low;
+    return true;
 }
 
 bool os_debugger_present() { return IsDebuggerPresent() != FALSE; }

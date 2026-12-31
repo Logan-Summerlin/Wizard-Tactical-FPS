@@ -50,8 +50,10 @@ enum ConfigStringIndex : u32 {
 // The index of the gold string of `team`.
 inline u32 team_gold_string(u32 team) { return static_cast<u32>(kCsTeamGold) + team; }
 
-// Whether a client whose player is in `team` may read string `index`.
-inline bool config_string_visible(u32 index, u8 team) { return index < kCsTeamGold || index - kCsTeamGold == team; }
+// Whether string `index` holds what only one side may know: a client gets it in the words of its team (team_strings.h).
+inline bool config_string_secret(u32 index) {
+    return index == kCsModeState || index == kCsArchetypes || (index >= kCsTeamGold && index < kCsCount);
+}
 
 class ConfigStrings {
 public:

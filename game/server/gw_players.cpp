@@ -688,10 +688,7 @@ bool GameWorld::fill_entity_state(u32 index, EntityState& out) const {
     out.pos.base = e.origin;
     if (const PlayerComponent* p = players_.get(index)) {
         out.duck_frac = to_unorm8(p->pm.duck_amount);
-        if (p->held_index < p->inventory_count) {
-            out.held_item = static_cast<u16>(p->inventory[p->held_index] + 1);
-            out.item_slot = static_cast<u8>(p->held_index + 1);
-        }
+        if (p->held_index < p->inventory_count) out.held_item = static_cast<u16>(p->inventory[p->held_index] + 1);
         if (!p->alive) out.effect_bits |= kEfDead;
     } else if (const DummyComponent* d = dummies_.get(index)) {
         out.health_frac = to_unorm8(d->max_health > 0.0f ? d->health / d->max_health : 0.0f);

@@ -189,9 +189,18 @@ struct SimOptions {
     u32 server_max_rate = 0;  // the server's cap of a client's rate (sv_maxrate); 0 = none
     game::HeadlessBehavior behavior = game::HeadlessBehavior::Random;
     std::vector<u8> (*build_map)() = build_room_map;
+    bool occlusion = true;                   // NetServerConfig::occlusion
     f32 respawn_time = 3.0f;                 // GameRules::respawn_time
     const game::ItemTable* items = nullptr;  // the world's; nullptr: the few built-in ones
 };
+
+inline SimOptions perfect_network(u32 clients) {
+    SimOptions o;
+    o.lag_ms = 0.0f;
+    o.loss_pct = 0.0f;
+    o.clients = clients;
+    return o;
+}
 
 struct Sim {
     Sim(const Sim&) = delete;
@@ -238,6 +247,7 @@ struct Sim {
         sc.max_players = o.max_players;
         sc.cmd_prebuffer = 2;
         sc.max_rate = o.server_max_rate;
+        sc.occlusion = o.occlusion;
         sc.server_info = "netsim";
         server = std::make_unique<game::NetServer>();
         REQUIRE(server->start(*server_net, sc).ok());
@@ -296,6 +306,61 @@ struct Sim {
         u64 n = 0;
         for (const auto& b : bots) n += b->client().unexpected_disconnects();
         return n;
+    }
+};
+
+// A hand-driven connection that speaks the protocol badly on purpose.
+struct RawClient {
+    Sim& sim;
+    grim::LoopbackTransport link;
+    grim::NetConnection conn;
+    bool connected = false;
+    bool closed = false;
+    grim::u16 gamestate_id = 0;
+
+    explicit RawClient(Sim& s, const char* auth = "b=" GAME_BUILD_ID "&p=") : sim(s), link(*s.hub) {
+        grim::PeerId peer = 0;
+        REQUIRE(link.connect(grim::NetAddress::loopback(), &peer).ok());
+        grim::NetConnectionConfig cc;
+        cc.protocol_version = game::kNetGameProtocol;
+        cc.clock = &sim.clock;
+        conn.init_client(link, peer, cc, "mallory", false, auth);
+    }
+    // Runs the simulation with this client's messages pumped.
+    void run(f64 seconds) {
+        sim.run(seconds, [this] { pump(); });
+    }
+    // Answers the gamestate, so the server spawns the client.
+    void begin(u32 rate) {
+        run(0.25);
+        REQUIRE(gamestate_id != 0);
+        game::NetBegin b;
+        b.gamestate_id = gamestate_id;
+        b.rate = rate;
+        u8 buf[64];
+        REQUIRE(conn.send_reliable(buf, game::net_write_begin(b, buf, sizeof(buf))));
+        run(0.25);
+    }
+
+private:
+    void pump() {
+        grim::NetEvent ev;
+        grim::NetMessage m;
+        while (link.poll(&ev)) {
+            if (!conn.process(ev, &m)) continue;
+            if (m.type == grim::NetMessageType::Connected) connected = true;
+            if (m.type == grim::NetMessageType::Disconnected) closed = true;
+            if (m.type == grim::NetMessageType::Reliable && m.size >= 7 && m.data[0] == game::kSvcGamestate) {
+                grim::BitReader r(m.data, m.size);
+                char build[32];
+                r.read_u8();
+                r.read_u32();
+                r.read_u32();
+                REQUIRE(r.read_string(build, sizeof(build), 31));
+                gamestate_id = r.read_u16();
+            }
+        }
+        if (conn.update(&m) && m.type == grim::NetMessageType::Disconnected) closed = true;
     }
 };
 

@@ -75,6 +75,25 @@ u32 half_start_money(const GameWorld& w) {
     return w.sunder().overtime_index > 0 ? rules_of(w).overtime_start_money : rules_of(w).start_money;
 }
 
+// The first gold of a player who joins a team in a match: what the last one who left it had, or the start money.
+void give_joining_gold(GameWorld& w, u32 slot) {
+    SunderScratch& sc = sunder_scratch(w);
+    if (sc.has_gold[slot]) return;
+    sc.has_gold[slot] = true;
+    PlayerComponent* p = w.player(slot);
+    u32& left = sc.left_count[p->team];
+    p->gold = left > 0 ? sc.left_gold[p->team][--left] : half_start_money(w);
+}
+
+// A player leaves their team: their gold stays with it.
+void leave_gold(GameWorld& w, u32 slot) {
+    SunderScratch& sc = sunder_scratch(w);
+    const PlayerComponent* p = w.player(slot);
+    u32& left = sc.left_count[p->team];
+    if (sc.has_gold[slot] && playing_team(p->team) && left < kMaxPlayers) sc.left_gold[p->team][left++] = p->gold;
+    sc.has_gold[slot] = false;
+}
+
 // The base kit of a side, plus what a survivor kept (scratch kit), for a spawning player.
 void give_spawn_kit(GameWorld& w, u32 slot) {
     PlayerComponent* p = w.player(slot);
@@ -262,9 +281,11 @@ void reset_economy(GameWorld& w) {
     SunderState& s = w.sunder();
     SunderScratch& sc = sunder_scratch(w);
     for (u8& l : s.loss_level) l = static_cast<u8>(rules_of(w).starting_loss_level);
+    for (u32& left : sc.left_count) left = 0;
     const u32 money = half_start_money(w);
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         PlayerComponent* p = w.player(slot);
+        sc.has_gold[slot] = p != nullptr;
         if (!p) continue;
         p->gold = money;
         w.clear_inventory(slot);
@@ -495,11 +516,11 @@ void hook_player_spawn(GameWorld& w, EntityHandle h, void*) {
     // later in a round, or without a side, they wait for the next round.
     if (!playing_team(p->team) || (!in_round && s.phase != MatchPhase::Warmup && s.phase != MatchPhase::FreezeTime)) {
         w.despawn_player(static_cast<u32>(slot));
-        if (p->gold == 0 && playing_team(p->team)) p->gold = half_start_money(w);
+        if (playing_team(p->team)) give_joining_gold(w, static_cast<u32>(slot));
         return;
     }
     if (s.phase == MatchPhase::Warmup) p->gold = rules_of(w).warmup_money;
-    if (!in_round && s.phase == MatchPhase::FreezeTime && p->gold == 0) p->gold = half_start_money(w);
+    if (s.phase == MatchPhase::FreezeTime) give_joining_gold(w, static_cast<u32>(slot));
     give_spawn_kit(w, static_cast<u32>(slot));
 }
 
@@ -618,6 +639,7 @@ void hook_player_action(GameWorld& w, EntityHandle h, PlayerAction action, u16 a
         case PlayerAction::JoinTeam:
             if ((w.sunder().phase == MatchPhase::Warmup || (!p->alive && !p->deaths && !p->death_tick)) &&
                 (arg == kTeamCovenant || arg == kTeamWardens)) {
+                leave_gold(w, static_cast<u32>(slot));
                 w.set_player_team(static_cast<u32>(slot), static_cast<u8>(arg));
                 p->mode_flags = 0;
                 w.respawn_player(static_cast<u32>(slot));
@@ -631,11 +653,20 @@ void hook_player_action(GameWorld& w, EntityHandle h, PlayerAction action, u16 a
 
 void hook_entity_free(GameWorld& w, EntityHandle h, void*) {
     if (!game_rules_sunder(w.rules())) return;
-    const i32 slot = w.player_slot(h);
-    if (slot < 0) return;
-    // A player leaving: the channel stops and what they carry drops.
-    sunder_cancel_channel_of(w, static_cast<u32>(slot));
-    if (w.player(static_cast<u32>(slot))->alive) sunder_drop_carried(w, static_cast<u32>(slot));
+    const i32 player = w.player_slot(h);
+    if (player < 0) return;
+    const u32 slot = static_cast<u32>(player);
+    // A player leaving: the channel stops, what can be sold back is, the rest of what they carry drops.
+    sunder_cancel_channel_of(w, slot);
+    SunderScratch& sc = sunder_scratch(w);
+    if (w.sunder().phase == MatchPhase::FreezeTime) {
+        for (u32 i = sc.purchase_count[slot]; i-- > 0;) {
+            if (i < sc.purchase_count[slot]) sunder_sell(w, slot, sc.purchases[slot][i].item);
+        }
+    }
+    sc.purchase_count[slot] = 0;
+    leave_gold(w, slot);
+    if (w.player(slot)->alive) sunder_drop_carried(w, slot);
 }
 
 }  // namespace

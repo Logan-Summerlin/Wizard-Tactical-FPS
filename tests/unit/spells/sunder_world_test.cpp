@@ -263,6 +263,51 @@ TEST_CASE("sunder world: buying and selling are validated by the server") {
     CHECK(m.buy(kCov0, "hex_wand") == BuyRefusal::NotBuyTime);
 }
 
+TEST_CASE("sunder world: leaving and coming back earns no gold and loses none") {
+    SunderRules rules = short_rules();
+    rules.freeze_time = 5.0f;
+    Match m(rules);
+    m.until(MatchPhase::FreezeTime);
+    m.step();
+    const auto rejoin = [&](u32 slot, u8 team) {
+        REQUIRE(m.w->remove_player(slot));
+        m.step();
+        REQUIRE(m.w->add_player("again", team, false, static_cast<i32>(slot)) == static_cast<i32>(slot));
+        m.step();
+    };
+    // Bought for a teammate and handed over: the gold is spent, also for whoever takes the place.
+    m.p(kCov0).gold = 300;
+    REQUIRE(m.buy(kCov0, "fog_scroll") == BuyRefusal::None);
+    m.w->clear_inventory(kCov0);
+    for (int i = 0; i < 3; ++i) {
+        rejoin(kCov0, kTeamCovenant);
+        CHECK(m.p(kCov0).gold == 0);
+    }
+    // A connection lost before the round: the savings are still there, and so is the price of what was not used yet.
+    m.p(kWar0).gold = 5000;
+    REQUIRE(m.buy(kWar0, "ward") == BuyRefusal::None);
+    REQUIRE(m.buy(kWar0, "fog_scroll") == BuyRefusal::None);
+    CHECK(m.p(kWar0).gold < 5000);
+    rejoin(kWar0, kTeamWardens);
+    CHECK(m.p(kWar0).gold == 5000);
+    CHECK(m.p(kWar0).ward == 0.0f);
+    // Nobody left the Wardens: one more of them brings the start money.
+    REQUIRE(m.w->add_player("new", kTeamWardens, false, 4) == 4);
+    CHECK(m.p(4).gold == rules.start_money);
+    // During the round too, where the player waits for the next one.
+    m.until(MatchPhase::Live);
+    m.p(kWar0).gold = 1234;
+    rejoin(kWar0, kTeamWardens);
+    CHECK_FALSE(m.p(kWar0).alive);
+    CHECK(m.p(kWar0).gold == 1234);
+    // Changing the side before the first round leaves the gold with the side.
+    m.w->player_action(kWar0, PlayerAction::JoinTeam, kTeamCovenant);
+    CHECK(m.p(kWar0).team == kTeamCovenant);
+    CHECK(m.p(kWar0).gold == rules.start_money);
+    m.w->player_action(kWar0, PlayerAction::JoinTeam, kTeamWardens);
+    CHECK(m.p(kWar0).gold == 1234);
+}
+
 TEST_CASE("sunder world: kills pay the item's reward, the round pays income, elimination ends it") {
     Match m;
     m.until_live();

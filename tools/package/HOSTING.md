@@ -53,4 +53,10 @@ Run `sudo systemctl daemon-reload` and `sudo systemctl enable --now spellstrike`
 
 A `map` command with a name that does not exist leaves the running match alone. A server that cannot start its first map exits with an error, so systemd restarts it and `journalctl` shows why.
 
+## Fair matches
+
+The server decides every hit and sends each player only what they may know, so the defaults need no change: leave `sv_seed 0` (a new secret seed for every match; a fixed one lets a modified client compute the spread), `sv_occlusion 1` and `sv_cheats 0`, and use GNS. `net_clients` shows what the server had to correct or refuse for each client.
+
+A player whose aim looks like a program's in two ways is kicked with the text "suspected cheating"; the log has the reason. They can connect again, so set a new `sv_password` to keep somebody out. The limits come from simulated players: play a few matches with `sv_conduct_kick 0` first, which only writes the log, and look at the counts of players you trust with `conduct`. If a kick is disputed, a recording (`sv_autorecord`) shows it: `demo_verify auto_<date>_<map>` prints the counts and `playdemo` in a client of the same build plays the match.
+
 **After a crash** keep these files: the log named by `-log` (its end has the call stack; the next start renames it to `<log>.prev`, the one after that replaces it), and from the user directory the newest `demos/auto_*.gdem`. The demo holds every input of the match up to the last second, so a developer can play the crash again. It contains the players' names.

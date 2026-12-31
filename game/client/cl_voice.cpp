@@ -32,7 +32,8 @@ constexpr grim::i32 kVoiceChannel = 7;
 // A team line of a team-mate the client does not see (out of the frame): heard as over a
 // distance, without a position.
 constexpr f32 kUnseenTeamVolume = 0.5f;
-constexpr u32 kPlayerFieldAlive = 7;  // cl_player_field: name\team\flags\kills\deaths\assists\mvps\alive
+constexpr grim::f64 kHeardSeconds = 1.0;  // how long an event tells where an unseen player is
+constexpr u32 kPlayerFieldAlive = 7;      // cl_player_field: name\team\flags\kills\deaths\assists\mvps\alive
 
 struct LineInfo {
     const char* name;
@@ -62,6 +63,12 @@ struct VoiceState {
     u8 alive_count[kTeamCount] = {};
     bool spotted_prev = false;
     MatchPhase phase = MatchPhase::Warmup;
+    // Where the events of the last moment heard each player: an enemy behind a wall is not in the frame, but her voice
+    // comes from somewhere.
+    struct Heard {
+        Vec3 at;
+        f64 time = -1.0;
+    } heard[kMaxPlayers];
 };
 
 VoiceState& vs() {
@@ -91,7 +98,7 @@ std::string_view character_of(u8 team, u32 slot) {
 
 bool is_own_slot(const ClientFrame& f, u32 slot) { return f.has_player && f.player.slot == slot; }
 
-// Where the player in `slot` is, when the frame shows her.
+// Where the player in `slot` is, when the frame shows her or an event has just told.
 bool player_position(const ClientFrame& f, u32 slot, Vec3* out) {
     if (is_own_slot(f, slot)) {
         *out = f.player_origin;
@@ -103,7 +110,10 @@ bool player_position(const ClientFrame& f, u32 slot, Vec3* out) {
             return true;
         }
     }
-    return false;
+    const VoiceState::Heard& heard = vs().heard[slot];
+    if (heard.time < 0.0 || f.server_time < heard.time || f.server_time - heard.time > kHeardSeconds) return false;
+    *out = heard.at;
+    return true;
 }
 
 bool slot_alive(const ClientFrame& f, u32 slot) {
@@ -449,6 +459,9 @@ void CaptionList::advance(f32 dt) {
 f32 caption_seconds(f32 sound_seconds) { return grim::clamp(sound_seconds + 1.5f, 2.5f, 6.0f); }
 
 void voice_event(const ClientFrame& frame, const GameEvent& e) {
+    if (player_entity(e.entity.index()) && e.position != Vec3()) {
+        vs().heard[e.entity.index() - 1u] = {e.position, frame.server_time};
+    }
     switch (e.type) {
         case GameEventType::Kill: kill_event(frame, e); break;
         case GameEventType::DamageTaken: damage_event(frame, e); break;
@@ -505,6 +518,7 @@ void voice_reset() {
     VoiceState& s = vs();
     for (VoiceSpeaker& sp : s.speakers) sp = VoiceSpeaker{};
     for (u8& k : s.round_kills) k = 0;
+    for (VoiceState::Heard& h : s.heard) h = VoiceState::Heard{};
     s.captions = CaptionList{};
     s.last_enemy_damage = -1e9;
     s.low_health_said = false;

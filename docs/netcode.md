@@ -1,14 +1,15 @@
 # Netcode
 
 The server decides everything; clients send what the player wants and predict their own movement and casts. Offline play
-uses the same code over an in-process transport. Hosting a match is described in
+uses the same code over an in-process transport. What a modified client could gain is in [fair-play.md](fair-play.md). Hosting a match is described in
 [tools/package/HOSTING.md](../tools/package/HOSTING.md).
 
 | Part | Code |
 |---|---|
 | Transports, connection, clock sync, simulated lag and loss | `engine/net` |
 | Field tables and delta codec, messages, snapshots | `game/shared/net_fields.cpp`, `net_protocol.cpp`, `net_snapshot.cpp` |
-| Server: connections, command buffer, relevancy, snapshots | `game/server/sv_net.cpp` |
+| Server: connections, command buffer, snapshots | `game/server/sv_net.cpp` |
+| What a client is told: entities, events; who could be seen; the config strings of a team | `game/server/sv_relevancy.cpp`, `sv_sight.cpp`; `game/shared/team_strings.cpp` |
 | Lag compensation | `game/server/sv_lagcomp.cpp` |
 | Client: prediction, reconciliation, interpolation | `game/client_net` |
 
@@ -25,7 +26,9 @@ unreliable sequenced one, keepalive and timeout. Unreliable messages fit one 1,2
 Joining: Hello (protocol, build id, password) → Welcome → **gamestate** (map name and hash, settings, config strings,
 baselines) → the client loads the map → `begin` → snapshots. The build id and the protocol number must match, because
 both sides need the same definitions; a refusal names both versions. Bump `kNetGameProtocol` whenever a message changes.
-The hash covers what the simulation reads of a map (`BspMap::simulation_hash`), not the file: an edited map is refused,
+Texts only one side may read (its HUD, archetypes, gold) are not in the gamestate: they follow with the first snapshots,
+in the words of the player's team, and a client hears of a change only when its own text changed. The hash covers what
+the simulation reads of a map (`BspMap::simulation_hash`), not the file: an edited map is refused,
 one compiled again with other light is not. A client in the server's process gets the server's copy of the map.
 
 A connection must finish its handshake within 3 s, and one address may hold four unfinished ones. `sv_password` guards
@@ -37,7 +40,9 @@ address for a minute.
 * **Commands.** Each packet carries the newest three commands, so one lost packet costs nothing. The server keeps a
   small buffer per client and runs exactly one command per tick; when the buffer is empty it repeats the last one
   (*starved*), for up to 16 ticks; then a silent client stands still. It sanitises every value and rejects ticks from
-  the future.
+  the future. The tick a command claims to have seen is at least the newest acknowledged snapshot less four ticks, the
+  commands in the same packet and the jitter, and the interpolation delay may change once in 64 commands. A client may
+  send 256 packets and 10 reliable messages a second; the rest is dropped.
 * **Snapshots.** After every tick each client gets a delta against the newest snapshot it acknowledged (ring of 32), at
   most 1,190 bytes and within its `rate`. What does not fit is sent later; both ends know exactly what the client holds.
   Events are repeated until a snapshot carrying them is acknowledged, so none are lost. When there are more
@@ -46,12 +51,13 @@ address for a minute.
 * **Fields** are described once, in the tables of `net_fields.cpp`: a replicated field needs an entry there and nothing
   else. Remote entities are quantised (origin 1/8 u); the player's own `PmoveState` is sent exactly, so prediction can
   continue from it bit for bit.
-* **Relevancy.** A client receives teammates, movers, and whatever is potentially visible (PVS) from its eye; the
-  clusters an entity touches are remembered until it moves. This is also the defence against wall hacks: an enemy out of
-  sight sends no silent steps, the place of a kill goes only to those who may know it, and a team's gold only to the
-  team. Decoration that never changes (glows, sprites, ambient loops) is not sent; the client reads it from the map. A
-  dead player gets what its living teammates can see, because it watches them. Marked enemies and barriers are always
-  sent to those who may see them.
+* **Relevancy.** A client receives teammates, movers, Barriers, enemies its team has marked, and whatever is potentially
+  visible (PVS) from its eye; the clusters an entity touches are remembered until it moves. Enemies are sent only when
+  no wall hides them from where the player is or soon can be; one a teammate has in sight stays as a dot for the radar.
+  An event is told as far as the client may know it: by sight, by ear without a name, or as one of the team. Decoration
+  that never changes (glows, sprites, ambient loops) is not sent; the client reads it from the map. A dead player gets
+  what its living teammates can see, because it watches them. [fair-play.md](fair-play.md#2-what-a-client-can-know) has
+  the rules.
 * **Lag compensation.** Hitscan, stream, beam and melee casts of humans are traced against the hit boxes at the time the
   caster saw, at most `sv_maxunlag` (0.2 s) back. Projectiles and bots' casts are not rewound. Chain jumps and aura
   pulses use the present.
@@ -95,5 +101,6 @@ build/linux-gcc/bin/spike_netsim --clients 10 --seconds 30 --lag 50 --loss 2
 * `--connect <host[:port]>` puts the clients on an existing server instead of starting one.
 
 The gate: every client connects and stays connected, prediction errors on less than 1% of the checked commands (contact
-with other characters excluded), a server tick of at most 2 ms on average, at most 40 KB/s down per client. The timing
-depends on the machine: do not run it next to a build.
+with other characters excluded), a server tick of at most 2 ms on average, at most 40 KB/s down per client, and at most
+0.1% of the characters in a player's view unknown to the client (`sight`; the same line says how many behind walls are
+known). The timing depends on the machine: do not run it next to a build.

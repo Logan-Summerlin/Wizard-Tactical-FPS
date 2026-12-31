@@ -183,26 +183,52 @@ u32 sunder_seal_after_cancel(const SunderRules& r, u32 progress) {
 
 // ---- Mode config string ----
 
-bool sunder_hud_encode(const SunderState& s, const SunderRules& r, u8 match_winner, char* out, usize capacity) {
-    const int n = std::snprintf(
-        out, capacity, "%u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u",
-        static_cast<u32>(s.phase), static_cast<u32>(s.result), static_cast<u32>(s.winner),
-        static_cast<u32>(s.overtime_index), static_cast<u32>(s.round_number), static_cast<u32>(s.score[kTeamCovenant]),
-        static_cast<u32>(s.score[kTeamWardens]), static_cast<u32>(s.loss_level[kTeamCovenant]),
-        static_cast<u32>(s.loss_level[kTeamWardens]), s.phase_end_tick, s.live_end_tick, s.buy_end_tick,
-        s.rift_end_tick, static_cast<u32>(static_cast<u8>(s.rift_site)), static_cast<u32>(s.planter),
-        s.plant_start_tick, sunder_ticks(r.plant_time), static_cast<u32>(s.sealer), s.seal_start_tick,
-        s.seal_progress_base, s.seal_rate, sunder_seal_total(r), r.max_rounds, r.rift_timer_hud,
-        static_cast<u32>(match_winner));
-    return n > 0 && static_cast<usize>(n) < capacity;
+namespace {
+
+// The numbers of a kCsModeState string, in their order.
+enum HudField : u32 {
+    kHudPhase,
+    kHudResult,
+    kHudWinner,
+    kHudOvertime,
+    kHudRound,
+    kHudScoreCovenant,
+    kHudScoreWardens,
+    kHudLossCovenant,
+    kHudLossWardens,
+    kHudPhaseEnd,
+    kHudLiveEnd,
+    kHudBuyEnd,
+    kHudRiftEnd,
+    kHudSite,
+    kHudPlanter,
+    kHudPlantStart,
+    kHudPlantTicks,
+    kHudSealer,
+    kHudSealStart,
+    kHudSealBase,
+    kHudSealRate,
+    kHudSealTotal,
+    kHudMaxRounds,
+    kHudRiftTimer,
+    kHudMatchWinner,
+    kHudFieldCount
+};
+
+bool hud_write(const u32 (&v)[kHudFieldCount], char* out, usize capacity) {
+    usize used = 0;
+    for (u32 i = 0; i < kHudFieldCount; ++i) {
+        const int n = std::snprintf(out + used, capacity - used, i ? " %u" : "%u", v[i]);
+        if (n <= 0 || static_cast<usize>(n) >= capacity - used) return false;
+        used += static_cast<usize>(n);
+    }
+    return true;
 }
 
-bool sunder_hud_decode(std::string_view text, SunderHud* out) {
-    constexpr u32 kFields = 25;
-    u32 v[kFields] = {};
+bool hud_read(std::string_view text, u32 (&v)[kHudFieldCount]) {
     u32 count = 0;
     usize i = 0;
-    while (i < text.size() && count < kFields) {
+    while (i < text.size() && count < kHudFieldCount) {
         while (i < text.size() && text[i] == ' ') ++i;
         if (i >= text.size()) break;
         u64 value = 0;
@@ -215,37 +241,87 @@ bool sunder_hud_decode(std::string_view text, SunderHud* out) {
         if (digits == 0 || value > 0xFFFFFFFFull || (i < text.size() && text[i] != ' ')) return false;
         v[count++] = static_cast<u32>(value);
     }
-    if (count != kFields) return false;
-    if (v[0] >= static_cast<u32>(MatchPhase::Count) || v[1] >= static_cast<u32>(RoundEndReason::Count) ||
-        v[2] >= kTeamCount) {
-        return false;
+    return count == kHudFieldCount && v[kHudPhase] < static_cast<u32>(MatchPhase::Count) &&
+           v[kHudResult] < static_cast<u32>(RoundEndReason::Count) && v[kHudWinner] < kTeamCount;
+}
+
+u8 hud_channeller(u32 v) { return static_cast<u8>(v <= kMaxPlayers || v == kHudSomeone ? v : 0); }
+
+}  // namespace
+
+bool sunder_hud_encode(const SunderState& s, const SunderRules& r, u8 match_winner, char* out, usize capacity) {
+    const u32 v[kHudFieldCount] = {static_cast<u32>(s.phase),
+                                   static_cast<u32>(s.result),
+                                   s.winner,
+                                   s.overtime_index,
+                                   s.round_number,
+                                   s.score[kTeamCovenant],
+                                   s.score[kTeamWardens],
+                                   s.loss_level[kTeamCovenant],
+                                   s.loss_level[kTeamWardens],
+                                   s.phase_end_tick,
+                                   s.live_end_tick,
+                                   s.buy_end_tick,
+                                   s.rift_end_tick,
+                                   static_cast<u8>(s.rift_site),
+                                   s.planter,
+                                   s.plant_start_tick,
+                                   sunder_ticks(r.plant_time),
+                                   s.sealer,
+                                   s.seal_start_tick,
+                                   s.seal_progress_base,
+                                   s.seal_rate,
+                                   sunder_seal_total(r),
+                                   r.max_rounds,
+                                   r.rift_timer_hud,
+                                   match_winner};
+    return hud_write(v, out, capacity);
+}
+
+bool sunder_hud_for_team(std::string_view text, u8 team, grim::FixedString<kConfigStringLength>& out) {
+    u32 v[kHudFieldCount] = {};
+    if (!hud_read(text, v)) return false;
+    if (team != kTeamCovenant) {
+        v[kHudPlanter] = v[kHudPlanter] ? kHudSomeone : 0u;
+        v[kHudPlantStart] = 0;
     }
+    if (team != kTeamWardens) {
+        v[kHudSealer] = v[kHudSealer] ? kHudSomeone : 0u;
+        v[kHudSealStart] = v[kHudSealBase] = v[kHudSealRate] = 0;
+    }
+    char buffer[kConfigStringLength];
+    return hud_write(v, buffer, sizeof(buffer)) && out.assign(buffer);
+}
+
+bool sunder_hud_decode(std::string_view text, SunderHud* out) {
+    u32 v[kHudFieldCount] = {};
+    if (!hud_read(text, v)) return false;
     SunderHud h;
-    h.phase = static_cast<MatchPhase>(v[0]);
-    h.result = static_cast<RoundEndReason>(v[1]);
-    h.winner = static_cast<u8>(v[2]);
-    h.overtime_index = static_cast<u8>(v[3] > 255 ? 255 : v[3]);
-    h.round_number = static_cast<u16>(v[4] > 65535 ? 65535 : v[4]);
-    h.score[kTeamCovenant] = static_cast<u8>(v[5] > 255 ? 255 : v[5]);
-    h.score[kTeamWardens] = static_cast<u8>(v[6] > 255 ? 255 : v[6]);
-    h.loss_level[kTeamCovenant] = static_cast<u8>(v[7] < kLossBonusLevels ? v[7] : 0);
-    h.loss_level[kTeamWardens] = static_cast<u8>(v[8] < kLossBonusLevels ? v[8] : 0);
-    h.phase_end_tick = v[9];
-    h.live_end_tick = v[10];
-    h.buy_end_tick = v[11];
-    h.rift_end_tick = v[12];
-    h.rift_site = (v[13] == 'A' || v[13] == 'B') ? static_cast<char>(v[13]) : 0;
-    h.planter = static_cast<u8>(v[14] <= kMaxPlayers ? v[14] : 0);
-    h.plant_start_tick = v[15];
-    h.plant_ticks = v[16];
-    h.sealer = static_cast<u8>(v[17] <= kMaxPlayers ? v[17] : 0);
-    h.seal_start_tick = v[18];
-    h.seal_progress_base = v[19];
-    h.seal_rate = v[20];
-    h.seal_total = v[21];
-    h.max_rounds = v[22];
-    h.rift_timer_hud = v[23] ? 1 : 0;
-    h.match_winner = static_cast<u8>(v[24] < kTeamCount ? v[24] : 0);
+    h.phase = static_cast<MatchPhase>(v[kHudPhase]);
+    h.result = static_cast<RoundEndReason>(v[kHudResult]);
+    h.winner = static_cast<u8>(v[kHudWinner]);
+    h.overtime_index = static_cast<u8>(v[kHudOvertime] > 255 ? 255 : v[kHudOvertime]);
+    h.round_number = static_cast<u16>(v[kHudRound] > 65535 ? 65535 : v[kHudRound]);
+    h.score[kTeamCovenant] = static_cast<u8>(v[kHudScoreCovenant] > 255 ? 255 : v[kHudScoreCovenant]);
+    h.score[kTeamWardens] = static_cast<u8>(v[kHudScoreWardens] > 255 ? 255 : v[kHudScoreWardens]);
+    h.loss_level[kTeamCovenant] = static_cast<u8>(v[kHudLossCovenant] < kLossBonusLevels ? v[kHudLossCovenant] : 0);
+    h.loss_level[kTeamWardens] = static_cast<u8>(v[kHudLossWardens] < kLossBonusLevels ? v[kHudLossWardens] : 0);
+    h.phase_end_tick = v[kHudPhaseEnd];
+    h.live_end_tick = v[kHudLiveEnd];
+    h.buy_end_tick = v[kHudBuyEnd];
+    h.rift_end_tick = v[kHudRiftEnd];
+    h.rift_site = (v[kHudSite] == 'A' || v[kHudSite] == 'B') ? static_cast<char>(v[kHudSite]) : 0;
+    h.planter = hud_channeller(v[kHudPlanter]);
+    h.plant_start_tick = v[kHudPlantStart];
+    h.plant_ticks = v[kHudPlantTicks];
+    h.sealer = hud_channeller(v[kHudSealer]);
+    h.seal_start_tick = v[kHudSealStart];
+    h.seal_progress_base = v[kHudSealBase];
+    h.seal_rate = v[kHudSealRate];
+    h.seal_total = v[kHudSealTotal];
+    h.max_rounds = v[kHudMaxRounds];
+    h.rift_timer_hud = v[kHudRiftTimer] ? 1 : 0;
+    h.match_winner = static_cast<u8>(v[kHudMatchWinner] < kTeamCount ? v[kHudMatchWinner] : 0);
     *out = h;
     return true;
 }

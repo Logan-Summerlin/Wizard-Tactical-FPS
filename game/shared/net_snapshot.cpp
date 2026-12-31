@@ -36,7 +36,6 @@ void write_header(grim::BitWriter& w, const SnapshotHeader& h) {
     w.write_u16(h.cmd_lost);
     w.write_u16(h.choked);
     w.write_u16(h.server_frame_us10);
-    w.write_var_u32(h.cs_serial);
 }
 
 bool read_header(grim::BitReader& r, SnapshotHeader* h) {
@@ -53,7 +52,6 @@ bool read_header(grim::BitReader& r, SnapshotHeader* h) {
     h->cmd_lost = r.read_u16();
     h->choked = r.read_u16();
     h->server_frame_us10 = r.read_u16();
-    h->cs_serial = r.read_var_u32();
     if (r.has_error()) return false;
     if (back > kMaxDeltaBack || back > h->tick || h->gamestate_id == 0) {
         r.set_error();
@@ -64,7 +62,7 @@ bool read_header(grim::BitReader& r, SnapshotHeader* h) {
 }
 
 // Bytes of one config string entry (upper bound).
-u32 cs_entry_bytes(u32 text_len) { return 1 + 3 + 5 + 2 + text_len; }
+u32 cs_entry_bytes(u32 text_len) { return 1 + 3 + 2 + text_len; }
 
 }  // namespace
 
@@ -141,22 +139,20 @@ void SnapshotEncoder::write_fixed_part() {
                     in.player ? *in.player : net_default_player_state());
 }
 
-// Whether string `index` goes into this snapshot: changed in (cs_from_serial, cs_serial], or of the team the player
-// joined since the delta base, which never got it.
+// Whether string `index` goes into this snapshot: it changed, or it is secret and the client may not have it in the
+// words of the player's team (no acknowledged snapshot, or one from before the player changed sides).
 bool SnapshotEncoder::config_string_due(u32 index) const {
+    if (in.config_strings->modified_serial(index) > in.cs_from_serial) return true;
+    if (!config_string_secret(index)) return false;
     const u8 team = in.player ? in.player->team : static_cast<u8>(kTeamNone);
-    const u32 serial = in.config_strings->modified_serial(index);
-    if (serial == 0 || serial > h.cs_serial || !config_string_visible(index, team)) return false;
-    if (serial > in.cs_from_serial) return true;
-    const u8 base_team = in.base_player ? in.base_player->team : static_cast<u8>(kTeamNone);
-    return index >= kCsTeamGold && team != base_team;
+    return !in.base_player || in.base_player->team != team;
 }
 
 // Writes the changed config strings and the end marker. More changes than a snapshot may carry are not written at all:
 // res.cs_overflow then tells the server to send them in a reliable kSvcConfigStrings.
 void SnapshotEncoder::write_config_strings() {
     if (in.config_strings) {
-        const ConfigStrings& cs = *in.config_strings;
+        const TeamStrings& cs = *in.config_strings;
         u32 count = 0;
         u32 bytes = 0;
         for (u32 i = 0; i < kCsCount; ++i) {
@@ -171,7 +167,6 @@ void SnapshotEncoder::write_config_strings() {
                 if (!config_string_due(i)) continue;
                 w.write_bool(true);
                 w.write_var_u32(i);
-                w.write_var_u32(h.cs_serial - cs.modified_serial(i));
                 w.write_string(cs.get(i), kMaxCsText);
                 ++res.cs_written;
             }
@@ -374,12 +369,9 @@ bool net_read_snapshot(const u8* data, u32 size, const SnapshotDecodeInput& in, 
     while (r.read_bool()) {
         if (out->cs_count >= kMaxSnapshotConfigStrings) return false;
         const u32 index = r.read_var_u32();
-        const u32 back = r.read_var_u32();
         char* text = out->cs_text[out->cs_count];
         if (!r.read_string(text, kConfigStringLength, kMaxCsText)) return false;
-        if (r.has_error() || index >= kCsCount || back > h.cs_serial || static_cast<i32>(index) <= prev_index) {
-            return false;
-        }
+        if (r.has_error() || index >= kCsCount || static_cast<i32>(index) <= prev_index) return false;
         prev_index = static_cast<i32>(index);
         for (char* c = text; *c; ++c) {
             const unsigned char u = static_cast<unsigned char>(*c);
@@ -387,7 +379,7 @@ bool net_read_snapshot(const u8* data, u32 size, const SnapshotDecodeInput& in, 
         }
         NetConfigString& e = out->cs[out->cs_count++];
         e.index = static_cast<u16>(index);
-        e.serial = h.cs_serial - back;
+        e.tick = h.tick;
         e.text = std::string_view(text);
     }
     if (r.has_error()) return false;

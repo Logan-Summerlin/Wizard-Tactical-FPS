@@ -19,13 +19,14 @@ struct NetServerConfig {
     u32 max_clients = 0;                    // 0 = the sv_maxclients cvar (read at start)
     const grim::NetClock* clock = nullptr;  // nullptr = the real clock
     f32 timeout_seconds = 0.0f;             // 0 = net_timeout cvar
-    bool use_cvars = true;                  // read sv_snapshotrate, sv_maxrate, sv_cmd_*, sv_pvs every tick
+    bool use_cvars = true;  // read sv_snapshotrate, sv_maxrate, sv_cmd_*, sv_pvs, sv_occlusion every tick
     // Used when use_cvars is false (tests):
     u32 snapshot_rate = 64;             // snapshots per second (<= tick rate)
     u32 max_rate = 0;                   // server cap of a client's rate (0 = none)
     u32 cmd_max_buffer = 16;            // queued commands beyond this are dropped (oldest first)
     u32 cmd_prebuffer = 2;              // commands to wait for before the first one runs
     bool pvs = true;                    // PVS relevancy (false: every entity is relevant)
+    bool occlusion = true;              // enemies behind a wall are not sent (sv_occlusion)
     u32 max_players = 0;                // 0 = sv_maxplayers cvar; humans + bots in the world
     grim::FixedString<64> server_info;  // Welcome text ("" = the hostname cvar)
 };
@@ -54,13 +55,15 @@ struct NetServerClientInfo {
     u64 cmds_received = 0;   // new commands accepted into the buffer
     u64 cmds_redundant = 0;  // copies of already known commands (3 per packet)
     u64 cmds_executed = 0;
-    u64 cmds_starved = 0;      // ticks that ran a repeated command
-    u64 cmds_lost = 0;         // command numbers skipped (never received in time)
-    u64 cmds_overflow = 0;     // dropped because the buffer exceeded sv_cmd_maxbuffer
-    u64 cmds_rejected = 0;     // time travel (tick in the future) or stale gamestate
-    u64 cmds_clamped = 0;      // ticks clamped (too old, going backwards) or values sanitised
-    u32 cmd_buffer = 0;        // current buffer depth
-    f64 cmd_buffer_avg = 0.0;  // average depth after the tick's command was taken
+    u64 cmds_starved = 0;       // ticks that ran a repeated command
+    u64 cmds_lost = 0;          // command numbers skipped (never received in time)
+    u64 cmds_overflow = 0;      // dropped because the buffer exceeded sv_cmd_maxbuffer
+    u64 cmds_rejected = 0;      // time travel (tick in the future) or stale gamestate
+    u64 cmds_clamped = 0;       // values sanitised, or a view time going backwards
+    u64 cmds_view_clamped = 0;  // view times and interpolation delays the client cannot have had
+    u64 messages_flooded = 0;   // beyond what a client may send (dropped)
+    u32 cmd_buffer = 0;         // current buffer depth
+    f64 cmd_buffer_avg = 0.0;   // average depth after the tick's command was taken
 };
 
 struct NetServerStats {
@@ -104,6 +107,7 @@ public:
     void on_map_unloading(GameWorld& world) override;
     void before_tick(GameWorld& world) override;
     void after_tick(GameWorld& world) override;
+    void kick_player(u32 slot, const char* reason) override;
     void print_status() override;
 
     // Clients are numbered 0..max_clients-1 (stable while connected).

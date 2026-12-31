@@ -4,12 +4,14 @@
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/os.h"
 #include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
 #include "game/server/bot_director.h"
 #include "game/server/sv_archetypes.h"
+#include "game/server/sv_conduct.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_lifetime.h"
 #include "game/server/sv_minions.h"
@@ -49,6 +51,7 @@ struct ServerState {
     MapRotation rotation;
     ServerNetHook* hook = nullptr;
     ServerTiming timing;
+    ConductMonitor conduct;
     u32 movevars_modified = 0xFFFFFFFFu;
     u32 rules_modified = 0xFFFFFFFFu;
 };
@@ -271,6 +274,22 @@ void sv_shutdown() {
 
 // ---- Settings ----
 
+namespace {
+
+// The random seed of the next world. Spread, the Seed's carrier and the bots follow from it, so a client that knew it
+// could compute every shot before firing: a dedicated server draws a new one for every world.
+u64 next_world_seed(const ServerState& s) {
+    u64 seed = 0;
+    if (grim::parse_u64(sv_seed.view(), &seed) && seed != 0) return seed;
+    if (s.config.dedicated) {
+        if (grim::os_random_u64(&seed)) return seed;
+        grim::log_error("server: no random numbers from the system; the match seed is the public default");
+    }
+    return GameWorldConfig{}.rng_seed;
+}
+
+}  // namespace
+
 GameRules sv_rules_from_cvars() {
     GameRules r;
     r.respawn_time = sv_respawn_time.f();
@@ -287,8 +306,7 @@ GameWorldConfig sv_world_config() {
     GameWorldConfig cfg;
     cfg.move_vars = sv_move_vars();
     cfg.rules = sv_rules_from_cvars();
-    u64 seed = 0;
-    if (grim::parse_u64(sv_seed.view(), &seed) && seed != 0) cfg.rng_seed = seed;
+    cfg.rng_seed = next_world_seed(s);
     cfg.items = &s.items;
     cfg.surfaces = &s.surfaces;
     cfg.materials = s.have_materials ? &s.materials : nullptr;
@@ -521,6 +539,19 @@ GameWorld* sv_world() { return sv_running() ? state().world : nullptr; }
 
 // ---- Tick ----
 
+namespace {
+
+// Disconnects the players whose aim looks like a program's (sv_conduct.h).
+void kick_suspects(ServerState& s) {
+    if (!s.hook || !sv_conduct_kick.b()) return;
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const Conduct* conduct = s.conduct.of(slot);
+        if (conduct && conduct_signs(*conduct) >= kConductKick) s.hook->kick_player(slot, "suspected cheating");
+    }
+}
+
+}  // namespace
+
 void sv_frame() {
     GRIM_PROFILE_SCOPE("server frame");
     ServerState& s = state();
@@ -571,9 +602,11 @@ void sv_frame() {
         w.set_rules(sv_rules_from_cvars());
     }
     w.run_tick();
+    s.conduct.after_tick(w);
     watch_recording(s);
     s.rotation.after_tick(w, s.auto_recording);
     if (s.hook) s.hook->after_tick(w);
+    kick_suspects(s);
     const f64 ms = (grim::time_seconds() - t0) * 1000.0;
     ServerTiming& t = s.timing;
     ++t.ticks;
@@ -584,6 +617,7 @@ void sv_frame() {
 }
 
 const ServerTiming& sv_timing() { return state().timing; }
+const ConductMonitor& sv_conduct() { return state().conduct; }
 void sv_reset_timing() { state().timing = ServerTiming{}; }
 
 void sv_set_net_hook(ServerNetHook* hook) { state().hook = hook; }
@@ -720,18 +754,24 @@ grim::Status sv_playdemo(std::string_view name, DemoPlaybackReport* report) {
     grim::Result<grim::Blob> bytes = grim::fs_read(rel, grim::MemTag::Demo);
     if (!bytes) return grim::error_with_context(bytes.error(), "playdemo");
     GameWorld* world = grim::mem_new<GameWorld>(grim::MemTag::Game);
+    ConductMonitor* conduct = grim::mem_new<ConductMonitor>(grim::MemTag::Game);
     DemoPlayback play;
     grim::Status st = play.begin(*world, bytes->span(), sv_world_config());
     if (st) {
         for (;;) {
             const DemoPlayback::Step step = play.step();
-            if (step == DemoPlayback::Step::Tick) continue;
+            if (step == DemoPlayback::Step::Tick) {
+                conduct->after_tick(*world);
+                continue;
+            }
             if (step == DemoPlayback::Step::Error) st = play.error();
             break;
         }
     }
     const DemoPlaybackReport r = play.report();
+    conduct->report();
     play.end();
+    grim::mem_delete(conduct);
     grim::mem_delete(world);
     if (report) *report = r;
     if (!st) return st;

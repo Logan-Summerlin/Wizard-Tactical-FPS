@@ -5,6 +5,7 @@
 #include "game/server/bot_director.h"
 #include "game/server/game_system.h"
 #include "game/server/map_rules.h"
+#include "game/server/sv_conduct.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_main.h"
 
@@ -20,9 +21,23 @@ grim::Cvar sv_respawn_time("sv_respawn_time", "3", grim::CVAR_SERVER,
 grim::Cvar mp_friendlyfire("mp_friendlyfire", "1", grim::CVAR_SERVER,
                            "Friendly fire: 33% direct, 50% area damage between teammates (0 = off)", 0.0f, 1.0f);
 grim::Cvar sv_fall_damage("sv_fall_damage", "1", grim::CVAR_SERVER, "Fall damage on/off", 0.0f, 1.0f);
-grim::Cvar sv_seed("sv_seed", "0", grim::CVAR_SERVER, "World RNG seed for the next map (0 = default)");
+grim::Cvar sv_seed("sv_seed", "0", grim::CVAR_SERVER | grim::CVAR_SECRET,
+                   "World RNG seed for the next map, for repeatable tests (0 = a dedicated server draws a secret one)");
+grim::Cvar sv_conduct_kick("sv_conduct_kick", "1", grim::CVAR_SERVER,
+                           "Kicks a player whose aim looks like a program's in two ways (0 = only the log says so)",
+                           0.0f, 1.0f);
 grim::Cvar sv_dummy_report("sv_dummy_report", "0", grim::CVAR_SERVER,
                            "Logs every hit on a training dummy (damage, hit group, ward)", 0.0f, 1.0f);
+
+i32 sv_find_player(const GameWorld& w, std::string_view name) {
+    u32 slot = 0;
+    if (grim::parse_u32(name, &slot) && slot < kMaxPlayers && w.player(slot)) return static_cast<i32>(slot);
+    for (u32 s = 0; s < kMaxPlayers; ++s) {
+        const PlayerComponent* p = w.player(s);
+        if (p && grim::str_iequal(p->name.view(), name)) return static_cast<i32>(s);
+    }
+    return -1;
+}
 
 // A slot number or a player name; empty: the first human (else the first player) when default_first.
 i32 sv_resolve_player(const char* arg, bool default_first) {
@@ -39,13 +54,7 @@ i32 sv_resolve_player(const char* arg, bool default_first) {
         }
         return -1;
     }
-    u32 slot = 0;
-    if (grim::parse_u32(arg, &slot) && slot < kMaxPlayers && w->player(slot)) return static_cast<i32>(slot);
-    for (u32 s = 0; s < kMaxPlayers; ++s) {
-        const PlayerComponent* p = w->player(s);
-        if (p && grim::str_iequal(p->name.view(), arg)) return static_cast<i32>(s);
-    }
-    return -1;
+    return sv_find_player(*w, arg);
 }
 
 namespace {
@@ -321,6 +330,8 @@ void cmd_ent_fire(const grim::CmdArgs& args) {
     grim::log_info("ent_fire: %u entit%s used", n, n == 1 ? "y" : "ies");
 }
 
+void cmd_conduct(const grim::CmdArgs&) { sv_conduct().report(); }
+
 void cmd_dummies(const grim::CmdArgs&) {
     GameWorld* w = sv_world();
     if (!w) return;
@@ -399,6 +410,10 @@ grim::ConCommand g_ent_fire("ent_fire", cmd_ent_fire, "Uses every entity with a 
 grim::ConCommand g_map_rules("map_rules", cmd_map_rules, "Checks the loaded map against the game's map rules.");
 grim::ConCommand g_map_pace("map_pace", cmd_map_pace,
                             "Prints when each team can reach each place of the map, and where two rushes meet");
+grim::ConCommand g_conduct(
+    "conduct", cmd_conduct,
+    "Prints how the players aim, and which signs of a program stand out; demo_verify does it for a "
+    "recording");
 grim::ConCommand g_dummies("dummies", cmd_dummies, "Prints the training dummies' damage reports");
 
 }  // namespace

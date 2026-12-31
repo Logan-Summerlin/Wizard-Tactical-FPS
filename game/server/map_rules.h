@@ -94,13 +94,17 @@ f32 map_route_seconds(const Vec3* corners, u32 count, const MapGate* gates, u32 
 // Line of sight as a player has it at the start of a round.
 class MapSight {
 public:
-    explicit MapSight(const GameWorld& w);
+    explicit MapSight(const GameWorld& w, grim::MemTag tag = grim::MemTag::Temp);
     // True when nothing opaque lies between a and b.
-    bool clear(Vec3 a, Vec3 b) const;
+    bool clear(Vec3 a, Vec3 b) const { return clear_of(a, b, false); }
+    // The same for the walls of the map alone, which never move: doors and every other brush entity count as open.
+    bool clear_of_walls(Vec3 a, Vec3 b) const { return clear_of(a, b, true); }
     // Whether brush `brush` (the .gbsp Brushes lump index) is see-through.
     bool see_through(i32 brush) const;
 
 private:
+    bool clear_of(Vec3 a, Vec3 b, bool walls_only) const;
+
     const GameWorld* w_;
     grim::Array<u8> open_;  // per brush: 1 = see-through
 };

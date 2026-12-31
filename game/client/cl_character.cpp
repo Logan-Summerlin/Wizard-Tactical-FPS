@@ -280,7 +280,8 @@ void character_event(const ClientFrame& frame, const GameEvent& e) {
         case GameEventType::ItemSwitch: {
             const char* sound = focus_draw_sound(focus_of(frame, e.id));
             if (!*sound || !grim::audio_initialized()) break;
-            Vec3 at = frame.player_origin;
+            // An enemy behind a wall is only heard: the event says about where.
+            Vec3 at = e.position != Vec3() ? e.position : frame.player_origin;
             for (const EntityState& es : frame.entities) {
                 if (es.number == ent) at = es.origin;
             }
