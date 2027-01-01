@@ -2,7 +2,6 @@
 #include "game/server/sv_net.h"
 
 #include <cstring>
-#include <new>
 
 #include "engine/core/cmd.h"
 #include "engine/core/cvar.h"
@@ -14,10 +13,9 @@
 #include "engine/net/connection.h"
 #include "engine/net/transport.h"
 #include "game/server/sv_cvars.h"
-#include "game/server/sv_relevancy.h"
+#include "game/server/sv_snapshots.h"
 #include "game/server/sv_spell.h"
 #include "game/shared/game_types.h"
-#include "game/shared/net_snapshot.h"
 
 namespace game {
 
@@ -55,12 +53,7 @@ NetServer* g_current = nullptr;
 
 // ---- Constants ----
 
-constexpr u32 kCmdBufferCapacity = 64;     // hard cap of the per-client command buffer
-constexpr u32 kEntityRingSize = 2048;      // per-client snapshot entity storage (frames are contiguous; ~250 KB)
-constexpr u32 kEventHistoryTicks = 32;     // ticks of events kept for re-sending
-constexpr u32 kEventsPerTickStored = 128;  // events kept per tick (beyond: dropped, counted)
-constexpr u32 kMaxEventCandidates = 256;   // per-client candidate events for one snapshot
-constexpr u32 kRankedEventReserve = 32;    // of both, kept free for events that are more than sound and light
+constexpr u32 kCmdBufferCapacity = 64;  // hard cap of the per-client command buffer
 constexpr u32 kGamestateBufferBytes = kNetGameReliableBytes;
 constexpr u32 kCmdFutureSlackTicks = 2;    // a command may claim to view at most this far ahead of the server
 constexpr u32 kCmdMaxViewAgeTicks = 128;   // ... and at most this far behind (2 s) before being clamped
@@ -79,22 +72,6 @@ constexpr f64 kOrderBurst = 32;            // a buy script gives several at once
 constexpr u32 kMaxFloodedMessages = 1024;  // messages beyond those rates before the client is disconnected
 
 // ---- Per-client state ----
-
-struct SvFrame {
-    bool valid = false;
-    bool acked = false;
-    bool has_player = false;
-    u16 gamestate_id = 0;
-    u16 sequence = 0;
-    u32 tick = 0;
-    u64 entity_pos = 0;  // running position in the client's entity ring
-    u32 entity_count = 0;
-    u32 cs_serial = 0;
-    u32 events_complete_tick = 0;
-    u64 move_vars_hash = 0;
-    u64 rules_hash = 0;
-    PlayerState player;
-};
 
 enum class ClientState : u8 {
     Free,
@@ -145,24 +122,9 @@ struct SvClient {
     u64 buffer_depth_sum = 0;
     u64 buffer_depth_samples = 0;
     // Snapshots.
-    SvFrame frames[kSnapshotBackup];
-    u32 next_frame = 0;
-    SnapshotEntity* ring = nullptr;
-    u64 ring_head = 0;  // running end of the newest frame
-    u32 last_snapshot_tick = 0;
-    bool sent_any_snapshot = false;
-    u32 events_acked_tick = 0;
-    u32 cs_reliable_serial = 0;  // config strings delivered by kSvcConfigStrings up to this serial
-    bool need_full = false;
+    SnapshotStream snapshots;
     u32 malformed = 0;
     NetServerClientInfo info;  // counters (net fields filled on query)
-};
-
-struct EventTickSlot {
-    bool valid = false;
-    u32 tick = 0;
-    u32 count = 0;
-    GameEvent events[kEventsPerTickStored];
 };
 
 f64 now_seconds(const grim::NetClock* clock) { return clock ? clock->now() : grim::time_seconds(); }
@@ -185,17 +147,8 @@ struct NetServerState {
     u32 max_clients = 0;
     SvClient clients[kMaxPlayers];
     GameWorld* world = nullptr;
-    u16 gamestate_id = 0;
-    u64 gamestate_move_vars_hash = 0;
-    u64 gamestate_rules_hash = 0;
-    u32 gamestate_cs_serial = 0;
-    NetBaselines* baselines = nullptr;
+    SnapshotSource source;
     u8* gamestate_buffer = nullptr;
-    // Per tick.
-    Relevancy relevancy;                     // what each client is told
-    TeamStrings strings[kTeamCount];         // the world's config strings in the words of each team
-    EventTickSlot* event_history = nullptr;  // [kEventHistoryTicks]
-    GameEvent candidates[kMaxEventCandidates];
     u8 packet[kNetGamePayloadBytes + 16] = {};
     f64 frame_start = 0.0;
     NetServerStats stats;
@@ -263,14 +216,6 @@ u32 connected_clients(const NetServerState& s) {
     return n;
 }
 
-void reset_snapshots(SvClient& c) {
-    for (SvFrame& f : c.frames) f = SvFrame{};
-    c.next_frame = 0;
-    c.ring_head = 0;
-    c.sent_any_snapshot = false;
-    c.need_full = false;
-}
-
 void reset_commands(SvClient& c) {
     c.cmd_count = 0;
     c.have_executed = false;
@@ -284,16 +229,7 @@ void reset_commands(SvClient& c) {
 
 void on_delivery(void* user, u16 sequence, bool delivered) {
     SvClient* c = static_cast<SvClient*>(user);
-    if (!delivered) return;
-    for (SvFrame& f : c->frames) {
-        if (!f.valid || f.acked || f.sequence != sequence) continue;
-        f.acked = true;
-        if (f.gamestate_id == c->gamestate_id && f.tick > c->seen_tick) c->seen_tick = f.tick;
-        if (f.gamestate_id == c->gamestate_id && f.events_complete_tick > c->events_acked_tick) {
-            c->events_acked_tick = f.events_complete_tick;
-        }
-        break;
-    }
+    if (delivered) c->seen_tick = grim::max(c->seen_tick, c->snapshots.delivered(sequence));
 }
 
 // Removes the client's player from the world (when it is ours).
@@ -342,7 +278,7 @@ void free_client(NetServerState& s, SvClient& c) {
     c.state = ClientState::Free;
     c.peer = grim::kInvalidPeerId;
     reset_commands(c);
-    reset_snapshots(c);
+    c.snapshots.reset();
 }
 
 void drop_client(NetServerState& s, SvClient& c, u32 reason, const char* text) {
@@ -357,25 +293,12 @@ void drop_client(NetServerState& s, SvClient& c, u32 reason, const char* text) {
 
 // ---- Gamestate ----
 
-void build_baselines(NetServerState& s, const GameWorld& world) {
-    s.baselines->clear();
-    const u32 hw = world.entities().high_water();
-    for (u32 i = 1; i < hw && i < kMaxEntities; ++i) {
-        EntityState st;
-        if (!world.fill_entity_state(i, st) || !replicated_type(st)) continue;
-        // Players come and go: no baselines for player slots.
-        if (static_cast<EntityType>(st.type) == EntityType::Player) continue;
-        s.baselines->states[i] = st;
-        s.baselines->valid[i] = 1;
-    }
-}
-
 void send_gamestate(NetServerState& s, SvClient& c) {
     if (!s.world || !s.world->loaded() || !c.conn.is_connected()) return;
     const GameWorld& w = *s.world;
     NetGamestateInfo info;
     info.sim_version = kGameSimVersion;
-    info.gamestate_id = s.gamestate_id;
+    info.gamestate_id = s.source.gamestate_id();
     info.tick_rate = static_cast<u16>(grim::kTickRate);
     info.server_tick = w.tick();
     const u32 rate = s.snapshot_rate();
@@ -400,7 +323,7 @@ void send_gamestate(NetServerState& s, SvClient& c) {
         item.zoom_levels = spell ? static_cast<u8>(spell_zoom_levels(*spell)) : u8{0};
     }
     const u32 n =
-        net_write_gamestate(info, w.config_strings(), *s.baselines, s.gamestate_buffer, kGamestateBufferBytes);
+        net_write_gamestate(info, w.config_strings(), s.source.baselines(), s.gamestate_buffer, kGamestateBufferBytes);
     if (n == 0) {
         grim::log_error("net: gamestate of %.*s does not fit %u bytes", static_cast<int>(w.map_name().size()),
                         w.map_name().data(), kGamestateBufferBytes);
@@ -411,13 +334,13 @@ void send_gamestate(NetServerState& s, SvClient& c) {
         drop_client(s, c, grim::kNetDisconnectProtocolError, "cannot send the gamestate");
         return;
     }
-    c.gamestate_id = s.gamestate_id;
+    c.gamestate_id = s.source.gamestate_id();
     c.state = ClientState::Primed;
-    reset_snapshots(c);
+    c.snapshots.reset();
     reset_commands(c);
     ++s.stats.gamestates_sent;
     s.stats.gamestate_bytes += n;
-    grim::log_debug("net: gamestate %u (%u bytes) to client %u", s.gamestate_id, n, c.index);
+    grim::log_debug("net: gamestate %u (%u bytes) to client %u", s.source.gamestate_id(), n, c.index);
 }
 
 // ---- Incoming messages ----
@@ -459,9 +382,7 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
         want >= static_cast<u32>(grim::kTickRate) ? 1u : (static_cast<u32>(grim::kTickRate) + want - 1) / want;
     c.rate_tokens = 0.0;
     reset_commands(c);
-    reset_snapshots(c);
-    c.events_acked_tick = w.tick() > 0 ? w.tick() - 1 : 0;
-    c.cs_reliable_serial = s.gamestate_cs_serial;
+    c.snapshots.begin(s.source, w.tick());
     c.state = ClientState::Active;
     grim::log_info("net: client %u '%s' entered the game in slot %d (rate %u, %u snapshots/s)", c.index, c.name.c_str(),
                    c.slot, s.effective_rate(c.rate), static_cast<u32>(grim::kTickRate) / c.snapshot_interval);
@@ -536,7 +457,7 @@ void handle_move(NetServerState& s, SvClient& c, const u8* data, u32 size) {
         c.info.cmds_rejected += p.count;  // previous map or not in the game yet
         return;
     }
-    if (p.need_full_snapshot) c.need_full = true;
+    if (p.need_full_snapshot) c.snapshots.request_full();
     const u32 tick = s.world->tick();
     for (u32 i = 0; i < p.count; ++i) insert_cmd(c, p.cmds[i], p.count - 1 - i, tick);
 }
@@ -784,7 +705,7 @@ void poll_transport(NetServerState& s) {
             c->connect_time = s.now();
             c->slot = -1;
             reset_commands(*c);
-            reset_snapshots(*c);
+            c->snapshots.reset();
             continue;
         }
         SvClient* c = find_client(s, ev.peer);
@@ -872,44 +793,9 @@ void feed_commands(NetServerState& s, GameWorld& w) {
 
 // ---- Snapshots ----
 
-void record_events(NetServerState& s, const GameWorld& w) {
-    if (w.tick() == 0) return;
-    const u32 tick = w.tick() - 1;
-    EventTickSlot& slot = s.event_history[tick % kEventHistoryTicks];
-    slot.valid = true;
-    slot.tick = tick;
-    slot.count = 0;
-    for (const GameEvent& e : w.events()) {
-        const u32 room = kEventsPerTickStored - (event_is_cosmetic(e.type) ? kRankedEventReserve : 0u);
-        if (slot.count >= room) {
-            ++s.stats.events_history_dropped;
-            continue;
-        }
-        GameEvent& d = slot.events[slot.count++];
-        d = e;
-        d.tick = tick;
-    }
-}
-
-// The events of the ticks (from, tick) that the client may know, oldest first, into s.candidates. When there are more
-// than fit, the oldest go first; the last places are for events that are more than sound and light.
-grim::Span<const GameEvent> collect_events(NetServerState& s, const GameWorld& w, u32 from) {
-    u32 begin = kMaxEventCandidates;
-    for (u32 t = w.tick(); --t > from && begin > 0;) {
-        const EventTickSlot& slot = s.event_history[t % kEventHistoryTicks];
-        if (!slot.valid || slot.tick != t) continue;
-        for (u32 k = slot.count; k-- > 0 && begin > 0;) {
-            const GameEvent& e = slot.events[k];
-            if (begin <= kRankedEventReserve && event_is_cosmetic(e.type)) continue;
-            if (s.relevancy.tell_event(w, e, &s.candidates[begin - 1])) --begin;
-        }
-    }
-    return grim::Span<const GameEvent>(s.candidates + begin, kMaxEventCandidates - begin);
-}
-
 // How far behind the world each client shows it, for what its player may soon see.
 void refresh_delays(NetServerState& s) {
-    CharacterSight& sight = s.relevancy.sight();
+    CharacterSight& sight = s.source.relevancy().sight();
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) sight.set_delay(slot, 0.0f);
     for (u32 i = 0; i < s.max_clients; ++i) {
         const SvClient& c = s.clients[i];
@@ -918,32 +804,8 @@ void refresh_delays(NetServerState& s) {
     }
 }
 
-// The config strings of this tick in the words of each team.
-void refresh_strings(NetServerState& s, const GameWorld& w) {
-    u8 slot_team[kMaxPlayers];
-    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
-        const PlayerComponent* p = w.player(slot);
-        slot_team[slot] = p ? p->team : static_cast<u8>(kTeamNone);
-    }
-    for (TeamStrings& strings : s.strings) strings.refresh(w.config_strings(), slot_team);
-}
-
-const SvFrame* choose_base(const SvClient& c, u32 tick, u64 new_pos) {
-    if (c.need_full) return nullptr;
-    const SvFrame* best = nullptr;
-    for (const SvFrame& f : c.frames) {
-        if (!f.valid || !f.acked || f.gamestate_id != c.gamestate_id || f.tick >= tick) continue;
-        if (tick - f.tick >= kSnapshotBackup) continue;
-        // Its entities must still be in the ring, also after the new frame is written.
-        if (new_pos + kMaxSnapshotEntities > f.entity_pos + kEntityRingSize) continue;
-        if (!best || f.tick > best->tick) best = &f;
-    }
-    return best;
-}
-
 void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     GRIM_PROFILE_SCOPE("send snapshot");
-    const u32 tick = w.tick();
     NetServerClientInfo& st = c.info;
     // Rate (token bucket refilled every tick in after_tick).
     if (c.rate_tokens < 0.0) {
@@ -951,93 +813,30 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
         c.conn.note_choked(1);
         return;
     }
-    PlayerState ps;
-    const bool has_player = c.slot >= 0 && w.fill_player_state(static_cast<u32>(c.slot), ps);
-    s.relevancy.view_as(w, has_player ? &ps : nullptr);
-    const TeamStrings& strings = s.strings[has_player ? ps.team : static_cast<u8>(kTeamNone)];
-
-    // Ring position of the new frame (contiguous).
-    u64 pos = c.ring_head;
-    if (pos % kEntityRingSize + kMaxSnapshotEntities > kEntityRingSize) pos += kEntityRingSize - pos % kEntityRingSize;
-    const SvFrame* base = choose_base(c, tick, pos);
-    if (!base) ++st.snapshots_from_baseline;
-    c.need_full = false;
-
-    // Events of the unacknowledged ticks.
-    u32 from = base ? base->events_complete_tick : c.events_acked_tick;
-    if (tick > kMaxEventBackTicks + 1 && from + kMaxEventBackTicks + 1 < tick) from = tick - kMaxEventBackTicks - 1;
-
-    const u64 mv_hash = move_vars_hash(w.move_vars());
-    const u64 rules_hash = game_rules_hash(w.rules());
-    const u64 base_mv = base ? base->move_vars_hash : s.gamestate_move_vars_hash;
-    const u64 base_rules = base ? base->rules_hash : s.gamestate_rules_hash;
-    u32 cs_from = base ? base->cs_serial : s.gamestate_cs_serial;
-    if (c.cs_reliable_serial > cs_from) cs_from = c.cs_reliable_serial;
-
-    SnapshotEncodeInput in;
-    in.header.gamestate_id = c.gamestate_id;
-    in.header.tick = tick;
-    in.header.delta_tick = base ? base->tick : 0;
-    in.header.flags = c.starved_this_tick ? kSnapCmdStarved : 0;
-    in.header.cmd_buffer = static_cast<u8>(c.cmd_count > 255 ? 255 : c.cmd_count);
-    in.header.cmd_starved = static_cast<u16>(st.cmds_starved);
-    in.header.cmd_lost = static_cast<u16>(st.cmds_lost);
-    in.header.choked = static_cast<u16>(st.snapshots_choked);
-    const f64 us10 = s.stats.last_frame_ms * 100.0;
-    in.header.server_frame_us10 = static_cast<u16>(us10 > 65535.0 ? 65535.0 : (us10 < 0.0 ? 0.0 : us10));
-    in.move_vars = mv_hash != base_mv ? &w.move_vars() : nullptr;
-    in.rules = rules_hash != base_rules ? &w.rules() : nullptr;
-    in.config_strings = &strings;
-    in.cs_from_serial = cs_from;
-    in.base_player = base && base->has_player ? &base->player : nullptr;
-    in.player = has_player ? &ps : nullptr;
-    in.events = collect_events(s, w, from);
-    in.events_from_tick = from;
-    in.events_through_tick = tick - 1;
-    if (base) {
-        in.base_entities =
-            grim::Span<const SnapshotEntity>(c.ring + base->entity_pos % kEntityRingSize, base->entity_count);
-    }
-    in.entities = s.relevancy.entities();
-    in.baselines = s.baselines;
-    in.budget_bytes = kNetGamePayloadBytes;
-    SnapshotEntity* frame_out = c.ring + pos % kEntityRingSize;
-    const SnapshotEncodeResult res =
-        net_write_snapshot(in, s.packet, kNetGamePayloadBytes, frame_out, kMaxSnapshotEntities);
+    SnapshotHeader feedback;
+    feedback.flags = c.starved_this_tick ? kSnapCmdStarved : 0;
+    feedback.cmd_buffer = static_cast<u8>(c.cmd_count > 255 ? 255 : c.cmd_count);
+    feedback.cmd_starved = static_cast<u16>(st.cmds_starved);
+    feedback.cmd_lost = static_cast<u16>(st.cmds_lost);
+    feedback.choked = static_cast<u16>(st.snapshots_choked);
+    feedback.server_frame_us10 = static_cast<u16>(grim::clamp(s.stats.last_frame_ms * 100.0, 0.0, 65535.0));
+    const SnapshotEncodeResult res = c.snapshots.write(s.source, w, c.slot, feedback, s.packet);
+    if (!c.snapshots.had_base()) ++st.snapshots_from_baseline;
     if (res.bytes == 0) {
         grim::log_warn("net: snapshot for client %u does not fit", c.index);
         return;
     }
     if (res.cs_overflow) {
         // Too many config string changes for a snapshot: send them reliably.
-        const u32 n =
-            net_write_config_strings(c.gamestate_id, tick, strings, cs_from, s.gamestate_buffer, kGamestateBufferBytes);
+        const u32 n = c.snapshots.write_strings(s.source, w, s.gamestate_buffer, kGamestateBufferBytes);
         if (n == 0 || !c.conn.send_reliable(s.gamestate_buffer, n)) {
             drop_client(s, c, grim::kNetDisconnectProtocolError, "cannot send config strings");
             return;
         }
-        c.cs_reliable_serial = w.config_strings().serial();
     }
     u16 sequence = 0;
     if (!c.conn.send_unreliable(s.packet, res.bytes, &sequence)) return;
-    SvFrame& f = c.frames[c.next_frame];
-    c.next_frame = (c.next_frame + 1) % kSnapshotBackup;
-    f.valid = true;
-    f.acked = false;
-    f.has_player = has_player;
-    f.gamestate_id = c.gamestate_id;
-    f.sequence = sequence;
-    f.tick = tick;
-    f.entity_pos = pos;
-    f.entity_count = res.frame_count;
-    f.cs_serial = w.config_strings().serial();
-    f.events_complete_tick = res.events_complete_tick;
-    f.move_vars_hash = mv_hash;
-    f.rules_hash = rules_hash;
-    if (has_player) f.player = ps;
-    c.ring_head = pos + res.frame_count;
-    c.last_snapshot_tick = tick;
-    c.sent_any_snapshot = true;
+    c.snapshots.sent(sequence);
     c.rate_tokens -= static_cast<f64>(res.bytes + grim::kNetUnreliableHeaderSize);
     ++st.snapshots_sent;
     st.snapshot_bytes += res.bytes;
@@ -1103,12 +902,7 @@ NetServer::NetServer() = default;
 NetServer::~NetServer() {
     if (s_) {
         if (g_current == this) g_current = nullptr;
-        for (SvClient& client : s_->clients) {
-            if (client.ring) grim::mem_free(client.ring);
-        }
-        grim::mem_free(s_->baselines);
         grim::mem_free(s_->gamestate_buffer);
-        grim::mem_free(s_->event_history);
         grim::mem_delete(s_);
     }
 }
@@ -1120,14 +914,7 @@ grim::Status NetServer::start(grim::Transport& transport, const NetServerConfig&
     }
     if (!s_) {
         s_ = grim::mem_new<NetServerState>(grim::MemTag::Network);
-        s_->baselines = static_cast<NetBaselines*>(
-            grim::mem_alloc(sizeof(NetBaselines), alignof(NetBaselines), grim::MemTag::Network));
-        new (s_->baselines) NetBaselines();
-        s_->baselines->clear();
         s_->gamestate_buffer = static_cast<u8*>(grim::mem_alloc(kGamestateBufferBytes, 16, grim::MemTag::Network));
-        s_->event_history = static_cast<EventTickSlot*>(
-            grim::mem_alloc(sizeof(EventTickSlot) * kEventHistoryTicks, 16, grim::MemTag::Network));
-        for (u32 i = 0; i < kEventHistoryTicks; ++i) new (&s_->event_history[i]) EventTickSlot();
     }
     NetServerState& s = *s_;
     s.config = config;
@@ -1139,11 +926,7 @@ grim::Status NetServer::start(grim::Transport& transport, const NetServerConfig&
     for (u32 i = 0; i < kMaxPlayers; ++i) {
         SvClient& c = s.clients[i];
         c.index = i;
-        if (i < max && !c.ring) {
-            c.ring = static_cast<SnapshotEntity*>(
-                grim::mem_alloc(sizeof(SnapshotEntity) * kEntityRingSize, 16, grim::MemTag::Network));
-            for (u32 k = 0; k < kEntityRingSize; ++k) new (&c.ring[k]) SnapshotEntity();
-        }
+        if (i < max) c.snapshots.init();
     }
     s.stats = NetServerStats{};
     s.running = true;
@@ -1180,14 +963,7 @@ void NetServer::on_map_loaded(GameWorld& world) {
     if (!s_ || !s_->running) return;
     NetServerState& s = *s_;
     s.world = &world;
-    if (++s.gamestate_id == 0) s.gamestate_id = 1;
-    build_baselines(s, world);
-    s.gamestate_move_vars_hash = move_vars_hash(world.move_vars());
-    s.gamestate_rules_hash = game_rules_hash(world.rules());
-    s.gamestate_cs_serial = world.config_strings().serial();
-    for (u32 i = 0; i < kEventHistoryTicks; ++i) s.event_history[i].valid = false;
-    s.relevancy.reset(world);
-    for (u32 team = 0; team < kTeamCount; ++team) s.strings[team].reset(static_cast<u8>(team));
+    s.source.begin_gamestate(world);
     for (u32 i = 0; i < s.max_clients; ++i) {
         SvClient& c = s.clients[i];
         if (c.state != ClientState::Connected && c.state != ClientState::Primed && c.state != ClientState::Active)
@@ -1209,7 +985,7 @@ void NetServer::on_map_unloading(GameWorld& world) {
         SvClient& c = s.clients[i];
         if (c.state == ClientState::Primed || c.state == ClientState::Active) {
             c.state = ClientState::Connected;
-            reset_snapshots(c);
+            c.snapshots.reset();
             reset_commands(c);
         }
     }
@@ -1221,7 +997,7 @@ void NetServer::before_tick(GameWorld& world) {
     if (!s_ || !s_->running) return;
     NetServerState& s = *s_;
     s.frame_start = grim::time_seconds();
-    if (s.world != &world || s.gamestate_id == 0) on_map_loaded(world);
+    if (s.world != &world || s.source.gamestate_id() == 0) on_map_loaded(world);
     poll_transport(s);
     feed_commands(s, world);
 }
@@ -1231,9 +1007,7 @@ void NetServer::after_tick(GameWorld& world) {
     if (!s_ || !s_->running) return;
     NetServerState& s = *s_;
     const f64 t0 = grim::time_seconds();
-    record_events(s, world);
-    s.relevancy.begin_tick(world, s.pvs(), s.occlusion());
-    refresh_strings(s, world);
+    s.stats.events_history_dropped += s.source.after_tick(world, s.pvs(), s.occlusion());
     refresh_delays(s);
     const u32 tick = world.tick();
     for (u32 i = 0; i < s.max_clients; ++i) {
@@ -1244,7 +1018,7 @@ void NetServer::after_tick(GameWorld& world) {
         c.rate_tokens += rate * grim::kTickSeconds;
         const f64 burst = rate * kRateBurstSeconds;
         if (c.rate_tokens > burst) c.rate_tokens = burst;
-        if (c.sent_any_snapshot && tick - c.last_snapshot_tick < c.snapshot_interval) continue;
+        if (c.snapshots.has_sent() && tick - c.snapshots.last_tick() < c.snapshot_interval) continue;
         send_snapshot(s, world, c);
     }
     s.transport->flush();
@@ -1258,21 +1032,22 @@ void NetServer::print_status() {
     if (!s_) return;
     const NetServerState& s = *s_;
     grim::log_info("net: %u/%u clients, gamestate %u, %llu snapshots (%.1f KB)", connected_clients(s), s.max_clients,
-                   s.gamestate_id, static_cast<unsigned long long>(s.stats.snapshots_sent),
+                   s.source.gamestate_id(), static_cast<unsigned long long>(s.stats.snapshots_sent),
                    static_cast<double>(s.stats.snapshot_bytes) / 1024.0);
     for (u32 i = 0; i < s.max_clients; ++i) {
         const SvClient& c = s.clients[i];
         if (c.state == ClientState::Free) continue;
         const grim::NetStats& n = c.conn.stats();
         grim::log_info(
-            "  #%u %-16s %-9s slot %2d  rtt %5.1f ms  loss %4.1f%%/%4.1f%%  in %5.1f out %5.1f KB/s  choke %4.1f%%  "
+            "  #%u %-16s %-9s slot %2d  rtt %5.1f ms  loss %4.1f%%/%4.1f%%  on the wire in %5.1f out %5.1f kB/s  choke "
+            "%4.1f%%  "
             "cmds %llu (starved %llu, lost %llu, buffer %u)",
             i, c.name.c_str(), client_state_name(c.state), c.slot, static_cast<double>(n.rtt_ms),
             static_cast<double>(n.loss_in_pct), static_cast<double>(n.loss_out_pct),
-            static_cast<double>(n.bytes_in_per_sec) / 1024.0, static_cast<double>(n.bytes_out_per_sec) / 1024.0,
-            static_cast<double>(n.choke_pct), static_cast<unsigned long long>(c.info.cmds_executed),
-            static_cast<unsigned long long>(c.info.cmds_starved), static_cast<unsigned long long>(c.info.cmds_lost),
-            c.cmd_count);
+            grim::net_wire_bytes(n.bytes_in_per_sec, n.packets_in_per_sec) / 1000.0,
+            grim::net_wire_bytes(n.bytes_out_per_sec, n.packets_out_per_sec) / 1000.0, static_cast<double>(n.choke_pct),
+            static_cast<unsigned long long>(c.info.cmds_executed), static_cast<unsigned long long>(c.info.cmds_starved),
+            static_cast<unsigned long long>(c.info.cmds_lost), c.cmd_count);
         log_client_record(s, c);
     }
 }
@@ -1326,7 +1101,7 @@ const NetServerStats& NetServer::stats() const {
     return s_ ? s_->stats : kEmpty;
 }
 
-u16 NetServer::gamestate_id() const { return s_ ? s_->gamestate_id : 0; }
+u16 NetServer::gamestate_id() const { return s_ ? s_->source.gamestate_id() : 0; }
 grim::Transport* NetServer::transport() const { return s_ ? s_->transport : nullptr; }
 
 u16 sv_net_port() { return static_cast<u16>(sv_port.i()); }

@@ -1,5 +1,6 @@
 // spike_netsim: netcode load test. Runs a dedicated server and N headless clients with prediction under fake network conditions
 // and reports stability, prediction, bandwidth, server and interpolation numbers; exits non-zero when the gate fails.
+// With --match it counts the traffic of a bot match instead (match_traffic.h).
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -7,6 +8,7 @@
 #include <cstring>
 #include <thread>
 
+#include "apps/spike_netsim/match_traffic.h"
 #include "engine/core/cmdline.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
@@ -46,6 +48,8 @@ struct Options {
     f32 jitter_ms = 0.0f;
     f32 dup_pct = 0.0f;
     bool matrix = false;
+    bool match = false;
+    f64 expect_kbs = 0.0;  // --expect: what --match should count, 0 = anything
     const char* connect = nullptr;
     u16 port = 0;
     bool loopback = false;
@@ -108,8 +112,8 @@ struct ClientSlot {
     f64 frame_dt = 1.0 / 128.0;
     bool counted_disconnect = false;
     // Measurement window.
-    u64 bytes_in_start = 0;
-    u64 bytes_out_start = 0;
+    f64 wire_in_start = 0;  // bytes, with kNetWireOverhead
+    f64 wire_out_start = 0;
     f64 peak_in = 0.0;
     f64 peak_out = 0.0;
     f64 rtt_sum = 0.0;
@@ -141,7 +145,7 @@ struct Result {
     u32 snapshot_max = 0;
     u64 hist[game::kSnapshotSizeBuckets] = {};
     f64 entities_avg = 0.0;  // relevant entities per snapshot (in-process only)
-    // Bandwidth (bytes/s, connection layer incl. its 10-byte header).
+    // Bandwidth (bytes/s on the wire).
     f64 down_avg = 0.0, down_avg_max = 0.0, down_peak = 0.0;
     f64 up_avg = 0.0, up_peak = 0.0;
     // Server.
@@ -178,6 +182,7 @@ void usage() {
         "usage: spike_netsim [--clients N] [--seconds S] [--map NAME] [--lag MS] [--loss PCT] [--jitter MS]\n"
         "                    [--dup PCT] [--matrix] [--connect HOST:PORT] [--side auto|covenant|wardens] [--port N] "
         "[--transport gns|enet|loopback]\n"
+        "                    [--match] [--expect KB/S]\n"
         "                    [--behavior mix|random|route|idle] [--fps N] [--bots N] [--seed N] [--warmup S]\n"
         "                    [--showerror 0-2] [--basedir DIR] [--content DIR] [--report FILE] [--verbose]\n");
 }
@@ -208,7 +213,7 @@ enum class ParsedOption {
     Invalid,  // an option of the group with a missing or out-of-range value
 };
 
-// What to run: --clients, --seconds, --warmup, --map.
+// What to run: --clients, --seconds, --warmup, --map, --match, --expect.
 ParsedOption parse_run_option(const char* a, ArgReader& args, Options& o) {
     f64 v = 0.0;
     if (!std::strcmp(a, "--clients")) {
@@ -224,6 +229,11 @@ ParsedOption parse_run_option(const char* a, ArgReader& args, Options& o) {
         const char* m = args.next();
         if (!m) return ParsedOption::Invalid;
         o.map.assign(m);
+    } else if (!std::strcmp(a, "--match")) {
+        o.match = true;
+    } else if (!std::strcmp(a, "--expect")) {
+        if (!args.num(&v) || !(v > 0.0)) return ParsedOption::Invalid;
+        o.expect_kbs = v;
     } else {
         return ParsedOption::NotMine;
     }
@@ -354,6 +364,13 @@ game::HeadlessBehavior behavior_for(const Options& o, u32 index) {
     if (o.behavior == "route") return game::HeadlessBehavior::Route;
     if (o.behavior == "idle") return game::HeadlessBehavior::Idle;
     return index % 2 == 0 ? game::HeadlessBehavior::Route : game::HeadlessBehavior::Random;  // mix
+}
+
+f64 wire_in(const grim::NetStats& s) {
+    return grim::net_wire_bytes(static_cast<f64>(s.total_bytes_in), static_cast<f64>(s.total_packets_in));
+}
+f64 wire_out(const grim::NetStats& s) {
+    return grim::net_wire_bytes(static_cast<f64>(s.total_bytes_out), static_cast<f64>(s.total_packets_out));
 }
 
 void wait_until(f64 t) {
@@ -640,8 +657,9 @@ struct Harness {
                     if (!s.bot) continue;
                     const game::NetClient& c = s.bot->client();
                     const grim::NetStats& ns = c.connection_stats();
-                    s.peak_in = std::max(s.peak_in, static_cast<f64>(ns.bytes_in_per_sec));
-                    s.peak_out = std::max(s.peak_out, static_cast<f64>(ns.bytes_out_per_sec));
+                    s.peak_in = std::max(s.peak_in, grim::net_wire_bytes(ns.bytes_in_per_sec, ns.packets_in_per_sec));
+                    s.peak_out =
+                        std::max(s.peak_out, grim::net_wire_bytes(ns.bytes_out_per_sec, ns.packets_out_per_sec));
                     if (ns.rtt_samples) {
                         s.rtt_sum += ns.rtt_ms;
                         ++s.rtt_samples;
@@ -722,8 +740,8 @@ struct Harness {
         for (u32 i = 0; i < opt.clients; ++i) {
             ClientSlot& s = clients[i];
             s.bot->client().reset_stats();
-            s.bytes_in_start = s.bot->client().connection_stats().total_bytes_in;
-            s.bytes_out_start = s.bot->client().connection_stats().total_bytes_out;
+            s.wire_in_start = wire_in(s.bot->client().connection_stats());
+            s.wire_out_start = wire_out(s.bot->client().connection_stats());
             s.peak_in = s.peak_out = 0.0;
             s.rtt_sum = 0.0;
             s.rtt_samples = 0;
@@ -794,8 +812,8 @@ struct Harness {
             }
             const grim::NetStats& ns = c.connection_stats();
             const f64 secs = r.seconds > 0.0 ? r.seconds : 1.0;
-            const f64 down = static_cast<f64>(ns.total_bytes_in - s.bytes_in_start) / secs;
-            const f64 up = static_cast<f64>(ns.total_bytes_out - s.bytes_out_start) / secs;
+            const f64 down = (wire_in(ns) - s.wire_in_start) / secs;
+            const f64 up = (wire_out(ns) - s.wire_out_start) / secs;
             r.down[i] = down;
             r.rtt[i] = s.rtt_samples ? s.rtt_sum / static_cast<f64>(s.rtt_samples) : ns.rtt_ms;
             r.loss_in[i] = ns.loss_in_pct;
@@ -903,8 +921,8 @@ void print_result(const Options& o, const Result& r, FILE* out, bool markdown) {
                  r.snapshots ? static_cast<f64>(r.snapshot_bytes) / static_cast<f64>(r.snapshots) : 0.0,
                  snapshot_p95(r), r.snapshot_max, r.entities_avg);
     std::fprintf(out,
-                 "%sbandwidth per client: down avg %.2f KB/s (worst client %.2f), peak %.2f KB/s; up avg %.2f KB/s, "
-                 "peak %.2f KB/s\n",
+                 "%sbandwidth per client, on the wire: down avg %.2f KB/s (worst client %.2f), peak %.2f KB/s; up avg "
+                 "%.2f KB/s, peak %.2f KB/s\n",
                  bullet, r.down_avg / 1000.0, r.down_avg_max / 1000.0, r.down_peak / 1000.0, r.up_avg / 1000.0,
                  r.up_peak / 1000.0);
     std::fprintf(out, "%sserver tick: avg %.3f ms, p99 %.3f ms, max %.3f ms%s; %llu ticks allocated\n", bullet,
@@ -1018,6 +1036,13 @@ int main(int argc, char** argv) {
     game::sv_net_link();
     if (opt.show_error > 0) {
         if (grim::Cvar* cv = grim::cvar_find("cl_showerror")) cv->set_i(static_cast<i32>(opt.show_error));
+    }
+
+    if (opt.match) {
+        const bool pass = match_traffic_run({opt.map.view(), opt.seconds, opt.lag_ms, opt.loss_pct, opt.expect_kbs});
+        grim::fs_shutdown();
+        grim::log_flush();
+        return pass ? 0 : 1;
     }
 
     Harness h;

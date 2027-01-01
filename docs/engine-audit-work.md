@@ -193,7 +193,8 @@ None promises a much higher frame rate, and memory is not short. Measure on the 
 **Tools.** TrenchBroom cannot start the game at its camera. A profile that compiles fast and starts at the player start
 would be a small step.
 
-**Network gate.** It should also compare traffic with the usual value; a limit alone missed a doubling (section 2).
+**Network gate.** A limit alone missed a doubling of the traffic (section 2). Done since: `test-net` compares the traffic
+of a bot match with its usual value.
 
 **Never tried**
 

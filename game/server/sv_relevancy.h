@@ -33,7 +33,7 @@ public:
 
     // Chooses whose client the following calls are about: the player `ps`, or a client without a player (nullptr).
     void view_as(const GameWorld& w, const PlayerState* ps);
-    // The entities the client is told of, in the state it is told, sorted by number.
+    // The entities the client is told of, in the state it is told, sorted by number, without its own player.
     grim::Span<const SnapshotEntity> entities() const { return {told_, told_count_}; }
     // The event `e` as the client is told of it; false when it is not.
     bool tell_event(const GameWorld& w, const GameEvent& e, GameEvent* out) const;

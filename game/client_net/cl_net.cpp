@@ -534,14 +534,41 @@ const NetClient::Frame* NetClient::find_frame(u32 tick) const {
     return nullptr;
 }
 
+// Keeps the events of a snapshot until the picture of the others reaches their tick, each once: those after the last tick
+// that was complete.
+void NetClient::queue_events(const SnapshotDecodeOutput& out) {
+    for (u32 i = 0; i < out.event_count; ++i) {
+        const GameEvent& e = out.events[i];
+        ++stats_.events_received;
+        if (events_tick_valid_ && e.tick <= events_played_tick_) {
+            ++stats_.events_duplicate;
+            continue;
+        }
+        if (impl_->pending_count == kEventQueue) {  // full: drop the oldest
+            impl_->pending_head = (impl_->pending_head + 1) % kEventQueue;
+            --impl_->pending_count;
+        }
+        impl_->pending[(impl_->pending_head + impl_->pending_count) % kEventQueue] = e;
+        ++impl_->pending_count;
+        if (e.type == GameEventType::Spell && (e.flags & kSpellEvKindMask) == kSpellEvProjectile && already_shown(e)) {
+            own_shots_.confirm(e);
+        }
+    }
+    if (!events_tick_valid_ || out.header.events_complete_tick > events_played_tick_) {
+        events_played_tick_ = out.header.events_complete_tick;
+        events_tick_valid_ = true;
+    }
+}
+
 void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
     SnapshotHeader h;
-    if (!net_read_snapshot_header(data, size, &h)) {
+    const u32 near_tick = have_snapshot_ ? newest_tick_ : gamestate_.server_tick;
+    if (!net_read_snapshot_header(data, size, near_tick, &h)) {
         ++stats_.snapshots_malformed;
         return;
     }
     if (state_ != NetClientState::Primed && state_ != NetClientState::Active) return;
-    if (h.gamestate_id != gamestate_.gamestate_id) {
+    if (h.gamestate_id != (gamestate_.gamestate_id & 0xFFu)) {
         ++stats_.snapshots_wrong_gamestate;
         return;
     }
@@ -566,6 +593,8 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
         need_full_ = false;
     }
     SnapshotDecodeInput in;
+    in.near_tick = near_tick;
+    in.base_header = base ? &base->header : nullptr;
     in.base_player = base && base->has_player ? &base->player : nullptr;
     if (base)
         in.base_entities =
@@ -583,7 +612,7 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
     impl_->next_frame = (impl_->next_frame + 1) % kSnapshotBackup;
     f.valid = true;
     f.has_player = (out.header.flags & kSnapNoPlayer) == 0;
-    f.gamestate_id = h.gamestate_id;
+    f.gamestate_id = gamestate_.gamestate_id;
     f.tick = h.tick;
     f.entity_pos = pos;
     f.entity_count = out.entity_count;
@@ -605,28 +634,7 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
     if (out.has_move_vars) move_vars_ = out.move_vars;
     if (out.has_rules) rules_ = out.rules;
 
-    // Events: each once (tick after the last complete tick seen).
-    for (u32 i = 0; i < out.event_count; ++i) {
-        const GameEvent& e = out.events[i];
-        ++stats_.events_received;
-        if (events_tick_valid_ && e.tick <= events_played_tick_) {
-            ++stats_.events_duplicate;
-            continue;
-        }
-        if (impl_->pending_count == kEventQueue) {  // full: drop the oldest
-            impl_->pending_head = (impl_->pending_head + 1) % kEventQueue;
-            --impl_->pending_count;
-        }
-        impl_->pending[(impl_->pending_head + impl_->pending_count) % kEventQueue] = e;
-        ++impl_->pending_count;
-        if (e.type == GameEventType::Spell && (e.flags & kSpellEvKindMask) == kSpellEvProjectile && already_shown(e)) {
-            own_shots_.confirm(e);
-        }
-    }
-    if (!events_tick_valid_ || out.header.events_complete_tick > events_played_tick_) {
-        events_played_tick_ = out.header.events_complete_tick;
-        events_tick_valid_ = true;
-    }
+    queue_events(out);
 
     // Server feedback: command buffer depth and starvation/loss counters.
     if (server_counters_valid_) {

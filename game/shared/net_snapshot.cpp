@@ -19,46 +19,74 @@ constexpr u32 kEntityRoomBytes = 256;
 constexpr u32 kSnapshotCsBudgetBytes = 384;
 // Worst-case bits of one entity removal: more bit, gap (var_u32 < 2048: 16 bits), removed bit.
 constexpr u32 kRemovalBits = 1 + 16 + 1;
-// Largest accepted delta-base distance and event age (ticks).
-constexpr u32 kMaxDeltaBack = 255;
+// Largest delta-base distance and accepted event age (ticks).
+constexpr u32 kDeltaBackBits = 5;
+constexpr u32 kMaxDeltaBack = (1u << kDeltaBackBits) - 1;
+static_assert(kMaxDeltaBack + 1 == kSnapshotBackup, "every frame a client keeps can be a delta base");
 constexpr u32 kMaxEventBack = kMaxEventBackTicks + 2;
 
 const GameEvent kZeroEvent{};
 
-void write_header(grim::BitWriter& w, const SnapshotHeader& h) {
+constexpr u32 kFlagBits = 4;
+constexpr u32 kSentFlags = kSnapMoveVars | kSnapRules | kSnapCmdStarved | kSnapNoPlayer;
+static_assert(kSentFlags == (1u << kFlagBits) - 1, "every flag is sent");
+constexpr u32 kCmdBufferBits = 4;  // all ones: 8 bits with the number follow
+constexpr u32 kManyCmds = (1u << kCmdBufferBits) - 1;
+
+// What changes in few snapshots: sent when it differs from the delta base's.
+constexpr u16 SnapshotHeader::*kHeaderCounters[] = {&SnapshotHeader::cmd_starved, &SnapshotHeader::cmd_lost,
+                                                    &SnapshotHeader::choked};
+const SnapshotHeader kZeroHeader{};
+
+void write_header(grim::BitWriter& w, const SnapshotHeader& h, const SnapshotHeader& base) {
     w.write_u8(kSvcSnapshot);
-    w.write_u16(h.gamestate_id);
-    w.write_u32(h.tick);
-    w.write_var_u32(h.delta_tick ? h.tick - h.delta_tick : 0u);
-    w.write_bits(h.flags, 8);
-    w.write_u8(h.cmd_buffer);
-    w.write_u16(h.cmd_starved);
-    w.write_u16(h.cmd_lost);
-    w.write_u16(h.choked);
-    w.write_u16(h.server_frame_us10);
+    w.write_u8(static_cast<u8>(h.gamestate_id & 0xFFu));
+    w.write_u16(static_cast<u16>(h.tick & 0xFFFFu));
+    w.write_bits(h.delta_tick ? h.tick - h.delta_tick : 0u, kDeltaBackBits);
+    w.write_bool(h.flags != 0);
+    if (h.flags) w.write_bits(h.flags, kFlagBits);
+    w.write_bits(h.cmd_buffer < kManyCmds ? h.cmd_buffer : kManyCmds, kCmdBufferBits);
+    if (h.cmd_buffer >= kManyCmds) w.write_u8(h.cmd_buffer);
+    bool changed = false;
+    for (const auto counter : kHeaderCounters) changed = changed || h.*counter != base.*counter;
+    w.write_bool(changed);
+    for (const auto counter : kHeaderCounters) {
+        if (!changed) break;
+        w.write_bool(h.*counter != base.*counter);
+        if (h.*counter != base.*counter) w.write_u16(h.*counter);
+    }
+    if (snapshot_has_frame_time(h)) w.write_u16(h.server_frame_us10);
 }
 
-bool read_header(grim::BitReader& r, SnapshotHeader* h) {
+// gamestate_id, tick and delta_tick.
+bool read_header_start(grim::BitReader& r, u32 near_tick, SnapshotHeader* h) {
     if (r.read_u8() != kSvcSnapshot || r.has_error()) {
         r.set_error();
         return false;
     }
-    h->gamestate_id = r.read_u16();
-    h->tick = r.read_u32();
-    const u32 back = r.read_var_u32();
-    h->flags = static_cast<u16>(r.read_bits(8));
-    h->cmd_buffer = r.read_u8();
-    h->cmd_starved = r.read_u16();
-    h->cmd_lost = r.read_u16();
-    h->choked = r.read_u16();
-    h->server_frame_us10 = r.read_u16();
+    h->gamestate_id = r.read_u8();
+    const u16 low = r.read_u16();
+    h->tick =
+        near_tick + static_cast<u32>(static_cast<i32>(static_cast<i16>(static_cast<u16>(low - (near_tick & 0xFFFFu)))));
+    const u32 back = r.read_bits(kDeltaBackBits);
     if (r.has_error()) return false;
-    if (back > kMaxDeltaBack || back > h->tick || h->gamestate_id == 0) {
+    if (back > h->tick) {
         r.set_error();
         return false;
     }
     h->delta_tick = back ? h->tick - back : 0u;
     return true;
+}
+
+bool read_header(grim::BitReader& r, u32 near_tick, const SnapshotHeader& base, SnapshotHeader* h) {
+    if (!read_header_start(r, near_tick, h)) return false;
+    h->flags = r.read_bool() ? static_cast<u16>(r.read_bits(kFlagBits)) : u16{0};
+    h->cmd_buffer = static_cast<u8>(r.read_bits(kCmdBufferBits));
+    if (h->cmd_buffer == kManyCmds) h->cmd_buffer = r.read_u8();
+    const bool changed = r.read_bool();
+    for (const auto counter : kHeaderCounters) h->*counter = changed && r.read_bool() ? r.read_u16() : base.*counter;
+    h->server_frame_us10 = snapshot_has_frame_time(*h) ? r.read_u16() : base.server_frame_us10;
+    return !r.has_error();
 }
 
 // Bytes of one config string entry (upper bound).
@@ -83,7 +111,7 @@ namespace {
 // the tick, or more than kMaxDeltaBack ticks old, becomes 0 (delta against the baselines).
 SnapshotHeader header_to_send(const SnapshotEncodeInput& in) {
     SnapshotHeader h = in.header;
-    h.flags = static_cast<u16>(h.flags & ~(kSnapMoveVars | kSnapRules | kSnapNoPlayer));
+    h.flags = static_cast<u16>(h.flags & kSnapCmdStarved);
     if (in.move_vars) h.flags |= kSnapMoveVars;
     if (in.rules) h.flags |= kSnapRules;
     if (!in.player) h.flags |= kSnapNoPlayer;
@@ -129,7 +157,7 @@ struct SnapshotEncoder {
 // The part every snapshot has: header, the settings blocks that are present, config string changes and the local
 // player. When it does not fit, the writer has overflowed.
 void SnapshotEncoder::write_fixed_part() {
-    write_header(w, h);
+    write_header(w, h, in.base_header ? *in.base_header : kZeroHeader);
     if (in.move_vars) net_write_move_vars(w, *in.move_vars);
     if (in.rules) net_write_rules(w, *in.rules);
     write_config_strings();
@@ -243,7 +271,8 @@ void SnapshotEncoder::write_events() {
     if (complete < in.events_from_tick) complete = in.events_from_tick;
     if (complete >= h.tick) complete = h.tick - 1;
     w.write_bool(false);
-    w.write_var_u32(h.tick - complete);
+    w.write_bool(complete + 1 != h.tick);  // nearly always the tick before
+    if (complete + 1 != h.tick) w.write_var_u32(h.tick - complete);
     res.events_written = written;
     res.events_dropped = last - first - written;
     res.events_complete_tick = complete;
@@ -335,10 +364,10 @@ SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, 
 
 // ---- Decoder ----
 
-bool net_read_snapshot_header(const u8* data, u32 size, SnapshotHeader* out) {
+bool net_read_snapshot_header(const u8* data, u32 size, u32 near_tick, SnapshotHeader* out) {
     grim::BitReader r(data, size);
     SnapshotHeader h;
-    if (!read_header(r, &h)) return false;
+    if (!read_header_start(r, near_tick, &h)) return false;
     *out = h;
     return true;
 }
@@ -354,7 +383,7 @@ bool net_read_snapshot(const u8* data, u32 size, const SnapshotDecodeInput& in, 
     out->event_count = 0;
     out->entity_count = 0;
     out->entity_updates = 0;
-    if (!read_header(r, &h)) return false;
+    if (!read_header(r, in.near_tick, in.base_header ? *in.base_header : kZeroHeader, &h)) return false;
     if (h.flags & kSnapMoveVars) {
         if (!net_read_move_vars(r, &out->move_vars)) return false;
         out->has_move_vars = true;
@@ -400,7 +429,7 @@ bool net_read_snapshot(const u8* data, u32 size, const SnapshotDecodeInput& in, 
         ev.tick = h.tick - back;
         ++out->event_count;
     }
-    const u32 complete_back = r.read_var_u32();
+    const u32 complete_back = r.read_bool() ? r.read_var_u32() : 1u;
     if (r.has_error() || complete_back == 0 || complete_back > h.tick) return false;
     h.events_complete_tick = h.tick - complete_back;
 

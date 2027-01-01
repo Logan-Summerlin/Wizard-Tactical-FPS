@@ -79,7 +79,9 @@ GameEvent event_of(GameEventType type, EntityHandle entity, Vec3 at = Vec3()) {
 
 TEST_CASE("relevancy: only the enemies a player could see are told, and spotted ones as a dot on the radar") {
     const Room r;
-    CHECK(r.told(kReader) != nullptr);
+    CHECK(r.told(kReader) == nullptr);  // the own player comes as the PlayerState
+    GameEvent own;
+    CHECK(r.tell(event_of(GameEventType::Footstep, r.handle(kReader)), &own));
     CHECK(r.told(kMate) != nullptr);
     CHECK(r.told(kOpen) != nullptr);
     CHECK(r.told(kHidden) == nullptr);
@@ -136,12 +138,13 @@ TEST_CASE("relevancy: a client is not told that the other side has spotted its p
     Room r;
     PlayerState ps;
     REQUIRE(r.w->fill_player_state(kReader, ps));
-    r.w->entity(r.handle(kReader))->mode_bits = kMbSpottedByCovenant | kMbMarkedByCovenant;
+    r.w->entity(r.handle(kMate))->mode_bits = kMbSpottedByCovenant | kMbMarkedByCovenant;
     r.w->entity(r.handle(kOpen))->mode_bits = kMbSpottedByCovenant | kMbSpottedByWardens;
     r.relevancy->begin_tick(*r.w, true, true);
     r.relevancy->view_as(*r.w, &ps);
-    REQUIRE(r.told(kReader));
-    CHECK(r.told(kReader)->mode_bits == 0);
+    CHECK(r.told(kReader) == nullptr);
+    REQUIRE(r.told(kMate));
+    CHECK(r.told(kMate)->mode_bits == 0);
     REQUIRE(r.told(kOpen));
     CHECK(r.told(kOpen)->mode_bits == kMbSpottedByWardens);
 }

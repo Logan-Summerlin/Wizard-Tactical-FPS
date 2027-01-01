@@ -18,17 +18,24 @@ enum SnapshotFlags : u16 {
 };
 
 struct SnapshotHeader {
-    u16 gamestate_id = 0;
-    u32 tick = 0;                  // world ticks simulated (= PlayerState::server_tick)
+    u16 gamestate_id = 0;          // its low byte travels
+    u32 tick = 0;                  // world ticks simulated (= PlayerState::server_tick); its low 16 bits travel
     u32 delta_tick = 0;            // tick of the delta base; 0 = baselines
     u16 flags = 0;                 // SnapshotFlags
     u8 cmd_buffer = 0;             // commands queued at the server for this client after this tick
     u16 cmd_starved = 0;           // cumulative ticks the server ran a duplicated command (wraps)
     u16 cmd_lost = 0;              // cumulative command numbers never received (wraps)
     u16 choked = 0;                // cumulative snapshots skipped by the client's rate (wraps)
-    u16 server_frame_us10 = 0;     // server frame time of the previous tick in 10 us units (saturates)
+    u16 server_frame_us10 = 0;     // server frame time of a recent tick in 10 us units (saturates)
     u32 events_complete_tick = 0;  // newest tick whose events the client now has completely
 };
+
+// Whether a snapshot with this header brings a new server_frame_us10: the first ones of each half second do, the others
+// take the delta base's. The ticks decide and not the value, so that no packet's size depends on a measured time.
+inline constexpr u32 kFrameTimeTicks = 32;
+inline bool snapshot_has_frame_time(const SnapshotHeader& h) {
+    return h.delta_tick == 0 || h.delta_tick / kFrameTimeTicks != h.tick / kFrameTimeTicks;
+}
 
 // An entity of a snapshot frame (sorted by number in frames).
 struct SnapshotEntity {
@@ -48,9 +55,10 @@ inline bool event_is_cosmetic(GameEventType type) { return event_rank(type) + 1 
 // ---- Encoder (server) ----
 
 struct SnapshotEncodeInput {
-    SnapshotHeader header;                // events_complete_tick is computed by the encoder
-    const MoveVars* move_vars = nullptr;  // non-null: written (sets kSnapMoveVars)
-    const GameRules* rules = nullptr;     // non-null: written (sets kSnapRules)
+    SnapshotHeader header;                        // events_complete_tick is computed by the encoder
+    const SnapshotHeader* base_header = nullptr;  // the delta base's: counters that are the same are not sent again
+    const MoveVars* move_vars = nullptr;          // non-null: written (sets kSnapMoveVars)
+    const GameRules* rules = nullptr;             // non-null: written (sets kSnapRules)
     // The strings in the words of the player's team: those modified after cs_from_serial are written, and the secret
     // ones also while no acknowledged snapshot shows the player in this team.
     const TeamStrings* config_strings = nullptr;
@@ -86,10 +94,13 @@ SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, 
 
 // ---- Decoder (client) ----
 
-// Reads only the id and header (to find the gamestate id and the delta base).
-bool net_read_snapshot_header(const u8* data, u32 size, SnapshotHeader* out);
+// Reads the start of the header: gamestate_id (low byte), tick and delta_tick, to find the delta base. `near_tick`: a tick
+// less than 32768 (8 minutes) from the snapshot's, as the newest one received.
+bool net_read_snapshot_header(const u8* data, u32 size, u32 near_tick, SnapshotHeader* out);
 
 struct SnapshotDecodeInput {
+    u32 near_tick = 0;                               // as for net_read_snapshot_header
+    const SnapshotHeader* base_header = nullptr;     // nullptr: zeros
     const PlayerState* base_player = nullptr;        // nullptr: the default
     grim::Span<const SnapshotEntity> base_entities;  // the frame of header.delta_tick (empty for baselines)
     const NetBaselines* baselines = nullptr;

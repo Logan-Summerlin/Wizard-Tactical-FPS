@@ -16,7 +16,10 @@ namespace grim {
 // ---- Constants ----
 
 inline constexpr u32 kNetHandshakeMagic = 0x4D495247u;  // "GRIM" (little-endian bytes)
-inline constexpr u32 kNetUnreliableHeaderSize = 10;     // type, seq, ack, ack bits, ack delay
+// The header of an unreliable packet: 3 bytes (flags with the type, sequence) while the sender has received nothing, then
+// 6 (acknowledged sequence, its delay) and one more for each byte of the acknowledgement bits in which one is missing.
+inline constexpr u32 kNetMinUnreliableHeaderSize = 3;
+inline constexpr u32 kNetUnreliableHeaderSize = 10;  // at most
 inline constexpr u32 kNetMaxUnreliablePayload = kNetMaxUnreliableSize - kNetUnreliableHeaderSize;
 inline constexpr u32 kNetMaxReliablePayload = kNetMaxMessageSize - 1;
 inline constexpr u32 kNetAckBitCount = 32;   // sequences covered by ack bits
@@ -191,7 +194,16 @@ private:
     void send_hello();
     bool handle_reliable(const u8* data, u32 size, NetMessage* out);
     bool handle_unreliable(const u8* data, u32 size, NetMessage* out);
-    void process_acks(u16 ack, u32 ack_bits, u8 ack_delay_quarter_ms, f64 now);
+    u32 write_unreliable_header(u8* out, u16 sequence, f64 now) const;
+    // The acknowledgement in a packet's header.
+    struct AckBlock {
+        u16 ack = 0;
+        u32 bits = 0;
+        u8 delay_quarter_ms = 0;
+    };
+    void process_acks(const AckBlock& block, f64 now);
+    // Reads a header; returns its size, or 0 when the packet is malformed.
+    static u32 read_unreliable_header(const u8* data, u32 size, u16* sequence, bool* has_ack, AckBlock* ack);
     void resolve_record(SentRecord& record, bool acked);
     // Closes locally: optionally tells the peer, closes the transport peer,
     // records the reason and fills *out with a Disconnected message.

@@ -693,7 +693,8 @@ bool GameWorld::fill_entity_state(u32 index, EntityState& out) const {
         out.maxs[a] = to_i16(e.maxs[static_cast<usize>(a)]);
     }
     out.pos.type = TrajectoryType::Stationary;
-    out.pos.base = e.origin;
+    // Only prediction asks where something at rest is exactly, and only of brush models (PredictionWorld::prepare).
+    if (e.brush_model >= 0) out.pos.base = e.origin;
     if (const PlayerComponent* p = players_.get(index)) {
         out.duck_frac = to_unorm8(p->pm.duck_amount);
         if (p->held_index < p->inventory_count) out.held_item = static_cast<u16>(p->inventory[p->held_index] + 1);

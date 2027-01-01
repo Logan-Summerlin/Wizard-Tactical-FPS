@@ -52,7 +52,7 @@ void hide_enemy_marks(EntityState& e, u8 reader_team) {
 
 // An enemy on the radar only: a dot, and what a teammate would call out.
 void reduce_to_radar(EntityState& e) {
-    e.origin = e.pos.base = snap(e.origin, kRadarGrid);
+    e.origin = snap(e.origin, kRadarGrid);
     e.velocity = Vec3();
     for (f32& a : e.angles) a = 0.0f;
     e.effect_bits &= static_cast<u16>(kEfTeleport | kEfOnGround);
@@ -198,7 +198,7 @@ void Relevancy::view_as(const GameWorld& w, const PlayerState* ps) {
     for (u32 i = 1; i < high_ && told_count_ < kMaxSnapshotEntities; ++i) {
         if (!valid_[i]) continue;
         tier_[i] = tier_of(w, i);
-        if (tier_[i] == Tier::Unknown) continue;
+        if (tier_[i] == Tier::Unknown || i == own_) continue;  // the own player is in the PlayerState
         SnapshotEntity& out = told_[told_count_++];
         out.number = static_cast<u16>(i);
         out.state = states_[i];

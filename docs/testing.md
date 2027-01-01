@@ -10,7 +10,7 @@ test for every bug fixed, and no warnings on GCC 13, Clang 18 and MSVC.
 | `test-sanitize` | the tests with ASan and UBSan | anything that handles memory |
 | `test-replay` | replay goldens, including those on the compiled maps | simulation, spells, movement, bots |
 | `test-render` | screenshots against references, client smoke test, memory check | rendering, client, shaders |
-| `test-net` | `spike_netsim`: ten clients and four bots with lag and loss on two shipped maps | network, prediction, spells |
+| `test-net` | `spike_netsim`: ten clients and four bots with lag and loss on two shipped maps; the traffic of a bot match against its usual value | network, prediction, spells, replicated fields, events |
 | `test-tsan` | ThreadSanitizer on the tests, `spike_netsim` and a server with bots | threads, atomics, audio, network |
 | `test-fuzz` | fuzz every parser | a loader, a decoder, a message |
 | `test-bots` | headless bot matches with balance checks | bots, maps, items, rules |
