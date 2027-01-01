@@ -23,8 +23,8 @@ five maps.
 * **Memory:** about 32 MB for each match.
 * **Mode:** these runs used the sandbox mode. Matches of Sunder, measured later with 40 players, took the same: 3% of
   the core each.
-* **Traffic:** 18.5 kB/s to each player of a Sunder round, counted on the wire: 64 packets a second of 289 bytes, 60 of
-  them headers and encryption. `spike_netsim` and `net_clients` show less, because they do not count those 60.
+* **Traffic:** 15 kB/s to each player while everybody runs and casts, 10 on average over a whole match, counted on the
+  wire: 64 packets a second, 63 bytes of each for headers and encryption. The sums below use the 15.
 * **Two cores for Chicago:** with 20 matches on one core, single ticks took up to 48 ms. The second core is there for
   that.
 * **Not measured:** real players, a rented machine, the public internet, runs longer than a minute.
@@ -48,7 +48,7 @@ What can be added:
 |---|---:|---|
 | [DDoS protection](https://docs.vultr.com/support/platform/billing/how-much-does-ddos-protection-cost) | $10 per server | once the addresses are public |
 | Two dedicated vCPUs in Chicago | $40 instead of $18 | when ticks over 2 ms show up in the log: on shared vCPUs other customers can slow a match |
-| [Traffic](https://docs.vultr.com/support/platform/billing/what-is-the-bandwidth-overage-rate) beyond the plans | $0.01 per GB | the plans and 2 TB free make 18 TB, enough for 370 players day and night. All 500 would use 24.3 TB (500 × 18.5 kB/s × 730 h), about $63 more. Three further $6 servers bring 2 TB each and cost $18 |
+| [Traffic](https://docs.vultr.com/support/platform/billing/what-is-the-bandwidth-overage-rate) beyond the plans | $0.01 per GB | the plans and 2 TB free make 18 TB, enough for 450 players day and night. All 500 would use 19.7 TB (500 × 15 kB/s × 730 h), about $17 more. One further $6 server brings 2 TB |
 
 Alternatives:
 

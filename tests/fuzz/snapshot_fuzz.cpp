@@ -27,6 +27,8 @@ struct Base {
     const PlayerState* player = nullptr;  // null: no base player
     NetBaselines baseline_states;
     const NetBaselines* baselines = nullptr;
+    SnapshotHeader header;  // its counters
+    u32 near_tick = 0;      // the client's newest snapshot
 
     grim::Span<const SnapshotEntity> entities() const { return {frame, count}; }
 };
@@ -53,6 +55,12 @@ void build_base(Reader& in) {
     grim::Rng rng(in.u32());
     const u32 frame_count = in.u8();
     const u32 baseline_count = in.u8();
+    g_base.header = SnapshotHeader{};
+    g_base.near_tick = 100000;
+    if ((flags & 8u) != 0) {
+        g_base.header.cmd_starved = static_cast<u16>(rng.next_below(3));
+        g_base.header.server_frame_us10 = static_cast<u16>(rng.next_below(0x10000));
+    }
     g_base.count = 0;
     if ((flags & 1u) != 0) {
         u32 number = rng.next_below(4);
@@ -76,15 +84,16 @@ void build_base(Reader& in) {
 }
 
 bool decode(const u8* data, u32 size, SnapshotDecodeOutput* out, SnapshotEntity* ents) {
-    const SnapshotDecodeInput di{g_base.player, g_base.entities(), g_base.baselines};
+    const SnapshotDecodeInput di{g_base.near_tick, &g_base.header, g_base.player, g_base.entities(), g_base.baselines};
     return net_read_snapshot(data, size, di, out, ents, kMaxSnapshotEntities);
 }
 
-// Every field but events_complete_tick (net_read_snapshot computes it from the event block).
+// Every field but events_complete_tick (net_read_snapshot computes it from the event block); of gamestate_id the byte that
+// travels.
 bool headers_equal(const SnapshotHeader& a, const SnapshotHeader& b) {
-    return a.gamestate_id == b.gamestate_id && a.tick == b.tick && a.delta_tick == b.delta_tick && a.flags == b.flags &&
-           a.cmd_buffer == b.cmd_buffer && a.cmd_starved == b.cmd_starved && a.cmd_lost == b.cmd_lost &&
-           a.choked == b.choked && a.server_frame_us10 == b.server_frame_us10;
+    return (a.gamestate_id & 0xFFu) == (b.gamestate_id & 0xFFu) && a.tick == b.tick && a.delta_tick == b.delta_tick &&
+           a.flags == b.flags && a.cmd_buffer == b.cmd_buffer && a.cmd_starved == b.cmd_starved &&
+           a.cmd_lost == b.cmd_lost && a.choked == b.choked && a.server_frame_us10 == b.server_frame_us10;
 }
 
 bool frames_equal(const SnapshotEntity* a, const SnapshotEntity* b, u32 count) {
@@ -98,11 +107,12 @@ bool frames_equal(const SnapshotEntity* a, const SnapshotEntity* b, u32 count) {
 // The invariants of a snapshot the decoder accepted.
 void check_decoded(const u8* data, u32 size, const SnapshotDecodeOutput& o, const SnapshotEntity* ents) {
     const SnapshotHeader& h = o.header;
-    check(h.gamestate_id != 0 && h.flags <= 0xFFu);
-    check(h.delta_tick == 0 || (h.delta_tick < h.tick && h.tick - h.delta_tick <= 255));
+    check(h.gamestate_id <= 0xFFu && h.flags <= 0xFu);
+    check(h.delta_tick == 0 || (h.delta_tick < h.tick && h.tick - h.delta_tick < kSnapshotBackup));
     check(h.events_complete_tick < h.tick);
     SnapshotHeader only;
-    check(net_read_snapshot_header(data, size, &only) && headers_equal(only, h));
+    check(net_read_snapshot_header(data, size, g_base.near_tick, &only));
+    check(only.gamestate_id == h.gamestate_id && only.tick == h.tick && only.delta_tick == h.delta_tick);
     check(!o.has_move_vars || move_vars_sane(o.move_vars));
     check(!o.has_rules || rules_sane(o.rules));
     check(o.cs_count <= kMaxSnapshotConfigStrings);
@@ -133,6 +143,7 @@ void check_decoded(const u8* data, u32 size, const SnapshotDecodeOutput& o, cons
 void check_reencode(const SnapshotDecodeOutput& o, const SnapshotEntity* ents) {
     SnapshotEncodeInput e;
     e.header = o.header;
+    e.base_header = &g_base.header;
     e.base_player = g_base.player;
     e.player = &o.player;
     e.base_entities = g_base.entities();
@@ -173,7 +184,7 @@ SnapshotHeader read_header(Reader& in) {
     SnapshotHeader h;
     h.gamestate_id = std::max<u16>(in.u16(), 1);
     h.tick = std::max(in.u32(), 1u);
-    const u32 back = in.u8();
+    const u32 back = in.u8() % 40u;  // also further than a base can be
     h.delta_tick = back ? h.tick - back : 0u;
     h.flags = in.u16();
     h.cmd_buffer = in.u8();
@@ -236,6 +247,8 @@ grim::Span<const SnapshotEntity> read_entities(Reader& in) {
 SnapshotEncodeInput read_encoder_input(Reader& in) {
     SnapshotEncodeInput e;
     e.header = read_header(in);
+    g_base.near_tick = e.header.tick - 1000u + in.u16() % 2000u;
+    e.base_header = &g_base.header;
     const u8 opts = in.u8();
     g_move_vars = MoveVars{};
     if ((opts & kGenMoveVars) != 0) {
@@ -275,12 +288,13 @@ SnapshotEncodeInput read_encoder_input(Reader& in) {
 // The decoded header, settings blocks, config strings and player are the ones the encoder was given.
 void check_fixed_part(const SnapshotEncodeInput& e, const SnapshotEncodeResult& res) {
     SnapshotHeader want = e.header;
-    if (!(want.delta_tick < want.tick && want.tick - want.delta_tick <= 255)) want.delta_tick = 0;
-    u32 flags = want.flags & 0xFFu & ~static_cast<u32>(kSnapMoveVars | kSnapRules | kSnapNoPlayer);
+    if (!(want.delta_tick < want.tick && want.tick - want.delta_tick < kSnapshotBackup)) want.delta_tick = 0;
+    u32 flags = want.flags & static_cast<u32>(kSnapCmdStarved);
     if (e.move_vars) flags |= kSnapMoveVars;
     if (e.rules) flags |= kSnapRules;
     if (!e.player) flags |= kSnapNoPlayer;
     want.flags = static_cast<u16>(flags);
+    if (!snapshot_has_frame_time(want)) want.server_frame_us10 = g_base.header.server_frame_us10;
     check(headers_equal(want, g_out.header) && g_out.header.events_complete_tick == res.events_complete_tick);
 
     // Settings blocks are written raw and delivered sanitised.

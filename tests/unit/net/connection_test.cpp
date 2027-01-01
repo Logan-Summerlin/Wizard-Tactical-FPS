@@ -207,7 +207,7 @@ TEST_CASE("connection: handshake and opaque payloads") {
     u16 sequence = 0;
     REQUIRE(p.client.send_unreliable("cmd", 3, &sequence));
     const Packet packet = p.client_link.take().at(0);
-    CHECK(packet.bytes.size() == kNetUnreliableHeaderSize + 3);
+    CHECK(packet.bytes.size() == kNetMinUnreliableHeaderSize + 3);  // nothing to acknowledge yet
     NetMessage m = deliver(p.server, packet);
     CHECK(m.type == NetMessageType::Unreliable);
     CHECK(m.sequence == sequence);
@@ -251,6 +251,30 @@ TEST_CASE("connection: acks across the wraparound; what leaves the window unackn
     CHECK(p.client.stats().acked_packets == 27 + 33);
 }
 
+TEST_CASE("connection: a header says in few bytes what arrived, and says all of it") {
+    CapturedPair p;
+    p.handshake();
+    const auto header_size = [&] {
+        REQUIRE(p.server.send_unreliable("abc", 3));
+        const Packet packet = p.server_link.take().at(0);
+        CHECK(deliver(p.client, packet).size == 3);
+        return packet.bytes.size() - 3;
+    };
+    p.send_from_client();
+    CHECK(header_size() == kNetUnreliableHeaderSize);  // the packets before the first count as missing
+    for (u32 i = 0; i < kNetAckBitCount; ++i) p.send_from_client();
+    CHECK(header_size() == 6);  // everything arrived
+    const u16 lost = p.send_from_client(false);
+    const u16 next = p.send_from_client();
+    CHECK(header_size() == 7);
+    CHECK(p.client.ack_state(lost) == NetAckState::Pending);
+    CHECK(p.client.ack_state(next) == NetAckState::Acked);
+    for (u32 i = 0; i < 12; ++i) p.send_from_client();
+    p.send_from_client(false);
+    p.send_from_client();
+    CHECK(header_size() == 8);  // one missing in each of two bytes
+}
+
 TEST_CASE("connection: stale and duplicate unreliable packets are dropped and not acked") {
     CapturedPair p(65534);
     p.handshake();
@@ -276,14 +300,16 @@ TEST_CASE("connection: hostile and malformed input") {
     CapturedPair p;
     p.handshake();
     p.acknowledge();
-    CHECK(deliver(p.server, {NetChannel::Unreliable, {1, 2, 3}}).type == NetMessageType::None);
+    CHECK(deliver(p.server, {NetChannel::Unreliable, {1, 2}}).type == NetMessageType::None);
     const Packet garbage{NetChannel::Unreliable, std::vector<u8>(kNetUnreliableHeaderSize, 0xEE)};
     CHECK(deliver(p.server, garbage).type == NetMessageType::None);
-    CHECK(p.server.stats().malformed == 2);
-    // An ack (0x5000) of a sequence that was never sent is ignored; the packet itself is delivered.
-    const Packet forged{NetChannel::Unreliable, {0x81, 0x10, 0, 0, 0x50, 0, 0, 0, 0, 0, 0}};
-    CHECK(deliver(p.server, forged).type == NetMessageType::Unreliable);
+    const Packet cut{NetChannel::Unreliable, {0xF9, 1, 0, 0, 0, 0, 0, 0, 0}};  // announces four bytes and has three
+    CHECK(deliver(p.server, cut).type == NetMessageType::None);
     CHECK(p.server.stats().malformed == 3);
+    // An ack (0x5000) of a sequence that was never sent is ignored; the packet itself is delivered.
+    const Packet forged{NetChannel::Unreliable, {0x81, 0x10, 0, 0, 0x50, 0, 0}};
+    CHECK(deliver(p.server, forged).type == NetMessageType::Unreliable);
+    CHECK(p.server.stats().malformed == 4);
     CHECK(p.server.is_connected());
     // An unknown reliable message closes the connection, and the client hears why.
     NetMessage m = deliver(p.server, {NetChannel::Reliable, {0x7F, 1, 2}});

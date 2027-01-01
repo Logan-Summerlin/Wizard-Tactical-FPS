@@ -22,9 +22,9 @@ namespace game {
 
 // NetConnectionConfig::protocol_version of the game protocol (Hello/Welcome
 // reject other values). Bump on any wire change.
-inline constexpr u32 kNetGameProtocol = 0x53500007u;  // "SP" v7: exact view times, events of the client's own casts
+inline constexpr u32 kNetGameProtocol = 0x53500008u;  // "SP" v8: short headers, no own entity in a snapshot
 
-// Unreliable payload budget (engine/net kNetMaxUnreliablePayload = 1,200 - 10 header bytes).
+// Unreliable payload budget (engine/net kNetMaxUnreliablePayload = 1,200 - 10 header bytes at most).
 inline constexpr u32 kNetGamePayloadBytes = 1190;
 // Largest reliable game message (engine/net kNetMaxReliablePayload).
 inline constexpr u32 kNetGameReliableBytes = 256u * 1024u - 1u;

@@ -40,16 +40,20 @@ ServerFrame capture(const GameWorld& w) {
     return f;
 }
 
-// A delta applied to a wrong base would leave a difference behind.
+// A delta applied to a wrong base would leave a difference behind. The own player comes as the PlayerState only.
 void check_snapshot(const NetClient& c, const ServerFrame& sent) {
     const PlayerState& player = c.server_player();
     REQUIRE(sent.valid[player.slot]);
     CHECK(net_first_difference(player_state_fields(), &player, &sent.players[player.slot]) == nullptr);
     const grim::Span<const SnapshotEntity> got = c.latest_entities();
-    REQUIRE(got.size() == sent.entities.size());
-    for (usize i = 0; i < got.size(); ++i) {
-        CHECK(got[i].number == sent.entities[i].number);
-        CHECK(net_first_difference(entity_state_fields(), &got[i].state, &sent.entities[i].state) == nullptr);
+    REQUIRE(got.size() + 1 == sent.entities.size());
+    usize i = 0;
+    for (const SnapshotEntity& e : sent.entities) {
+        if (e.number == player.entity) continue;
+        REQUIRE(i < got.size());
+        CHECK(got[i].number == e.number);
+        CHECK(net_first_difference(entity_state_fields(), &got[i].state, &e.state) == nullptr);
+        ++i;
     }
 }
 
@@ -188,7 +192,7 @@ TEST_CASE("netsim: snapshots are choked to the lower of the client's rate and th
         CAPTURE(k.client_rate);
         CAPTURE(k.server_cap);
         SimOptions o;
-        o.clients = 2;
+        o.clients = 6;  // enough to tell of that 6000 bytes a second are too few
         o.server_max_rate = k.server_cap;
         Sim sim(o);
         NetClient& c = sim.bots[0]->client();

@@ -6,6 +6,12 @@
 
 namespace grim {
 
+// What each packet takes on the wire beyond the bytes handed to the transport: 28 of IPv4 and UDP and 35 of
+// GameNetworkingSockets, counted at the network interface. ENet needs less.
+inline constexpr u32 kNetWireOverhead = 63;
+// Bytes on the wire, in the same unit as `bytes` and `packets` (a sum, or a rate).
+constexpr f64 net_wire_bytes(f64 bytes, f64 packets) { return bytes + packets * static_cast<f64>(kNetWireOverhead); }
+
 struct NetStats {
     f32 rtt_ms = 0.0f;        // smoothed round-trip time (0 until the first sample)
     f32 jitter_ms = 0.0f;     // smoothed mean deviation of the RTT

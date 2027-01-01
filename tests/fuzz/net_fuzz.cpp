@@ -145,10 +145,9 @@ bool Session::remote_event(u8 op, Reader& in, NetEvent* ev) {
             if (op % 14u == 1) ev->channel = NetChannel::Unreliable;
             break;
         case 2:
-            packet.put(static_cast<u8>(1u | (in.u8() & 0xF0u)));
+            packet.put(static_cast<u8>(1u | (in.u8() & 0xF8u)));
             packet.put(in.u16());
             packet.put(in.u16());
-            packet.put(in.u32());
             packet.put(in.u8());
             packet.put(in.chunk8());
             ev->channel = NetChannel::Unreliable;

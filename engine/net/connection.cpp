@@ -17,20 +17,18 @@ namespace {
 Cvar net_timeout("net_timeout", "10", CVAR_NONE,
                  "Seconds without any packet from the peer before a connection is closed", 0.5f, 3600.0f);
 
-constexpr u8 kUnreliableHasAck = 0x80;  // flag in the first byte of an unreliable packet
-constexpr u8 kPacketTypeMask = 0x0F;
+// The first byte of an unreliable packet: the type, which bytes of the acknowledgement bits follow (the others are all
+// ones: everything arrived), and whether the packet acknowledges anything.
+constexpr u8 kPacketTypeMask = 0x07;
+constexpr u8 kUnreliableAckByte = 0x08;  // the lowest byte's flag; the next three bits are for the other bytes
+constexpr u8 kUnreliableHasAck = 0x80;
+constexpr u32 kAckBytes = kNetAckBitCount / 8;
 constexpr f64 kAckDelayUnit = 0.00025;  // ack delay is sent in quarter milliseconds
 constexpr u32 kSmallFrame = 2048;       // reliable messages up to this size are framed on the stack
 
 void put_u16(u8* p, u16 v) { std::memcpy(p, &v, sizeof(v)); }  // hosts are little-endian (bitstream.h)
-void put_u32(u8* p, u32 v) { std::memcpy(p, &v, sizeof(v)); }
 u16 get_u16(const u8* p) {
     u16 v;
-    std::memcpy(&v, p, sizeof(v));
-    return v;
-}
-u32 get_u32(const u8* p) {
-    u32 v;
     std::memcpy(&v, p, sizeof(v));
     return v;
 }
@@ -191,23 +189,51 @@ bool NetConnection::send_reason_message(u8 type, u32 reason, std::string_view te
     return send_raw(NetChannel::Reliable, buffer, static_cast<u32>(w.size()));
 }
 
+u32 NetConnection::write_unreliable_header(u8* out, u16 sequence, f64 now) const {
+    out[0] = kPacketUnreliable;
+    put_u16(out + 1, sequence);
+    if (!have_remote_) return kNetMinUnreliableHeaderSize;
+    out[0] |= kUnreliableHasAck;
+    put_u16(out + 3, remote_sequence_);
+    const f64 units = (now - remote_receive_time_) / kAckDelayUnit;
+    out[5] = units <= 0.0 ? u8{0} : (units >= 255.0 ? u8{255} : static_cast<u8>(units + 0.5));
+    u32 size = 6;
+    for (u32 i = 0; i < kAckBytes; ++i) {
+        const u8 bits = static_cast<u8>(received_bits_ >> (8 * i));
+        if (bits == 0xFF) continue;
+        out[0] |= static_cast<u8>(kUnreliableAckByte << i);
+        out[size++] = bits;
+    }
+    return size;
+}
+
+u32 NetConnection::read_unreliable_header(const u8* data, u32 size, u16* sequence, bool* has_ack, AckBlock* ack) {
+    if (size < kNetMinUnreliableHeaderSize || (data[0] & kPacketTypeMask) != kPacketUnreliable) return 0;
+    *sequence = get_u16(data + 1);
+    *has_ack = (data[0] & kUnreliableHasAck) != 0;
+    if (!*has_ack) return kNetMinUnreliableHeaderSize;
+    u32 header = 6;
+    for (u32 i = 0; i < kAckBytes; ++i) header += (data[0] & (kUnreliableAckByte << i)) ? 1u : 0u;
+    if (size < header) return 0;
+    ack->ack = get_u16(data + 3);
+    ack->delay_quarter_ms = data[5];
+    ack->bits = 0;
+    u32 at = 6;
+    for (u32 i = 0; i < kAckBytes; ++i) {
+        const u32 bits = (data[0] & (kUnreliableAckByte << i)) ? data[at++] : 0xFFu;
+        ack->bits |= bits << (8 * i);
+    }
+    return header;
+}
+
 bool NetConnection::send_unreliable_packet(const void* payload, u32 size, u16* out_sequence) {
     u8 buffer[kNetMaxUnreliableSize];
     const f64 t = now();
     const u16 sequence = next_sequence_;
-    buffer[0] = static_cast<u8>(kPacketUnreliable | (have_remote_ ? kUnreliableHasAck : 0));
-    put_u16(buffer + 1, sequence);
-    put_u16(buffer + 3, have_remote_ ? remote_sequence_ : 0);
-    put_u32(buffer + 5, have_remote_ ? received_bits_ : 0);
-    u8 ack_delay = 0;
-    if (have_remote_) {
-        const f64 units = (t - remote_receive_time_) / kAckDelayUnit;
-        ack_delay = units <= 0.0 ? 0 : (units >= 255.0 ? 255 : static_cast<u8>(units + 0.5));
-    }
-    buffer[9] = ack_delay;
-    if (size) std::memcpy(buffer + kNetUnreliableHeaderSize, payload, size);
+    const u32 header = write_unreliable_header(buffer, sequence, t);
+    if (size) std::memcpy(buffer + header, payload, size);
 
-    if (!send_raw(NetChannel::Unreliable, buffer, kNetUnreliableHeaderSize + size)) return false;
+    if (!send_raw(NetChannel::Unreliable, buffer, header + size)) return false;
 
     SentRecord& record = sent_[sequence % kNetSentHistory];
     if (record.valid && !record.resolved) resolve_record(record, false);  // 256 packets without an ack
@@ -467,15 +493,17 @@ bool NetConnection::handle_reliable(const u8* data, u32 size, NetMessage* out) {
 bool NetConnection::handle_unreliable(const u8* data, u32 size, NetMessage* out) {
     // Unreliable packets before the handshake completes (or after) are ignored.
     if (state_ != NetConnectionState::Connected) return false;
-    if (size < kNetUnreliableHeaderSize || (data[0] & kPacketTypeMask) != kPacketUnreliable) {
+    u16 sequence = 0;
+    bool has_ack = false;
+    AckBlock ack;
+    const u32 header = read_unreliable_header(data, size, &sequence, &has_ack, &ack);
+    if (header == 0) {
         stats_.on_malformed();
         return false;
     }
-    const bool has_ack = (data[0] & kUnreliableHasAck) != 0;
-    const u16 sequence = get_u16(data + 1);
     const f64 t = now();
     last_receive_time_ = t;
-    if (has_ack) process_acks(get_u16(data + 3), get_u32(data + 5), data[9], t);
+    if (has_ack) process_acks(ack, t);
     if (state_ != NetConnectionState::Connected) return false;  // a delivery callback closed us
 
     if (have_remote_) {
@@ -495,16 +523,17 @@ bool NetConnection::handle_unreliable(const u8* data, u32 size, NetMessage* out)
     remote_sequence_ = sequence;
     remote_receive_time_ = t;
 
-    const u32 payload = size - kNetUnreliableHeaderSize;
+    const u32 payload = size - header;
     if (payload == 0) return false;  // keepalive
     out->type = NetMessageType::Unreliable;
     out->sequence = sequence;
-    out->data = data + kNetUnreliableHeaderSize;
+    out->data = data + header;
     out->size = payload;
     return true;
 }
 
-void NetConnection::process_acks(u16 ack, u32 ack_bits, u8 ack_delay_quarter_ms, f64 now) {
+void NetConnection::process_acks(const AckBlock& block, f64 now) {
+    const u16 ack = block.ack;
     if (!any_sent_) return;
     const u16 last_sent = static_cast<u16>(next_sequence_ - 1u);
     if (net_sequence_newer(ack, last_sent)) {
@@ -512,12 +541,12 @@ void NetConnection::process_acks(u16 ack, u32 ack_bits, u8 ack_delay_quarter_ms,
         return;
     }
     for (i32 i = -1; i < static_cast<i32>(kNetAckBitCount); ++i) {
-        if (i >= 0 && (ack_bits & (1u << i)) == 0) continue;
+        if (i >= 0 && (block.bits & (1u << i)) == 0) continue;
         const u16 sequence = static_cast<u16>(ack - 1 - i);  // i == -1 -> ack itself
         SentRecord& record = sent_[sequence % kNetSentHistory];
         if (!record.valid || record.sequence != sequence || record.resolved) continue;
         if (i < 0) {
-            f64 rtt = (now - record.send_time) - static_cast<f64>(ack_delay_quarter_ms) * kAckDelayUnit;
+            f64 rtt = (now - record.send_time) - static_cast<f64>(block.delay_quarter_ms) * kAckDelayUnit;
             if (rtt < 0.0) rtt = 0.0;
             stats_.on_rtt_sample(rtt);
         }

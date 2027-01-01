@@ -114,6 +114,75 @@ TEST_CASE("protocol: entities that do not fit a snapshot follow in the next ones
     check_same_set(client, next);
 }
 
+TEST_CASE("protocol: the header of a snapshot is short and arrives whole") {
+    SnapshotHeader base;
+    base.cmd_starved = 7;
+    base.choked = 65535;
+    base.server_frame_us10 = 42;
+    const auto sent = [&](const SnapshotHeader& h, u32 near_tick) {
+        SnapshotEncodeInput in;
+        in.header = h;
+        in.base_header = &base;
+        in.events_from_tick = in.events_through_tick = h.tick - 1;
+        SnapshotIo io;
+        io.write(in);
+        SnapshotDecodeInput din;
+        din.near_tick = near_tick;
+        din.base_header = &base;
+        io.read(din);
+        const SnapshotHeader& got = io.out->header;
+        CHECK(got.gamestate_id == (h.gamestate_id & 0xFF));
+        CHECK(got.tick == h.tick);
+        CHECK(got.delta_tick == h.delta_tick);
+        CHECK(got.flags == (h.flags | kSnapNoPlayer));
+        CHECK(got.cmd_buffer == h.cmd_buffer);
+        CHECK(got.cmd_starved == h.cmd_starved);
+        CHECK(got.cmd_lost == h.cmd_lost);
+        CHECK(got.choked == h.choked);
+        CHECK(got.server_frame_us10 == h.server_frame_us10);
+        CHECK(got.events_complete_tick == h.tick - 1);
+        SnapshotHeader start;
+        REQUIRE(net_read_snapshot_header(io.bytes.data(), io.sent.bytes, near_tick, &start));
+        CHECK(start.tick == h.tick);
+        CHECK(start.delta_tick == h.delta_tick);
+        return io.sent.bytes;
+    };
+    SnapshotHeader h = base;
+    h.gamestate_id = 0x1234;
+    h.tick = 200010;
+    h.delta_tick = 200005;
+    h.cmd_buffer = 2;
+    const u32 usual = sent(h, 200009);
+    CHECK(usual <= 8);  // with an empty player, no events and no entities
+    // The full tick follows from any the client knows nearby, in both directions and over every boundary.
+    for (const u32 tick : {1u, 65535u, 65536u, 0x7FFFFFFFu, 0xFFFFFFFFu}) {
+        for (const i32 distance : {0, 1, 31, 30000, -30000}) {
+            CAPTURE(tick);
+            CAPTURE(distance);
+            h.tick = tick;
+            h.delta_tick = 0;
+            sent(h, tick - static_cast<u32>(distance));
+        }
+    }
+    // The frame time comes with the first snapshots of each half second, whatever it is; the others take the base's.
+    h.tick = 200010;
+    h.delta_tick = 200005;
+    CHECK(sent(h, 200009) == usual);
+    h.delta_tick = 199999;
+    CHECK(sent(h, 200009) == usual + 2);
+    h.tick = 200000;
+    h.cmd_buffer = 15;  // and more than four bits hold
+    sent(h, 200000);
+    h.cmd_buffer = 255;
+    h.cmd_starved = 8;
+    h.cmd_lost = 1;
+    h.choked = 0;
+    h.server_frame_us10 = 65535;
+    h.flags = kSnapCmdStarved;
+    h.delta_tick = h.tick - (kSnapshotBackup - 1);
+    CHECK(sent(h, 200000) > usual);
+}
+
 TEST_CASE("protocol: of too many events the kills and hits go first, then the newest") {
     std::vector<GameEvent> events;
     for (u32 i = 0; i < 200; ++i) {

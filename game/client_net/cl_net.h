@@ -255,7 +255,7 @@ public:
     const EntityState& entity(u32 i) const { return interp_[i]; }
     // Server time (ticks) at which remote entities are rendered.
     f64 interpolation_tick() const { return interp_tick_; }
-    // Newest snapshot's entities (not interpolated), own player included.
+    // Newest snapshot's entities (not interpolated), own player excluded.
     grim::Span<const SnapshotEntity> latest_entities() const;
     u32 latest_snapshot_tick() const { return newest_tick_; }
 
@@ -291,6 +291,7 @@ private:
     grim::Status load_gamestate_map();
     void handle_config_strings(const u8* data, u32 size);
     void handle_snapshot(const u8* data, u32 size, f64 now);
+    void queue_events(const SnapshotDecodeOutput& out);
     void apply_config_string(const NetConfigString& string);
     void reconcile(const Frame& frame);
     void note_prediction_error(u32 ack, u32 kind, f32 err);

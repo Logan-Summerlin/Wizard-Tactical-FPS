@@ -175,11 +175,15 @@ class Tasks:
         self.tool("replay.py")
 
     def test_net(self) -> None:
-        """Real server, real items, two shipped maps: the gate of spike_netsim on connections, prediction and tick time."""
+        """Real server, real items, two shipped maps: the gate of spike_netsim on connections, prediction and tick time,
+        and the traffic of a bot match against its usual value."""
         self.build()
         self.content()
         tree = self.dir(self.a.preset)
-        for name in ("ashford_keep", "frostmere_harbor"):
+        # kB/s per player. The bytes do not depend on the machine: lower the value when a change saves traffic.
+        for name, traffic in (("ashford_keep", 9.8), ("frostmere_harbor", 10.0)):
+            step(tree / "bin" / "spike_netsim", "--match", "--seconds", 240, "--lag", 30, "--loss", 1, "--expect",
+                 traffic, "--basedir", tree / "base", "--content", "content", "--map", name)
             step(tree / "bin" / "spike_netsim", "--clients", 10, "--seconds", 20, "--lag", 50, "--loss", 2, "--behavior",
                  "mix", "--bots", 4, "--basedir", tree / "base", "--content", "content", "--map", name)
 

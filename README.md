@@ -41,7 +41,7 @@ To play without building, get a [playtest release](PLAYTESTING.md).
 | host a server | [tools/package/HOSTING.md](tools/package/HOSTING.md) |
 | host for several regions: machines, cost, setup | [docs/hosting-regions.md](docs/hosting-regions.md) |
 | see how players will create and find matches | [docs/online-play-plan.md](docs/online-play-plan.md), a plan |
-| see how a match will need half the traffic | [docs/network-traffic-plan.md](docs/network-traffic-plan.md), a plan |
+| see where the network traffic goes and what could still save some | [docs/network-traffic-plan.md](docs/network-traffic-plan.md), a plan, partly built |
 | start another game on the engine | [examples/sandbox](examples/sandbox/README.md) |
 
 ## Repository

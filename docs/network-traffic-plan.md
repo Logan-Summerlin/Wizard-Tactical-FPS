@@ -1,12 +1,39 @@
 # Plan: half the network traffic of a match
 
-**Status:** a proposal, nothing of it is built. The sizes of today are measured; the sizes after each step are computed
-from the same matches ([section 6](#6-how-this-was-measured)).
+**Status:** steps 0, 1 and 3 are built ([what they gave](#what-steps-0-1-and-3-gave)). Steps 2, 4, 5, 6 and 7 are
+**shelved**: designed below, not scheduled. "Today" in this document is the state before the first step, commit
+`5950e89`. Its sizes are measured; the sizes after each step were computed from the same matches ([section
+6](#6-how-this-was-measured)).
 
 **In short:** a server sends each player 13 kB/s in a whole match and 21 kB/s while everybody runs and casts. Most of
 that is said twice, said again after it has arrived, or packed too wide. Five changes to the encoding remove 49% of a
 whole match and 62% of the busy case. The game keeps its 64 snapshots a second and nobody sees anything later. A sixth
 change sends fewer packets to players who are not near a fight; with it a whole match needs 60% less.
+
+## What steps 0, 1 and 3 gave
+
+| kB/s on the wire, per player | Before | After | |
+|---|---:|---:|---:|
+| Whole match, five maps | 13.3 | 10.0 | −25% |
+| Busiest 1% of its seconds | 29.9 | 24.2 | −19% |
+| Busy, ten clients over UDP, Ashford Keep | 20.4 | 14.5 | −29% |
+| Busy, ten clients over UDP, Frostmere Harbor | 20.9 | 15.5 | −26% |
+| Client to server | 6.7 | 6.5 | −4% |
+
+60 ms round trip and 1% loss, 64 packets a second in both directions as before. The goal of half is not reached; that
+takes the shelved steps.
+
+**The game is the same.** The builds before and after played the same matches against a simulated network: 1,120
+combinations of ping (0 to 300 ms), jitter (to 40 ms), loss (to 20%), duplicated packets and frame rate (15 to 500), on
+eight maps, with Sunder bots, movement, casts aimed at the picture, deaths and restarts. Every tick of the server and
+everything each client showed in every frame was compared bit for bit. With room for everything in each packet there was
+no difference.
+
+With the real limit of 1,200 bytes one remains. A packet that was too full now holds more, so a dropped item or the
+spark of an impact comes a packet or more earlier. Which of several sounds or sparks gets the last place can change too,
+and whoever touches a character whose place now comes in time is predicted against the newer place. In 350 ordinary
+matches, with up to 150 ms and 5% loss, no frame differed; it took heaps of items and ten players in one place, or heavy
+loss.
 
 ## 1. The goal
 
@@ -73,7 +100,7 @@ Each step stands alone, can be released alone and is measured before the next on
 
 kB/s per player, each row with all steps above it.
 
-### Step 0: count the traffic
+### Step 0: count the traffic (built)
 
 Without this nobody can tell whether a step worked, and a doubling has gone unnoticed before
 ([engine-audit-work.md](engine-audit-work.md)).
@@ -84,7 +111,7 @@ Without this nobody can tell whether a step worked, and a doubling has gone unno
   fixed seed the byte counts are the same on every machine, so unlike timings they can be a gate in CI.
 * `test-net` fails when the traffic is more than 5% above a committed value. Each later step lowers that value.
 
-### Step 1: say nothing twice
+### Step 1: say nothing twice (built)
 
 * `Relevancy::view_as` leaves out the player's own entity. `NetClient::interpolate` skips it and the client draws the
   player from `PlayerState`. Its tier must stay `Seen`, because events ask for it.
@@ -93,7 +120,7 @@ Without this nobody can tell whether a step worked, and a doubling has gone unno
 
 **Tests:** `relevancy_test`, prediction on a mover, `test-render`.
 
-### Step 2: events in two copies
+### Step 2: events in two copies (shelved)
 
 Today an event is repeated in every snapshot until one that carried it is acknowledged: about five times at 60 ms, more
 with a higher ping.
@@ -110,15 +137,15 @@ with a higher ping.
 Order (kills before footsteps) and the filter of `tell_event` stay as they are. **Watch for:** packets lost in a row.
 **Tests:** every kill and damage event arrives exactly once at 5, 10 and 20% loss and with bursts of lost packets.
 
-### Step 3: short headers
+### Step 3: short headers (built)
 
-* **Connection, 10 → 6 bytes:** one bit replaces the 32 acknowledgement bits while all of them are set.
+* **Connection, 10 → 6 bytes:** of the 32 acknowledgement bits only the bytes in which one is missing are sent.
 * **Snapshot, 18 → about 5 bytes:** the low bits of the tick and of the gamestate id; the command buffer in 4 bits;
-  the counters (starved, lost, choked) only when they change; the server's frame time four times a second.
+  the counters (starved, lost, choked) only when they change; the server's frame time twice a second.
 
 **Tests:** `connection_test` with loss, reordering and wrapping numbers; `net_fuzz` and `snapshot_fuzz`.
 
-### Step 4: tighter characters
+### Step 4: tighter characters (shelved)
 
 * Send the position as the difference from where the last acknowledged snapshot and its speed would put the character.
   That is usually a few eighths of a unit: 6 bits instead of 20. The precision stays 1/8 unit.
@@ -131,7 +158,7 @@ Order (kills before footsteps) and the filter of `tell_event` stay as they are. 
 **Watch for:** the speed also moves the boxes of others in the prediction. Errors of kind `character` may not increase;
 if they do, keep 1/8 u/s within touching distance. **Tests:** `net_fields_test`, `latency_test`, `snapshot_fuzz`.
 
-### Step 5: "as you predicted"
+### Step 5: "as you predicted" (shelved)
 
 The client calculates its own movement bit for bit like the server: of 68,306 commands compared, 97% gave exactly the
 same state. Today the server sends the result all the same, as raw 32-bit numbers.
@@ -146,7 +173,7 @@ The server never takes anything from the client: a false hash only spoils the li
 and statuses are sent as now. **Tests:** loss of the packet with the hash, a teleport, a death, a push by another
 player, a false hash.
 
-### Step 6: half the packets away from a fight
+### Step 6: half the packets away from a fight (shelved)
 
 In a whole match 49% of the time no enemy, projectile or hit concerns a player: freeze time (28%), being dead, or
 walking across the map. Then a snapshot every second tick is enough. The server decides anew each tick, for each client:
@@ -165,7 +192,7 @@ snapshot while they come every second tick.
 of jitter and 5% loss), and the peek table must not move. If either fails, use it only in the freeze time and for the
 dead.
 
-### Step 7: client to server
+### Step 7: client to server (shelved)
 
 * Pack commands: view time and number relative to the last snapshot, directions in two bits, and the older two as
   differences. With the hash of step 5 a packet shrinks from 105 to 94 bytes.
@@ -179,7 +206,8 @@ dead.
 
 ## 4. Order and decisions
 
-1. **Steps 0, 1 and 3 first.** They are small and safe.
+1. **Steps 0, 1 and 3 first.** They are small and safe. *Done; the rest is shelved. The order below holds if it is
+   taken up again.*
 2. **Then 2, 4 and 5.** Measure. With people playing, this may already be half.
 3. **Step 6 only if the measurement calls for it.** It is the one step that could be felt.
 4. **Step 7 last,** or never if only the server's bill counts.
@@ -187,10 +215,10 @@ dead.
 For every step: `dev.py lint`, `test`, `test-sanitize`, `test-net` and `test-fuzz`; the tick stays below 2 ms on
 average; netcode.md is updated, fair-play.md too where a client is told something else.
 
-**What it is worth.** At the 18.5 kB/s of the [hosting plan](hosting-regions.md), 500 players day and night use 24.3 TB
-a month. If that shrinks like the busy case, it is about 9 TB after step 5: well within the 18 TB that are included, and
-the $63 for more traffic are gone. It does *not* fit more matches on a machine, because there the processor is the
-limit, at about 20 matches a core. Players on weak connections gain most: the busiest seconds shrink by more than half.
+**What it is worth.** At the 15 kB/s of the [hosting plan](hosting-regions.md), 500 players day and night use 19.7 TB a
+month. With steps 2, 4 and 5 it would be about 10 TB, well within the 18 TB that are included, which saves $17. It does
+*not* fit more matches on a machine, because there the processor is the limit, at about 20 matches a core. Players on
+weak connections gain most: the busiest seconds shrink by more than half.
 
 ## 5. The attached analysis, compared with our game
 
@@ -232,7 +260,8 @@ repository.
 
 **With a higher ping the gain grows:** busy at 150 ms and 2% loss it is 25.6 → 8.4 kB/s after step 5 (−67%).
 
-**Not covered:** no step was built, so what it does to the picture, to prediction and to the processor is open. Steps 2
-and 4 leave out some small costs, such as the numbers of the events; expect a few bytes more. Step 5 assumes that 97% of
-the states agree, as in the load test. The saving for dead and frozen players in step 7 is calculated, not counted.
-No person has played in any of these matches, and bots stand still more than people: measure a real match with step 0.
+**Not covered:** the sizes after each step were computed before any was built, so what steps 2, 4, 5, 6 and 7 do to the
+picture, to prediction and to the processor is open. Steps 2 and 4 leave out some small costs, such as the numbers of
+the events; expect a few bytes more. Step 5 assumes that 97% of the states agree, as in the load test. The saving for
+dead and frozen players in step 7 is calculated, not counted. No person has played in any of these matches, and bots
+stand still more than people: measure a real match with step 0.
