@@ -344,7 +344,7 @@ void hook_player_death(GameWorld& w, EntityHandle victim, const DamageInfo& info
     const i32 kslot = w.player_slot(info.attacker);
     PlayerComponent* k = kslot >= 0 && kslot != vslot ? w.player(static_cast<u32>(kslot)) : nullptr;
     const ArchetypeTable& t = sv_archetypes();
-    if (k && k->alive && k->team != v.team) {
+    if (k && k->alive && k->health > 0.0f && k->team != v.team) {
         const ArchetypeDef* a = t.from_player(k->archetype);
         if (a && a->passive.heal_on_kill > 0.0f && k->health < a->passive.heal_max_health) {
             k->health = grim::min(a->passive.heal_max_health, k->health + a->passive.heal_on_kill);

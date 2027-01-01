@@ -19,16 +19,17 @@ A client sends commands (view, movement, buttons), orders (buy, sell, drop, team
 | speed, fly, teleport, no-clip | the server runs the movement from the commands, one command per tick; more commands wait and are then dropped, copies are ignored |
 | cast without charges, faster, out of a wall, through a wall | casts, charges, cooldowns, origin, spread, hits and damage come from the server's world |
 | no spread, or aim that allows for it | the spread follows from the match seed. A dedicated server draws a new secret seed for every world (`sv_seed 0`); it is written only into the recording |
-| shoot where an enemy was (*backtrack*) | the moment a cast is judged at must fit what the client has seen: not older than the snapshots it has acknowledged, but for the play of its clock and its jitter; the interpolation delay is at most 3 ticks and cannot change from shot to shot; never more than `sv_maxunlag` |
-| lag on purpose | a silent client repeats its last command for 16 ticks, then stands; what it holds back arrives too late and is dropped. Steady latency gains what it gains an honest player, up to `sv_maxunlag` |
+| shoot where an enemy was (*backtrack*) | the moment a cast is judged at must fit what the client has seen: not older than the snapshots it has acknowledged, but for the interpolation (3 ticks at most), the play of its clock and its jitter; it never goes back from one command to the next; never more than `sv_maxunlag`, and never more than `sv_maxunlag_cover` for a target who has reached cover |
+| lag on purpose | a silent client repeats its last command for 16 ticks, then stands; what it holds back arrives too late and is dropped. Steady latency gains nothing: a peek is not better with it, and who is behind a wall for a tenth of a second is safe from any ping ([netcode.md](netcode.md#4-high-latency)) |
 | gold by leaving and joining again | the gold of a leaver stays with the team and goes to whoever joins next |
 | floods, malformed or replayed messages | 256 packets and 10 orders a second; what exceeds that is dropped, and a client that goes on is disconnected. Lengths, ranges and ids are checked, and every decoder is fuzzed |
 | another build, other definitions, an edited map | refused when joining. This finds mistakes, it is no proof of an honest client |
 
-`net_clients` and `status` print a *record* of each client, and the log has it when a client leaves: what was late or
-lost, which the network does to everybody, and what had to be corrected or refused. View times are corrected for an
-honest client in less than one command of a hundred even on a bad connection; malformed or flooding messages only come
-from a broken or modified one.
+`net_clients` and `status` print a *record* of each client, and the log has it when a client leaves: how old the pictures
+were that its shots were judged by, what was late or lost, which the network does to everybody, and what had to be
+corrected or refused. View times are corrected for an honest client in less than one command of a hundred even on a bad
+connection, but for a computer that draws fewer than about 20 pictures a second: there it is most of them. Malformed or
+flooding messages only come from a broken or modified one.
 
 ## 2. What a client can know
 
@@ -113,5 +114,5 @@ What no server can prevent: a program that aims with human errors at an enemy wh
 screen telling where enemies are, a brighter picture. Known limits of this game: projectiles, thrown items, dropped
 items, fields and minions follow the PVS and not the finer test; Barriers are public; a solid
 brush counts as a wall even when its faces are not drawn; fog hides nothing from a modified client; ENet is not encrypted; a recording does
-not hold `sv_unlag` and `sv_maxunlag`, so play it with the settings of the match; the random numbers of spells are
+not hold `sv_unlag`, `sv_maxunlag` and `sv_maxunlag_cover`, so play it with the settings of the match; the random numbers of spells are
 quick, not cryptographic; a listen server is as honest as its host.

@@ -68,7 +68,9 @@ struct GameEvent {
     i32 iparam = 0;
     f32 fparam = 0.0f;
     f32 fparam2 = 0.0f;
-    u32 pad[2] = {};
+    // The command of `entity`'s player whose cast this shows (cast_events.h), told to that player only; 0: none.
+    u32 command = 0;
+    u32 pad = 0;
 };
 static_assert(std::is_trivially_copyable_v<GameEvent>, "GameEvent must be POD");
 static_assert(sizeof(GameEvent) == 64, "GameEvent layout");

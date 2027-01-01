@@ -40,6 +40,7 @@ struct ClientFrame {
     grim::Span<const GameEvent> events;  // events due this frame (tick order)
     f64 server_time = 0.0;               // seconds of world time being shown
     u32 server_tick = 0;
+    u32 player_tick = 0;       // the tick `player` stands at, ahead of server_tick by prediction: for its own timers
     bool first_person = true;  // draw the viewmodel (not in the free camera)
     // Dead in Sunder: the camera follows a living teammate in first person
     // (spectated = their entity index, 0 = none; cl_main.cpp chooses).

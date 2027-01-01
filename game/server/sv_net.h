@@ -60,7 +60,7 @@ struct NetServerClientInfo {
     u64 cmds_overflow = 0;      // dropped because the buffer exceeded sv_cmd_maxbuffer
     u64 cmds_rejected = 0;      // time travel (tick in the future) or stale gamestate
     u64 cmds_clamped = 0;       // values sanitised, or a view time going backwards
-    u64 cmds_view_clamped = 0;  // view times and interpolation delays the client cannot have had
+    u64 cmds_view_clamped = 0;  // view times the client cannot have had
     u64 messages_flooded = 0;   // beyond what a client may send (dropped)
     u32 cmd_buffer = 0;         // current buffer depth
     f64 cmd_buffer_avg = 0.0;   // average depth after the tick's command was taken

@@ -102,8 +102,7 @@ constexpr u8 item_select_for_slot(ItemSlot slot) {
 }
 
 // The inventory index `item_select` chooses among `count` items, or a value >= count when it chooses none. `slots` holds
-// the slot of each carried item. Shared by the server (GameWorld::select_item) and client prediction so both agree;
-// the client does not know `last_held` and passes `count`.
+// the slot of each carried item. Shared by the server (GameWorld::select_item) and client prediction so both agree.
 u32 inventory_select_index(const ItemSlot* slots, u32 count, u32 held, u32 last_held, u8 item_select);
 inline constexpr f32 kItemDeploySeconds = 0.5f;  // from the selection of an item to its first cast
 // Sort key of an inventory slot: primary, secondary, melee, utility, objective.

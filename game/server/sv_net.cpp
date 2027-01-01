@@ -69,11 +69,10 @@ constexpr u32 kMaxRepeatedCmds = 16;  // a client that sends nothing keeps its l
 constexpr u32 kMaxHandshakesPerAddress = 4;  // connections of one address that have not said Hello yet ...
 constexpr f64 kHandshakeSeconds = 3.0;       // ... and how long one may take
 constexpr f64 kRateBurstSeconds = 0.25;
-// How far the view time of a command may lie behind the newest snapshot its client has acknowledged: the client's clock
-// runs smoothly behind the snapshots, by as much as their arrival varies.
-constexpr u32 kViewLagTicks = 4;
+// How far the view time of a command may lie behind the newest snapshot its client has acknowledged: the interpolation
+// delay, and that the client's clock runs smoothly behind the snapshots, by as much as their arrival varies.
+constexpr u32 kViewLagTicks = kMaxInterpTicks + 4;
 constexpr u32 kViewJitterTicks = 4;        // ... and at most this much more on a connection that jitters
-constexpr u32 kInterpHoldCmds = 64;        // commands between two changes of a client's interpolation delay
 constexpr f64 kPacketsPerSecond = 256;     // a client sends one packet per command ...
 constexpr f64 kOrdersPerSecond = 10;       // ... and an order (buy, drop, ready, rcon) when its player gives one
 constexpr f64 kOrderBurst = 32;            // a buy script gives several at once
@@ -129,8 +128,6 @@ struct SvClient {
     u16 gamestate_id = 0;  // id of the last gamestate sent
     // Begin parameters.
     u32 rate = kDefaultRate;
-    u8 interp_ticks = 2;   // the interpolation delay its commands may claim ...
-    u32 interp_since = 0;  // ... and the command that chose it
     u32 snapshot_interval = 1;
     f64 rate_tokens = 0.0;
     // Commands.
@@ -140,7 +137,6 @@ struct SvClient {
     bool started = false;
     u32 last_executed = 0;
     UserCmd last_cmd{};
-    u32 last_cmd_tick = 0;
     bool starved_this_tick = false;
     u32 repeated_cmds = 0;  // ticks in a row without a new command
     u32 seen_tick = 0;      // the newest snapshot the client has acknowledged: what its player can have seen
@@ -281,7 +277,6 @@ void reset_commands(SvClient& c) {
     c.started = false;
     c.last_executed = 0;
     c.last_cmd = UserCmd{};
-    c.last_cmd_tick = 0;
     c.starved_this_tick = false;
     c.repeated_cmds = 0;
     c.seen_tick = 0;
@@ -310,9 +305,22 @@ void remove_player(NetServerState& s, SvClient& c) {
     c.slot = -1;
 }
 
+// How far back the shots of the client's player were judged.
+void log_rewinds(const NetServerState& s, const SvClient& c) {
+    const SpellWorld* spells = s.world && c.slot >= 0 ? sv_spell_world(*s.world) : nullptr;
+    if (!spells) return;
+    const RewindRecord& r = spells->rewinds[c.slot];
+    if (r.shots == 0 || r.player != s.world->player_handle(static_cast<u32>(c.slot))) return;
+    constexpr f64 kTickMs = 1000.0 / grim::kTickRate;
+    grim::log_info(
+        "net: rewinds of client %u '%s': %u shots, %.0f ms back on average, %.0f ms at most; %u of a moment beyond "
+        "sv_maxunlag; %u targets had reached cover",
+        c.index, c.name.c_str(), r.shots, r.ticks * kTickMs / r.shots, r.most * kTickMs, r.beyond_limit, r.in_cover);
+}
+
 // What the server had to do with a client's messages, for `net_clients` and for the log when the client leaves: the
 // network's part, which honest clients have too, and what only a broken or modified client sends.
-void log_client_record(const SvClient& c) {
+void log_client_record(const NetServerState& s, const SvClient& c) {
     const NetServerClientInfo& i = c.info;
     const grim::NetStats& n = c.conn.stats();
     const auto count = [](u64 v) { return static_cast<unsigned long long>(v); };
@@ -324,10 +332,11 @@ void log_client_record(const SvClient& c) {
         static_cast<double>(n.loss_in_pct), count(i.cmds_executed), count(i.cmds_starved), count(i.cmds_lost),
         count(i.cmds_overflow), count(i.cmds_clamped), count(i.cmds_view_clamped), count(i.cmds_rejected),
         count(i.cmd_packets_malformed), count(i.messages_flooded));
+    log_rewinds(s, c);
 }
 
 void free_client(NetServerState& s, SvClient& c) {
-    if (c.info.cmds_executed > 0) log_client_record(c);
+    if (c.info.cmds_executed > 0) log_client_record(s, c);
     remove_player(s, c);
     c.conn.reset();
     c.state = ClientState::Free;
@@ -380,6 +389,7 @@ void send_gamestate(NetServerState& s, SvClient& c) {
     info.rules = w.rules();
     info.item_count = w.items().count() < kCsMaxItems ? w.items().count() : kCsMaxItems;
     const SpellWorld* spells = sv_spell_world(w);
+    info.spells_hash = spells ? spells->spells.sim_hash() : 0;
     for (u32 i = 0; i < info.item_count && i < kCsMaxItems; ++i) {
         const ItemDef& def = w.items().at(i);
         const ItemSpellDef* spell = spells ? spells->spells.item(static_cast<u16>(i)) : nullptr;
@@ -442,8 +452,6 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
         c.name.assign(w.player(static_cast<u32>(c.slot))->name.view());
     }
     c.rate = b.rate < kMinRate ? kMinRate : (b.rate > kMaxRate ? kMaxRate : b.rate);
-    c.interp_ticks = grim::min(b.interp_ticks, kMaxInterpTicks);
-    c.interp_since = 0;
     const u32 server_rate = s.snapshot_rate();
     u32 want = b.snapshot_rate == 0 ? server_rate : b.snapshot_rate;
     if (want > server_rate) want = server_rate;
@@ -460,27 +468,15 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
 }
 
 // What a command says about the moment its player saw decides where lag compensation finds the enemies, so it has to
-// agree with what the client can have seen: snapshots it has acknowledged, with an interpolation delay that stays.
-// `age`: how many newer commands came in the same packet. Returns whether something had to be changed.
-bool bind_view_time(SvClient& c, UserCmd& cmd, u32 age) {
-    bool changed = false;
-    if (cmd.interp_ticks != c.interp_ticks) {
-        const bool held = c.interp_since != 0 && cmd.command_number - c.interp_since < kInterpHoldCmds;
-        if (cmd.interp_ticks > kMaxInterpTicks || held) {
-            cmd.interp_ticks = c.interp_ticks;
-            changed = true;
-        } else {
-            c.interp_ticks = cmd.interp_ticks;
-            c.interp_since = cmd.command_number;
-        }
-    }
+// agree with what the client can have seen: the snapshots it has acknowledged. `age`: how many newer commands came in
+// the same packet. Returns whether the time had to be changed.
+bool bind_view_time(const SvClient& c, UserCmd& cmd, u32 age) {
     const f32 jitter = c.conn.stats().jitter_ms * static_cast<f32>(grim::kTickRate) / 1000.0f;
     const u32 lag = kViewLagTicks + age + static_cast<u32>(grim::clamp(jitter, 0.0f, f32{kViewJitterTicks}));
-    if (cmd.tick + lag < c.seen_tick) {
-        cmd.tick = c.seen_tick - lag;
-        changed = true;
-    }
-    return changed;
+    if (cmd.tick + lag >= c.seen_tick) return false;
+    cmd.tick = c.seen_tick - lag;
+    cmd.view_fraction = 0;
+    return true;
 }
 
 // Inserts a validated command into the sorted buffer. `age`: how many newer ones came in the same packet.
@@ -846,14 +842,14 @@ void feed_commands(NetServerState& s, GameWorld& w) {
             if (c.have_executed && cmd.command_number != c.last_executed + 1) {
                 st.cmds_lost += cmd.command_number - c.last_executed - 1;
             }
-            if (c.have_executed && cmd.tick < c.last_cmd_tick) {
-                cmd.tick = c.last_cmd_tick;  // view time never goes backwards
+            if (c.have_executed && usercmd_view_time(cmd) < usercmd_view_time(c.last_cmd)) {
+                cmd.tick = c.last_cmd.tick;  // view time never goes backwards
+                cmd.view_fraction = c.last_cmd.view_fraction;
                 ++st.cmds_clamped;
             }
             c.last_executed = cmd.command_number;
             c.have_executed = true;
             c.last_cmd = cmd;
-            c.last_cmd_tick = cmd.tick;
             ++st.cmds_executed;
             c.repeated_cmds = 0;
             w.set_player_cmd(static_cast<u32>(c.slot), cmd);
@@ -1277,7 +1273,7 @@ void NetServer::print_status() {
             static_cast<double>(n.choke_pct), static_cast<unsigned long long>(c.info.cmds_executed),
             static_cast<unsigned long long>(c.info.cmds_starved), static_cast<unsigned long long>(c.info.cmds_lost),
             c.cmd_count);
-        log_client_record(c);
+        log_client_record(s, c);
     }
 }
 

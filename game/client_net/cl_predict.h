@@ -11,6 +11,7 @@
 #include "game/shared/net_snapshot.h"
 #include "game/shared/player_step.h"
 #include "game/shared/pmove.h"
+#include "game/shared/spell_cast.h"
 #include "game/shared/usercmd.h"
 
 namespace game {
@@ -29,6 +30,7 @@ struct PredictParams {
     const GameRules* rules = nullptr;
     const PlayerItem* items = nullptr;  // by item id
     u32 item_count = 0;
+    const SpellTable* spells = nullptr;  // the server's definitions; nullptr: casts are not predicted
 };
 
 class PredictionWorld {
@@ -78,9 +80,10 @@ private:
 };
 
 // Runs one command on `ps` the way the server runs it for the player. `exec_tick` is the server tick the command is
-// expected to run on. Returns PredictFlags; `events` (nullable) receives pmove's events.
+// expected to run on. Returns PredictFlags; `events` (nullable) receives pmove's events, `step` what the held item did
+// (empty when casts are not predicted).
 u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd, u32 exec_tick, PredictionWorld& world,
-                      const PredictParams& params, PmoveEvents* events);
+                      const PredictParams& params, PmoveEvents* events, SpellStepResult* step);
 
 // Noclip movement as the server applies it (cheats).
 void predict_noclip_move(PmoveState& pm, const UserCmd& cmd);

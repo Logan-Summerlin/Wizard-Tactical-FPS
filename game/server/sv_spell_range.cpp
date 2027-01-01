@@ -58,7 +58,6 @@ public:
         UserCmd c{};
         c.command_number = ++cmd_number_;
         c.tick = w_.tick();
-        c.interp_ticks = 0;
         usercmd_set_angles(c, view);
         c.buttons = buttons;
         c.item_select = item_select;

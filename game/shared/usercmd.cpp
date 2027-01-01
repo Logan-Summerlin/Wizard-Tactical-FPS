@@ -47,7 +47,7 @@ bool usercmd_sanitize(UserCmd& cmd) {
 bool usercmd_equal(const UserCmd& a, const UserCmd& b) {
     return a.command_number == b.command_number && a.tick == b.tick && a.pitch == b.pitch && a.yaw == b.yaw &&
            a.forward == b.forward && a.side == b.side && a.up == b.up && a.fire_fraction == b.fire_fraction &&
-           a.buttons == b.buttons && a.item_select == b.item_select && a.interp_ticks == b.interp_ticks;
+           a.buttons == b.buttons && a.item_select == b.item_select && a.view_fraction == b.view_fraction;
 }
 
 u64 usercmd_hash(const UserCmd& cmd, u64 seed) {
@@ -68,7 +68,7 @@ u64 usercmd_hash(const UserCmd& cmd, u64 seed) {
     put(cmd.fire_fraction, 1);
     put(cmd.buttons, 2);
     put(cmd.item_select, 1);
-    put(cmd.interp_ticks, 1);
+    put(cmd.view_fraction, 1);
     return grim::hash_bytes(bytes, n, seed);
 }
 

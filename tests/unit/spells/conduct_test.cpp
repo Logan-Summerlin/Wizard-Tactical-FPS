@@ -106,8 +106,7 @@ struct Range : stest::Sim {
         if (number % aim.frame_ticks == 0 || aim.silent || aim.snap || aim.lock) sent_ = v;
         const auto put = [&](u32 slot, UserCmd c) {
             c.command_number = number;
-            c.tick = w->tick();
-            c.interp_ticks = kInterp;
+            c.tick = w->tick() - kInterp;
             w->set_player_cmd(slot, c);
         };
         ++number;

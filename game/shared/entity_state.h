@@ -219,7 +219,9 @@ struct PlayerState {
     u16 flags = 0;                           // EntityFlags subset: kEntNoclip, kEntGod, kEntBot, kEntDead
     u16 kills = 0;
     u16 deaths = 0;
-    u16 pad = 0;
+    u8 last_held_index = 0xFF;  // the item "last item" goes back to (0xFF none)
+    u8 pad = 0;
+    f32 recharge_scale = 1.0f;  // recharge times x this (an archetype's passive)
     PlayerSpellState spell;
     // Game modes (Sunder): gold, PlayerModeFlags, scoreboard assists.
     u16 gold = 0;
@@ -230,6 +232,6 @@ struct PlayerState {
 static_assert(std::is_trivially_copyable_v<PlayerState>, "PlayerState must be POD");
 static_assert(std::is_standard_layout_v<PlayerState>, "PlayerState must be standard layout");
 static_assert(sizeof(PlayerSpellState) == 68, "PlayerSpellState: explicit padding only");
-static_assert(sizeof(PlayerState) == 316, "PlayerState: explicit padding only");
+static_assert(sizeof(PlayerState) == 320, "PlayerState: explicit padding only");
 
 }  // namespace game

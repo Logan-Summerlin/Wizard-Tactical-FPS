@@ -170,7 +170,7 @@ void draw_statuses(const ClientFrame& frame, f32 ch) {
     if (!p.alive) return;
     f32 x = 12.0f;
     for (const Shown& sh : kShown) {
-        if (!status_active(p.status_end_tick, sh.status, frame.server_tick)) continue;
+        if (!status_active(p.status_end_tick, sh.status, frame.player_tick)) continue;
         grim::draw2d_text(hs().ui, x, y, sh.label, sh.color, 1.0f, grim::TEXT_SHADOW);
         x += 64.0f;
     }
@@ -196,7 +196,7 @@ void draw_item(const ClientFrame& frame, f32 cw, f32 ch) {
     grim::draw2d_rect(cw - w - 17.0f, y - 21.0f, w + 10.0f, 52.0f, rgba8(12, 12, 16, 130));
     text_right(s.ui, cw - 12.0f, y - 18.0f, name, rgba8(230, 220, 190));
     text_right(s.big, cw - 12.0f, y, text, rgba8(250, 240, 210));
-    const u32 tick = frame.server_tick;
+    const u32 tick = frame.player_tick;
     if (p.spell.recharge_end_tick > tick) {
         text_right(s.ui, cw - 12.0f, y + 12.0f, "recharging", rgba8(255, 200, 90));
     } else if (p.item_switch_tick > tick) {

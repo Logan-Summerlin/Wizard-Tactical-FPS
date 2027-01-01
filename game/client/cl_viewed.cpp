@@ -19,12 +19,12 @@ ViewedCharacter own_character(const ClientFrame& f) {
     if (ps.held_index >= ps.inventory_count || ps.held_index >= kMaxInventory) return v;
     v.item = ps.inventory[ps.held_index];
     const ItemSpellDef* def = spell_def_of(f, v.item);
-    const i32 cast = def ? spell_channel_cast(*def, ps.spell, sub_ticks(f.server_tick)) : -1;
+    const i32 cast = def ? spell_channel_cast(*def, ps.spell, sub_ticks(f.player_tick)) : -1;
     if (cast >= 0) v.channel = &def->cast[cast];
     if (def && spell_item_has_channel(*def)) return v;  // fuel refills without a recharge
-    if (ps.spell.recharge_end_tick > f.server_tick) {
+    if (ps.spell.recharge_end_tick > f.player_tick) {
         v.recharge_seconds =
-            static_cast<f32>(ps.spell.recharge_end_tick - f.server_tick) / static_cast<f32>(grim::kTickRate);
+            static_cast<f32>(ps.spell.recharge_end_tick - f.player_tick) / static_cast<f32>(grim::kTickRate);
     } else {
         v.recharge_due = ps.spell.charges[ps.held_index] == 0 && ps.spell.reserve[ps.held_index] > 0;
     }

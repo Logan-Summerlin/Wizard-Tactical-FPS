@@ -677,6 +677,16 @@ private:
     TickStats stats_;
     SunderState sunder_;
 
+    // Whoever is killed by the cast of another player's command dies when every player's command of the tick has run:
+    // of two casts in one tick both count, not that of the lower slot. Until then they have no health left.
+    struct CastDeath {
+        EntityHandle victim;
+        DamageInfo info;
+    };
+    CastDeath cast_deaths_[kMaxPlayers];
+    u32 cast_death_count_ = 0;
+    EntityHandle casting_;  // the player whose command casts now
+
     u32 fire_depth_ = 0;  // fire_targets recursion guard
     bool playback_ = false;
 

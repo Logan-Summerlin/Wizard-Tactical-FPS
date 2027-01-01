@@ -22,7 +22,7 @@ namespace game {
 
 // NetConnectionConfig::protocol_version of the game protocol (Hello/Welcome
 // reject other values). Bump on any wire change.
-inline constexpr u32 kNetGameProtocol = 0x53500006u;  // "SP" v6: strings in the words of a team, dated by tick
+inline constexpr u32 kNetGameProtocol = 0x53500007u;  // "SP" v7: exact view times, events of the client's own casts
 
 // Unreliable payload budget (engine/net kNetMaxUnreliablePayload = 1,200 - 10 header bytes).
 inline constexpr u32 kNetGamePayloadBytes = 1190;
@@ -67,7 +67,6 @@ enum NetGameDisconnect : u32 {
 struct NetBegin {
     u16 gamestate_id = 0;
     u32 rate = kDefaultRate;  // client `rate` cvar (bytes/s; the server clamps)
-    u8 interp_ticks = 2;      // cl_interp_ratio
     u8 snapshot_rate = 64;    // requested snapshots per second (the server clamps to sv_snapshotrate)
 };
 u32 net_write_begin(const NetBegin& msg, u8* out, u32 capacity);
@@ -126,6 +125,7 @@ struct NetGamestateInfo {
     grim::FixedString<32> build_id = GAME_BUILD_ID;
     u32 protocol = kNetGameProtocol;
     u32 sim_version = 0;   // kGameSimVersion of the server
+    u64 spells_hash = 0;   // SpellTable::sim_hash of the server: a client with other definitions predicts no casts
     u16 gamestate_id = 0;  // never 0 on the wire; increments per map load / restart
     u16 tick_rate = 64;
     u32 server_tick = 0;        // world tick when the gamestate was built

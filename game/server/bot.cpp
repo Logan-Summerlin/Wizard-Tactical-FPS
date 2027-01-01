@@ -107,7 +107,6 @@ UserCmd BotBrain::base_cmd(const GameWorld& world, f32 pitch, f32 yaw) {
     c.command_number = ++command_number_;
     c.tick = world.tick();
     usercmd_set_angles(c, grim::Angles(pitch, yaw, 0.0f));
-    c.interp_ticks = 2;
     yaw_ = yaw;
     return c;
 }

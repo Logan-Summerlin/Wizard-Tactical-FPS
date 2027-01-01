@@ -325,6 +325,7 @@ bool Relevancy::tell_damage(const GameWorld& w, GameEvent* e) const {
 bool Relevancy::tell_event(const GameWorld& w, const GameEvent& event, GameEvent* out) const {
     *out = event;
     GameEvent* e = out;
+    if (!is_own(e->entity)) e->command = 0;  // only the caster's client compares it with what it has shown
     if (is_own(e->entity) && e->type != GameEventType::Mode) return true;
     switch (e->type) {
         case GameEventType::LightStyle: return true;

@@ -83,17 +83,18 @@ TEST_CASE("lag compensation: the history keeps one second and interpolates") {
     CHECK(h->frame_count() == 1);
 }
 
-TEST_CASE("lag compensation: target time = the command's tick - interp + fire fraction, capped by sv_maxunlag") {
-    UserCmd c{};
-    auto target = [&](u32 cmd_tick, u8 interp, f32 max_unlag, u32 fraction) {
-        c.tick = cmd_tick;
-        c.interp_ticks = interp;
+TEST_CASE("lag compensation: target time = what the player saw + fire fraction, capped by sv_maxunlag") {
+    auto target = [&](f64 view_time, f32 max_unlag, u32 fraction) {
+        UserCmd c{};
+        usercmd_set_view_time(c, view_time);
+        CHECK(usercmd_view_time(c) == Approx(view_time));
         return LagCompensator::target_time(c, 1000, max_unlag, 1000 * 256 + fraction);
     };
-    CHECK(target(1000, 2, 0.2f, 128) == Approx(998.5f));
-    CHECK(target(900, 2, 0.2f, 0) == Approx(1000.0f - 12.8f));  // 100 ticks of latency: capped at 0.2 s
-    CHECK(target(900, 2, 0.0f, 0) == Approx(1000.0f));
-    CHECK(target(1010, 0, 0.2f, 0) == Approx(1000.0f));  // a command from the future is not rewound
+    CHECK(target(998.25, 0.2f, 0) == Approx(998.25));
+    CHECK(target(998.25, 0.2f, 64) == Approx(998.5));
+    CHECK(target(900.0, 0.2f, 0) == Approx(1000.0 - 12.8));  // 100 ticks of latency: capped at 0.2 s
+    CHECK(target(900.0, 0.0f, 0) == Approx(1000.0));
+    CHECK(target(1010.0, 0.2f, 0) == Approx(1000.0));  // a command from the future is not rewound
 }
 
 TEST_CASE("lag compensation: rewind builds the past hit boxes, restore drops them") {
@@ -102,9 +103,12 @@ TEST_CASE("lag compensation: rewind builds the past hit boxes, restore drops the
     CharacterHitboxModel model;
     model.load_builtin();
     fill_history(*h, 1000, 1063);
-    CHECK_FALSE(lc->rewind(*h, model, 1063.0f, 99));  // the present
+    const RewoundWorld open(*lc);  // no brushes: nobody is in cover
+    const LagCompCover cover{&open, Vec3(0, 0, 64), 1057.0};
+    CHECK_FALSE(lc->rewind(*h, model, 1063.0f, 99, cover));  // the present
     CHECK_FALSE(lc->active());
-    REQUIRE(lc->rewind(*h, model, 1040.5f, 7));  // entity 7 is the shooter: left out
+    REQUIRE(lc->rewind(*h, model, 1040.5f, 7, cover));  // entity 7 is the shooter: left out
+    CHECK(lc->covered() == 0);
     CHECK(lc->active());
     REQUIRE(lc->count() == 1);
     CHECK(lc->entity(0) == 40);
@@ -149,7 +153,7 @@ TEST_CASE("lag compensation: a bolt at what the client saw 8 ticks ago hits a st
         REQUIRE(ServerSpellTraceWorld::live_boxes(*t.w, *t.sw->hitboxes, dummy, now));
         CHECK(grim::length(now.boxes[0].center - then.boxes[0].center) > 8.0f);  // moved more than a head
         t.look_at(shooter, then.boxes[0].center);
-        t.cmds[shooter].interp_ticks = kLag;
+        t.view_lag[shooter] = kLag;
         t.tap(shooter, kButtonCast);
         bool headshot = false;
         for (const GameEvent& e : t.w->events()) {
@@ -159,6 +163,63 @@ TEST_CASE("lag compensation: a bolt at what the client saw 8 ticks ago hits a st
         CHECK(t.sw->stats.rewinds == (on ? 1u : 0u));
     }
     unlag->reset();
+}
+
+TEST_CASE("lag compensation: who went behind a wall more than sv_maxunlag_cover ago is not hit where they were") {
+    constexpr u32 kLag = 12;  // the shooter sees the world of 0.19 s ago
+    stest::MapBuilder b;
+    b.room(Vec3(-1024, -1024, 0), Vec3(1024, 1024, 256));
+    b.world_box(Vec3(0, 0, 0), Vec3(32, 600, 256));
+    b.spawn(Vec3(-300, -100, 40));
+    b.spawn(Vec3(200, -300, 40));
+    grim::Cvar* cover = grim::cvar_find("sv_maxunlag_cover");
+    REQUIRE(cover);
+    struct Case {
+        u32 hidden_ticks;  // how long the target has been behind the wall
+        const char* limit;
+        bool hit;
+    };
+    for (const Case& c : {Case{0, "0.1", true}, Case{4, "0.1", true}, Case{7, "0.1", false}, Case{7, "0.2", true},
+                          Case{4, "0", false}}) {
+        CAPTURE(c.hidden_ticks);
+        CAPTURE(std::string(c.limit));
+        cover->set(c.limit);
+        stest::Sim t(b.build());
+        const u32 shooter = t.add("shooter", Vec3(-300, -100, 40));
+        const u32 target = t.add("target", Vec3(200, -300, 40));
+        t.give(shooter, "stormcaller_staff");
+        t.give(target, "dagger");
+        t.cmds[target] = gtest::cmd(90.0f, 0.0f, 127);
+        const u32 entity = GameWorld::player_entity_index(target);
+        const auto in_view = [&] {
+            CharacterHitboxSet set;
+            REQUIRE(ServerSpellTraceWorld::live_boxes(*t.w, *t.sw->hitboxes, entity, set));
+            for (u32 i = 0; i < set.count; ++i) {
+                if (!t.w->collision()
+                         .trace(t.eye(shooter), set.boxes[i].center, Vec3(), Vec3(), grim::gbsp::kMaskShot)
+                         .hit())
+                    return true;
+            }
+            return false;
+        };
+        for (u32 i = 0; i < 200 && in_view(); ++i) t.run();
+        REQUIRE_FALSE(in_view());
+        if (c.hidden_ticks) t.run(c.hidden_ticks);
+        LagCompRecord rec;
+        REQUIRE(t.sw->history.sample(entity, t.w->entities().handle_of(entity).value,
+                                     static_cast<f64>(t.w->tick() - kLag), &rec));
+        CharacterHitboxSet then;
+        t.sw->hitboxes->place(static_cast<HitboxPose>(rec.pose), rec.feet, rec.yaw, then);
+        const f32 before = t.health(target);
+        t.look_at(shooter, then.boxes[0].center);
+        t.view_lag[shooter] = kLag;
+        t.run();
+        t.look_at(shooter, then.boxes[0].center, kButtonCast);
+        t.view_lag[shooter] = kLag + 1;  // the same moment
+        t.run();
+        CHECK((t.health(target) < before) == c.hit);
+    }
+    cover->reset();
 }
 
 TEST_CASE("lag compensation: the history holds the pose of a crouched and of a dead player as traces see them") {

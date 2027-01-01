@@ -31,6 +31,7 @@
 #include "game/client/cl_viewmodel_anim.h"
 #include "game/client/cl_viewmodel_motion.h"
 #include "game/client/cl_voice.h"
+#include "game/client_net/cl_own_shots.h"
 #include "game/server/minion_defs.h"
 #include "game/server/sv_minions.h"
 #include "game/shared/effect_events.h"
@@ -58,6 +59,7 @@ constexpr u32 kMaxSummonedModels = 16;
 constexpr u32 kNamedModels = 6;  // models the server names: the barriers (Arcane, Ice Wall, Bulwark), the minions
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
+constexpr u32 kMaxShownEntities = kOwnShotEntityBase + kMaxOwnShots;  // the server's and the own projectiles
 // Units ahead of the focus at which the own first-person beam starts, and the scale of its width and jitter: seen along
 // the view from the focus, a full-width beam would cover the screen; a thin one leaves the focus on screen and runs to
 // the crosshair.
@@ -109,7 +111,7 @@ struct ViewmodelCache {
 };
 
 struct ViewState {
-    EntityPresentation ents[kMaxEntities];
+    EntityPresentation ents[kMaxShownEntities];
     // Brush models the client has hidden in the world renderer. Kept per model, not per entity presentation: a hidden
     // func_wall that leaves the PVS drops its presentation, and must still be shown again when it comes back.
     u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
@@ -140,8 +142,9 @@ struct ViewState {
     bool vm_pose_valid = false;
     bool inspect_was_down = false;
     ViewmodelMotion vm_motion;
-    u32 projectile_fx_pending[kMaxEntities / 32] = {};  // projectile entities whose flight fx came from an event
-    grim::FxId projectile_fx_id[kMaxEntities] = {};
+    u32 projectile_fx_pending[kMaxShownEntities / 32 + 1] =
+        {};  // projectile entities whose flight fx came from an event
+    grim::FxId projectile_fx_id[kMaxShownEntities] = {};
     f32 frame_seconds = 0.0f;
     grim::AudioListener listener;     // of the frame drawn last
     f32 fog_cover = 0.0f;             // 0..1: how deep the camera is inside an unparted fog field this frame
@@ -1114,7 +1117,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
     s.listener = grim::audio_listener_from_angles(view.origin, view.angles);
     s.fog_cover = 0.0f;
     for (const EntityState& es : frame.entities) {
-        if (es.number >= kMaxEntities) continue;
+        if (es.number >= kMaxShownEntities) continue;
         EntityPresentation& p = s.ents[es.number];
         if (p.handle != es.handle) {
             drop_presentation(p);
@@ -1170,7 +1173,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
         const PlayerState& ps = frame.player;
         if (ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory)
             me.held_item = ps.inventory[ps.held_index];
-        if (ps.spell.recharge_end_tick > frame.server_tick) me.effect_bits |= kEfSpellRecharging;
+        if (ps.spell.recharge_end_tick > frame.player_tick) me.effect_bits |= kEfSpellRecharging;
         me.mins[2] = static_cast<i16>(pmove_hull_mins(frame.player.pm).z);
         me.duck_frac = static_cast<u8>(grim::clamp(frame.player.pm.duck_amount, 0.0f, 1.0f) * 255.0f);
         if (frame.player.pm.ground_model != -1) me.effect_bits |= kEfOnGround;

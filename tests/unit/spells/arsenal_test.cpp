@@ -131,7 +131,7 @@ TEST_CASE("arsenal: a stream tick hits every character in its cone once: range, 
     t.give(caster, "hellfire_censer");
     const CastDef& cd = t.def("hellfire_censer").cast[0];
     t.look_at(caster, Vec3(400, 0, 60), kButtonCast);
-    t.cmds[caster].interp_ticks = 2;  // a client 2 ticks behind
+    t.view_lag[caster] = 2;
     t.run();
     const f32 lost_near = 100.0f - t.health(near);
     const f32 lost_far = 100.0f - t.health(far);

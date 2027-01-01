@@ -152,11 +152,12 @@ principles of the arsenal:
 | Equipment | Ward, Ward + Hood, Sealing Sigil (Wardens) |
 
 **The cast step** (`spell_step`) is a pure function of definitions, player state and command, run by the server after
-movement and by the client for prediction. The server then executes the shots:
+movement and by the client for prediction. What a cast looks and sounds like is built from its result in
+`game/shared/cast_events.cpp`, for both. The server then executes the shots:
 
 | Delivery | Behaviour worth knowing |
 |---|---|
-| `hitscan`, `cone`, `melee` | rewound to what the caster saw (lag compensation); hitscan penetrates thin brushes by surface resistance |
+| `hitscan`, `cone`, `melee` | rewound to what the caster saw, less far for a target who has reached cover ([lag compensation](netcode.md#4-high-latency)); hitscan penetrates thin brushes by surface resistance |
 | `beam`, `stream` | channels; a stream hits everyone in its cone in clear sight once per tick, damage falling with distance |
 | `projectile` | not lag compensated; may splash, ricochet (`bounces`), carry an `aura`, leave a `field`, pass through characters |
 | `thrown` | wound up while held, thrown on release: primary long, alternate short, both medium; goes off by its `fuse` |

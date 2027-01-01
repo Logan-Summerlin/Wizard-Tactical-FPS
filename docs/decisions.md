@@ -27,6 +27,11 @@ the same commit.
 |---|---|
 | 64 Hz fixed tick with sub-tick cast times | 1/64 s is exact in binary; casts feel independent of the tick |
 | Authoritative server, delta snapshots, prediction, lag compensation by kind of spell | Fair hits at normal latencies, nothing decided by a client |
+| Rewind has two limits: 0.2 s in the open, 0.1 s for a target who has reached cover | One limit of 0.2 s killed people 0.2 s after they had passed a corner. 0.25 s in the open would let a ping of 200 ms hit moving heads; the game is for less than 60 ms, so the one with the high ping bears it |
+| A command names the moment its player saw to 1/256 of a tick, not a number of interpolation ticks | Up to a tick of error is a head's width at running speed |
+| No rewind and no head start for projectiles; the caster sees their own at once | The target must be able to dodge what they see |
+| One interpolation delay of two ticks, not one that adapts | Measured to 30 ms of jitter and 5% loss: at most one picture in a thousand froze. More delay would show enemies later to everyone |
+| Two casts of one tick both count | Else the slot number would decide a duel |
 | Everything goes through the netcode, also offline | One client code path, exercised by every game |
 | GameNetworkingSockets by default, ENet for private tests | Encryption and address checks without writing them |
 | Demos record inputs, not states | Small, and every demo is a determinism test |

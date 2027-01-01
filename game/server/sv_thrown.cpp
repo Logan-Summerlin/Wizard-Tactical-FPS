@@ -324,6 +324,7 @@ void combat_spawn_thrown(SpellWorld& sw, EntityHandle caster, const ItemSpellDef
         ev->iparam = static_cast<i32>(shot.predict_id);
         ev->fparam = cd.speed * shot.power;
         ev->fparam2 = cd.projectile_fx.scale;
+        ev->command = shot.command_number;
     }
     ++sw.stats.projectiles;
 }

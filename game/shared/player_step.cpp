@@ -20,6 +20,13 @@ void player_move(PmoveState& pm, const UserCmd& cmd, f32 item_speed, const u32* 
     pmove_run(pm, in, vars, world, events);
 }
 
+void player_leap(PmoveState& pm, Vec3 aim, f32 speed) {
+    pm.velocity += aim * -speed;
+    pm.flags &= ~static_cast<u32>(kPmOnGround);
+    pm.ground_model = -1;
+    pm.ground_brush = -1;
+}
+
 u8 player_zoom_press(u8 zoom, u8 levels) { return zoom >= levels ? u8{0} : static_cast<u8>(zoom + 1u); }
 
 void player_predict_zoom(PlayerSpellState& state, const UserCmd& cmd, u8 held_code, bool deployed, u8 levels) {

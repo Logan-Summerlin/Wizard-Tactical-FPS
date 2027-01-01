@@ -184,7 +184,7 @@ inline game::UserCmd read_cmd(Reader& in) {
     c.fire_fraction = in.u8();
     c.buttons = in.u16();
     c.item_select = in.u8();
-    c.interp_ticks = in.u8();
+    c.view_fraction = in.u8();
     return c;
 }
 

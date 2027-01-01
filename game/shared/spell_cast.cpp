@@ -269,20 +269,20 @@ void emit_shots(CastStep& step, ShotSource& src, u32 k, u64 t, bool first) {
         s.power = step.power;
         s.origin = src.eye;
         s.aim = fwd;
-        s.dir = spell_spread_dir(fwd, right, up, spread, src.rng);
+        s.dir = step.params.seed_known ? spell_spread_dir(fwd, right, up, spread, src.rng) : fwd;
         ++out->shot_count;
     }
 }
 
 // Moves the drift on after a cast: one point along the pattern, a random wander once the pattern
 // has ended, or the view kick of a cast without a pattern.
-void advance_drift(const CastDef& cd, const DriftPattern* dp, grim::Rng& rng, PlayerSpellState& st) {
+void advance_drift(const CastDef& cd, const DriftPattern* dp, bool seed_known, grim::Rng& rng, PlayerSpellState& st) {
     if (dp && dp->count > 0) {
         const u32 i = st.drift_index;
         if (i + 1 < dp->count) {
             st.drift_pitch += dp->up[i + 1] - dp->up[i];
             st.drift_yaw += dp->right[i + 1] - dp->right[i];
-        } else {
+        } else if (seed_known) {
             st.drift_pitch += rng.range_f32(-dp->wander, dp->wander);
             st.drift_yaw += rng.range_f32(-dp->wander, dp->wander);
         }
@@ -321,7 +321,7 @@ void do_cast(CastStep& step, ShotSource& src, u32 k, u64 t, bool trigger) {
         st.drift_yaw = dp->right[0];
     }
     emit_shots(step, src, k, t, first);
-    advance_drift(cd, dp, src.rng, st);
+    advance_drift(cd, dp, step.params.seed_known, src.rng, st);
     out->events |= kStepCast;
     out->cast = static_cast<u8>(k);
     ++out->casts;

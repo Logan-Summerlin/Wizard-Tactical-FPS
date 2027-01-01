@@ -107,6 +107,39 @@ TEST_CASE("world spells: splash falloff, line of sight, ward, self damage and kn
     CHECK(t.events(kSpellEvExplosion) == 1);
 }
 
+TEST_CASE("world spells: two players who kill each other in one tick both die, in any slot; the dead cast nothing") {
+    MapBuilder b;
+    b.room(Vec3(-512, -512, 0), Vec3(512, 512, 256));
+    b.spawn(Vec3(-200, 0, 40));
+    b.spawn(Vec3(200, 0, 40));
+    for (const bool same_tick : {true, false}) {
+        CAPTURE(same_tick);
+        Sim t(b.build());
+        const u32 low = t.add("low", Vec3(-200, 0, 40), kTeamWardens);
+        const u32 high = t.add("high", Vec3(200, 0, 40), kTeamCovenant);
+        t.give(low, "warden_wand");
+        t.give(high, "warden_wand");
+        t.p(low).health = t.p(high).health = 1.0f;
+        t.look_at(low, t.eye(high), kButtonCast);
+        t.look_at(high, t.eye(low));
+        if (same_tick) t.cmds[high].buttons = kButtonCast;
+        t.run();
+        u32 deaths = 0;
+        for (const GameEvent& e : t.w->events()) deaths += e.type == GameEventType::Kill ? 1u : 0u;
+        CHECK(deaths == (same_tick ? 2u : 1u));
+        CHECK(t.p(low).alive == !same_tick);
+        CHECK(t.p(low).kills == 1);
+        CHECK_FALSE(t.p(high).alive);
+        CHECK(t.p(high).kills == (same_tick ? 1 : 0));
+        if (same_tick) continue;
+        // One tick later is too late.
+        t.look_at(high, t.eye(low), kButtonCast);
+        t.run();
+        CHECK(t.p(low).health == 1.0f);
+        CHECK(t.events(kSpellEvCast) == 0);
+    }
+}
+
 TEST_CASE("world spells: a direct fireball burns for 12 over 3 s; bolts hit the aimed hit group of the model boxes") {
     MapBuilder b;
     b.room(Vec3(-1024, -512, 0), Vec3(1024, 512, 512));
@@ -158,7 +191,7 @@ namespace {
 
 // Final state hash of a scripted 12 s spell fight on the range map with the built-in definitions (two casters, lag
 // compensation, fireball jumps): the same on every compiler.
-constexpr u64 kGoldenSpellHash = 0xafe38b4b621b04e3ull;
+constexpr u64 kGoldenSpellHash = 0x8cfb11f974098689ull;
 
 // Two players "a" and "b" fight for 12 s in `w`.
 void scripted_fight(GameWorld& w) {
@@ -171,12 +204,12 @@ void scripted_fight(GameWorld& w) {
         if (t == 0) a.item_select = 2;
         if (t == 400) a.item_select = 3;
         a.fire_fraction = static_cast<u8>(t * 29);
-        a.interp_ticks = 3;
         UserCmd b = stest::cmd(static_cast<f32>(t % 90) - 45.0f, t % 150 < 20 ? 89.0f : 0.0f, 0, 0,
                                (t % 75) == 3 ? static_cast<u16>(kButtonCast | kButtonJump) : 0);
         if (t == 500) b.buttons |= kButtonAlt;
         a.command_number = b.command_number = t + 1;
-        a.tick = b.tick = w.tick();
+        a.tick = w.tick() - 3;  // a client 3 ticks behind
+        b.tick = w.tick();
         w.set_player_cmd(0, a);
         w.set_player_cmd(1, b);
         w.run_tick();
@@ -216,10 +249,9 @@ TEST_CASE("world spells: casting, projectiles, explosions and lag compensation n
         if (t == 200) c.item_select = 1;  // fireball staff
         if (t == 450) c.item_select = 3;  // hex wand
         if (t % 9 == 0) c.buttons |= kButtonAlt;
-        c.interp_ticks = 4;
         c.fire_fraction = static_cast<u8>(t * 13);
         c.command_number = t + 1;
-        c.tick = w->tick();
+        c.tick = w->tick() - 4;  // a client 4 ticks behind
         grim::mem_begin_frame();
         w->set_player_cmd(0, c);
         w->run_tick();

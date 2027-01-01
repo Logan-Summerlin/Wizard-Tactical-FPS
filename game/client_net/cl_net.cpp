@@ -96,6 +96,7 @@ struct NetClient::Frame {
 struct NetClient::CmdSlot {
     bool valid = false;
     u8 flags = 0;
+    u32 shown = 0;  // the events of its cast step that were shown at once (shown_bit)
     u32 exec_tick = 0;
     UserCmd cmd{};
     PlayerState state;  // as predicted when the command was made: what the player saw, never overwritten by a replay
@@ -119,7 +120,34 @@ struct NetClient::Impl {
     u8 reliable[64] = {};
     VfsMapProvider vfs;
     f64 now = 0.0;
+    SpellStepResult step;  // of the command predicted last
+    CastEvents cast;
 };
+
+namespace {
+
+// The bit of an event of a cast step in CmdSlot::shown.
+u32 shown_bit(const GameEvent& e) {
+    switch (e.type) {
+        case GameEventType::Spell: return 1u << grim::min<u32>(e.flags & kSpellEvKindMask, 29u);
+        case GameEventType::Sound: return 1u << 30;
+        case GameEventType::Fx: return 1u << 31;
+        default: return 0;
+    }
+}
+
+// Whether the server's cast step gave another result than the prediction. The drift is not compared: past its pattern
+// it wanders by the match's seed, which the client does not know.
+bool cast_step_differs(const PlayerSpellState& a, const PlayerSpellState& b) {
+    for (u32 i = 0; i < kMaxInventory; ++i) {
+        if (a.charges[i] != b.charges[i] || a.reserve[i] != b.reserve[i]) return true;
+    }
+    return a.next_cast() != b.next_cast() || a.recharge_end_tick != b.recharge_end_tick ||
+           a.charge_start_tick != b.charge_start_tick || a.cast_seq != b.cast_seq || a.flags != b.flags ||
+           a.zoom != b.zoom;
+}
+
+}  // namespace
 
 // ---- Lifetime ----
 
@@ -269,10 +297,13 @@ void NetClient::reset_game_state() {
     window_flags_ = 0;
     error_open_ = false;
     window_server_input_ = false;
+    cast_error_open_ = false;
+    own_shots_.clear();
     correction_start_ = Vec3();
     correction_time_ = 0.0;
     interp_count_ = 0;
     last_interp_tick_ = -1.0;
+    shown_tick_ = 0.0;
     view_ = LocalView{};
 }
 
@@ -436,10 +467,14 @@ void NetClient::handle_gamestate(const u8* data, u32 size) {
     }
     pworld_.set_collision(&collision_);
     reset_game_state();
+    spells_match_ = spells_ && spells_->sim_hash() == info.spells_hash;
+    if (spells_ && !spells_match_) {
+        grim::log_warn("client %s: the server has other spell definitions: own casts show when it confirms them",
+                       config_.name.c_str());
+    }
     NetBegin b;
     b.gamestate_id = info.gamestate_id;
     b.rate = config_.rate;
-    b.interp_ticks = config_.interp_ticks;
     b.snapshot_rate = config_.snapshot_rate;
     const u32 n = net_write_begin(b, impl_->reliable, sizeof(impl_->reliable));
     if (n == 0 || !impl_->conn.send_reliable(impl_->reliable, n)) {
@@ -584,6 +619,9 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
         }
         impl_->pending[(impl_->pending_head + impl_->pending_count) % kEventQueue] = e;
         ++impl_->pending_count;
+        if (e.type == GameEventType::Spell && (e.flags & kSpellEvKindMask) == kSpellEvProjectile && already_shown(e)) {
+            own_shots_.confirm(e);
+        }
     }
     if (!events_tick_valid_ || out.header.events_complete_tick > events_played_tick_) {
         events_played_tick_ = out.header.events_complete_tick;
@@ -683,11 +721,7 @@ void NetClient::reconcile(const Frame& frame) {
     // gets no comparison and nothing to replay.
     if (static_cast<i32>(ack - last_cmd_number_) > 0) ack = last_cmd_number_;
     const bool ack_advanced = static_cast<i32>(ack - last_ack_) > 0;
-    PredictParams params;
-    params.move_vars = &move_vars_;
-    params.rules = &rules_;
-    params.items = gamestate_.items;
-    params.item_count = gamestate_.item_count;
+    const PredictParams params = predict_params();
 
     // Compare the prediction of the acknowledged command with the server's result.
     if (have_prediction_ && config_.predict && ack_advanced && ack - last_ack_ <= kCmdRing) {
@@ -698,6 +732,12 @@ void NetClient::reconcile(const Frame& frame) {
         const CmdSlot& s = impl_->cmds[ack % kCmdRing];
         if (s.valid && s.cmd.command_number == ack && s.state.alive && sp.alive) {
             ++stats_.pred_checked;
+            if (params.spells) {
+                ++stats_.cast_checked;
+                const bool differs = cast_step_differs(s.state.spell, sp.spell);
+                if (differs && !cast_error_open_) ++stats_.cast_errors;
+                cast_error_open_ = differs;
+            }
             if (!grim::bit_equal(s.state.pm, sp.pm)) ++stats_.pred_exact_mismatch;
             const f32 err = grim::length(s.state.pm.origin - sp.pm.origin);
             const f32 verr = grim::length(s.state.pm.velocity - sp.pm.velocity);
@@ -762,7 +802,7 @@ void NetClient::reconcile(const Frame& frame) {
             if (!s.valid || s.cmd.command_number != n) break;
             const u32 exec = frame.tick - 1 + (n - last_ack_);
             prev = st;
-            s.flags |= predict_player_cmd(st, s.cmd, exec, pworld_, params, nullptr);
+            s.flags |= predict_player_cmd(st, s.cmd, exec, pworld_, params, nullptr, &impl_->step);
             s.exec_tick = exec;
             ++replayed;
         }
@@ -844,11 +884,7 @@ void NetClient::generate_commands(f64 now, f64 dt, CmdSource* input) {
         const i64 floor_tick = static_cast<i64>(std::floor(cmd_clock_));
         if (next_cmd_clock_tick_ > floor_tick + 1) next_cmd_clock_tick_ = floor_tick + 1;
     }
-    PredictParams params;
-    params.move_vars = &move_vars_;
-    params.rules = &rules_;
-    params.items = gamestate_.items;
-    params.item_count = gamestate_.item_count;
+    const PredictParams params = predict_params();
     const i64 due = static_cast<i64>(std::floor(cmd_clock_));
     u32 generated = 0;
     while (next_cmd_clock_tick_ <= due) {
@@ -860,21 +896,21 @@ void NetClient::generate_commands(f64 now, f64 dt, CmdSource* input) {
         input->build_cmd(*this, c);
         c.command_number = ++last_cmd_number_;
         if (c.command_number == 0) c.command_number = ++last_cmd_number_;  // 0 means "none"
-        const f64 view_tick = std::floor(sync.received_server_time() * static_cast<f64>(gamestate_.tick_rate));
-        c.tick = view_tick > 0.0 ? static_cast<u32>(view_tick) : 0u;
-        if (c.tick > newest_tick_) c.tick = newest_tick_;
-        c.interp_ticks = config_.interp_ticks;
+        usercmd_set_view_time(c, shown_tick_);
         usercmd_sanitize(c);
         CmdSlot& s = impl_->cmds[c.command_number % kCmdRing];
         s.valid = true;
         s.cmd = c;
         s.flags = 0;
+        s.shown = 0;
         s.exec_tick = next_exec_tick_;
         if (have_prediction_ && config_.predict) {
             predicted_prev_ = predicted_;
             PmoveEvents ev;
-            s.flags = predict_player_cmd(predicted_, c, next_exec_tick_, pworld_, params, &ev);
+            const bool was_channelling = channelling();
+            s.flags = predict_player_cmd(predicted_, c, next_exec_tick_, pworld_, params, &ev, &impl_->step);
             s.state = predicted_;
+            if (params.spells) show_cast_step(s, impl_->step, was_channelling);
             if (ev.flags && predicted_event_count_ < kMaxPredictedEvents) {
                 predicted_events_[predicted_event_count_].command_number = c.command_number;
                 predicted_events_[predicted_event_count_].events = ev;
@@ -894,6 +930,85 @@ void NetClient::generate_commands(f64 now, f64 dt, CmdSource* input) {
     if (generated > 1) ++stats_.cmd_bursts;
 }
 
+// ---- Own casts ----
+
+PredictParams NetClient::predict_params() const {
+    PredictParams p;
+    p.move_vars = &move_vars_;
+    p.rules = &rules_;
+    p.items = gamestate_.items;
+    p.item_count = gamestate_.item_count;
+    p.spells = spells_match_ ? spells_ : nullptr;
+    return p;
+}
+
+// Whether the predicted player's channel runs before the next command.
+bool NetClient::channelling() const {
+    const PlayerState& ps = predicted_;
+    if (!spells_match_ || !ps.alive || ps.held_index >= ps.inventory_count || ps.held_index >= kMaxInventory)
+        return false;
+    const ItemSpellDef* def = spells_->item(ps.inventory[ps.held_index] - 1u);
+    return def && spell_channel_cast(*def, ps.spell, sub_ticks(next_exec_tick_)) >= 0;
+}
+
+// Shows what the command's cast step looks and sounds like, now and not a round trip later: the events that the server
+// is going to send for it. `slot.shown` remembers them, so that the server's are left out.
+void NetClient::show_cast_step(CmdSlot& slot, const SpellStepResult& step, bool was_channelling) {
+    const EntityHandle me = EntityHandle::make(own_entity_, 1);
+    const ItemSpellDef* def = step.held_valid ? spells_->item(step.item_id) : nullptr;
+    CastEvents& out = impl_->cast;
+    out.count = 0;
+    const Vec3 origin = predicted_.pm.origin;
+    step_events(step, me, origin, &out);
+    const bool channelling_now = (step.events & kStepChanneling) != 0;
+    if (channelling_now && !was_channelling && def && step.shot_count) {
+        channel_start_events(*def, step.shots[0], cast_event_ids(def->cast[step.shots[0].cast], cs_), me, &out);
+    }
+    for (u32 i = 0; def && i < step.shot_count; ++i) {
+        const SpellShot& shot = step.shots[i];
+        const CastDef& cd = def->cast[shot.cast];
+        // Whether there is room for a wall is the server's to say.
+        if (cd.channel || shot.delivery == CastDelivery::Barrier || !first_shot_of_cast(step, i)) continue;
+        const CastEventIds ids = cast_event_ids(cd, cs_);
+        cast_events(*def, shot, ids, me, &out);
+        ++stats_.casts_shown;
+        if (tracer_follows_aim(cd, shot)) {
+            const Vec3 end =
+                stop_at_walls(collision_, latest_entities(), shot.origin, shot.origin + shot.dir * cd.range);
+            tracer_event(*def, shot.cast, ids, me, kNullEntity, shot.origin, end, 0, &out);
+        }
+        if (shot.delivery == CastDelivery::Projectile || shot.delivery == CastDelivery::Thrown) {
+            const SpellName& fx =
+                cd.projectile_fx.effect.name.empty() ? cd.projectile_fx.sprite.name : cd.projectile_fx.effect.name;
+            own_shots_.launch(*def, shot, slot.state.pm.velocity, move_vars_, cs_.find_fx(fx.view()));
+            slot.shown |= 1u << kSpellEvProjectile;
+        }
+    }
+    if (was_channelling && !channelling_now) {
+        channel_stop_event(def ? static_cast<u16>(step.item_id + 1u) : u16{0}, me, origin, &out);
+    }
+    for (u32 i = 0; i < out.count && released_count_ < kEventQueue; ++i) {
+        GameEvent& e = out.events[i];
+        e.tick = slot.exec_tick;
+        slot.shown |= shown_bit(e);
+        released_[released_count_++] = e;
+    }
+}
+
+// Whether the server's event tells of a cast that this client has shown when it was made.
+bool NetClient::already_shown(const GameEvent& event) const {
+    if (!event.command) return false;
+    const CmdSlot& s = impl_->cmds[event.command % kCmdRing];
+    return s.valid && s.cmd.command_number == event.command && (s.shown & shown_bit(event)) != 0;
+}
+
+// The moment the own player is drawn at, in server ticks: ahead of what the frame shows of the others.
+f64 NetClient::own_tick() const {
+    if (!have_prediction_ || !config_.predict || !cmd_clock_valid_) return shown_tick_;
+    const f64 fraction = grim::clamp(cmd_clock_ - static_cast<f64>(next_cmd_clock_tick_ - 1), 0.0, 1.0);
+    return static_cast<f64>(next_exec_tick_) - 1.0 + fraction;
+}
+
 // ---- Interpolation ----
 
 void NetClient::interpolate(f64 now) {
@@ -906,6 +1021,7 @@ void NetClient::interpolate(f64 now) {
     if (last_interp_tick_ >= 0.0 && t < last_interp_tick_ - 1e-9) ++stats_.interp_backwards;
     last_interp_tick_ = t;
     interp_tick_ = t;
+    shown_tick_ = t;
     ++stats_.interp_frames;
 
     // Frames of this gamestate around t.
@@ -937,6 +1053,7 @@ void NetClient::interpolate(f64 now) {
             extra_ticks = over;
         }
         extrapolating_ = over > 0.0;
+        shown_tick_ = static_cast<f64>(newest->tick) + extra_ticks;
     } else if (!a) {
         ++stats_.interp_underflow;
         to = oldest;
@@ -947,11 +1064,13 @@ void NetClient::interpolate(f64 now) {
     }
     const SnapshotEntity* te = impl_->ring + to->entity_pos % kEntityRingSize;
     const SnapshotEntity* fe = from ? impl_->ring + from->entity_pos % kEntityRingSize : nullptr;
+    own_shots_.advance(shown_tick_, own_tick(), latest_entities(), {te, to->entity_count}, collision_);
     u32 fi = 0;
     const f64 eval_tick = from ? t : static_cast<f64>(to->tick) + extra_ticks;
     for (u32 i = 0; i < to->entity_count && interp_count_ < kMaxSnapshotEntities; ++i) {
         const SnapshotEntity& e = te[i];
         if (e.number == own_entity_ && own_entity_ != 0) continue;
+        if (own_shots_.shows(e.state.handle)) continue;
         EntityState s = e.state;
         if (s.pos.type != TrajectoryType::Stationary) {
             s.origin = trajectory_position_at(s.pos, static_cast<f32>(eval_tick));
@@ -971,6 +1090,9 @@ void NetClient::interpolate(f64 now) {
         }
         interp_[interp_count_++] = s;
     }
+    for (u32 i = 0; i < own_shots_.count(); ++i) {
+        if (const EntityState* shot = own_shots_.shot(i)) interp_[interp_count_++] = *shot;
+    }
 }
 
 void NetClient::release_events() {
@@ -979,7 +1101,11 @@ void NetClient::release_events() {
         const GameEvent& e = impl_->pending[impl_->pending_head];
         // An event of tick T shows in the snapshot of tick T + 1.
         if (static_cast<f64>(e.tick) + 1.0 > t) break;
-        released_[released_count_++] = e;
+        if (!already_shown(e)) {
+            released_[released_count_++] = e;
+            const bool cast = e.type == GameEventType::Spell && (e.flags & kSpellEvKindMask) == kSpellEvCast;
+            if (cast && e.command) ++stats_.casts_told;
+        }
         impl_->pending_head = (impl_->pending_head + 1) % kEventQueue;
         --impl_->pending_count;
         ++stats_.events_released;
@@ -997,11 +1123,8 @@ void NetClient::update_local_view(f64 now) {
     if (have_prediction_ && config_.predict) {
         view_.predicted = true;
         view_.state = predicted_;
-        f32 alpha = 1.0f;
-        if (cmd_clock_valid_) {
-            const f64 a = cmd_clock_ - static_cast<f64>(next_cmd_clock_tick_ - 1);
-            alpha = static_cast<f32>(a < 0.0 ? 0.0 : (a > 1.0 ? 1.0 : a));
-        }
+        const f32 alpha =
+            cmd_clock_valid_ ? static_cast<f32>(own_tick() - (static_cast<f64>(next_exec_tick_) - 1.0)) : 1.0f;
         const Vec3 p0 = predicted_prev_.pm.origin;
         const Vec3 p1 = predicted_.pm.origin;
         const bool jump = grim::length(p1 - p0) > kMaxSmoothDistance;
@@ -1018,6 +1141,7 @@ void NetClient::update_local_view(f64 now) {
         view_.correction = correction_start_ * keep;
         view_.origin += view_.correction;
         view_.command_number = last_cmd_number_;
+        view_.tick = next_exec_tick_;
     } else {
         view_.predicted = false;
         view_.state = server_player_;
@@ -1027,6 +1151,7 @@ void NetClient::update_local_view(f64 now) {
         view_.correction = Vec3();
         view_.alpha = 1.0f;
         view_.command_number = server_player_.command_number;
+        view_.tick = newest_tick_;
     }
 }
 

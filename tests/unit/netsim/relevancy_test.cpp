@@ -98,6 +98,20 @@ TEST_CASE("relevancy: only the enemies a player could see are told, and spotted 
     CHECK(dot->angles[1] == 0.0f);
 }
 
+TEST_CASE("relevancy: which command cast a spell is told to the caster only") {
+    const Room r;
+    GameEvent out;
+    GameEvent cast = event_of(GameEventType::Spell, r.handle(kReader), r.place_of(kReader));
+    cast.flags = kSpellEvCast;
+    cast.command = 4711;
+    REQUIRE(r.tell(cast, &out));
+    CHECK(out.command == 4711);
+    cast.entity = r.handle(kOpen);
+    cast.position = r.place_of(kOpen);
+    REQUIRE(r.tell(cast, &out));
+    CHECK(out.command == 0);
+}
+
 TEST_CASE("relevancy: a client without a player is told of what never moves by itself, and of nobody") {
     MapBuilder b;
     b.room(Vec3(-512, -512, 0), Vec3(512, 512, 256));

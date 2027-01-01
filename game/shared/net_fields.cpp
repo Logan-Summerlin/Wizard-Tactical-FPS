@@ -183,6 +183,7 @@ const NetField kPlayerStateFields[] = {
     // Game modes and zoom.
     f_uint("spell.zoom", SP(zoom), 1, 8), f_uint("spell.next_cast_fraction", SP(next_cast_fraction), 1, 8),
     f_uint("gold", PS(gold), 2, 16), f_uint("mode_flags", PS(mode_flags), 2, 16), f_uint("assists", PS(assists), 2, 16),
+    f_uint("last_held_index", PS(last_held_index), 1, 8), f_float("recharge_scale", PS(recharge_scale)),
     // server_tick travels in the snapshot header; the pads are not sent.
 };
 #undef PS
@@ -214,6 +215,7 @@ const NetField kGameEventFields[] = {
     f_uint("id2", EV(id2), 2, 16),
     f_uint("flags", EV(flags), 1, 8),
     f_float("fparam2", EV(fparam2)),
+    f_uint("command", EV(command), 4, 32),
     // tick is written per tick group; pad is not sent.
 };
 #undef EV
@@ -235,7 +237,7 @@ const NetField kUserCmdFields[] = {
     f_uint("fire_fraction", UC(fire_fraction), 1, 8),
     f_sint("up", UC(up), 1, 8),
     f_uint("item_select", UC(item_select), 1, 8),
-    f_uint("interp_ticks", UC(interp_ticks), 1, 8),
+    f_uint("view_fraction", UC(view_fraction), 1, 8),
 };
 #undef UC
 

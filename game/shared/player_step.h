@@ -27,6 +27,10 @@ f32 player_item_speed(f32 move_speed, f32 move_speed_zoomed, u8 zoom);
 void player_move(PmoveState& pm, const UserCmd& cmd, f32 item_speed, const u32* status_end_tick, u32 tick,
                  const MoveVars& vars, const PmoveWorld& world, PmoveEvents* events);
 
+// The Leap delivery: `speed` u/s away from `aim`, off the ground even when that is level (a dash): it lands again
+// through pmove.
+void player_leap(PmoveState& pm, Vec3 aim, f32 speed);
+
 // The zoom after a press of the alt cast: the next level, then out again.
 u8 player_zoom_press(u8 zoom, u8 levels);
 
