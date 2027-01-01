@@ -15,7 +15,8 @@ maps, 13 wands and foci, nine utilities, two archetypes, ten characters.
   people. At 200 ms two shots in three at a running head miss, at 60 pictures a second also most at the body: the picture
   is older than `sv_maxunlag`.
 * **Online.** Play between separate networks, on a public host, and with the packaged Windows build is untested. Home
-  hosting needs a forwarded port; a relay or P2P is undecided.
+  hosting needs a forwarded port; a relay or P2P is undecided. Creating and finding matches from the
+  menu is [planned](online-play-plan.md), and so are the [machines](hosting-regions.md) for it.
 * **Bots:** zoom, drops and jumps (navmesh links), reading splits and fakes, telling a human teammate the plan, a
   clearer skill difference on the shipped maps.
 * **Simulation details:** a demo does not record the lag-compensation settings; triggers and sliding off a wall are not
@@ -33,4 +34,4 @@ The Mage, Necromancer, Knight and Archer; the Spellbook, Skirmish, Arena, Retake
 ## Not scheduled
 
 Each needs a reason from the game first: an own map compiler, in-engine editors, a UI library, a scripting VM, a sound
-compiler, HRTF audio, a Metal backend, a master server or accounts of our own.
+compiler, HRTF audio, a Metal backend or accounts of our own.
