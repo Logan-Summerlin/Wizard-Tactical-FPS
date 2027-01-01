@@ -39,6 +39,8 @@ To play without building, get a [playtest release](PLAYTESTING.md).
 | know why something is as it is | [docs/decisions.md](docs/decisions.md) |
 | see the known bugs and optimization proposals | [docs/engine-audit.md](docs/engine-audit.md), an audit of commit `8a361e1`; [what was done about it and what is open](docs/engine-audit-work.md) |
 | host a server | [tools/package/HOSTING.md](tools/package/HOSTING.md) |
+| host for several regions: machines, cost, setup | [docs/hosting-regions.md](docs/hosting-regions.md) |
+| see how players will create and find matches | [docs/online-play-plan.md](docs/online-play-plan.md), a plan |
 | start another game on the engine | [examples/sandbox](examples/sandbox/README.md) |
 
 ## Repository
