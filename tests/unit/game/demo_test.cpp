@@ -49,7 +49,7 @@ UserCmd random_cmd(u32 slot, u32 tick) {
 
 // Records 400 ticks with every kind of input: players join and leave, settings and cheats change, poses, fired targets,
 // a kill, a lost command and queued ones. Returns the demo.
-std::vector<u8> record_session(const std::vector<u8>& map, u64* final_hash) {
+std::vector<u8> record_session(const std::vector<u8>& map, u64* final_hash, DemoHashes hashes = DemoHashes::EveryTick) {
     GameWorldConfig cfg;
     cfg.rules.cheats = 1;
     cfg.rng_seed = 42;
@@ -58,7 +58,7 @@ std::vector<u8> record_session(const std::vector<u8>& map, u64* final_hash) {
     REQUIRE(w->add_player("bravo", kTeamWardens, true) == 1);
     grim::Array<u8> bytes(grim::MemTag::Demo);
     DemoRecorder rec;
-    REQUIRE(rec.open_memory(&bytes, demo_header_for_world(*w)).ok());
+    REQUIRE(rec.open_memory(&bytes, demo_header_for_world(*w), hashes).ok());
     w->set_recorder(&rec);
     for (u32 t = 0; t < 400; ++t) {
         if (t == 50) REQUIRE(w->add_player("charlie", kTeamNone, true) == 2);
@@ -142,11 +142,11 @@ TEST_CASE("demo: a recorded session re-simulates bit-identically, on its own map
 
     // Another format version, a corrupt byte, nothing.
     std::vector<u8> bad = demo;
-    bad[4] = 2;
+    bad[4] = 3;
     DemoReader reader;
     const grim::Status st = reader.open(as_span(bad));
     CHECK(st.code() == grim::ErrorCode::Unsupported);
-    CHECK(std::strstr(st.error().message, "version 2") != nullptr);
+    CHECK(std::strstr(st.error().message, "version 3") != nullptr);
     bad = demo;
     bad[bad.size() / 2] ^= 0x10;
     if (reader.open(as_span(bad)).ok()) {
@@ -156,6 +156,50 @@ TEST_CASE("demo: a recorded session re-simulates bit-identically, on its own map
         CHECK_FALSE(reader.complete());
     }
     CHECK_FALSE(reader.open(as_span({})).ok());
+}
+
+TEST_CASE("demo: a recording with one hash a second plays the same and still shows a difference") {
+    const std::vector<u8> map = demo_map();
+    u64 hash = 0;
+    const std::vector<u8> every_tick = record_session(map, &hash);
+    const std::vector<u8> demo = record_session(map, &hash, DemoHashes::EverySecond);
+    DemoReader reader;
+    REQUIRE(reader.open(as_span(demo)).ok());
+    u32 hashed = 0, unhashed = 0, tick = 0;
+    for (DemoOp op; reader.next(&op);) {
+        if (op.type == DemoOpType::Tick) tick = op.tick;
+        if (op.type == DemoOpType::TickEnd) CHECK(tick % 64 == 0);
+        hashed += op.type == DemoOpType::TickEnd ? 1u : 0u;
+        unhashed += op.type == DemoOpType::TickEndUnhashed ? 1u : 0u;
+    }
+    CHECK(reader.complete());
+    CHECK(hashed == 7);  // ticks 0, 64, ... 384 of 400
+    CHECK(unhashed == 393);
+    CHECK(demo.size() + 393 * sizeof(u64) == every_tick.size());
+
+    DemoPlaybackReport r = play(map, demo);
+    CHECK(r.complete);
+    CHECK(r.ticks == 400);
+    CHECK(r.final_hash == hash);
+    CHECK(r.matches());
+
+    // A player who stands elsewhere than in the recording: the next hash tells, or after the last one the end.
+    const auto play_differently = [&](u32 from) {
+        auto w = gtest::make_world(map, GameWorldConfig(), "demo_map");
+        DemoPlayback p;
+        REQUIRE(p.begin(*w, as_span(demo), GameWorldConfig()).ok());
+        while (p.step() == DemoPlayback::Step::Tick) {
+            if (w->tick() == from) REQUIRE(w->set_player_pose(2, kPoseOrigin, Vec3(300, 0, 200), grim::Angles()));
+        }
+        return p.report();
+    };
+    r = play_differently(130);
+    CHECK(r.first_mismatch_tick == 192);
+    CHECK_FALSE(r.matches());
+    r = play_differently(390);
+    CHECK(r.complete);
+    CHECK(r.mismatches == 0);
+    CHECK_FALSE(r.matches());
 }
 
 TEST_CASE("demo: a target name the reader would reject is not recorded") {

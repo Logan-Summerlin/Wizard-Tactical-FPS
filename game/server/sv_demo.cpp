@@ -53,8 +53,9 @@ bool DemoRecorder::memory_sink(const void* data, usize size, void* user) {
     return true;
 }
 
-grim::Status DemoRecorder::open_file(const char* real_path, const DemoHeader& header) {
+grim::Status DemoRecorder::open_file(const char* real_path, const DemoHeader& header, DemoHashes hashes) {
     abort();
+    hashes_ = hashes;
     if (!real_path || !real_path[0]) return grim::make_error(grim::ErrorCode::InvalidArgument, "demo: empty path");
     grim::str_copy(path_, sizeof(path_), real_path);
     file_ = grim::os_fopen(path_, "wb");
@@ -66,8 +67,9 @@ grim::Status DemoRecorder::open_file(const char* real_path, const DemoHeader& he
     return {};
 }
 
-grim::Status DemoRecorder::open_memory(grim::Array<u8>* out, const DemoHeader& header) {
+grim::Status DemoRecorder::open_memory(grim::Array<u8>* out, const DemoHeader& header, DemoHashes hashes) {
     abort();
+    hashes_ = hashes;
     if (!out) return grim::make_error(grim::ErrorCode::InvalidArgument, "demo: no output array");
     memory_ = out;
     if (!writer_.begin(header, memory_sink, this)) {
@@ -98,9 +100,14 @@ void DemoRecorder::abort() {
     writer_.reset();
 }
 
-void DemoRecorder::on_tick_end(u32 tick, u64 state_hash) {
-    writer_.tick_end(state_hash);
-    if (!file_ || tick % static_cast<u32>(grim::kTickRate) != 0) return;
+void DemoRecorder::on_tick_end(const GameWorld& world, u32 tick) {
+    const bool second = tick % static_cast<u32>(grim::kTickRate) == 0;
+    if (second || hashes_ == DemoHashes::EveryTick) {
+        writer_.tick_end(world.state_hash());
+    } else {
+        writer_.tick_end_unhashed();
+    }
+    if (!file_ || !second) return;
     writer_.flush();
     std::fflush(file_);  // a write error shows in failed() with the next bytes
 }
@@ -204,24 +211,23 @@ DemoPlayback::Step DemoPlayback::step() {
                 w.player_action(op.slot, static_cast<PlayerAction>(op.action), op.arg);
                 break;
             case DemoOpType::SetPose: w.set_player_pose(op.slot, op.pose_parts, op.origin, op.angles); break;
-            case DemoOpType::TickEnd: {
+            case DemoOpType::TickEnd:
+            case DemoOpType::TickEndUnhashed:
                 w.run_tick();
-                const u64 hash = w.state_hash();
-                if (hash != op.hash) {
+                if (op.type == DemoOpType::TickEnd && w.state_hash() != op.hash) {
                     if (report_.mismatches == 0) {
                         report_.first_mismatch_tick = w.tick() - 1;
                         grim::log_warn("demo: world state differs from the recording at tick %u", w.tick() - 1);
                     }
                     ++report_.mismatches;
                 }
-                report_.final_hash = hash;
                 ++report_.ticks;
                 report_.seconds += grim::time_seconds() - t0;
                 return Step::Tick;
-            }
             case DemoOpType::End:
                 report_.complete = true;
                 report_.recorded_final_hash = op.hash;
+                report_.final_hash = w.state_hash();
                 report_.seconds += grim::time_seconds() - t0;
                 return Step::End;
             case DemoOpType::None: break;
@@ -232,6 +238,7 @@ DemoPlayback::Step DemoPlayback::step() {
         error_ = reader_.error();
         return Step::Error;
     }
+    report_.final_hash = w.state_hash();
     return Step::End;  // truncated demo: everything complete was played
 }
 

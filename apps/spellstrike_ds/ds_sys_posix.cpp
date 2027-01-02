@@ -6,6 +6,10 @@
 #include <cstdlib>
 #include <cstring>
 
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 #include "apps/spellstrike_ds/ds_sys.h"
 #include "engine/core/string_util.h"
 
@@ -29,6 +33,15 @@ bool may_read_stdin() {
 }
 
 }  // namespace
+
+void init_memory() {
+#ifdef __GLIBC__
+    // By default glibc raises this threshold to the size of each large block that is freed. After the first map the files
+    // of all later ones would lie in the heap, which hardly ever shrinks: 33 MB after six maps instead of 13.
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): main calls this first, before there is a second thread
+    mallopt(M_MMAP_THRESHOLD, 256 * 1024);
+#endif
+}
 
 void console_init() { g_stdin_open = true; }
 

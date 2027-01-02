@@ -20,7 +20,10 @@ five maps.
 | 10 | 100 | 34% | 0.30 to 0.43 ms | 0 |
 | 20 | 200 | 71% | 0.17 to 0.47 ms | 0 |
 
-* **Memory:** about 32 MB for each match.
+* **Memory:** 11 MB for each match, and 11 MB once for the program that all of them share.
+* **Recording:** these runs recorded nothing. Since then recordings, and the server as a whole, became cheaper: 15
+  recorded matches take about 30% less of a core than before
+  ([server plan](server-density-plan.md#2-what-was-built)).
 * **Mode:** these runs used the sandbox mode. Matches of Sunder, measured later with 40 players, took the same: 3% of
   the core each.
 * **Traffic:** 15 kB/s to each player while everybody runs and casts, 10 on average over a whole match, counted on the
@@ -58,6 +61,9 @@ Alternatives:
   [32 ms from Taipei and 45 ms from Hong Kong](https://hatsnet.io/docs/network/latency). Take Seoul if most players are
   Korean. Expect connections from mainland China to be unreliable with either.
 * **Santiago instead of São Paulo** is $18, but farther from Brazil.
+
+**Smaller machines:** the plan with one shared vCPU and 1 GB RAM for $6 should carry 15 matches
+([server plan](server-density-plan.md)), a third of the price for a match. Nobody has measured one yet.
 
 The game is made for a ping below 60 ms and playable up to 200 ([netcode](netcode.md#4-high-latency)). One location
 serves a continent within that, not every player below 60 ms.
@@ -135,23 +141,57 @@ Do Chicago first, play on it, then repeat these steps elsewhere. All commands ru
    sudo systemctl enable --now spellstrike@{27501..27520}
    ```
 
-7. **Add a DNS name** for each region. Players enter `chi.example.com:27501` under **Play Online**.
+7. **Watch the machine.** Write `/etc/systemd/system/spellstrike-watch.service`, then
+   `sudo systemctl enable --now spellstrike-watch`:
 
-8. **Check it** from your own computer with the load tester in the package:
-   `./spike_netsim --connect chi.example.com:27501 --map ashford_keep --clients 2 --lag 0 --loss 0`.
+   ```ini
+   [Unit]
+   Description=Alarms of the Spellstrike servers
 
-The settings of step 4 and the check of step 8 were run on a development machine, and systemd accepts the file of
-step 5. The steps as a whole have not been run on a rented server.
+   [Service]
+   DynamicUser=yes
+   SupplementaryGroups=systemd-journal
+   ExecStart=/usr/bin/python3 /opt/spellstrike/server_watch.py --day-gb 100
+   Restart=on-failure
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   It writes an `ALARM:` line when the processor is above 80%, or `steal` above 5%, for ten minutes, when a server skips
+   ticks, and when the machine has sent more than `--day-gb` in 24 hours. To get the alarms somewhere, add
+   `--notify "<command>"`: it is run with the text as its last argument, for example a script that posts to your
+   Discord. The watch stops nothing.
+
+8. **A machine with 1 GB** also gets 1 GB of swap. It stays empty; it is there so that no match is killed if the memory
+   ever runs out. For the same reason the units have no `MemoryMax`.
+
+   ```bash
+   sudo fallocate -l 1G /swapfile
+   sudo chmod 600 /swapfile
+   sudo mkswap /swapfile
+   sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   ```
+
+9. **Add a DNS name** for each region. Players enter `chi.example.com:27501` under **Play Online**.
+
+10. **Check it** from your own computer with the load tester in the package:
+    `./spike_netsim --connect chi.example.com:27501 --map ashford_keep --clients 2 --lag 0 --loss 0`.
+
+The settings of step 4 and the check of step 10 were run on a development machine, and systemd accepts the files of
+steps 5 and 7. The steps as a whole have not been run on a rented server.
 
 ## 4. Running it
 
 | Task | How |
 |---|---|
 | Is a match healthy? | `journalctl -u spellstrike@27501`; the `ds: stats:` lines have `p99_ms`, `over2ms` and `skips`. Rising `skips` mean the machine is too slow |
+| Is the machine healthy? | `journalctl -u spellstrike-watch`, and `steal` in `vmstat 5`: what other customers take |
 | Change the settings | edit `public.cfg`, then `sudo systemctl restart 'spellstrike@*'`; this ends running matches |
 | Update the game | stop all matches, replace `/opt/spellstrike`, start them, and give players the same build: another build is refused |
 | A disputed match | the last five of each server are in `/var/lib/spellstrike/<port>/demos`; they contain player names |
-| More matches | open more ports and start more instances, as long as the CPU is below about 70% |
+| More matches | open more ports and start more instances, as long as the CPU is below about 70%. `tools/ci/server_farm.py` measures what a machine carries ([testing](testing.md#4-bots-network-memory-endurance)) |
 
 ## 5. What is missing
 

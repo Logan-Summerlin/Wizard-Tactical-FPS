@@ -311,6 +311,7 @@ GameWorldConfig sv_world_config() {
     cfg.surfaces = &s.surfaces;
     cfg.materials = s.have_materials ? &s.materials : nullptr;
     cfg.buy_menu = &sv_buy_menu();
+    cfg.keep_render_data = !s.config.dedicated;  // the client of a local game draws this copy of the map
     return cfg;
 }
 
@@ -400,7 +401,7 @@ grim::Status sv_reload_definitions() {
 namespace {
 
 // Records the world from now on, which must be at tick 0, to demos/<name>.gdem.
-grim::Status start_recording(ServerState& s, std::string_view name) {
+grim::Status start_recording(ServerState& s, std::string_view name, DemoHashes hashes) {
     char rel[128];
     grim::str_format(rel, sizeof(rel), "demos/%.*s.gdem", static_cast<int>(name.size()), name.data());
     char path[1024];
@@ -408,7 +409,7 @@ grim::Status start_recording(ServerState& s, std::string_view name) {
         return grim::make_error(grim::ErrorCode::NotFound, "record: no user directory to write '%s'", rel);
     }
     if (!s.recorder) s.recorder = grim::mem_new<DemoRecorder>(grim::MemTag::Demo);
-    GRIM_TRY(s.recorder->open_file(path, demo_header_for_world(*s.world)));
+    GRIM_TRY(s.recorder->open_file(path, demo_header_for_world(*s.world), hashes));
     s.world->set_recorder(s.recorder);
     grim::log_info("record: recording to %s", path);
     return {};
@@ -418,7 +419,8 @@ grim::Status start_recording(ServerState& s, std::string_view name) {
 void start_auto_recording(ServerState& s) {
     if (sv_autorecord.i() <= 0) return;
     sv_prune_auto_records(static_cast<u32>(sv_autorecord.i()));
-    if (grim::Status st = start_recording(s, sv_auto_record_name(s.world->map_name()).view()); !st) {
+    const auto name = sv_auto_record_name(s.world->map_name());
+    if (grim::Status st = start_recording(s, name.view(), DemoHashes::EverySecond); !st) {
         grim::log_warn("%s", st.error().message);
         return;
     }
@@ -719,7 +721,7 @@ grim::Status sv_record(std::string_view name) {
     }
     // A demo starts from a fresh map: restart at tick 0 with the same players.
     GRIM_TRY(restart_world(s));
-    const grim::Status st = start_recording(s, name);
+    const grim::Status st = start_recording(s, name, DemoHashes::EveryTick);
     if (s.hook) s.hook->on_map_loaded(*s.world);
     return st;
 }
@@ -775,7 +777,7 @@ grim::Status sv_playdemo(std::string_view name, DemoPlaybackReport* report) {
     grim::mem_delete(world);
     if (report) *report = r;
     if (!st) return st;
-    const bool match = r.complete && r.final_hash == r.recorded_final_hash && r.mismatches == 0;
+    const bool match = r.complete && r.matches();
     grim::log_info("playdemo %s: %u ticks in %.1f ms (%.3f ms/tick), final hash %016llx, recorded %016llx: %s", rel,
                    r.ticks, r.seconds * 1000.0, r.ticks ? r.seconds * 1000.0 / r.ticks : 0.0,
                    static_cast<unsigned long long>(r.final_hash),

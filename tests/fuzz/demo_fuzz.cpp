@@ -38,6 +38,7 @@ void write_op(DemoWriter& w, const DemoOp& op) {
         case DemoOpType::Rules: w.rules(op.rules); break;
         case DemoOpType::Cheats: w.cheats(op.slot, op.cheats); break;
         case DemoOpType::TickEnd: w.tick_end(op.hash); break;
+        case DemoOpType::TickEndUnhashed: w.tick_end_unhashed(); break;
         case DemoOpType::KillPlayer: w.kill_player(op.slot); break;
         case DemoOpType::FireTargets: w.fire_targets(op.name.view()); break;
         case DemoOpType::PlayerAction: w.player_action(op.slot, op.action, op.arg); break;
@@ -64,7 +65,8 @@ Bytes write_demo(const DemoHeader& h, const std::vector<DemoOp>& ops, std::vecto
 }
 
 void check_header(const DemoHeader& h) {
-    check(h.version == kDemoVersion && h.tick_rate == static_cast<u32>(grim::kTickRate));
+    check(h.version >= kDemoOldestVersion && h.version <= kDemoVersion);
+    check(h.tick_rate == static_cast<u32>(grim::kTickRate));
     check(!h.map_name.empty() && printable(h.map_name.view()));
     check(h.player_count <= kMaxPlayers);
     for (u32 i = 0; i < h.player_count; ++i) {
@@ -192,12 +194,12 @@ DemoOp invalid_op(u8 v) {
     return op;
 }
 
-// The op types of kinds 0..10 in the input; 11 is an invalid op.
+// The op types of kinds 0..11 in the input; 12 is an invalid op.
 constexpr DemoOpType kKinds[] = {DemoOpType::Tick,         DemoOpType::Cmd,      DemoOpType::AddPlayer,
                                  DemoOpType::RemovePlayer, DemoOpType::MoveVars, DemoOpType::Rules,
                                  DemoOpType::Cheats,       DemoOpType::TickEnd,  DemoOpType::KillPlayer,
-                                 DemoOpType::FireTargets,  DemoOpType::SetPose};
-constexpr u32 kInvalidKind = 11;
+                                 DemoOpType::FireTargets,  DemoOpType::SetPose,  DemoOpType::TickEndUnhashed};
+constexpr u32 kInvalidKind = 12;
 
 DemoOp read_op(Reader& in, u32 kind) {
     if (kind == kInvalidKind) return invalid_op(in.u8());

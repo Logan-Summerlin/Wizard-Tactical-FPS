@@ -94,6 +94,15 @@ TEST_CASE("netfields: delta chains deliver every field of every table without ac
     check_delta_chain<UserCmd>(usercmd_fields(), 8);
 }
 
+TEST_CASE("netfields: a change below the quantum is not sent") {
+    EntityState base{}, next{}, held{};
+    base.origin.x = next.origin.x = 100.0f;
+    next.origin.x += 0.01f;
+    next.velocity.y = -0.0f;
+    CHECK(net_delta_last_changed(entity_state_fields(), &base, &next) == 0);
+    CHECK(send_delta(entity_state_fields(), base, next, &held) == entity_state_fields().lc_bits);
+}
+
 TEST_CASE("netfields: positions and angles keep their quantum, values out of range saturate") {
     grim::Rng rng(7, 1);
     const NetFieldTable& t = entity_state_fields();

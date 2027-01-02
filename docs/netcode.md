@@ -168,7 +168,8 @@ build/linux-gcc/bin/spike_netsim --clients 10 --seconds 30 --lag 50 --loss 2
 * `--match` counts the traffic of a whole Sunder match between ten bots instead, in a few seconds and without a network:
   the server's own code makes the snapshots that each player would get. The result is the same on every run and every
   machine, so `dev.py test-net` compares it with the usual value (`--expect KB/S`, at most 5% more). A change that saves
-  traffic lowers the value there; one that needs more says why.
+  traffic lowers the value there; one that needs more says why. It also prints a hash of every byte sent: a change that
+  only makes the server faster leaves it as it was, on every map.
 
 All traffic is given as it is on the wire, here and in `net_clients`: 63 bytes a packet more than the transport is handed,
 for IP, UDP and encryption (`kNetWireOverhead`).
@@ -177,3 +178,5 @@ The gate: every client connects and stays connected, prediction errors on less t
 with other characters excluded), a server tick of at most 2 ms on average, at most 40 KB/s down per client, and at most
 0.1% of the characters in a player's view unknown to the client (`sight`; the same line says how many behind walls are
 known). The timing depends on the machine: do not run it next to a build.
+
+How many matches a machine carries is measured by `tools/ci/server_farm.py` ([testing](testing.md)).

@@ -55,20 +55,19 @@ void checkpoints_write_dumps(std::string_view dumps, grim::TextBuilder& out);
 struct ReplayOptions {
     u32 interval = kDefaultCheckpointInterval;  // dump every N ticks (and tick 0); 0 = no periodic dumps
     bool dump_final = true;                     // dump the last tick
-    bool keep_hashes = true;                    // fill ReplayResult::hashes / recorded_hashes
+    bool keep_hashes = true;                    // fill ReplayResult::hashes
 };
 
 struct ReplayResult {
     DemoPlaybackReport report;  // DemoPlayback's own report
     u32 ticks = 0;
-    u32 hash_mismatches = 0;  // ticks whose hash differs from the recorded TickEnd hash
+    u32 hash_mismatches = 0;  // ticks whose hash differs from the recorded TickEnd hash, where there is one
     i64 first_hash_mismatch_tick = -1;
     u64 final_hash = 0;
-    u64 recorded_final_hash = 0;                           // trailer (0 when the demo has none)
-    bool complete = false;                                 // the demo has a trailer and every tick replayed
-    grim::Array<u64> hashes{grim::MemTag::Temp};           // world hash after each replayed tick
-    grim::Array<u64> recorded_hashes{grim::MemTag::Temp};  // TickEnd hashes in the demo
-    grim::TextBuilder dumps{grim::MemTag::Temp};           // concatenated checkpoint dumps
+    u64 recorded_final_hash = 0;                  // trailer (0 when the demo has none)
+    bool complete = false;                        // the demo has a trailer and every tick replayed
+    grim::Array<u64> hashes{grim::MemTag::Temp};  // world hash after each replayed tick
+    grim::TextBuilder dumps{grim::MemTag::Temp};  // concatenated checkpoint dumps
     u32 dump_count = 0;
     u64 spells_hash = 0;  // SpellTable::sim_hash() of the replaying world
 };

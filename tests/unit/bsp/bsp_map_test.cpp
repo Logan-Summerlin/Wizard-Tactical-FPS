@@ -191,6 +191,48 @@ TEST_CASE("bsp: move and unload") {
     CHECK(c.pvs_row(0) != nullptr);
 }
 
+TEST_CASE("bsp: without render data a map keeps what a simulation asks of it") {
+    const auto data = bsp_test::make_test_map_data();
+    BspMap whole, map;
+    load_test_map(whole);
+    load_test_map(map);
+    map.drop_render_data();
+    REQUIRE(map.loaded());
+    CHECK(map.vertices().empty());
+    CHECK(map.indices().empty());
+    CHECK(map.faces().empty());
+    CHECK(map.leaf_faces().empty());
+    CHECK(map.lightmap_pages().empty());
+    CHECK(map.lightmap_data().empty());
+    CHECK_FALSE(map.has_light_grid());
+    CHECK(map.light_grid_cells().empty());
+    CHECK(map.lump_bytes(gbsp::kLumpNavMesh).empty());
+    CHECK(map.sample_light_grid(Vec3(1, 2, 3)).ambient == kNeutralLightSample.ambient);
+    CHECK(map.face_lightmap_layer(0, 0).empty());
+    CHECK(map.memory_bytes() < whole.memory_bytes());
+
+    CHECK(map.name() == "unit_test");
+    CHECK(map.simulation_hash() == whole.simulation_hash());
+    CHECK(map.entities_text() == data.entities);
+    CHECK(map.materials().size() == 1);
+    CHECK(map.planes().size() == data.planes.size());
+    CHECK(std::memcmp(map.planes().data(), data.planes.data(), map.planes().size_bytes()) == 0);
+    CHECK(map.brush_sides().size() == 12);
+    CHECK(map.model_bounds(1).maxs == Vec3(164, 164, 164));
+    CHECK(map.model_brushes(1).size() == 1);
+    CHECK(map.cluster_for_point(Vec3(10, 10, -10)) == -1);
+    CHECK(map.cluster_for_point(Vec3(-10, 10, 10)) == 1);
+
+    // Once more, moved, without a map.
+    map.drop_render_data();
+    const BspMap moved(std::move(map));
+    CHECK(moved.entities_text() == data.entities);
+    CHECK(moved.pvs_row(0)[0] == 0x03);
+    BspMap none;
+    none.drop_render_data();
+    CHECK_FALSE(none.loaded());
+}
+
 TEST_CASE("bsp property: point, box and visibility queries on random trees match references") {
     for (u64 seed = 1; seed <= 12; ++seed) {
         CAPTURE(seed);
@@ -293,6 +335,11 @@ TEST_CASE("bsp property: the on-demand PVS cache returns the written rows under 
     const u8* row = map.pvs_row(200);
     for (i32 o = 0; o < static_cast<i32>(BspMap::kPvsCacheRows) - 1; ++o) (void)map.pvs_row(300 + o);
     CHECK(std::memcmp(row, tree.row(200), tree.row_bytes()) == 0);
+    // The rows are decoded from the file, so this part of it stays when the render data goes.
+    map.drop_render_data();
+    for (i32 c = 0; c < 300; ++c) {
+        REQUIRE(std::memcmp(map.pvs_row(c), tree.row(static_cast<u32>(c)), tree.row_bytes()) == 0);
+    }
 }
 
 TEST_CASE("bsp property: PVS run-length coding round-trips and rejects truncated rows") {

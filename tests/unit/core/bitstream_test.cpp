@@ -1,6 +1,7 @@
 // Tests for engine/core/bitstream.h: round trips and hostile input.
 #include <doctest.h>
 
+#include <algorithm>
 #include <bit>
 #include <cstring>
 #include <limits>
@@ -126,6 +127,32 @@ TEST_CASE("bitstream property: mixed fields round-trip, truncate and overflow sa
                 if (f.end_bit <= cut * 8) REQUIRE(r.bits_read() == f.end_bit);
             }
             CHECK(r.has_error() == (fields.back().end_bit > cut * 8));
+        }
+    }
+}
+
+TEST_CASE("bitstream property: the bytes are those of a writer that sets one bit at a time") {
+    Rng rng(5, 1002);
+    for (usize size = 1; size <= 24; ++size) {  // also the last bytes of a buffer, which are written in another way
+        CAPTURE(size);
+        for (int round = 0; round < 50; ++round) {
+            std::vector<u8> expected(size, 0), buffer(size + 8, 0xA5);
+            BitWriter w(buffer.data(), size);
+            usize at = 0;
+            while (at < size * 8) {
+                const u32 bits = 1 + rng.next_below(static_cast<u32>(std::min<usize>(32, size * 8 - at)));
+                const u32 value = rng.next_u32();
+                w.write_bits(value, bits);
+                for (u32 k = 0; k < bits; ++k, ++at) {
+                    expected[at / 8] |= static_cast<u8>(((value >> k) & 1u) << (at % 8));
+                }
+                REQUIRE(w.bits_written() == at);
+                REQUIRE(std::memcmp(buffer.data(), expected.data(), w.bytes_written()) == 0);
+            }
+            CHECK_FALSE(w.overflowed());
+            w.write_bool(true);
+            CHECK(w.overflowed());
+            for (usize k = size; k < buffer.size(); ++k) REQUIRE(buffer[k] == 0xA5);
         }
     }
 }

@@ -15,6 +15,10 @@ namespace game {
 // the recorder): map, its hash, seed, settings, item hash, current players.
 DemoHeader demo_header_for_world(const GameWorld& world);
 
+// How often a recording holds the hash of the world. It costs as much as a good part of the tick, and a replay that
+// checks it once a second finds a difference all the same, only not its tick.
+enum class DemoHashes : u8 { EveryTick, EverySecond };
+
 class DemoRecorder final : public WorldInputRecorder {
 public:
     DemoRecorder() = default;
@@ -23,9 +27,9 @@ public:
     DemoRecorder& operator=(const DemoRecorder&) = delete;
 
     // Streams to `real_path`. The file is written out once per second: after a crash it plays up to the last second.
-    grim::Status open_file(const char* real_path, const DemoHeader& header);
+    grim::Status open_file(const char* real_path, const DemoHeader& header, DemoHashes hashes = DemoHashes::EveryTick);
     // Appends to `out` (tests, in-memory demos). `out` must outlive the recording.
-    grim::Status open_memory(grim::Array<u8>* out, const DemoHeader& header);
+    grim::Status open_memory(grim::Array<u8>* out, const DemoHeader& header, DemoHashes hashes = DemoHashes::EveryTick);
     // Writes the trailer and closes. False on any write error.
     bool finish(u64 final_hash);
     // Closes without a trailer; what was written stays.
@@ -53,13 +57,14 @@ public:
     void on_player_action(u32 slot, PlayerAction action, u16 arg) override {
         writer_.player_action(static_cast<u8>(slot), static_cast<u8>(action), arg);
     }
-    void on_tick_end(u32 tick, u64 state_hash) override;
+    void on_tick_end(const GameWorld& world, u32 tick) override;
 
 private:
     static bool file_sink(const void* data, usize size, void* user);
     static bool memory_sink(const void* data, usize size, void* user);
 
     DemoWriter writer_;
+    DemoHashes hashes_ = DemoHashes::EveryTick;
     std::FILE* file_ = nullptr;
     grim::Array<u8>* memory_ = nullptr;
     char path_[1024] = {};
@@ -67,12 +72,15 @@ private:
 
 struct DemoPlaybackReport {
     u32 ticks = 0;       // ticks re-simulated
-    u32 mismatches = 0;  // ticks whose world hash differs from the recording
+    u32 mismatches = 0;  // ticks whose world hash differs from the recording, of those that have one
     u32 first_mismatch_tick = 0;
-    u64 final_hash = 0;           // world hash after the last tick
+    u64 final_hash = 0;           // world hash at the end of the demo (0 before)
     u64 recorded_final_hash = 0;  // from the trailer (0 when the demo is incomplete)
     bool complete = false;        // the trailer was read
     f64 seconds = 0.0;            // wall time spent in step()
+
+    // What was played is what was recorded.
+    bool matches() const { return mismatches == 0 && (!complete || final_hash == recorded_final_hash); }
 };
 
 class DemoPlayback {

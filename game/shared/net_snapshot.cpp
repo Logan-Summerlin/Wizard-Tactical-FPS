@@ -147,6 +147,8 @@ struct SnapshotEncoder {
 
     void write_fixed_part();
     void write_config_strings();
+    bool client_reads_as_team() const;
+    bool config_strings_changed() const;
     bool config_string_due(u32 index) const;
     bool write_event(const GameEvent& e, usize limit_bits);
     u32 write_best_events(u32 first, u32 last, usize limit_bits);
@@ -167,19 +169,28 @@ void SnapshotEncoder::write_fixed_part() {
                     in.player ? *in.player : net_default_player_state());
 }
 
-// Whether string `index` goes into this snapshot: it changed, or it is secret and the client may not have it in the
-// words of the player's team (no acknowledged snapshot, or one from before the player changed sides).
+// Whether the client has the secret strings in the words of the player's team: not without an acknowledged snapshot, nor
+// with one from before the player changed sides.
+bool SnapshotEncoder::client_reads_as_team() const {
+    const u8 team = in.player ? in.player->team : static_cast<u8>(kTeamNone);
+    return in.base_player && in.base_player->team == team;
+}
+
+// Whether any string can be due. In nearly every tick none is, and the serial of the table tells without a look at each.
+bool SnapshotEncoder::config_strings_changed() const {
+    return in.config_strings->serial() > in.cs_from_serial || !client_reads_as_team();
+}
+
+// Whether string `index` goes into this snapshot.
 bool SnapshotEncoder::config_string_due(u32 index) const {
     if (in.config_strings->modified_serial(index) > in.cs_from_serial) return true;
-    if (!config_string_secret(index)) return false;
-    const u8 team = in.player ? in.player->team : static_cast<u8>(kTeamNone);
-    return !in.base_player || in.base_player->team != team;
+    return config_string_secret(index) && !client_reads_as_team();
 }
 
 // Writes the changed config strings and the end marker. More changes than a snapshot may carry are not written at all:
 // res.cs_overflow then tells the server to send them in a reliable kSvcConfigStrings.
 void SnapshotEncoder::write_config_strings() {
-    if (in.config_strings) {
+    if (in.config_strings && config_strings_changed()) {
         const TeamStrings& cs = *in.config_strings;
         u32 count = 0;
         u32 bytes = 0;

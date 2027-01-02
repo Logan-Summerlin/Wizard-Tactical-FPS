@@ -1,5 +1,6 @@
 // GDEM: command-stream demos. Playing a demo re-simulates the map through GameWorld, which is deterministic, so the
-// result is bit-identical to the recording (every tick carries the world state hash to prove it).
+// result is bit-identical to the recording. The world state hash proves it: a recording has it for every tick, or for
+// one tick of each second (sv_demo.h).
 #pragma once
 
 #include <string_view>
@@ -16,7 +17,8 @@ namespace game {
 
 inline constexpr u32 kDemoMagic = 0x4D454447u;         // "GDEM"
 inline constexpr u32 kDemoTrailerMagic = 0x4744454Du;  // "MEDG"
-inline constexpr u32 kDemoVersion = 1;
+inline constexpr u32 kDemoVersion = 2;
+inline constexpr u32 kDemoOldestVersion = 1;                     // still read: it lacks TickEndUnhashed
 inline constexpr u64 kDemoBodyHashSeed = 0x4744454D424F4459ull;  // "GDEMBODY" (grim::Hasher64 seed)
 inline constexpr u32 kDemoMaxNameLength = 31;                    // player names
 inline constexpr u32 kDemoMaxTargetLength = 63;                  // FireTargets names
@@ -47,6 +49,7 @@ enum class DemoOpType : u8 {
     FireTargets = 0x0A,
     PlayerAction = 0x0B,
     SetPose = 0x0C,
+    TickEndUnhashed = 0x0D,
     End = 0xFF,
 };
 
@@ -139,6 +142,7 @@ public:
     void player_action(u8 slot, u8 action, u16 arg);
     void set_pose(u8 slot, u8 parts, grim::Vec3 origin, grim::Angles angles);
     void tick_end(u64 world_hash);
+    void tick_end_unhashed();
     // Writes the trailer and flushes; the writer becomes inactive.
     bool finish(u64 final_hash);
     // Hands staged bytes to the sink.

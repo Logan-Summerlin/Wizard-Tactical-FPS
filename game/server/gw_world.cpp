@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstring>
+#include <utility>
 
 #include "engine/core/bit_equal.h"
 #include "engine/core/log.h"
@@ -58,7 +59,7 @@ grim::Status GameWorld::load_map_from_memory(grim::Span<const u8> gbsp, std::str
         unload();
         return map.error();
     }
-    bsp_ = *map;
+    bsp_ = std::move(*map);
     if (grim::Status st = finish_load(config); !st) {
         unload();
         return st;
@@ -82,6 +83,8 @@ grim::Status GameWorld::finish_load(const GameWorldConfig& config) {
         brush_surfaces_.clear();
         brush_surfaces_.resize(bsp_->brushes().size(), 0);
     }
+    compute_alpha_tested_brushes(*bsp_, alpha_tested_brushes_);
+    if (!config.keep_render_data) bsp_.drop_render_data();  // from here on nothing of the faces is read
     model_entity_.clear();
     model_entity_.resize(collision_.model_count(), static_cast<i16>(-1));
     loaded_ = true;
@@ -116,6 +119,7 @@ void GameWorld::unload() {
     nav_.unload();
     bsp_.reset();
     brush_surfaces_.reset();
+    alpha_tested_brushes_.reset();
     model_entity_.reset();
     clear_entities();
     config_strings_.clear();
@@ -383,7 +387,7 @@ void GameWorld::run_tick() {
     stats_.events = events_.size();
     const u32 done = tick_;
     ++tick_;
-    if (recorder_) recorder_->on_tick_end(done, state_hash());
+    if (recorder_) recorder_->on_tick_end(*this, done);
 }
 
 void GameWorld::run_movers() {

@@ -87,6 +87,7 @@ struct TickHistogram {
 
 // Memory budgets of a server and the optional log file (-log).
 void init_memory_and_log() {
+    ds::init_memory();
     // NetServer: per-client snapshot entity rings (~0.5 MB each) and tables.
     grim::mem_set_budget(grim::MemTag::Network, 32 * grim::kMiB);
     if (const char* log_path = grim::cmdline_value("-log")) {

@@ -92,7 +92,7 @@ def run(argv: Sequence[Any], out: Path, timeout: float = 600, env: dict[str, str
 
 
 def binary(build: Path, name: str) -> Path:
-    for sub in ("bin", "bin/RelWithDebInfo", "bin/Release", "bin/Debug"):
+    for sub in ("bin", "bin/RelWithDebInfo", "bin/Release", "bin/Debug", "."):  # the last: an unpacked package
         if (build / sub / (name + EXE)).is_file():
             return (build / sub / (name + EXE)).resolve()
     raise InfraError(f"{name}{EXE} is not built in {build}/bin")

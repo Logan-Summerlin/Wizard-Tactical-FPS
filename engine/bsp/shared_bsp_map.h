@@ -1,5 +1,5 @@
 // A loaded map that several owners hold: the world of a local server and the client that shows it use the same copy, as
-// nothing in a map changes after loading. The last owner frees it. Main thread only.
+// nothing in a map changes once it has a second owner. The last owner frees it. Main thread only.
 #pragma once
 
 #include "engine/bsp/bsp_map.h"
@@ -29,6 +29,8 @@ public:
         return *this;
     }
     void reset();
+    // BspMap::drop_render_data(), for the only owner.
+    void drop_render_data();
 
     explicit operator bool() const { return node_ != nullptr; }
     // An empty (not loaded) map without one.

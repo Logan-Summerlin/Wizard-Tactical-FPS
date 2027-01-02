@@ -165,7 +165,8 @@ def main() -> int:
     ap.add_argument("--lag", type=float, default=50.0, help="one-way ms, applied by the server and by the clients")
     ap.add_argument("--loss", type=float, default=2.0, help="percent, applied by the server and by the clients")
     ap.add_argument("--warmup-minutes", type=float, default=1.0)
-    ap.add_argument("--max-rss-mib", type=float, default=128.0)
+    ap.add_argument("--max-rss-mib", type=float, default=32.0, help="(default %(default)g: a map that stays in "
+                    "memory after the next one was loaded is too much)")
     a, rep = parse(ap)
     maps = map_list(a.maps, [a.build / "base"])
     sanitized = bool(cmake_cache(a.build).get("GRIM_SANITIZE"))

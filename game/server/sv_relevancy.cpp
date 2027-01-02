@@ -101,6 +101,7 @@ void Relevancy::reset(const GameWorld& w) {
     for (u32 i = 0; i < kMaxEntities; ++i) clusters_[i].clear();
     sight_.reset(w);
     high_ = 0;
+    present_count_ = 0;
 }
 
 void Relevancy::begin_tick(const GameWorld& w, bool pvs, bool occlusion) {
@@ -108,8 +109,13 @@ void Relevancy::begin_tick(const GameWorld& w, bool pvs, bool occlusion) {
     occlusion_ = occlusion;
     const u32 high_water = w.entities().high_water();
     high_ = high_water < kMaxEntities ? high_water : kMaxEntities;
-    for (u32 i = 0; i < high_; ++i) {
-        valid_[i] = i != 0 && w.fill_entity_state(i, states_[i]) && replicated_type(states_[i]) ? u8{1} : u8{0};
+    present_count_ = 0;
+    valid_[0] = 0;
+    for (u32 i = 1; i < high_; ++i) {
+        const bool valid = w.entities().at(i).type != EntityType::None && w.fill_entity_state(i, states_[i]) &&
+                           replicated_type(states_[i]);
+        valid_[i] = valid ? u8{1} : u8{0};
+        if (valid) present_[present_count_++] = static_cast<u16>(i);
     }
 }
 
@@ -148,12 +154,11 @@ bool Relevancy::in_pvs(const GameWorld& w, u32 index) {
     return !cull_pvs_ || clusters_[index].visible_from(w.bsp(), cluster_, eye_count_, entity_bounds(states_[index]));
 }
 
-bool Relevancy::place_visible(const GameWorld& w, Vec3 at) const {
+bool Relevancy::place_visible(const GameWorld& w, i32 cluster) const {
     if (eye_count_ == 0) return false;
     if (!cull_pvs_) return true;
-    const i32 target = w.bsp().cluster_for_point(at);
     for (u32 i = 0; i < eye_count_; ++i) {
-        if (w.bsp().cluster_visible(cluster_[i], target)) return true;
+        if (w.bsp().cluster_visible(cluster_[i], cluster)) return true;
     }
     return false;
 }
@@ -195,8 +200,8 @@ void Relevancy::view_as(const GameWorld& w, const PlayerState* ps) {
     if (ps) find_eyes(w, *ps);
     told_count_ = 0;
     for (Tier& tier : tier_) tier = Tier::Unknown;
-    for (u32 i = 1; i < high_ && told_count_ < kMaxSnapshotEntities; ++i) {
-        if (!valid_[i]) continue;
+    for (u32 k = 0; k < present_count_ && told_count_ < kMaxSnapshotEntities; ++k) {
+        const u32 i = present_[k];
         tier_[i] = tier_of(w, i);
         if (tier_[i] == Tier::Unknown || i == own_) continue;  // the own player is in the PlayerState
         SnapshotEntity& out = told_[told_count_++];
@@ -218,10 +223,12 @@ bool Relevancy::is_ally(EntityHandle h) const {
     return is_own(h) || (i != 0 && i < high_ && valid_[i] && team_ != kTeamNone && states_[i].team == team_);
 }
 
-// Whether the client sees the place of `e` or is in earshot of it. An event at no place is known only with its entity.
-bool Relevancy::place_known(const GameWorld& w, const GameEvent& e) const {
-    if (e.position == Vec3()) return false;
-    return distance_to(e.position) <= kSpellRadius || place_visible(w, e.position);
+// Whether the client sees the place of the event or is in earshot of it. An event at no place is known only with its
+// entity.
+bool Relevancy::place_known(const GameWorld& w, const PlacedEvent& placed) const {
+    const Vec3 at = placed.event.position;
+    if (at == Vec3()) return false;
+    return distance_to(at) <= kSpellRadius || place_visible(w, placed.cluster);
 }
 
 // Whether a sound at `at` reaches an ear of the client; `e` then tells about where it is.
@@ -245,7 +252,7 @@ bool Relevancy::tell_step(GameEvent* e) const {
 }
 
 // What the round tells: announcements are for everyone, the rest is for one side or one player.
-bool Relevancy::tell_mode_event(const GameWorld& w, GameEvent* e) const {
+bool Relevancy::tell_mode_event(const GameWorld& w, const PlacedEvent& placed, GameEvent* e) const {
     switch (static_cast<ModeEventKind>(e->flags)) {
         case ModeEventKind::Reward:
         case ModeEventKind::Bought:
@@ -264,14 +271,14 @@ bool Relevancy::tell_mode_event(const GameWorld& w, GameEvent* e) const {
         case ModeEventKind::Planted:
         case ModeEventKind::Sealed:
             // Everyone hears at which Nexus; where in it is for the Wardens to find.
-            if (team_ != kTeamCovenant && !place_known(w, *e)) e->position = Vec3();
+            if (team_ != kTeamCovenant && !place_known(w, placed)) e->position = Vec3();
             e->entity = named(e->entity);
             return true;
         default: return true;
     }
 }
 
-bool Relevancy::tell_spell_event(const GameWorld& w, GameEvent* e) const {
+bool Relevancy::tell_spell_event(const GameWorld& w, const PlacedEvent& placed, GameEvent* e) const {
     switch (e->flags & kSpellEvKindMask) {
         // For the caster's own screen and speakers.
         case kSpellEvDryFire:
@@ -291,21 +298,21 @@ bool Relevancy::tell_spell_event(const GameWorld& w, GameEvent* e) const {
         default: break;
     }
     // Loud and bright: a cast tells of its caster.
-    if (!knows(e->entity) && !place_known(w, *e)) return false;
+    if (!knows(e->entity) && !place_known(w, placed)) return false;
     e->other = named(e->other);
     if ((e->flags & kSpellEvKindMask) == kSpellEvMelee) e->fparam2 = 0.0f;  // the damage
     return true;
 }
 
 // The victim learns everything, the attacker that they hit, and who sees or hears the victim that it was hurt.
-bool Relevancy::tell_damage(const GameWorld& w, GameEvent* e) const {
+bool Relevancy::tell_damage(const GameWorld& w, const PlacedEvent& placed, GameEvent* e) const {
     if (is_own(e->entity)) return true;
     const bool own_hit = is_own(e->other);
     if (!own_hit && !knows(e->entity)) {
         const u32 i = e->entity.index();
         const bool speaks = i < high_ && valid_[i] && is_character_type(states_[i].type);
         if (!speaks || !hear(states_[i].origin, kVoiceRadius, e)) return false;
-    } else if (!own_hit && !is_ally(e->entity) && !place_visible(w, e->position)) {
+    } else if (!own_hit && !is_ally(e->entity) && !place_visible(w, placed.cluster)) {
         return false;  // a wall or a Barrier, which everyone knows, far away
     }
     // How much it hurt, and what is left of a ward, is the victim's to know.
@@ -322,8 +329,8 @@ bool Relevancy::tell_damage(const GameWorld& w, GameEvent* e) const {
     return true;
 }
 
-bool Relevancy::tell_event(const GameWorld& w, const GameEvent& event, GameEvent* out) const {
-    *out = event;
+bool Relevancy::tell_event(const GameWorld& w, const PlacedEvent& placed, GameEvent* out) const {
+    *out = placed.event;
     GameEvent* e = out;
     if (!is_own(e->entity)) e->command = 0;  // only the caster's client compares it with what it has shown
     if (is_own(e->entity) && e->type != GameEventType::Mode) return true;
@@ -332,13 +339,13 @@ bool Relevancy::tell_event(const GameWorld& w, const GameEvent& event, GameEvent
         case GameEventType::Message: return !e->other.valid() || is_own(e->other);
         case GameEventType::Kill:
             // Everyone reads who killed whom; where is for those who see or hear it.
-            if (is_own(e->other) || knows(e->entity) || place_known(w, *e)) return true;
+            if (is_own(e->other) || knows(e->entity) || place_known(w, placed)) return true;
             e->position = Vec3();
             e->normal = Vec3();
             return true;
-        case GameEventType::Mode: return tell_mode_event(w, e);
-        case GameEventType::Spell: return tell_spell_event(w, e);
-        case GameEventType::DamageTaken: return tell_damage(w, e);
+        case GameEventType::Mode: return tell_mode_event(w, placed, e);
+        case GameEventType::Spell: return tell_spell_event(w, placed, e);
+        case GameEventType::DamageTaken: return tell_damage(w, placed, e);
         case GameEventType::Footstep:
         case GameEventType::Jump:
         case GameEventType::Land:
@@ -364,7 +371,7 @@ bool Relevancy::tell_event(const GameWorld& w, const GameEvent& event, GameEvent
     }
     // Sounds, effects, impacts, movers: whoever sees the place or is in earshot.
     if (!e->entity.valid() && e->position == Vec3()) return true;  // of nobody and at no place: for everyone
-    if (!knows(e->entity) && !place_known(w, *e)) return false;
+    if (!knows(e->entity) && !place_known(w, placed)) return false;
     if (e->type == GameEventType::Impact) {
         const u32 i = e->entity.index();
         const bool body = i != 0 && i < high_ && valid_[i] && is_character_type(states_[i].type);

@@ -1,5 +1,5 @@
-// Platform services of the dedicated server (ds_sys_posix.cpp / ds_sys_win32.cpp): non-blocking console input, the
-// per-user directory and Ctrl+C handling. The server links no SDL, so it computes these itself.
+// Platform services of the dedicated server (ds_sys_posix.cpp / ds_sys_win32.cpp): memory, non-blocking console input,
+// the per-user directory and Ctrl+C handling. The server links no SDL, so it computes these itself.
 #pragma once
 
 #include "engine/core/types.h"
@@ -7,6 +7,10 @@
 namespace ds {
 
 using grim::usize;
+
+// Large blocks go back to the system as soon as they are freed, so that a server needs no more memory after many maps
+// than on its first. Call before anything large is allocated.
+void init_memory();
 
 // Starts reading stdin without blocking the tick loop. Safe to call when
 // stdin is not a terminal (pipes, /dev/null).

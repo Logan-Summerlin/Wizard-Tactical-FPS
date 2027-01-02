@@ -29,17 +29,18 @@ void BitWriter::write_bits(u32 value, u32 bits) {
         return;
     }
     if (bits < 32) value &= (1u << bits) - 1u;
-    u32 remaining = bits;
-    while (remaining > 0) {
-        const usize byte = bit_pos_ >> 3;
-        const u32 offset = static_cast<u32>(bit_pos_ & 7);
-        const u32 n = (8 - offset) < remaining ? (8 - offset) : remaining;
-        if (offset == 0) data_[byte] = 0;  // first bits of a fresh byte
-        data_[byte] = static_cast<u8>(data_[byte] | ((value & ((1u << n) - 1u)) << offset));
-        value = n < 32 ? value >> n : 0;
-        remaining -= n;
-        bit_pos_ += n;
+    // The bits of the byte that is begun, with the new ones behind them. Eight bytes at a time; the last seven of the
+    // buffer one by one.
+    const usize byte = bit_pos_ >> 3;
+    const u32 offset = static_cast<u32>(bit_pos_ & 7);
+    u64 word = static_cast<u64>(value) << offset;
+    if (offset) word |= data_[byte];
+    if (byte + sizeof(word) <= capacity_bits_ >> 3) {
+        std::memcpy(data_ + byte, &word, sizeof(word));
+    } else {
+        for (usize at = byte; at <= (bit_pos_ + bits - 1) >> 3; ++at, word >>= 8) data_[at] = static_cast<u8>(word);
     }
+    bit_pos_ += bits;
 }
 
 void BitWriter::write_var_u32(u32 value) {

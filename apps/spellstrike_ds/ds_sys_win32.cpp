@@ -76,6 +76,8 @@ BOOL WINAPI on_console_event(DWORD event) {
 
 }  // namespace
 
+void init_memory() {}  // the Windows heap gives large blocks back
+
 void console_init() {
     if (!g_lock_ready) {
         InitializeCriticalSection(&g_lock);
