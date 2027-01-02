@@ -1,6 +1,7 @@
 // Bit- and byte-level serialisation over caller-owned buffers. SECURITY: readers parse untrusted network packets and
-// files. Writers never write past their buffer; overflow sets a sticky flag and further writes are ignored. Callers
-// check has_error()/overflowed() once at the end of a message instead of after every field.
+// files. Writers never write past their buffer, but a BitWriter may clear bytes in it behind what it wrote; overflow
+// sets a sticky flag and further writes are ignored. Callers check has_error()/overflowed() once at the end of a message
+// instead of after every field.
 #pragma once
 
 #include <bit>

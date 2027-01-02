@@ -28,6 +28,8 @@ std::vector<u8> one_cluster() {
     return b.build();
 }
 
+PlacedEvent placed(const GameWorld& w, const GameEvent& e) { return {e, w.bsp().cluster_for_point(e.position)}; }
+
 // The reader and a teammate west of a wall; one enemy right behind it, another west of it in the open.
 struct Room {
     std::unique_ptr<GameWorld> w;
@@ -64,7 +66,7 @@ struct Room {
     }
     EntityHandle handle(u32 slot) const { return w->player_handle(slot); }
     Vec3 place_of(u32 slot) const { return w->player(slot)->pm.origin; }
-    bool tell(const GameEvent& e, GameEvent* out) const { return relevancy->tell_event(*w, e, out); }
+    bool tell(const GameEvent& e, GameEvent* out) const { return relevancy->tell_event(*w, placed(*w, e), out); }
 };
 
 GameEvent event_of(GameEventType type, EntityHandle entity, Vec3 at = Vec3()) {
@@ -131,7 +133,7 @@ TEST_CASE("relevancy: a client without a player is told of what never moves by i
     GameEvent out;
     GameEvent step = event_of(GameEventType::Footstep, w->player_handle(0), Vec3(0, 0, 40));
     step.iparam = 1;
-    CHECK_FALSE(relevancy->tell_event(*w, step, &out));
+    CHECK_FALSE(relevancy->tell_event(*w, placed(*w, step), &out));
 }
 
 TEST_CASE("relevancy: a client is not told that the other side has spotted its player") {

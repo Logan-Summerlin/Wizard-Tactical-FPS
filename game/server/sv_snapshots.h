@@ -35,7 +35,7 @@ private:
         bool valid = false;
         u32 tick = 0;
         u32 count = 0;
-        GameEvent events[kPerTick];
+        PlacedEvent events[kPerTick];
     };
     Slot* slots_ = nullptr;  // [kTicks]
     GameEvent candidates_[kMaxCandidates];

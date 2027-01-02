@@ -512,48 +512,48 @@ bool net_fields_self_check() {
 
 // ---- Delta codec ----
 
+namespace {
+
+// Whether the wire values of field `f` differ. Most fields did not change at all: then there is nothing to quantise.
+bool field_differs(const NetField& f, const void* base, const void* next) {
+    const u32 a = load_unsigned(static_cast<const u8*>(base) + f.offset, f.size);
+    const u32 b = load_unsigned(static_cast<const u8*>(next) + f.offset, f.size);
+    return a != b && net_field_wire(f, base) != net_field_wire(f, next);
+}
+
+}  // namespace
+
 u32 net_delta_last_changed(const NetFieldTable& table, const void* base, const void* next) {
-    u32 lc = 0;
-    for (u32 i = 0; i < table.count; ++i) {
-        if (net_field_wire(table.fields[i], base) != net_field_wire(table.fields[i], next)) lc = i + 1;
+    for (u32 i = table.count; i > 0; --i) {
+        if (field_differs(table.fields[i - 1], base, next)) return i;
     }
-    return lc;
+    return 0;
 }
 
 u32 net_delta_changed_fields(const NetFieldTable& table, const void* base, const void* next) {
     u32 n = 0;
-    for (u32 i = 0; i < table.count; ++i) {
-        if (net_field_wire(table.fields[i], base) != net_field_wire(table.fields[i], next)) ++n;
-    }
+    for (u32 i = 0; i < table.count; ++i) n += field_differs(table.fields[i], base, next) ? 1u : 0u;
     return n;
 }
 
 u32 net_delta_write(grim::BitWriter& w, const NetFieldTable& table, const void* base, const void* next) {
-    // Wire values are computed once; tables have < 128 fields.
-    u32 base_wire[128];
-    u32 next_wire[128];
-    GRIM_ASSERT(table.count <= 128);
-    u32 lc = 0;
-    for (u32 i = 0; i < table.count; ++i) {
-        base_wire[i] = net_field_wire(table.fields[i], base);
-        next_wire[i] = net_field_wire(table.fields[i], next);
-        if (base_wire[i] != next_wire[i]) lc = i + 1;
-    }
+    const u32 lc = net_delta_last_changed(table, base, next);
     w.write_bits(lc, table.lc_bits);
     u32 changed = 0;
+    u32 same = 0;  // unchanged fields since the last changed one: a zero bit each
     for (u32 i = 0; i < lc; ++i) {
-        if (base_wire[i] == next_wire[i]) {
-            w.write_bool(false);
+        const NetField& f = table.fields[i];
+        if (!field_differs(f, base, next)) {
+            ++same;
             continue;
         }
+        for (; same > 32; same -= 32) w.write_bits(0, 32);
+        if (same) w.write_bits(0, same);
+        same = 0;
         ++changed;
-        w.write_bool(true);
-        if (next_wire[i] == 0) {
-            w.write_bool(false);
-            continue;
-        }
-        w.write_bool(true);
-        write_value(w, table.fields[i], next_wire[i], base_wire[i]);
+        const u32 wire = net_field_wire(f, next);
+        w.write_bits(wire ? 3u : 1u, 2);  // changed, not zero
+        if (wire) write_value(w, f, wire, net_field_wire(f, base));
     }
     return changed;
 }

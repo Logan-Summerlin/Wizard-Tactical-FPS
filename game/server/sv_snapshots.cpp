@@ -36,9 +36,10 @@ u32 EventHistory::record(const GameWorld& w) {
             ++dropped;
             continue;
         }
-        GameEvent& d = slot.events[slot.count++];
-        d = e;
-        d.tick = tick;
+        PlacedEvent& placed = slot.events[slot.count++];
+        placed.event = e;
+        placed.event.tick = tick;
+        placed.cluster = w.bsp().cluster_for_point(e.position);
     }
     return dropped;
 }
@@ -49,9 +50,9 @@ grim::Span<const GameEvent> EventHistory::collect(const GameWorld& w, const Rele
         const Slot& slot = slots_[t % kTicks];
         if (!slot.valid || slot.tick != t) continue;
         for (u32 k = slot.count; k-- > 0 && begin > 0;) {
-            const GameEvent& e = slot.events[k];
-            if (begin <= kRankedReserve && event_is_cosmetic(e.type)) continue;
-            if (relevancy.tell_event(w, e, &candidates_[begin - 1])) --begin;
+            const PlacedEvent& placed = slot.events[k];
+            if (begin <= kRankedReserve && event_is_cosmetic(placed.event.type)) continue;
+            if (relevancy.tell_event(w, placed, &candidates_[begin - 1])) --begin;
         }
     }
     return grim::Span<const GameEvent>(candidates_ + begin, kMaxCandidates - begin);
