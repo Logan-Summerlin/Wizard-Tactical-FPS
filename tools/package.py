@@ -4,8 +4,8 @@
   python3 tools/package.py --build build/linux-release --content build/linux-release/base --out dist
 
 Writes <out>/SPELLSTRIKE/ and its archive SPELLSTRIKE-mvp-<version>-<platform>-x64.{tar.gz,zip} with a .sha256 file:
-the executables, base/ (the pack and the configs), PLAYTEST.md, HOSTING.md and LICENSES/ (the libraries of vcpkg.json
-that the client links, and the licence files of the assets).
+the executables, base/ (the pack and the configs), PLAYTEST.md, HOSTING.md, on Linux server_watch.py, and LICENSES/ (the
+libraries of vcpkg.json that the client links, and the licence files of the assets).
 
 Writes the symbols of the executables to <out>/symbols/SPELLSTRIKE-mvp-<version>-<platform>-x64-symbols.zip. They turn the
 addresses of a crash report into names: `addr2line -Cfe spellstrike.debug 0x1234` on Linux, the .pdb files on Windows.
@@ -121,6 +121,8 @@ def stage(a: argparse.Namespace, version: str, triplet: str) -> Path:
     for path in (pack, *a.content.glob("*.cfg")):
         shutil.copy2(path, root / "base")
     shutil.copy2(ROOT / "tools" / "package" / "HOSTING.md", root)
+    if a.platform == "linux":
+        shutil.copy2(ROOT / "tools" / "package" / "server_watch.py", root)
     guide = (ROOT / "tools" / "package" / "PLAYTEST.md").read_text(encoding="utf-8").replace("@BUILD_ID@", version)
     (root / "PLAYTEST.md").write_text(guide, encoding="utf-8", newline="\n")
     collect_licences(a.build / "vcpkg_installed" / triplet / "share", a.content, root / "LICENSES")

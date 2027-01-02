@@ -51,6 +51,8 @@ Run `sudo systemctl daemon-reload` and `sudo systemctl enable --now spellstrike`
 | `sv_hibernate 60` | the world stands still after 60 s without a player, and goes on when one connects; 0: never |
 | `sv_autorecord 5` | records every match to `demos/auto_<date>_<map>.gdem` in the user directory and keeps the last five, about 1 MB per minute with ten players |
 
+The Linux package has `server_watch.py`, which tells when a machine gets too slow or sends too much: `python3 server_watch.py --notify <command>` runs the command with the text of each alarm. It reads the log of systemd units named `spellstrike@<port>`.
+
 A `map` command with a name that does not exist leaves the running match alone. A server that cannot start its first map exits with an error, so systemd restarts it and `journalctl` shows why.
 
 ## Fair matches
