@@ -7,6 +7,7 @@
 
 #include "engine/core/containers.h"
 #include "engine/core/cvar.h"
+#include "engine/core/hash.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/core/rng.h"
@@ -44,6 +45,7 @@ struct Match {
     u64 payload = 0;
     u64 reliable = 0;
     u64 full = 0;                                     // snapshots in which not everything had room
+    grim::Hasher64 bytes;                             // of everything that was sent
     grim::Array<f64> seconds{grim::MemTag::Network};  // bytes on the wire of each second of each player
 };
 
@@ -101,9 +103,12 @@ void play(const MatchTrafficOptions& o, Match* m) {
             feedback.server_frame_us10 = static_cast<u16>(tick);  // never the same: as a measured time
             const game::SnapshotEncodeResult sent =
                 r.stream.write(m->source, w, static_cast<i32>(slot), feedback, m->out);
+            m->bytes.update(&sent.bytes, sizeof(sent.bytes));
+            m->bytes.update(m->out, sent.bytes);
             u32 reliable = 0;
             if (sent.cs_overflow) {
                 reliable = r.stream.write_strings(m->source, w, m->out, sizeof(m->out));
+                m->bytes.update(m->out, reliable);
             }
             r.stream.sent(static_cast<u16>(tick));
             r.arrives[tick % game::kSnapshotBackup] = rng.next_f32() * 100.0f >= o.loss_pct;
@@ -136,9 +141,9 @@ bool report(const MatchTrafficOptions& o, Match* m) {
         static_cast<f64>(o.loss_pct), kbs, busiest);
     std::printf(
         "  snapshots: %.1f bytes on average, %llu of %.0f too full for everything; %.0f bytes of reliable "
-        "strings in all\n",
+        "strings in all; hash of all bytes %016llx\n",
         static_cast<f64>(m->payload) / snapshots, static_cast<unsigned long long>(m->full), snapshots,
-        static_cast<f64>(m->reliable));
+        static_cast<f64>(m->reliable), static_cast<unsigned long long>(m->bytes.digest()));
     const bool pass = o.expect_kbs <= 0.0 || kbs <= o.expect_kbs * 1.05;
     if (o.expect_kbs > 0.0) {
         std::printf("  gate: %s (%.2f kB/s, expected %.2f, at most 5%% more)\n", pass ? "ok" : "FAIL", kbs,

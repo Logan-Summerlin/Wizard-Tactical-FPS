@@ -91,6 +91,11 @@ See [tests/fuzz/README.md](../tests/fuzz/README.md).
 
 * **Bot matches:** `tools/ci/bot_matches.py --build <build> --matches 20`; what fails is listed in [bots.md](bots.md).
 * **Network load:** `spike_netsim` with its gate, see [netcode.md](netcode.md).
+* **Many matches on one machine:** `tools/ci/server_farm.py` pins 15 servers to one core, each with a recorded match of
+  ten clients who fight without a pause, and prints their share of the core, tick times and memory. It fails when a
+  server skips ticks or a gate of `spike_netsim` fails. `--against <other build>` runs two builds in turns and compares
+  them: the way to show that a change makes the server cheaper, because one run differs from the next by up to 15%.
+  `--role servers` and `--role clients --host <address>` are its two halves on two machines.
 * **Latency:** `tests/unit/netsim/latency_test.cpp` lets players with perfect aim fight at 0 to 300 ms with jitter and
   loss, each with their own connection: do shots hit, for how long is somebody in cover still hit, whom does a peek
   favour, do own casts show at once. What moves its limits is a decision about balance ([netcode.md](netcode.md#4-high-latency)).
