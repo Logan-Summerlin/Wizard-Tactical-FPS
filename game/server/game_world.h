@@ -351,7 +351,7 @@ public:
     virtual void on_fire_targets(std::string_view targetname) = 0;
     virtual void on_player_action(u32 slot, PlayerAction action, u16 arg) = 0;
     virtual void on_set_pose(u32 slot, u8 parts, Vec3 origin, Angles angles) = 0;
-    virtual void on_tick_end(u32 tick, u64 state_hash) = 0;
+    virtual void on_tick_end(const GameWorld& world, u32 tick) = 0;  // `tick` has run
 };
 
 // ---- Configuration ----

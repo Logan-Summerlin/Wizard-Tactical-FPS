@@ -35,6 +35,18 @@ std::vector<std::string> demo_files(const ServerHost& host) {
     return names;
 }
 
+// The ticks of a finished recording that hold the hash of the world.
+u32 hashed_ticks(const ServerHost& host, const std::string& file) {
+    std::ifstream in(host.base / "user" / "demos" / file, std::ios::binary);
+    const std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    DemoReader reader;
+    REQUIRE(reader.open(grim::Span<const u8>(reinterpret_cast<const u8*>(bytes.data()), bytes.size())).ok());
+    u32 n = 0;
+    for (DemoOp op; reader.next(&op);) n += op.type == DemoOpType::TickEnd ? 1u : 0u;
+    CHECK(reader.complete());
+    return n;
+}
+
 // Lets the running match end now: the next tick starts the warmup of the one after it.
 void end_match() {
     SunderState& s = sv_world()->sunder();
@@ -208,9 +220,14 @@ TEST_CASE("server: automatic recordings start with every map, and only the last 
     CHECK(files[0].rfind("auto_2020", 0) != 0);
     CHECK(files[1].find("_cyc_b.gdem") != std::string::npos);
     CHECK(files[2] == "mine.gdem");
+    // They hold the hash of one tick in a second, `record` that of every tick.
+    CHECK(hashed_ticks(host, files[0]) == 1);
     // `record` takes over from the automatic one; `reload_defs` ends it.
     REQUIRE(sv_record("manual").ok());
     CHECK(demo_files(host).size() == 4);
+    run_ticks(64);
+    REQUIRE(sv_stop_record());
+    CHECK(hashed_ticks(host, "manual.gdem") == 64);
 }
 
 TEST_CASE("server: after a match the next map of the rotation starts") {

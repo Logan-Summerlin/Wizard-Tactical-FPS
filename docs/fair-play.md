@@ -104,8 +104,8 @@ Nobody has to review anything. This is for a player who says that they did not c
 1. Run the server with `sv_autorecord N`: it keeps the last N matches. A recording holds every command, join, order and
    the seed, so it is the whole match and not a description of it. It has names and must not be public while its players
    play on.
-2. `conduct` prints the counts of the running match; `demo_verify <recording>` plays one again, checks that every tick
-   is the same, and prints its counts. A recording needs the build that made it.
+2. `conduct` prints the counts of the running match; `demo_verify <recording>` plays one again, checks that the
+   match is the same as it was, and prints its counts. A recording needs the build that made it.
 3. `playdemo <recording>` in a client shows the match, `demo_watch <player>` through the eyes of any player, and
    `demo_jump <seconds>` goes to a moment of it.
 4. The log has the counts and the record of the client. `kick` removes a player by hand.

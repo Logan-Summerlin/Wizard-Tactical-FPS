@@ -247,6 +247,11 @@ void DemoWriter::tick_end(u64 world_hash) {
     ++ticks_;
 }
 
+void DemoWriter::tick_end_unhashed() {
+    put_value<u8>(static_cast<u8>(DemoOpType::TickEndUnhashed));
+    ++ticks_;
+}
+
 bool DemoWriter::finish(u64 final_hash) {
     if (!active_) return false;
     put_value<u8>(static_cast<u8>(DemoOpType::End));
@@ -289,9 +294,9 @@ grim::Status DemoReader::open(grim::Span<const grim::u8> bytes) {
     if (!p || size < 12) return grim::make_error(grim::ErrorCode::Corrupt, "demo: file too small (%zu bytes)", size);
     if (get_u32_le(p) != kDemoMagic) return grim::make_error(grim::ErrorCode::Corrupt, "demo: not a GDEM file");
     const u32 version = get_u32_le(p + 4);
-    if (version != kDemoVersion) {
-        return grim::make_error(grim::ErrorCode::Unsupported, "demo: version %u, this build reads version %u", version,
-                                kDemoVersion);
+    if (version < kDemoOldestVersion || version > kDemoVersion) {
+        return grim::make_error(grim::ErrorCode::Unsupported, "demo: version %u, this build reads versions %u to %u",
+                                version, kDemoOldestVersion, kDemoVersion);
     }
     const u32 header_bytes = get_u32_le(p + 8);
     const usize fixed = 56 + 64;
@@ -457,6 +462,7 @@ bool DemoReader::next(DemoOp* op) {
             op->hash = get_u64_le(p + pos_);
             pos_ += 8;
             break;
+        case DemoOpType::TickEndUnhashed: op->type = DemoOpType::TickEndUnhashed; break;
         case DemoOpType::End: {
             if (!need(4 + 8 + 8 + 4)) return fail("truncated trailer");
             body_hash_.update(p + start, 1 + 4 + 8);  // opcode, tick_count, final_hash

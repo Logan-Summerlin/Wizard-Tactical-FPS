@@ -17,7 +17,7 @@ the same commit.
 | vcpkg in manifest mode, every version pinned, overlay ports for what the registry lacks; triplets carry sanitizer flags | Third-party code is instrumented like ours and never changes silently |
 | GPL programs (ericw-tools, TrenchBroom) run as separate processes | They are never linked |
 | ericw-tools compiles maps; `grimc` drives it and converts the result. No compiler of our own | It is good enough. Reconsider if a full compile takes over 10 minutes or a needed feature cannot be made |
-| Own binary formats; a reader accepts exactly one version | Simple, fast loading; content is rebuilt, never migrated |
+| Own binary formats; a reader accepts exactly one version, except that of demos | Simple, fast loading; content is rebuilt, never migrated. A recording cannot be made again: the replay goldens have version 1 |
 | Release builds link the C and C++ runtimes statically | A playtester extracts an archive and starts it |
 | Memory limits: 640 MB process, 64 MB map data, 45 MB per map | PCs with 2 GB. A listen server and its client share one copy, and two maps are never in memory at once |
 
@@ -39,6 +39,7 @@ the same commit.
 | Demos and joining clients identify a map by a hash of the simulation data, not of the file | The external light compiler is not deterministic, so a rebuilt map has another checksum; an edited map must not pass |
 | Every match can be recorded and the last ones are kept | A bug report with the demo can be replayed; one minute costs about 1 MB |
 | Cheats are met on the server: it simulates everything and tells a client only what its player may know. No scanner on the player's PC | A client can always be changed; what it never receives it cannot show |
+| An automatic recording hashes the world once a second, `record` and the goldens every tick | The hash of every tick took a sixth or more of a full server's processor time. A replay runs every tick either way, and a difference stays in the world until the next hash |
 | Two signs of a program in a player's aim kick them at once, without a review and without a ban | Watching recordings takes more time than a host has. A kick by mistake costs one match, a ban would cost the player |
 | Enemies behind walls are not sent, with a margin for latency; four in five pairs the PVS lets through have a wall between them | The PVS alone left most of a wall hack working. Rays cost 0.1 to 0.2 ms a tick for ten players |
 | Every dedicated match has a secret seed | Spread follows from seed, player and command number; a public seed let a client compute it before casting |

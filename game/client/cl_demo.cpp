@@ -145,8 +145,7 @@ void write_report(DemoState& s) {
     j.appendf("  \"p1_low_fps\": %.1f,\n", low1);
     j.appendf("  \"sim_ms_per_tick\": %.4f,\n", r.ticks ? r.seconds * 1000.0 / static_cast<f64>(r.ticks) : 0.0);
     j.appendf("  \"hash_mismatches\": %u,\n", r.mismatches);
-    j.appendf("  \"deterministic\": %s,\n",
-              r.complete && r.mismatches == 0 && r.final_hash == r.recorded_final_hash ? "true" : "false");
+    j.appendf("  \"deterministic\": %s,\n", r.complete && r.matches() ? "true" : "false");
     j.appendf("  \"world_tris_avg\": %.0f,\n", s.tris * inv);
     j.appendf("  \"draw_calls_avg\": %.1f,\n", s.draws * inv);
     j.appendf("  \"mem_tracked_peak_mb\": %.2f,\n", static_cast<f64>(s.mem_peak) / (1024.0 * 1024.0));
@@ -163,7 +162,7 @@ void write_report(DemoState& s) {
         "timedemo %s: %u frames %.2f s %.1f fps (median %.3f ms, p99 %.3f ms, 1%% low %.1f fps), %u ticks, "
         "peak RSS %.1f MB, %s",
         s.name.c_str(), n, seconds, fps, pct(0.5), pct(0.99), low1, r.ticks, rss_mb,
-        r.mismatches == 0 ? "deterministic" : "HASH MISMATCH");
+        r.matches() ? "deterministic" : "HASH MISMATCH");
 }
 
 // Simulates the next recorded tick. False at the end of the demo and after an error.
@@ -180,9 +179,8 @@ void finish(DemoState& s) {
     if (s.finished) return;
     s.finished = true;
     const DemoPlaybackReport& r = s.play.report();
-    grim::log_info(
-        "demo %s: end after %u ticks (%s)", s.name.c_str(), r.ticks,
-        r.mismatches == 0 ? "re-simulation matches the recording" : "re-simulation differs from the recording");
+    grim::log_info("demo %s: end after %u ticks (%s)", s.name.c_str(), r.ticks,
+                   r.matches() ? "re-simulation matches the recording" : "re-simulation differs from the recording");
     if (r.mismatches) {
         grim::log_warn("demo %s: %u tick(s) differ from the recording, first at tick %u", s.name.c_str(), r.mismatches,
                        r.first_mismatch_tick);

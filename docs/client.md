@@ -73,7 +73,9 @@ directory. A demo is replayed by simulating it again, never from stored states:
 | `pause`, `step [ticks]`, `timescale <x>` | hold the world, run single ticks, slow it down; also in a local game with `sv_cheats 1` |
 
 `sv_autorecord N` records every match by itself and keeps the last N as `demos/auto_<date>_<map>.gdem`; a recording is
-on the disk up to the last second, also after a crash. A `map_restart` starts a new one.
+on the disk up to the last second, also after a crash. A `map_restart` starts a new one. It holds a hash of the world
+for one tick in a second, `record` for every tick: `demo_verify` finds any difference in either, to the second or to the
+tick.
 
 A demo needs the same map data and definitions it was recorded with. It names its map by a hash of what the simulation
 reads, so it also plays on a map that was compiled again with other light.

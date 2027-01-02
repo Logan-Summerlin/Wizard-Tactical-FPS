@@ -383,7 +383,7 @@ void GameWorld::run_tick() {
     stats_.events = events_.size();
     const u32 done = tick_;
     ++tick_;
-    if (recorder_) recorder_->on_tick_end(done, state_hash());
+    if (recorder_) recorder_->on_tick_end(*this, done);
 }
 
 void GameWorld::run_movers() {

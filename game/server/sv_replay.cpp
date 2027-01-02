@@ -336,22 +336,9 @@ grim::Status replay_demo(GameWorld& world, grim::Span<const u8> demo, const Game
     out->recorded_final_hash = 0;
     out->complete = false;
     out->hashes.clear();
-    out->recorded_hashes.clear();
     out->dumps.clear();
     out->dump_count = 0;
     out->spells_hash = 0;
-
-    // Pre-pass: the recorded hash of every tick.
-    {
-        DemoReader reader;
-        GRIM_TRY(reader.open(demo));
-        DemoOp op;
-        while (reader.next(&op)) {
-            if (op.type == DemoOpType::TickEnd) out->recorded_hashes.push_back(op.hash);
-        }
-        out->recorded_final_hash = reader.complete() ? reader.trailer_final_hash() : 0;
-    }
-    out->hashes.reserve(out->recorded_hashes.size());
 
     DemoPlayback play;
     GRIM_TRY(play.begin(world, demo, config));
@@ -367,11 +354,8 @@ grim::Status replay_demo(GameWorld& world, grim::Span<const u8> demo, const Game
         }
         if (step == DemoPlayback::Step::End) break;
         const u64 hash = world.state_hash();
-        const u32 index = out->ticks++;
+        ++out->ticks;
         if (options.keep_hashes) out->hashes.push_back(hash);
-        if (index >= out->recorded_hashes.size() || out->recorded_hashes[index] != hash) {
-            if (out->hash_mismatches++ == 0) out->first_hash_mismatch_tick = static_cast<i64>(world.tick()) - 1;
-        }
         out->final_hash = hash;
         if (options.interval && world.tick() % options.interval == 0) {
             dump_now(world, out);
@@ -379,10 +363,12 @@ grim::Status replay_demo(GameWorld& world, grim::Span<const u8> demo, const Game
         }
     }
     out->report = play.report();
-    out->complete = status.ok() && out->report.complete && out->ticks == out->recorded_hashes.size();
+    out->hash_mismatches = out->report.mismatches;
+    if (out->hash_mismatches) out->first_hash_mismatch_tick = out->report.first_mismatch_tick;
+    out->recorded_final_hash = out->report.recorded_final_hash;
+    out->complete = status.ok() && out->report.complete;
     if (options.dump_final && last_dumped != world.tick()) dump_now(world, out);
     play.end();
-    if (!options.keep_hashes) out->recorded_hashes.clear();
     return status;
 }
 
