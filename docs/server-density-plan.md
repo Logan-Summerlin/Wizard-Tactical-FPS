@@ -102,22 +102,7 @@ and 46% of the memory of a match.
 4. Correct [hosting-regions.md](hosting-regions.md): its 32 MB for a match count the shared program each time (it is
    18.5 MB, and 11 MB once for all), and its 20 matches a core were measured without recordings.
 
-## 3. Left out
-
-These save more, but each could be felt if something went wrong, or is not needed for 15 matches.
-
-| Change | Why not |
-|---|---|
-| Fewer packets to frozen and dead players; events in two copies; tighter characters; "as you predicted" | They change what clients get and when, in interpolation, events or prediction. They would bring the traffic of a whole match from 10.0 to about 4.3 kB/s, which saves at most $19 a month. They stay shelved in the [traffic plan](network-traffic-plan.md) |
-| Running the network library without its own thread | Saves 7%. The first version added 15 ms to the round trip |
-| Collecting the brushes near a player once per move | Saves about 4%, and is in the code that moves players |
-| A fixed place for each server in the 15.6 ms of a tick | No difference with 15 servers: one tick in a thousand starts more than 1 ms late, with and without it |
-| Starting servers one after another | 15 at once need 338 MB at their peak, which fits |
-| All matches in one process | One crash would end all of them |
-| Our own encrypted transport | Security code of our own, which [decisions.md](decisions.md) rules out |
-| 30 matches on one server | With only the changes of this plan the core is at 95%, and 3 of 30 matches fail the gate |
-
-## 4. How this was measured
+## 3. How this was measured
 
 On 2 January 2027, commit `c146d5a`, in a virtual machine with four cores of a 2.1 GHz Xeon.
 
