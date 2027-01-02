@@ -43,6 +43,11 @@ Status bind_lump(const u8* data, const Header& h, LumpId id, const char* what, S
     return {};
 }
 
+// The row table behind the header of the visibility lump.
+Span<const u32> pvs_row_offsets(Span<const u8> visibility, u32 clusters) {
+    return Span<const u32>(reinterpret_cast<const u32*>(visibility.data() + sizeof(VisHeader)), clusters);
+}
+
 }  // namespace
 
 // ---- Lifetime ----
@@ -228,6 +233,41 @@ Status BspMap::load(Span<const u8> bytes, MemTag tag, std::string_view name) {
     }
     simulation_hash_ = hash_simulation_data(*this);
     return {};
+}
+
+void BspMap::drop_render_data() {
+    if (!loaded()) return;
+    Header kept = header_;
+    for (LumpEntry& e : kept.lumps) e = LumpEntry{};
+    usize size = 0;
+    const auto keep = [&](LumpId id) {
+        kept.lumps[id] = LumpEntry{static_cast<u32>(size), header_.lumps[id].size};
+        size = align_up(size + header_.lumps[id].size, kLumpAlign);
+    };
+    for (const LumpId id : {kLumpEntities, kLumpPlanes, kLumpMaterials, kLumpNodes, kLumpLeafs, kLumpModels,
+                            kLumpBrushes, kLumpBrushSides}) {
+        keep(id);
+    }
+    if (!cache_rows_.empty()) keep(kLumpVisibility);  // rows are still decoded on demand
+
+    u8* const data = static_cast<u8*>(mem_alloc(size, kLumpAlign, tag_));
+    if (!data) return;  // keeps everything
+    for (u32 i = 0; i < kLumpCount; ++i) {
+        if (kept.lumps[i].size) {
+            std::memcpy(data + kept.lumps[i].offset, data_ + header_.lumps[i].offset, kept.lumps[i].size);
+        }
+    }
+    mem_free(data_);
+    data_ = data;
+    size_ = size;
+    header_ = kept;
+    const Status text = bind_entity_text();
+    const Status lumps = bind_lumps();
+    GRIM_ASSERT(text.ok() && lumps.ok());  // the same bytes were checked by load()
+    row_offsets_ = visibility_.empty() ? Span<const u32>() : pvs_row_offsets(visibility_, num_clusters_);
+    light_grid_header_ = LightGridHeader{};
+    light_grid_cells_ = {};
+    has_light_grid_ = false;
 }
 
 // Runs the checks in a fixed order. A step may rely on the ones before it (the tree walk follows child indices that
@@ -593,8 +633,7 @@ Status BspMap::build_pvs() {
                               vh.num_clusters);
         }
         num_clusters_ = vh.num_clusters;
-        row_offsets_ =
-            Span<const u32>(reinterpret_cast<const u32*>(visibility_.data() + sizeof(VisHeader)), vh.num_clusters);
+        row_offsets_ = pvs_row_offsets(visibility_, vh.num_clusters);
         has_vis_ = (header_.flags & kHeaderHasVis) != 0;
     }
     row_bytes_ = (num_clusters_ + 7) / 8;

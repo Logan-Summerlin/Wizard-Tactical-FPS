@@ -55,3 +55,29 @@ TEST_CASE("brush surfaces: of two faces on one side, the one with the lower numb
     compute_brush_surfaces(map, &materials, surfaces, out);
     CHECK(out[0] == 0);
 }
+
+TEST_CASE("brush surfaces: a brush is see-through when an alpha-tested face lies on it") {
+    enum class Alpha { None, Face, Material, Elsewhere };
+    for (const Alpha alpha : {Alpha::None, Alpha::Face, Alpha::Material, Alpha::Elsewhere}) {
+        bsp_test::TestMapData d = bsp_test::make_test_map_data();
+        d.faces[0].plane = 6;  // the top of the cube; the other face lies on no brush
+        bsp_test::set3(d.faces[0].mins, 100, 100, 163);
+        bsp_test::set3(d.faces[0].maxs, 164, 164, 164);
+        if (alpha == Alpha::Material) {
+            d.materials[0].flags |= grim::gbsp::kMatAlphaTest;
+        } else if (alpha != Alpha::None) {
+            d.faces[0].flags |= grim::gbsp::kFaceAlphaTest;
+        }
+        if (alpha == Alpha::Elsewhere) bsp_test::set3(d.faces[0].mins, 300, 300, 163);
+        if (alpha == Alpha::Elsewhere) bsp_test::set3(d.faces[0].maxs, 364, 364, 164);
+        grim::Array<uint8_t> bytes;
+        bsp_test::write_test_map(d, bytes);
+        grim::BspMap map;
+        REQUIRE(map.load(grim::Span<const uint8_t>(bytes.data(), bytes.size())).ok());
+        grim::Array<u8> out;
+        compute_alpha_tested_brushes(map, out);
+        REQUIRE(out.size() == 2);
+        CHECK(out[0] == (alpha == Alpha::Face || alpha == Alpha::Material ? 1 : 0));
+        CHECK(out[1] == 0);
+    }
+}

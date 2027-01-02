@@ -3,7 +3,9 @@
 // available.
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <initializer_list>
 
 #include "bot_test_util.h"
@@ -418,6 +420,74 @@ TEST_CASE("map rules: the shipped maps and both test keeps pass every rule (need
             CHECK_MESSAGE(r.checks[i].ok, std::string(r.checks[i].key.view()) << " = " << r.checks[i].value);
         }
         CHECK(r.failures == 0);
+    }
+}
+
+namespace {
+
+// Asks a server's copy of a map, without what only a picture needs, and the whole one the same questions.
+void check_same_answers(const GameWorld& server, const GameWorld& whole) {
+    const grim::BspMap& a = server.bsp();
+    const grim::BspMap& b = whole.bsp();
+    CHECK(a.faces().empty());
+    CHECK(a.vertices().empty());
+    CHECK(a.lightmap_data().empty());
+    CHECK(a.memory_bytes() < b.memory_bytes());
+    CHECK(server.map_hash() == whole.map_hash());
+    CHECK(a.entities_text() == b.entities_text());
+    CHECK(server.nav().poly_count() == whole.nav().poly_count());
+    CHECK(std::ranges::equal(server.brush_surfaces(), whole.brush_surfaces()));
+    CHECK(std::ranges::equal(server.alpha_tested_brushes(), whole.alpha_tested_brushes()));
+    REQUIRE(a.num_clusters() == b.num_clusters());
+    for (i32 c = -1; c < static_cast<i32>(a.num_clusters()); ++c) {
+        REQUIRE(std::memcmp(a.pvs_row(c), b.pvs_row(c), (a.num_clusters() + 7) / 8) == 0);
+    }
+    const MapSight server_sight(server), whole_sight(whole);
+    for (i32 brush = 0; brush < static_cast<i32>(b.brushes().size()); ++brush) {
+        REQUIRE(server_sight.see_through(brush) == whole_sight.see_through(brush));
+    }
+    grim::Rng rng(11, 24);
+    const grim::Bounds room = b.world_bounds();
+    const auto point = [&] {
+        const f32 x = rng.range_f32(room.mins.x, room.maxs.x);
+        const f32 y = rng.range_f32(room.mins.y, room.maxs.y);
+        return Vec3(x, y, rng.range_f32(room.mins.z, room.maxs.z));
+    };
+    for (int i = 0; i < 4000; ++i) {
+        const Vec3 from = point(), to = point();
+        REQUIRE(a.leaf_for_point(from) == b.leaf_for_point(from));
+        REQUIRE(a.cluster_for_point(from) == b.cluster_for_point(from));
+        REQUIRE(a.leaf_contents_for_point(from) == b.leaf_contents_for_point(from));
+        const grim::Bounds box(from - Vec3(16, 16, 36), from + Vec3(16, 16, 36));
+        const i32 eye = b.cluster_for_point(to);
+        REQUIRE(a.bounds_visible_from(eye, box) == b.bounds_visible_from(eye, box));
+        REQUIRE(server_sight.clear(from, to) == whole_sight.clear(from, to));
+        REQUIRE(server_sight.clear_of_walls(from, to) == whole_sight.clear_of_walls(from, to));
+        const grim::TraceResult ta = server.collision().trace(from, to, Vec3(-16), Vec3(16), gb::kMaskPlayerSolid);
+        const grim::TraceResult tb = whole.collision().trace(from, to, Vec3(-16), Vec3(16), gb::kMaskPlayerSolid);
+        REQUIRE(ta.fraction == tb.fraction);
+        REQUIRE(ta.brush == tb.brush);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("map rules: a server's map answers like the whole one, on every map (the last ones need the compiled maps)") {
+    GameWorldConfig server;
+    server.keep_render_data = false;
+    for (const Window window : {Window::Grating, Window::Wall, Window::FuncWall}) {
+        const std::vector<u8> map = spawn_sight_map(window);
+        check_same_answers(*stest::make_world(map, server), *stest::make_world(map));
+    }
+    for (const char* name : {"ashford_keep", "mirewood_abbey", "velthar_spire", "emberforge", "frostmere_harbor",
+                             "ashford_mvp", "ashford_gb", "gb_box", "lab_movement", "spike_d"}) {
+        CAPTURE(std::string(name));
+        const auto whole = btest::compiled_world(name);
+        if (!whole) continue;
+        check_same_answers(*btest::compiled_world(name, server), *whole);
+        // The map rules look at all of it: paths, sight, spawns.
+        CHECK(report_lines(map_rules_check(*btest::compiled_world(name, server)), name) ==
+              report_lines(map_rules_check(*whole), name));
     }
 }
 

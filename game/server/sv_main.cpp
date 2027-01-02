@@ -311,6 +311,7 @@ GameWorldConfig sv_world_config() {
     cfg.surfaces = &s.surfaces;
     cfg.materials = s.have_materials ? &s.materials : nullptr;
     cfg.buy_menu = &sv_buy_menu();
+    cfg.keep_render_data = !s.config.dedicated;  // the client of a local game draws this copy of the map
     return cfg;
 }
 

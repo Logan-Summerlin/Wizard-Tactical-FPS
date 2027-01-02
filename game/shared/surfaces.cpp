@@ -144,4 +144,28 @@ void compute_brush_surfaces(const grim::BspMap& map, const grim::GdfDocument* ma
     }
 }
 
+void compute_alpha_tested_brushes(const grim::BspMap& map, grim::Array<u8>& out) {
+    const auto brushes = map.brushes();
+    const auto sides = map.brush_sides();
+    const auto planes = map.planes();
+    out.clear();
+    out.resize(brushes.size(), 0);
+    const auto on_brush = [&](const grim::gbsp::Face& face, const grim::gbsp::Brush& brush) {
+        if (!overlaps(face, brush)) return false;
+        return std::ranges::any_of(sides.subspan(brush.first_side, brush.num_sides), [&](const auto& side) {
+            return !(side.flags & grim::gbsp::kSideBevel) && same_plane(planes[side.plane], planes[face.plane]);
+        });
+    };
+    for (const grim::gbsp::Model& model : map.models()) {
+        for (const grim::gbsp::Face& face : map.faces().subspan(model.first_face, model.num_faces)) {
+            const bool alpha = (face.flags & grim::gbsp::kFaceAlphaTest) ||
+                               (map.materials()[face.material].flags & grim::gbsp::kMatAlphaTest);
+            if (!alpha) continue;
+            for (u32 bi = model.first_brush; bi < model.first_brush + model.num_brushes; ++bi) {
+                if (!out[bi] && on_brush(face, brushes[bi])) out[bi] = 1;
+            }
+        }
+    }
+}
+
 }  // namespace game

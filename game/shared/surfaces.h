@@ -37,4 +37,7 @@ private:
 void compute_brush_surfaces(const grim::BspMap& map, const grim::GdfDocument* materials, const SurfaceTable& surfaces,
                             grim::Array<u8>& out);
 
+// 1 for each collision brush with an alpha-tested face ('{' textures): gratings, fences, leaded windows.
+void compute_alpha_tested_brushes(const grim::BspMap& map, grim::Array<u8>& out);
+
 }  // namespace game

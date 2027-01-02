@@ -142,7 +142,9 @@ decoder has a fuzz target. Inside, data is trusted.
 a `MemTag` with a budget (`engine/core/memory.cpp`; `mem_report` prints them): map 64 MB, textures 64, lightmaps 32,
 buffers 32, models 96, effects 24, sounds 48, streams 16, UI 16, network and demo 4 each, game 16. GPU memory is tracked
 as an estimate. A client with a listen server uses the server's copy of the map, and a map is released before the next
-one is loaded, so one map may use 45 of the 64 MB.
+one is loaded, so one map may use 45 of the 64 MB. A dedicated server keeps only what the simulation asks of a map
+(`BspMap::drop_render_data`): what it needs of the faces, the surface of each brush and which ones one can see through,
+it takes from them while loading.
 
 **Crashes** leave evidence (`engine/core/crash.h`): the log is written every frame and the last one kept as `.prev`, a
 crash appends its call stack (Windows: writes a minidump), and a demo is flushed every second, so it plays up to the

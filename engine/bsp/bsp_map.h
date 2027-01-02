@@ -51,6 +51,11 @@ public:
     Status load(Span<const u8> bytes, MemTag tag = MemTag::Map, std::string_view name = {});
     void unload();
     bool loaded() const { return data_ != nullptr; }
+    // Frees what only a picture of the map needs, two thirds of it, when nobody in this process draws it: faces,
+    // vertices, indices, lightmaps, light grid and the faces of the leafs, and the navmesh, of which NavMesh has its
+    // own copy. These are empty from then on, and the face ranges of models and leafs point nowhere. The tree, the PVS,
+    // planes, materials, models, brushes, the entity text and simulation_hash() stay as they were.
+    void drop_render_data();
 
     // ---- Raw data ----
     const gbsp::Header& header() const { return header_; }
@@ -60,7 +65,7 @@ public:
     // Hash of everything a simulation reads (entities, collision, materials, face bounds), taken when the map loads. Two
     // builds of one map that differ in light or visibility have the same: the compilers of both are not deterministic.
     u64 simulation_hash() const { return simulation_hash_; }
-    // Size of the loaded copy of the file in bytes.
+    // Size of the loaded copy of the file in bytes, or of what drop_render_data() left of it.
     usize file_size() const { return size_; }
     // Bytes held by the map (file copy + PVS matrix/cache).
     usize memory_bytes() const;

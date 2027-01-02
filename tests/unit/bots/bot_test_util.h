@@ -124,7 +124,8 @@ inline std::vector<u8> gated_map() {
 
 // maps/<map>.gbsp of a compiled content tree: $GRIM_MAP_RULES_BASE, else build/<preset>/base of the usual presets.
 // Without one it fails when GRIM_MAP_RULES_REQUIRED is set, else reports the skip and returns nullptr.
-inline std::unique_ptr<game::GameWorld> compiled_world(const char* map) {
+inline std::unique_ptr<game::GameWorld> compiled_world(const char* map,
+                                                       const game::GameWorldConfig& cfg = game::GameWorldConfig()) {
     std::vector<std::string> bases;
     if (const char* env = std::getenv("GRIM_MAP_RULES_BASE")) bases.emplace_back(env);
     for (const char* preset : {"linux-gcc", "linux-clang", "linux-server", "dev", "linux-release"}) {
@@ -137,7 +138,7 @@ inline std::unique_ptr<game::GameWorld> compiled_world(const char* map) {
         u8 buf[65536];
         for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) bytes.insert(bytes.end(), buf, buf + n);
         std::fclose(f);
-        return make_world(bytes, game::GameWorldConfig(), map);
+        return make_world(bytes, cfg, map);
     }
     if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled " << map << ".gbsp (set GRIM_MAP_RULES_BASE)");
     MESSAGE("skipping: no compiled " << map << ".gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");

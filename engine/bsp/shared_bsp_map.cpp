@@ -15,6 +15,11 @@ void SharedBspMap::reset() {
     node_ = nullptr;
 }
 
+void SharedBspMap::drop_render_data() {
+    GRIM_ASSERT(node_ && node_->owners == 1);
+    node_->map.drop_render_data();
+}
+
 const BspMap& SharedBspMap::operator*() const {
     static const BspMap s_empty;
     return node_ ? node_->map : s_empty;

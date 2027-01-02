@@ -363,6 +363,7 @@ struct GameWorldConfig {
     const SurfaceTable* surfaces = nullptr;        // borrowed; nullptr: brush surfaces stay 0
     const grim::GdfDocument* materials = nullptr;  // parsed materials.gdf for brush surfaces
     const BuyMenu* buy_menu = nullptr;             // borrowed; the kCsBuyMenu strings in Sunder (nullptr: none)
+    bool keep_render_data = true;                  // false: nobody draws the map (BspMap::drop_render_data)
 };
 
 // ---- The world ----
@@ -437,6 +438,7 @@ public:
     grim::CollisionWorld& collision() { return collision_; }
     const ItemTable& items() const { return *items_; }
     grim::Span<const u8> brush_surfaces() const { return brush_surfaces_.span(); }
+    grim::Span<const u8> alpha_tested_brushes() const { return alpha_tested_brushes_.span(); }
     u64 rng_seed() const { return rng_seed_; }
     // Deterministic RNG stream for simulation code: rng_stream(seed, a, b).
     grim::Rng rng(u64 key_a, u64 key_b = 0) const { return grim::rng_stream(rng_seed_, key_a, key_b); }
@@ -650,8 +652,9 @@ private:
     grim::NavMesh nav_;
     grim::EntityList map_entities_;
     grim::CollisionWorld collision_;
-    grim::Array<u8> brush_surfaces_;
-    grim::Array<i16> model_entity_;  // collision model -> entity index (-1 none)
+    grim::Array<u8> brush_surfaces_;        // compute_brush_surfaces()
+    grim::Array<u8> alpha_tested_brushes_;  // compute_alpha_tested_brushes()
+    grim::Array<i16> model_entity_;         // collision model -> entity index (-1 none)
     grim::FixedString<64> map_name_;
     ItemTable builtin_items_;
     const ItemTable* items_ = nullptr;

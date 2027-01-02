@@ -25,40 +25,6 @@ constexpr u32 kMaxEarlyPoints = 1024;     // places one team reaches in the firs
 
 // ---- What a player sees through ----
 
-bool face_on_brush(const grim::BspMap& bsp, const gb::Face& f, const gb::Brush& b) {
-    constexpr f32 kSlack = 0.5f;
-    for (int i = 0; i < 3; ++i) {
-        if (f.maxs[i] < b.mins[i] - kSlack || f.mins[i] > b.maxs[i] + kSlack) return false;
-    }
-    const gb::Plane& fp = bsp.planes()[f.plane];
-    for (u32 s = b.first_side; s < b.first_side + b.num_sides && s < bsp.brush_sides().size(); ++s) {
-        const gb::BrushSide& side = bsp.brush_sides()[s];
-        if ((side.flags & gb::kSideBevel) || side.plane >= bsp.planes().size()) continue;
-        const gb::Plane& p = bsp.planes()[side.plane];
-        if (std::fabs(p.normal[0] - fp.normal[0]) < 1e-3f && std::fabs(p.normal[1] - fp.normal[1]) < 1e-3f &&
-            std::fabs(p.normal[2] - fp.normal[2]) < 1e-3f && std::fabs(p.dist - fp.dist) < 0.05f) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// Brushes with an alpha-tested face ('{' textures): gratings, fences, leaded windows.
-void mark_alpha_tested(const grim::BspMap& bsp, grim::Array<u8>& open) {
-    for (const gb::Model& m : bsp.models()) {
-        for (u32 fi = m.first_face; fi < m.first_face + m.num_faces && fi < bsp.faces().size(); ++fi) {
-            const gb::Face& f = bsp.faces()[fi];
-            const bool alpha =
-                (f.flags & gb::kFaceAlphaTest) ||
-                (f.material < bsp.materials().size() && (bsp.materials()[f.material].flags & gb::kMatAlphaTest));
-            if (!alpha || f.plane >= bsp.planes().size()) continue;
-            for (u32 bi = m.first_brush; bi < m.first_brush + m.num_brushes && bi < open.size(); ++bi) {
-                if (!open[bi] && face_on_brush(bsp, f, bsp.brushes()[bi])) open[bi] = 1;
-            }
-        }
-    }
-}
-
 // Brush entities a player sees through or can open at the start of a round (MapSight).
 bool entity_see_through(const grim::EntityList& ents, u32 i) {
     const std::string_view cls = ents.classname(i);
@@ -232,8 +198,7 @@ SightlineScan scan_sightlines(const GameWorld& w, const MapRuleLimits& lim, cons
 // ---- MapSight ----
 
 MapSight::MapSight(const GameWorld& w, grim::MemTag tag) : w_(&w), open_(tag) {
-    open_.resize(w.bsp().brushes().size(), 0);
-    mark_alpha_tested(w.bsp(), open_);
+    open_.append(w.alpha_tested_brushes());
     mark_see_through_entities(w, open_);
 }
 
