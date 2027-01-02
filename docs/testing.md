@@ -109,7 +109,7 @@ See [tests/fuzz/README.md](../tests/fuzz/README.md).
 * **Smoke:** `tools/ci/smoke.py` flies through every map, starts `modelview` and the server, plays a demo, changes
   between two maps in one process and looks at every item and character. `--steps` picks single steps.
 * **Soak:** `tools/ci/soak.py --minutes 60` runs the server with short Sunder rounds, bots and map changes and fails
-  when memory grows.
+  when memory grows or passes 32 MB.
 
 ## 5. Sanitizers and suppressions
 

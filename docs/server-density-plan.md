@@ -44,6 +44,7 @@ full server stays below 5 TB, at 4.8. This plan does not change the traffic.
 | 2.2 | **Changed texts are looked for only when one changed:** the serial of the table is compared with that of the delta base first. Before, every text was looked at for every client in every tick | `net_snapshot.cpp` |
 | 2.3 | **No work whose result is known:** a field whose 32 bits are the same is not rounded; only entities that exist are visited; bits are written eight bytes at a time; the part of the map an event lies in is looked up once, not for each client and each repetition | `net_fields.cpp`, `bitstream.cpp`, `sv_relevancy.cpp`, `sv_snapshots.cpp` |
 | 2.4 | **A dedicated server keeps only the part of a map it reads.** It takes from the faces which surface each brush has and which ones one can see through, then frees them with the triangles and the light | `BspMap::drop_render_data`, `surfaces.cpp`, `gw_world.cpp` |
+| 2.5 | **A freed map goes back to the system.** The plan did not have this: after a few maps glibc kept what was freed, and a server of either build had grown to 33 MB. Now it stays at 13 MB (alone, with ten bots) | `ds::init_memory` |
 
 **Why none of it can be felt:**
 
@@ -52,6 +53,8 @@ full server stays below 5 TB, at 4.8. This plan does not change the traffic.
 * **2.2 and 2.3** are ways to the same bytes.
 * **2.4** touches the map only while it loads. A local game shares its map with the client, which needs all of it, so
   only the dedicated server frees anything.
+* **2.5** changes only how blocks of more than 256 kB are taken and freed. That happens while a map loads, never in a
+  tick.
 
 **How that was checked,** against the build of commit `9f3a004`:
 
